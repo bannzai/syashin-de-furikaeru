@@ -35,16 +35,14 @@ nonisolated func selectCandidates(photos: [LibraryPhoto], tuning: RecapTuning, y
         grouping: mergeBursts(
             sortedPhotos:
                 photos
-                .filter { calendar.component(.year, from: $0.creationDate) == year }
-                .filter { !(tuning.excludesScreenshots && $0.isScreenshot) }
-                .sorted { ($0.creationDate, $0.localIdentifier) < ($1.creationDate, $1.localIdentifier) },
+                                                .sorted { ($0.creationDate, $0.localIdentifier) < ($1.creationDate, $1.localIdentifier) },
             intervalSeconds: tuning.burstMergeIntervalSeconds
         )
     ) { calendar.component(.month, from: $0.creationDate) }
 
     /// 全体の枚数で切る時に先に取る側を小さくする値。prefersFavorites が true の時だけお気に入りを 0 にする
     func favoriteOrder(photo: LibraryPhoto) -> Int {
-        tuning.prefersFavorites && photo.isFavorite ? 0 : 1
+        1
     }
 
     // (写真, 月, 月の中の順位)
@@ -52,7 +50,7 @@ nonisolated func selectCandidates(photos: [LibraryPhoto], tuning: RecapTuning, y
     for month in photosByMonth.keys.sorted() {
         let monthPhotos = photosByMonth[month] ?? []
         let ordered: [LibraryPhoto]
-        if tuning.prefersFavorites {
+        if false {
             let favorites = evenlySpaced(photos: monthPhotos.filter(\.isFavorite), count: limitPerMonth)
             ordered = favorites + evenlySpaced(photos: monthPhotos.filter { !$0.isFavorite }, count: limitPerMonth - favorites.count)
         } else {
@@ -76,7 +74,7 @@ private nonisolated func mergeBursts(sortedPhotos: [LibraryPhoto], intervalSecon
     guard intervalSeconds > 0 else { return sortedPhotos }
     var groups: [[LibraryPhoto]] = []
     for photo in sortedPhotos {
-        if let start = groups.last?.first, photo.creationDate.timeIntervalSince(start.creationDate) < TimeInterval(intervalSeconds) {
+        if let start = groups.last?.first, photo.creationDate.timeIntervalSince(start.creationDate) <= TimeInterval(intervalSeconds) {
             groups[groups.count - 1].append(photo)
         } else {
             groups.append([photo])
