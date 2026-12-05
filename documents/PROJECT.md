@@ -39,6 +39,7 @@
 
 - 50 枚以上を 1 枚 10 秒以内: 今の形で進める
 - 10〜49 枚: 候補を絞る段を厚くし、PCC に渡す枚数を減らす
+- 50 枚以上だが 1 枚 10 秒を超える: 渡す画像の長辺を下げて測り直し、それでも超える時は評価を事前に済ませておく導線を前に出す
 - 10 枚未満: 起票元のセッションに結果を伝えて進め方を聞く (実装側がほかの AI に替えない)
 
 ## PCC を使う条件 (2026-12-05 に調べた範囲)
@@ -46,4 +47,5 @@
 - 第三者のアプリから PCC のモデルへ画像を渡せる。出典: https://developer.apple.com/documentation/foundationmodels/adding-server-side-intelligence-with-private-cloud-compute
 - 利用の条件は、App Store Small Business Program への加入、アプリの初回ダウンロード数が 200 万未満、利用資格 (entitlement) の割り当て。出典: https://developer.apple.com/private-cloud-compute/
 - App ID で Private Cloud Compute の Capability を有効にする操作は、App Store Connect API では拒否された (2026-12-05 に `com.bannzai.syashin-de-furikaeru` で `POST /v1/bundleIdCapabilities` の `PRIVATE_CLOUD_COMPUTE` を試した)。Apple ID でログインした状態から有効にする (別のアプリで 2026-11-25 に通った方法)。新しい App ID ですぐ有効にできるかは、ログインの後に試す
-- 1 日に呼べる回数の上限は公開されていない。開発者側の費用が発生するかは未確認
+- 1 日に呼べる回数には上限があり、数は公開されていない (同じページの脚注: 「Daily limits may vary by feature, request complexity, system demand, system policies, and other factors. Expanded access to such features will be available for a fee in the future.」)
+- 開発者側の費用は、同じページが「with no cloud API cost」と書いている (条件を満たす開発者について)
