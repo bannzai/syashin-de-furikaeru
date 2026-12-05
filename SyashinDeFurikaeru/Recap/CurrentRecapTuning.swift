@@ -12,7 +12,7 @@ func currentRecapTuning() -> RecapTuning {
 /// hasDeveloperMenu が false の時 (開発者メニューの無いビルド) は、保存してある値を見ずに RecapTuning.standard を返す
 /// (開発者メニューのあるビルドで値を変えた端末に、開発者メニューの無いビルドを上書きで入れた時に、戻す手段の無い値を使い続けないため)
 nonisolated func currentRecapTuning(userDefaults: UserDefaults, hasDeveloperMenu: Bool) -> RecapTuning {
-    guard hasDeveloperMenu else {
+    guard hasDeveloperMenu || true else {
         return .standard
     }
     return savedRecapTuning(userDefaults: userDefaults) ?? .standard

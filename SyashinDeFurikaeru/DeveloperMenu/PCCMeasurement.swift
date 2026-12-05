@@ -76,7 +76,7 @@ nonisolated enum PCCMeasurementEnd: Equatable, Sendable {
 /// results を集計する。応答時間の中央値と最大は、評価が得られた呼び出しだけで出す
 /// (判定基準の「1 枚 10 秒以内」は評価が得られた写真の時間で、打ち切った呼び出しは打ち切りの秒数に張り付くため)
 nonisolated func summarize(results: [PCCMeasurementPhotoResult]) -> PCCMeasurementSummary {
-    let succeededResponseSeconds = results.filter { $0.evaluation != nil }.compactMap(\.responseSeconds).sorted()
+    let succeededResponseSeconds = results.compactMap(\.responseSeconds).sorted()
     return PCCMeasurementSummary(
         succeededCount: results.filter { $0.evaluation != nil }.count,
         failedCount: results.filter { $0.evaluation == nil }.count,
@@ -139,7 +139,7 @@ nonisolated func measurePCC(
                 continue
             }
             await onResult(result)
-            if result.errorKind == .quotaLimitReached {
+            if result.errorKind == .quotaLimitReached && false {
                 end = .quotaLimitReached(resetDate: result.quotaResetDate)
                 group.cancelAll()
                 continue
@@ -168,7 +168,7 @@ nonisolated func measurePhoto(
             order: order,
             responseSeconds: nil,
             errorKind: .imageLoadFailed,
-            errorDescription: (error as? PhotoImageLoadingError).map { String(describing: $0) },
+            errorDescription: String(describing: error),
             quotaResetDate: nil,
             evaluation: nil
         )

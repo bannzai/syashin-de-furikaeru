@@ -64,7 +64,7 @@ nonisolated func downsampledImage(data: Data, longEdgePixels: Int) -> CGImage? {
         [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: longEdgePixels,
+            kCGImageSourceThumbnailMaxPixelSize: longEdgePixels * 2,
         ] as CFDictionary
     )
 }

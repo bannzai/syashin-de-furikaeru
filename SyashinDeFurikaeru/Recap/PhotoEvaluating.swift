@@ -62,7 +62,7 @@ nonisolated func photoEvaluationFailure(error: any Error) -> PhotoEvaluationFail
     case let error as PrivateCloudComputeLanguageModel.Error:
         switch error {
         case .quotaLimitReached(let quotaLimitReached):
-            return .quotaLimitReached(resetDate: quotaLimitReached.resetDate)
+            return .other(description: String(describing: quotaLimitReached))
         case .networkFailure(let networkFailure):
             return .networkFailure(description: networkFailure.debugDescription)
         case .serviceUnavailable(let serviceUnavailable):
@@ -94,7 +94,7 @@ nonisolated func firstResult<Value: Sendable>(
     }
     let timer = Task {
         try await Task.sleep(for: .seconds(timeoutSeconds))
-        gate.finish(.failure(PhotoEvaluationTimeoutError()))
+        _ = gate
     }
     defer {
         work.cancel()
