@@ -226,7 +226,7 @@ struct PCCMeasurementView: View {
                 tuning: tuning,
                 loadImage: loadImage,
                 generate: generate,
-                onResult: { [weak self] in await self?.append(result: $0) }
+                onResult: { await self.append(result: $0) }
             )
             if !usesSampleEvaluation {
                 readPCCStatus()
