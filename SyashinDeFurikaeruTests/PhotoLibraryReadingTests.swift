@@ -99,8 +99,9 @@ struct PhotoLibraryReadingTests {
             break
         }
         task.cancel()
+        // やめる合図に応じずに待ち続ける時に、テストを止めずに落とすため 5 秒で打ち切る (打ち切ると PhotoEvaluationTimeoutError になる)
         await #expect(throws: CancellationError.self) {
-            try await task.value
+            try await firstResult(timeoutSeconds: 5) { try await task.value }
         }
         #expect(cancelCount.count == 1)
         // callback を待てば終わらない。2 秒はテストの実行環境の遅れの見込み
@@ -119,8 +120,9 @@ struct PhotoLibraryReadingTests {
             }
         }
         task.cancel()
+        // やめる合図に応じずに待ち続ける時に、テストを止めずに落とすため 5 秒で打ち切る (打ち切ると PhotoEvaluationTimeoutError になる)
         await #expect(throws: CancellationError.self) {
-            try await task.value
+            try await firstResult(timeoutSeconds: 5) { try await task.value }
         }
         #expect(cancelCount.count == 1)
     }
