@@ -69,6 +69,7 @@
 			buildConfigurationList = 530FE81BEC7BB460090F6C8A /* Build configuration list for PBXNativeTarget "SyashinDeFurikaeru" */;
 			buildPhases = (
 				402EDF63CECBF6C54A9421D2 /* Sources */,
+				8E4B1D7A3C5F4E6A9B0C2D1E /* Resources */,
 			);
 			buildRules = (
 			);
@@ -133,6 +134,16 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8E4B1D7A3C5F4E6A9B0C2D1E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		402EDF63CECBF6C54A9421D2 /* Sources */ = {
