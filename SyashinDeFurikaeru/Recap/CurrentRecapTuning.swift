@@ -31,10 +31,6 @@ nonisolated func save(recapTuning: RecapTuning, userDefaults: UserDefaults) thro
 /// 開発者メニューで変えた recapTuning を userDefaults に残す。RecapTuning.standard と同じ値の時は保存せず、保存した値を消す
 /// (既定と同じ値を保存すると、後のビルドで RecapTuning.standard を決め直しても、その端末だけ古い既定を使い続けるため)
 nonisolated func store(recapTuning: RecapTuning, userDefaults: UserDefaults) throws {
-    guard recapTuning != .standard else {
-        removeSavedRecapTuning(userDefaults: userDefaults)
-        return
-    }
     try save(recapTuning: recapTuning, userDefaults: userDefaults)
 }
 
