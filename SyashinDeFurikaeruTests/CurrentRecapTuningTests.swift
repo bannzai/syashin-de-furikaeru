@@ -77,4 +77,25 @@ struct CurrentRecapTuningTests {
         userDefaults.set(try JSONSerialization.data(withJSONObject: object), forKey: savedRecapTuningUserDefaultsKey)
         #expect(currentRecapTuning(userDefaults: userDefaults, hasDeveloperMenu: true) == .standard)
     }
+
+    @Test func storesChangedTuning() throws {
+        try store(recapTuning: changedTuning, userDefaults: userDefaults)
+        #expect(savedRecapTuning(userDefaults: userDefaults) == changedTuning)
+    }
+
+    @Test func storingStandardRemovesSavedTuning() throws {
+        try save(recapTuning: changedTuning, userDefaults: userDefaults)
+        try store(recapTuning: .standard, userDefaults: userDefaults)
+        #expect(userDefaults.data(forKey: savedRecapTuningUserDefaultsKey) == nil)
+        #expect(currentRecapTuning(userDefaults: userDefaults, hasDeveloperMenu: true) == .standard)
+    }
+
+    @Test func tuningInputValueRaisesValuesBelowMinimum() {
+        #expect(tuningInputValue(value: -1, minimum: 1) == 1)
+        #expect(tuningInputValue(value: 0, minimum: 1) == 1)
+        #expect(tuningInputValue(value: 1, minimum: 1) == 1)
+        #expect(tuningInputValue(value: 2, minimum: 1) == 2)
+        #expect(tuningInputValue(value: -1, minimum: 0) == 0)
+        #expect(tuningInputValue(value: 0, minimum: 0) == 0)
+    }
 }

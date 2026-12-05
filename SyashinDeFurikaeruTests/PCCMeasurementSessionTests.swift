@@ -88,4 +88,32 @@ import Testing
         await task.value
         #expect(session.start() != nil)
     }
+
+    @Test func stopsWithoutRecordWhenPhotoAccessIsDenied() async throws {
+        let session = PCCMeasurementSession(loadCandidatePhotoIdentifiers: { _, _ in nil })
+        session.usesSampleEvaluation = true
+        await (try #require(session.start())).value
+        #expect(session.isPhotoAccessDenied)
+        #expect(!session.isRunning)
+        #expect(session.end == nil)
+        #expect(session.exportFileURL == nil)
+    }
+
+    @Test func reportsNoPhotosThisYearWhenLibraryHasNone() async throws {
+        let session = PCCMeasurementSession(loadCandidatePhotoIdentifiers: { _, _ in [] })
+        session.usesSampleEvaluation = true
+        await (try #require(session.start())).value
+        #expect(session.hasNoPhotosThisYear)
+        #expect(session.end == .finished)
+        #expect(session.results.isEmpty)
+        #expect(session.exportFileURL != nil)
+    }
+
+    @Test func isPhotoLibraryEmptyThisYearOnlyForEmptyLibraryWithPositiveCount() {
+        #expect(isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 50, photoIdentifiers: []))
+        #expect(!isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 50, photoIdentifiers: ["a"]))
+        #expect(!isPhotoLibraryEmptyThisYear(usesSamplePhotos: true, candidateCount: 50, photoIdentifiers: []))
+        #expect(!isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 0, photoIdentifiers: []))
+        #expect(isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 1, photoIdentifiers: []))
+    }
 }

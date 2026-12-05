@@ -89,6 +89,27 @@ struct PCCMeasurementTests {
         #expect(results.allSatisfy { $0.evaluation == samplePhotoEvaluationContent && $0.responseSeconds != nil })
     }
 
+    @Test func keepsAtMostConcurrentRequestCountCallsInFlight() async {
+        let photoIdentifiers = ["a", "b", "c", "d", "e", "f"]
+        let counter = InFlightCounter()
+        #expect(
+            await measurePCC(
+                photoIdentifiers: photoIdentifiers,
+                tuning: tuning(concurrentRequestCount: 2),
+                loadImage: loadImage(photoIdentifiers: photoIdentifiers),
+                generate: { _, _ in
+                    await counter.enter()
+                    try await Task.sleep(for: .milliseconds(100))
+                    await counter.leave()
+                    return samplePhotoEvaluationContent
+                },
+                onResult: { _ in }
+            )
+                == .finished
+        )
+        #expect(await counter.maxInFlight == 2)
+    }
+
     @Test func treatsConcurrentRequestCountBelowOneAsOne() async {
         let photoIdentifiers = ["a", "b"]
         let collector = ResultCollector()
@@ -331,5 +352,24 @@ actor ResultCollector {
     /// result をためる
     func append(result: PCCMeasurementPhotoResult) {
         results.append(result)
+    }
+}
+
+/// 同時に進んでいる呼び出しの数と、その最大を数える
+actor InFlightCounter {
+    /// 今進んでいる呼び出しの数
+    private var inFlight = 0
+    /// これまでの inFlight の最大
+    private(set) var maxInFlight = 0
+
+    /// 呼び出しが始まったことを数える
+    func enter() {
+        inFlight += 1
+        maxInFlight = max(maxInFlight, inFlight)
+    }
+
+    /// 呼び出しが終わったことを数える
+    func leave() {
+        inFlight -= 1
     }
 }

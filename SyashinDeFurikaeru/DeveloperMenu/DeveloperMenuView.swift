@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
 struct DeveloperMenuView: View {
-    /// 編集中の調整する値。変えるたびに端末に保存する
+    /// 編集中の調整する値。変えるたびに端末に保存する (既定と同じ値になった時は保存した値を消す)
     @State private var tuning = currentRecapTuning()
     /// 最後に保存できなかった時のエラーの説明。保存できている時は nil
     @State private var saveErrorDescription: String?
@@ -67,7 +67,7 @@ struct DeveloperMenuView: View {
         .navigationTitle("Developer Menu")
         .onChange(of: tuning) { _, newTuning in
             do {
-                try save(recapTuning: newTuning, userDefaults: .standard)
+                try store(recapTuning: newTuning, userDefaults: .standard)
                 saveErrorDescription = nil
             } catch {
                 saveErrorDescription = String(describing: error)
@@ -79,7 +79,7 @@ struct DeveloperMenuView: View {
     /// minimum より小さい入力は minimum にする (0 以下の枚数・秒数・ピクセル数では実測にならないため。間隔は 0 で「まとめない」を表せる)
     private func integerField(titleKey: LocalizedStringKey, value: Binding<Int>, identifier: String, minimum: Int) -> some View {
         LabeledContent(titleKey) {
-            TextField(titleKey, value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = max($0, minimum) }), format: .number)
+            TextField(titleKey, value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = tuningInputValue(value: $0, minimum: minimum) }), format: .number)
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
                 .accessibilityIdentifier(identifier)

@@ -197,6 +197,14 @@ struct PCCMeasurementView: View {
     private(set) var exportErrorDescription: String?
     /// 実測を進めているタスク
     private var measurementTask: Task<Void, Never>?
+    /// 見本の写真を使うかと候補の枚数から、候補の写真の識別子を返す処理。写真へのアクセスが許可されなかった時は nil。
+    /// 本物は candidatePhotoIdentifiers(usesSamplePhotos:candidateCount:)、テストでは決まった結果を返す処理を渡す
+    private let loadCandidatePhotoIdentifiers: (Bool, Int) async -> [String]?
+
+    /// loadCandidatePhotoIdentifiers は候補の写真の識別子を返す処理 (テストで写真ライブラリの代わりを渡すため、引数にしている)
+    init(loadCandidatePhotoIdentifiers: @escaping (Bool, Int) async -> [String]? = { await candidatePhotoIdentifiers(usesSamplePhotos: $0, candidateCount: $1) }) {
+        self.loadCandidatePhotoIdentifiers = loadCandidatePhotoIdentifiers
+    }
 
     /// 実測を始め、実測を進めるタスクを返す (テストで終わりを待つため)。実測の途中の時は何もせず nil を返す。前の実測の結果は消す
     @discardableResult func start() -> Task<Void, Never>? {
@@ -221,26 +229,26 @@ struct PCCMeasurementView: View {
             if !usesSampleEvaluation {
                 readPCCStatus()
             }
-            guard let photoIdentifiers = await candidatePhotoIdentifiers(usesSamplePhotos: usesSamplePhotos, candidateCount: tuning.candidateCount) else {
+            guard let photoIdentifiers = await loadCandidatePhotoIdentifiers(usesSamplePhotos, tuning.candidateCount) else {
                 isPhotoAccessDenied = true
                 isRunning = false
                 return
             }
             candidateCount = photoIdentifiers.count
-            hasNoPhotosThisYear = !usesSamplePhotos && tuning.candidateCount > 0 && photoIdentifiers.isEmpty
-            let loadImage: @Sendable (String, Int) async throws -> CGImage =
-                usesSamplePhotos
-                ? { @Sendable identifier, longEdgePixels in try sampleImage(sampleIdentifier: identifier, longEdgePixels: longEdgePixels) }
-                : { @Sendable identifier, longEdgePixels in try await loadPhotoImage(localIdentifier: identifier, longEdgePixels: longEdgePixels) }
-            let generate: @Sendable (CGImage, String) async throws -> PhotoEvaluationContent =
-                usesSampleEvaluation
-                ? { @Sendable _, _ in samplePhotoEvaluationContent }
-                : { @Sendable image, instructions in try await generatePhotoEvaluationWithPrivateCloudCompute(image: image, instructions: instructions) }
+            hasNoPhotosThisYear = isPhotoLibraryEmptyThisYear(
+                usesSamplePhotos: usesSamplePhotos,
+                candidateCount: tuning.candidateCount,
+                photoIdentifiers: photoIdentifiers
+            )
             end = await measurePCC(
                 photoIdentifiers: photoIdentifiers,
                 tuning: tuning,
-                loadImage: loadImage,
-                generate: generate,
+                loadImage: usesSamplePhotos
+                    ? { @Sendable identifier, longEdgePixels in try sampleImage(sampleIdentifier: identifier, longEdgePixels: longEdgePixels) }
+                    : { @Sendable identifier, longEdgePixels in try await loadPhotoImage(localIdentifier: identifier, longEdgePixels: longEdgePixels) },
+                generate: usesSampleEvaluation
+                    ? { @Sendable _, _ in samplePhotoEvaluationContent }
+                    : { @Sendable image, instructions in try await generatePhotoEvaluationWithPrivateCloudCompute(image: image, instructions: instructions) },
                 onResult: { await self.append(result: $0) }
             )
             if !usesSampleEvaluation {
@@ -284,6 +292,12 @@ struct PCCMeasurementView: View {
         pccAvailability = model.availability
         pccQuotaUsage = model.quotaUsage
     }
+}
+
+/// 写真ライブラリから候補を取った時に、今年撮った写真が 1 枚も無かったかを返す。
+/// 見本の写真を使った時 (usesSamplePhotos) と、候補の枚数 (candidateCount) が 0 以下で 1 枚も取っていない時は false
+nonisolated func isPhotoLibraryEmptyThisYear(usesSamplePhotos: Bool, candidateCount: Int, photoIdentifiers: [String]) -> Bool {
+    !usesSamplePhotos && candidateCount > 0 && photoIdentifiers.isEmpty
 }
 
 /// PCC に渡す候補の写真の識別子を返す。usesSamplePhotos の時は見本の識別子を candidateCount 個、
