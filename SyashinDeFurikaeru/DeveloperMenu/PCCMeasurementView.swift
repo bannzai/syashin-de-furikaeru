@@ -201,9 +201,18 @@ struct PCCMeasurementView: View {
     /// 本物は candidatePhotoIdentifiers(usesSamplePhotos:candidateCount:)、テストでは決まった結果を返す処理を渡す
     private let loadCandidatePhotoIdentifiers: (Bool, Int) async -> [String]?
 
-    /// loadCandidatePhotoIdentifiers は候補の写真の識別子を返す処理 (テストで写真ライブラリの代わりを渡すため、引数にしている)
-    init(loadCandidatePhotoIdentifiers: @escaping (Bool, Int) async -> [String]? = { await candidatePhotoIdentifiers(usesSamplePhotos: $0, candidateCount: $1) }) {
+    /// 写真ライブラリの識別子と長辺のピクセル数から写真の画像を読む処理 (見本の写真を使わない時に使う)。
+    /// 本物は loadPhotoImage(localIdentifier:longEdgePixels:)、テストでは決まった振る舞いの処理を渡す
+    private let loadLibraryPhotoImage: @Sendable (String, Int) async throws -> CGImage
+
+    /// loadCandidatePhotoIdentifiers は候補の写真の識別子を返す処理、loadLibraryPhotoImage は写真の画像を読む処理
+    /// (テストで写真ライブラリの代わりを渡すため、引数にしている)
+    init(
+        loadCandidatePhotoIdentifiers: @escaping (Bool, Int) async -> [String]? = { await candidatePhotoIdentifiers(usesSamplePhotos: $0, candidateCount: $1) },
+        loadLibraryPhotoImage: @escaping @Sendable (String, Int) async throws -> CGImage = { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) }
+    ) {
         self.loadCandidatePhotoIdentifiers = loadCandidatePhotoIdentifiers
+        self.loadLibraryPhotoImage = loadLibraryPhotoImage
     }
 
     /// 実測を始め、実測を進めるタスクを返す (テストで終わりを待つため)。実測の途中の時は何もせず nil を返す。前の実測の結果は消す
@@ -245,7 +254,7 @@ struct PCCMeasurementView: View {
                 tuning: tuning,
                 loadImage: usesSamplePhotos
                     ? { @Sendable identifier, longEdgePixels in try sampleImage(sampleIdentifier: identifier, longEdgePixels: longEdgePixels) }
-                    : { @Sendable identifier, longEdgePixels in try await loadPhotoImage(localIdentifier: identifier, longEdgePixels: longEdgePixels) },
+                    : loadLibraryPhotoImage,
                 generate: usesSampleEvaluation
                     ? { @Sendable _, _ in samplePhotoEvaluationContent }
                     : { @Sendable image, instructions in try await generatePhotoEvaluationWithPrivateCloudCompute(image: image, instructions: instructions) },

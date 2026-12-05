@@ -116,4 +116,30 @@ import Testing
         #expect(!isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 0, photoIdentifiers: []))
         #expect(isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 1, photoIdentifiers: []))
     }
+
+    @Test func stopEndsAsCancelledWithoutResults() async throws {
+        let (started, startedContinuation) = AsyncStream.makeStream(of: Void.self)
+        let session = PCCMeasurementSession(
+            loadCandidatePhotoIdentifiers: { _, _ in ["library-photo"] },
+            loadLibraryPhotoImage: { _, _ in
+                startedContinuation.yield()
+                // やめる合図が届くまで待つ (やめる合図で CancellationError を投げる)
+                try await Task.sleep(for: .seconds(60))
+                return try sampleImage(sampleIdentifier: "library-photo", longEdgePixels: 1)
+            }
+        )
+        session.usesSampleEvaluation = true
+        let task = try #require(session.start())
+        // 写真を読み始めた合図を 1 回待つ
+        for await _ in started {
+            break
+        }
+        session.stop()
+        await task.value
+        #expect(session.end == .cancelled)
+        #expect(!session.isRunning)
+        #expect(session.results.isEmpty)
+        #expect(session.exportFileURL != nil)
+    }
+
 }

@@ -4,14 +4,19 @@ import FoundationModels
 import Synchronization
 
 /// PCC が写真 1 枚を見て返した評価の中身 (点数・賞の名前・講評)。写真ライブラリの識別子と時刻を持たず、
-/// 保存する評価 (PhotoEvaluation) と PCC の実測の記録 (PCCMeasurementRecord) の両方の材料になる
+/// 保存する評価 (PhotoEvaluation) と PCC の実測の記録 (PCCMeasurementRecord) の両方の材料になる。
+/// @Generable で、PCC の出力をこの形に絞る
+@Generable
 nonisolated struct PhotoEvaluationContent: Codable, Equatable, Sendable {
     /// 今年の 1 枚としての点数 (0〜100)
-    let score: Int
+    @Guide(description: "How memorable this photo is as one of the year's highlights, from 0 to 100", .range(0...100))
+    var score: Int
     /// 賞の名前
-    let awardTitle: String
+    @Guide(description: "A short, playful award title that fits what is in the photo")
+    var awardTitle: String
     /// 講評
-    let comment: String
+    @Guide(description: "Why this photo is one of the year's highlights")
+    var comment: String
 }
 
 /// 写真 1 枚の評価が得られなかった理由
@@ -157,28 +162,13 @@ nonisolated final class FirstResultGate<Value: Sendable>: Sendable {
     }
 }
 
-/// PCC に書かせる評価の形。PCC の出力をこの形に絞るために使う
-@Generable
-nonisolated struct GeneratedPhotoEvaluation {
-    /// 今年の 1 枚としての点数
-    @Guide(description: "How memorable this photo is as one of the year's highlights, from 0 to 100", .range(0...100))
-    var score: Int
-    /// 賞の名前
-    @Guide(description: "A short, playful award title that fits what is in the photo")
-    var awardTitle: String
-    /// 講評
-    @Guide(description: "Why this photo is one of the year's highlights")
-    var comment: String
-}
-
 /// image と instructions (指示文) を PCC (PrivateCloudComputeLanguageModel) に渡し、評価の中身を書かせて返す。
 /// 写真の中身を評価する呼び出し先は PCC だけにする (.claude/rules/pcc-only-photo-evaluation.md)。PCC のエラーはそのまま投げる
 nonisolated func generatePhotoEvaluationWithPrivateCloudCompute(image: CGImage, instructions: String) async throws -> PhotoEvaluationContent {
-    let generated = try await LanguageModelSession(model: PrivateCloudComputeLanguageModel(), instructions: instructions)
-        .respond(generating: GeneratedPhotoEvaluation.self) {
+    try await LanguageModelSession(model: PrivateCloudComputeLanguageModel(), instructions: instructions)
+        .respond(generating: PhotoEvaluationContent.self) {
             "Evaluate this photo."
             Attachment(image)
         }
         .content
-    return PhotoEvaluationContent(score: generated.score, awardTitle: generated.awardTitle, comment: generated.comment)
 }
