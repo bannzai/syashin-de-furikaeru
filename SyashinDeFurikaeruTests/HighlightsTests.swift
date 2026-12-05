@@ -15,6 +15,7 @@ struct HighlightsTests {
         )
     }
 
+    /// 点数の高い順に、highlightCount 枚までが選ばれる
     @Test func takesHighestScoresUpToHighlightCount() {
         #expect(
             highlights(
@@ -28,6 +29,7 @@ struct HighlightsTests {
         )
     }
 
+    /// 点数が同じ写真は、先に評価が返った方が先に並ぶ
     @Test func ordersSameScoreByEarlierEvaluation() {
         #expect(
             highlights(
@@ -40,12 +42,32 @@ struct HighlightsTests {
         )
     }
 
+    /// 評価が highlightCount 枚より少ない時は、全部が選ばれる
     @Test func returnsAllWhenFewerThanHighlightCount() {
         #expect(highlights(evaluations: [evaluation(identifier: "only", score: 1)], highlightCount: 12).count == 1)
     }
 
+    /// highlightCount が 0 以下の時は、何も選ばれない
     @Test func returnsEmptyForNonPositiveHighlightCount() {
         #expect(highlights(evaluations: [evaluation(identifier: "only", score: 1)], highlightCount: 0).isEmpty)
         #expect(highlights(evaluations: [evaluation(identifier: "only", score: 1)], highlightCount: -1).isEmpty)
+    }
+
+    /// 評価が 1 件も無い時は、何も選ばれない
+    @Test func returnsEmptyForNoEvaluations() {
+        #expect(highlights(evaluations: [], highlightCount: 12).isEmpty)
+    }
+
+    /// 評価がちょうど highlightCount 枚の時は、全部が点数の高い順に選ばれる
+    @Test func returnsAllWhenCountEqualsHighlightCount() {
+        #expect(
+            highlights(
+                evaluations: [
+                    evaluation(identifier: "low", score: 10),
+                    evaluation(identifier: "high", score: 90),
+                ],
+                highlightCount: 2
+            ).map(\.assetLocalIdentifier) == ["high", "low"]
+        )
     }
 }

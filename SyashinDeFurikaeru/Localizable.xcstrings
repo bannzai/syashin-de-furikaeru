@@ -1,16 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "AI picks highlights from this year's photos\nand tells you why each one made it" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今年の写真から AI がハイライトを選び\n選んだ理由の講評を添えます"
-          }
-        }
-      }
-    },
     "Approaching limit" : {
       "localizations" : {
         "ja" : {
