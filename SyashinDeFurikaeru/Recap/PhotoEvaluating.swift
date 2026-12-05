@@ -144,7 +144,7 @@ nonisolated final class FirstResultGate<Value: Sendable>: Sendable {
     }
 
     /// result を結果に決める。既に決まっている時は何もしない (2 回目以降の結果は捨てる)
-    func finish(result result: Result<Value, any Error>) {
+    func finish(result: Result<Value, any Error>) {
         // 待っている側へ渡すのは、鍵を外した後 (withLock から戻った後) にする
         state.withLock { state -> CheckedContinuation<Value, any Error>? in
             switch state {

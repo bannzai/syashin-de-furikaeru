@@ -63,6 +63,8 @@ struct DeveloperMenuView: View {
                 .accessibilityIdentifier("debug_open_pcc_measurement")
             }
         }
+        // 数字のキーボードには閉じるキーが無く、入力欄の値はキーボードを閉じた時に決まるため、スクロールで閉じられるようにする
+        .scrollDismissesKeyboard(.immediately)
         // ja: 開発者メニュー
         .navigationTitle("Developer Menu")
         .onChange(of: tuning) { _, newTuning in
