@@ -89,8 +89,6 @@ nonisolated func cancellableCallbackResult<Value: Sendable>(
             gate.wait(continuation: continuation)
         }
     } onCancel: {
-        gate.finish(result: .failure(CancellationError()))
-        cancelOperation.run()
     }
 }
 
