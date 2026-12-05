@@ -27,7 +27,7 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
 
 extension RecapTuning {
     /// 開発者メニューで何も変えていない時に使う値。どれも PCC の実測の前に置いた仮の値で、実測の結果 (documents/measurements/) を見て決め直す
-    static let standard = RecapTuning(
+    nonisolated static let standard = RecapTuning(
         // 12: 1 か月に 1 枚の見当。1 画面に 3 列 4 行で並べられる数
         highlightCount: 12,
         // 50: 起票元の issue の合格の線 (1 日に 50 枚以上を評価できること) と同じ枚数。1 日の上限は公開されておらず、これより多く渡して足りるかは実測していない

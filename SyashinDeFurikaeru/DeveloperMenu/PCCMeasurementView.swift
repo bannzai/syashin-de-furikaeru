@@ -215,12 +215,12 @@ struct PCCMeasurementView: View {
             candidateCount = photoIdentifiers.count
             let loadImage: @Sendable (String, Int) async throws -> CGImage =
                 usesSamplePhotos
-                ? { try sampleImage(sampleIdentifier: $0, longEdgePixels: $1) }
-                : { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) }
+                ? { @Sendable identifier, longEdgePixels in try sampleImage(sampleIdentifier: identifier, longEdgePixels: longEdgePixels) }
+                : { @Sendable identifier, longEdgePixels in try await loadPhotoImage(localIdentifier: identifier, longEdgePixels: longEdgePixels) }
             let generate: @Sendable (CGImage, String) async throws -> PhotoEvaluationContent =
                 usesSampleEvaluation
-                ? { _, _ in samplePhotoEvaluationContent }
-                : { try await generatePhotoEvaluationWithPrivateCloudCompute(image: $0, instructions: $1) }
+                ? { @Sendable _, _ in samplePhotoEvaluationContent }
+                : { @Sendable image, instructions in try await generatePhotoEvaluationWithPrivateCloudCompute(image: image, instructions: instructions) }
             end = await measurePCC(
                 photoIdentifiers: photoIdentifiers,
                 tuning: tuning,
