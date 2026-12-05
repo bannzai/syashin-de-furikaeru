@@ -7,6 +7,7 @@ struct PCCMeasurementView: View {
     /// 実測の状態
     @State private var session = PCCMeasurementSession()
 
+    /// 見本の切り替え・始める / やめるボタン・進み具合・PCC の状態・書き出しのボタンを並べる。画面を離れると実測をやめる
     var body: some View {
         Form {
             Section {

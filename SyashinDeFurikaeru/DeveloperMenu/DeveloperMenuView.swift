@@ -7,6 +7,7 @@ struct DeveloperMenuView: View {
     /// 最後に保存できなかった時のエラーの説明。保存できている時は nil
     @State private var saveErrorDescription: String?
 
+    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面への入口を並べる
     var body: some View {
         Form {
             Section {
