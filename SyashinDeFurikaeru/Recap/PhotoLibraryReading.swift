@@ -36,26 +36,30 @@ nonisolated func loadPhotoImage(localIdentifier: String, longEdgePixels: Int) as
     let options = PHImageRequestOptions()
     options.isNetworkAccessAllowed = true
     options.deliveryMode = .highQualityFormat
-    let data: Data = try await withCheckedThrowingContinuation { continuation in
-        PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, info in
-            if let data {
-                continuation.resume(returning: data)
-            } else {
-                let error = info?[PHImageErrorKey] as? NSError
-                continuation.resume(throwing: PhotoImageLoadingError.dataUnavailable(errorDomain: error?.domain, errorCode: error?.code))
-            }
-        }
-    }
-    guard let image = downsampledImage(data: data, longEdgePixels: longEdgePixels) else {
+    guard
+        let image = downsampledImage(
+            imageData: try await withCheckedThrowingContinuation { continuation in
+                PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { imageData, _, _, info in
+                    if let imageData {
+                        continuation.resume(returning: imageData)
+                    } else {
+                        let error = info?[PHImageErrorKey] as? NSError
+                        continuation.resume(throwing: PhotoImageLoadingError.dataUnavailable(errorDomain: error?.domain, errorCode: error?.code))
+                    }
+                }
+            },
+            longEdgePixels: longEdgePixels
+        )
+    else {
         throw PhotoImageLoadingError.undecodable
     }
     return image
 }
 
-/// 画像のデータ (data) を、長辺が longEdgePixels 以下になるように縮め、撮影時の向き (EXIF の Orientation) を反映した画像にして返す。
+/// 画像のデータ (imageData) を、長辺が longEdgePixels 以下になるように縮め、撮影時の向き (EXIF の Orientation) を反映した画像にして返す。
 /// 元の画像の長辺が longEdgePixels より短い時は拡大しない。読めないデータと、longEdgePixels が 0 以下の時は nil を返す
-nonisolated func downsampledImage(data: Data, longEdgePixels: Int) -> CGImage? {
-    guard longEdgePixels > 0, let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+nonisolated func downsampledImage(imageData: Data, longEdgePixels: Int) -> CGImage? {
+    guard longEdgePixels > 0, let source = CGImageSourceCreateWithData(imageData as CFData, nil) else {
         return nil
     }
     return CGImageSourceCreateThumbnailAtIndex(
