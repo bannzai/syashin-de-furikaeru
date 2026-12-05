@@ -2,8 +2,8 @@
 /// App Store の審査に出すビルドには入れない (.claude/rules/debug-menu-for-verification.md)
 nonisolated var hasDeveloperMenu: Bool {
     #if DEBUG
-        true
+    true
     #else
-        false
+    false
     #endif
 }
