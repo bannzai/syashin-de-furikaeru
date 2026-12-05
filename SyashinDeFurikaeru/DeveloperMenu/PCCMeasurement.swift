@@ -123,7 +123,7 @@ nonisolated func measurePCC(
                 await measurePhoto(order: order, photoIdentifier: photoIdentifier, tuning: tuning, loadImage: loadImage, generate: generate)
             }
         }
-        for _ in 0..<max(tuning.concurrentRequestCount, 1) {
+        for _ in 0..<photoIdentifiers.count {
             addNextTask()
         }
         while let result = await group.next() {

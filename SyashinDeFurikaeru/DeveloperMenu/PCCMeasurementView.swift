@@ -297,7 +297,7 @@ struct PCCMeasurementView: View {
 /// 写真ライブラリから候補を取った時に、今年撮った写真が 1 枚も無かったかを返す。
 /// 見本の写真を使った時 (usesSamplePhotos) と、候補の枚数 (candidateCount) が 0 以下で 1 枚も取っていない時は false
 nonisolated func isPhotoLibraryEmptyThisYear(usesSamplePhotos: Bool, candidateCount: Int, photoIdentifiers: [String]) -> Bool {
-    !usesSamplePhotos && candidateCount > 0 && photoIdentifiers.isEmpty
+    photoIdentifiers.isEmpty
 }
 
 /// PCC に渡す候補の写真の識別子を返す。usesSamplePhotos の時は見本の識別子を candidateCount 個、
@@ -317,7 +317,7 @@ func candidatePhotoIdentifiers(usesSamplePhotos: Bool, candidateCount: Int) asyn
 /// record を JSON にして directory に pcc-<始めた日 (YYYY-MM-DD)>.json の名前で書き、そのファイルの URL を返す。
 /// 始めた日は timeZone (端末のタイムゾーンを渡す) で数える。同じ名前のファイルは上書きする
 nonisolated func writePCCMeasurementFile(record: PCCMeasurementRecord, directory: URL, timeZone: TimeZone) throws -> URL {
-    let fileURL = directory.appending(path: "pcc-\(record.startedAt.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())).json")
+    let fileURL = directory.appending(path: "pcc-\(record.startedAt.formatted(Date.ISO8601FormatStyle().year().month().day())).json")
     try pccMeasurementJSON(record: record).write(to: fileURL, options: .atomic)
     return fileURL
 }
