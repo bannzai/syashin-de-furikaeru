@@ -36,6 +36,7 @@ private let samplePhotos2026 = [
 
 /// 写真ライブラリを読み出して候補を選ぶ処理 (loadCandidates(library:tuning:year:calendar:)) のテスト
 struct PhotoLibraryTests {
+    /// 読める許可がある時は、求めた年の写真から候補を選ぶ
     @Test(arguments: [PhotoLibraryAccess.authorized, .limited])
     func selectsCandidatesFromRequestedYearWhenReadable(access: PhotoLibraryAccess) async {
         #expect(
@@ -46,11 +47,13 @@ struct PhotoLibraryTests {
                 ), tuning: .standard, year: 2026, calendar: tokyoCalendar) == ["january", "march"])
     }
 
+    /// 読める許可が無い時は空の一覧を返す
     @Test(arguments: [PhotoLibraryAccess.denied, .notDetermined])
     func returnsEmptyWithoutAccess(access: PhotoLibraryAccess) async {
         #expect(await loadCandidates(library: SamplePhotoLibrary(sampleAccess: access, samplePhotosByYear: [2026: samplePhotos2026]), tuning: .standard, year: 2026, calendar: tokyoCalendar).isEmpty)
     }
 
+    /// 渡した調整する値で候補を選ぶ
     @Test func passesTuningToSelection() async {
         var tuning = RecapTuning.standard
         tuning.excludesScreenshots = false
