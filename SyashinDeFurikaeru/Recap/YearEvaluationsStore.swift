@@ -42,14 +42,14 @@ actor YearEvaluationsStore {
     /// year の一覧に evaluation を足して保存し、保存した一覧を返す。同じ写真 (同じ assetLocalIdentifier) の評価が既にあれば、その位置で新しい方に置き換える。
     /// 既存のファイルが読めない時は上書きせずにエラーを投げる
     @discardableResult
-    func add(_ evaluation: PhotoEvaluation, year: Int) throws -> YearEvaluations {
+    func add(evaluation: PhotoEvaluation, year: Int) throws -> YearEvaluations {
         var yearEvaluations = try load(year: year)
         if let index = yearEvaluations.evaluations.firstIndex(where: { $0.assetLocalIdentifier == evaluation.assetLocalIdentifier }) {
             yearEvaluations.evaluations[index] = evaluation
         } else {
             yearEvaluations.evaluations.append(evaluation)
         }
-        try save(yearEvaluations)
+        try save(yearEvaluations: yearEvaluations)
         return yearEvaluations
     }
 
@@ -63,7 +63,7 @@ actor YearEvaluationsStore {
     }
 
     /// yearEvaluations をその年のファイルに書き、前の内容を置き換える。directory が無ければ作る
-    private func save(_ yearEvaluations: YearEvaluations) throws {
+    private func save(yearEvaluations: YearEvaluations) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         // ファイルを置き換える操作で resource value が戻ることがあるため、保存のたびにディレクトリへ付け直す (https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup)
         try (directory as NSURL).setResourceValue(true, forKey: .isExcludedFromBackupKey)
