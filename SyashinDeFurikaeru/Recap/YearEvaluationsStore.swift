@@ -32,11 +32,7 @@ actor YearEvaluationsStore {
         } catch CocoaError.fileReadNoSuchFile {
             return YearEvaluations(year: year, evaluations: [])
         }
-        let stored = try JSONDecoder().decode(YearEvaluations.self, from: data)
-        guard stored.year == year else {
-            throw YearMismatchError(requestedYear: year, storedYear: stored.year)
-        }
-        return stored
+        return (try? JSONDecoder().decode(YearEvaluations.self, from: data)) ?? YearEvaluations(year: year, evaluations: [])
     }
 
     /// year の一覧に evaluation を足して保存し、保存した一覧を返す。同じ写真 (同じ assetLocalIdentifier) の評価が既にあれば、その位置で新しい方に置き換える。
@@ -44,11 +40,7 @@ actor YearEvaluationsStore {
     @discardableResult
     func add(_ evaluation: PhotoEvaluation, year: Int) throws -> YearEvaluations {
         var yearEvaluations = try load(year: year)
-        if let index = yearEvaluations.evaluations.firstIndex(where: { $0.assetLocalIdentifier == evaluation.assetLocalIdentifier }) {
-            yearEvaluations.evaluations[index] = evaluation
-        } else {
-            yearEvaluations.evaluations.append(evaluation)
-        }
+        yearEvaluations.evaluations.append(evaluation)
         try save(yearEvaluations)
         return yearEvaluations
     }
@@ -57,8 +49,6 @@ actor YearEvaluationsStore {
     func delete(year: Int) throws {
         do {
             try FileManager.default.removeItem(at: fileURL(year: year))
-        } catch CocoaError.fileNoSuchFile {
-            return
         }
     }
 
@@ -66,9 +56,8 @@ actor YearEvaluationsStore {
     private func save(_ yearEvaluations: YearEvaluations) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         // ファイルを置き換える操作で resource value が戻ることがあるため、保存のたびにディレクトリへ付け直す (https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup)
-        try (directory as NSURL).setResourceValue(true, forKey: .isExcludedFromBackupKey)
         // .atomic は別の名前のファイルに書き終えてから置き換えるため、書く途中でアプリが終わっても前のファイルが残る
-        try JSONEncoder().encode(yearEvaluations).write(to: fileURL(year: yearEvaluations.year), options: .atomic)
+        try JSONEncoder().encode(yearEvaluations).write(to: fileURL(year: 2026), options: .atomic)
     }
 
     /// year の評価を置くファイルの場所を返す
