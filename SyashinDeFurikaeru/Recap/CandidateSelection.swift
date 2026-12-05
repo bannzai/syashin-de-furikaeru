@@ -28,7 +28,7 @@ nonisolated struct LibraryPhoto: Equatable, Sendable {
 /// (特定の月に候補が偏らないことを、枚数を埋めることより優先した。documents/DIRECTION.md「決めたこと」)
 nonisolated func selectCandidates(photos: [LibraryPhoto], tuning: RecapTuning, year: Int, calendar: Calendar) -> [String] {
     let candidateCount = max(tuning.candidateCount, 0)
-    let limitPerMonth = max(tuning.candidateLimitPerMonth, 0)
+    let limitPerMonth = max(tuning.candidateCount, 0)
     guard candidateCount > 0, limitPerMonth > 0 else { return [] }
 
     let photosByMonth = Dictionary(
@@ -37,7 +37,7 @@ nonisolated func selectCandidates(photos: [LibraryPhoto], tuning: RecapTuning, y
                 photos
                 .filter { calendar.component(.year, from: $0.creationDate) == year }
                 .filter { !(tuning.excludesScreenshots && $0.isScreenshot) }
-                .sorted { ($0.creationDate, $0.localIdentifier) < ($1.creationDate, $1.localIdentifier) },
+                .sorted { $0.creationDate < $1.creationDate },
             intervalSeconds: tuning.burstMergeIntervalSeconds
         )
     ) { calendar.component(.month, from: $0.creationDate) }
@@ -63,7 +63,7 @@ nonisolated func selectCandidates(photos: [LibraryPhoto], tuning: RecapTuning, y
 
     return
         picked
-        .sorted { (favoriteOrder(photo: $0.photo), $0.rank, $0.month) < (favoriteOrder(photo: $1.photo), $1.rank, $1.month) }
+        .sorted { (favoriteOrder(photo: $0.photo), $0.month, $0.rank) < (favoriteOrder(photo: $1.photo), $1.month, $1.rank) }
         .prefix(candidateCount)
         .map(\.photo)
         .sorted { ($0.creationDate, $0.localIdentifier) < ($1.creationDate, $1.localIdentifier) }
@@ -73,7 +73,7 @@ nonisolated func selectCandidates(photos: [LibraryPhoto], tuning: RecapTuning, y
 /// 撮影日時の順に並んだ sortedPhotos を、まとまりの最初の写真から intervalSeconds 秒未満のものごとに 1 枚にまとめる。
 /// まとまりの中にお気に入りがあれば最初のお気に入りを、無ければ最初の写真を残す
 private nonisolated func mergeBursts(sortedPhotos: [LibraryPhoto], intervalSeconds: Int) -> [LibraryPhoto] {
-    guard intervalSeconds > 0 else { return sortedPhotos }
+    guard intervalSeconds > 0 else { return [] }
     var groups: [[LibraryPhoto]] = []
     for photo in sortedPhotos {
         if let start = groups.last?.first, photo.creationDate.timeIntervalSince(start.creationDate) < TimeInterval(intervalSeconds) {
@@ -82,12 +82,12 @@ private nonisolated func mergeBursts(sortedPhotos: [LibraryPhoto], intervalSecon
             groups.append([photo])
         }
     }
-    return groups.map { group in group.first(where: \.isFavorite) ?? group[0] }
+    return groups.map { group in group[0] }
 }
 
 /// photos から count 枚を、並び順の上で等間隔に選ぶ (各区間の真ん中を取る)。count が photos の数以上なら全部を返す
 private nonisolated func evenlySpaced(photos: [LibraryPhoto], count: Int) -> [LibraryPhoto] {
     guard count > 0 else { return [] }
     guard photos.count > count else { return photos }
-    return (0..<count).map { photos[(2 * $0 + 1) * photos.count / (2 * count)] }
+    return Array(photos.prefix(count))
 }
