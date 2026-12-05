@@ -1,0 +1,92 @@
+import SwiftUI
+
+/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
+struct DeveloperMenuView: View {
+    /// 編集中の調整する値。変えるたびに端末に保存する
+    @State private var tuning = currentRecapTuning()
+    /// 最後に保存できなかった時のエラーの説明。保存できている時は nil
+    @State private var saveErrorDescription: String?
+
+    var body: some View {
+        Form {
+            Section {
+                // ja: ハイライトの枚数
+                integerField(titleKey: "Highlight count", value: $tuning.highlightCount, identifier: "debug_tuning_highlight_count")
+                // ja: PCC に渡す候補の枚数
+                integerField(titleKey: "Candidates sent to PCC", value: $tuning.candidateCount, identifier: "debug_tuning_candidate_count")
+                // ja: 1 か月から選ぶ候補の上限
+                integerField(titleKey: "Candidates per month", value: $tuning.candidateLimitPerMonth, identifier: "debug_tuning_candidate_limit_per_month")
+                // ja: お気に入りを優先する
+                Toggle("Prefer favorites", isOn: $tuning.prefersFavorites)
+                    .accessibilityIdentifier("debug_tuning_prefers_favorites")
+                // ja: スクリーンショットを外す
+                Toggle("Exclude screenshots", isOn: $tuning.excludesScreenshots)
+                    .accessibilityIdentifier("debug_tuning_excludes_screenshots")
+                // ja: 近い写真をまとめる間隔 (秒)
+                integerField(titleKey: "Burst merge interval (s)", value: $tuning.burstMergeIntervalSeconds, identifier: "debug_tuning_burst_merge_interval_seconds")
+                // ja: 画像の長辺 (px)
+                integerField(titleKey: "Image long edge (px)", value: $tuning.imageLongEdgePixels, identifier: "debug_tuning_image_long_edge_pixels")
+                // ja: 同時に呼ぶ数
+                integerField(titleKey: "Concurrent requests", value: $tuning.concurrentRequestCount, identifier: "debug_tuning_concurrent_request_count")
+                // ja: 打ち切りの秒数
+                integerField(titleKey: "Request timeout (s)", value: $tuning.requestTimeoutSeconds, identifier: "debug_tuning_request_timeout_seconds")
+                VStack(alignment: .leading) {
+                    // ja: 講評の指示文
+                    Text("Comment instructions")
+                    TextEditor(text: $tuning.commentInstructions)
+                        .frame(minHeight: 160)
+                        .accessibilityIdentifier("debug_tuning_comment_instructions")
+                }
+                // ja: 既定に戻す
+                Button("Reset to defaults", role: .destructive) {
+                    removeSavedRecapTuning(userDefaults: .standard)
+                    tuning = .standard
+                }
+                .accessibilityIdentifier("debug_tuning_reset")
+            } header: {
+                // ja: 調整する値
+                Text("Tuning values")
+            } footer: {
+                if let saveErrorDescription {
+                    Text(saveErrorDescription)
+                        .foregroundStyle(.red)
+                }
+            }
+            Section {
+                NavigationLink {
+                    PCCMeasurementView()
+                } label: {
+                    // ja: PCC の実測
+                    Text("PCC measurement")
+                }
+                .accessibilityIdentifier("debug_open_pcc_measurement")
+            }
+        }
+        // ja: 開発者メニュー
+        .navigationTitle("Developer Menu")
+        .onChange(of: tuning) { _, newTuning in
+            do {
+                try save(recapTuning: newTuning, userDefaults: .standard)
+                saveErrorDescription = nil
+            } catch {
+                saveErrorDescription = String(describing: error)
+            }
+        }
+    }
+
+    /// 名前が titleKey の整数の入力欄。value に入力を書き込み、identifier を accessibilityIdentifier にする
+    private func integerField(titleKey: LocalizedStringKey, value: Binding<Int>, identifier: String) -> some View {
+        LabeledContent(titleKey) {
+            TextField(titleKey, value: value, format: .number)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+#Preview {
+    NavigationStack {
+        DeveloperMenuView()
+    }
+}

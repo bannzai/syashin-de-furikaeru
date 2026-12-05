@@ -1,0 +1,28 @@
+name: CI Release Build (xcode)
+
+# 開発者メニューの入っていないビルド (Release 構成で DEBUG の条件なし) が、実機向けの SDK でコンパイルできるかを確かめる。
+# hasDeveloperMenu が false の分岐は ci-test.yml (Debug 構成) ではコンパイルされないため
+# 最初の導入の形 (ci-test.yml と同じ): この workflow が既定ブランチに入るまで workflow_dispatch で起動できないため、PR の push でも起動する
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-build:
+    # iOS 27 の SDK が入っている GitHub-hosted runner は xcode-27 だけ
+    runs-on: xcode-27
+    # ci-test.yml と同じ。ビルドだけでテストを流さないため、それより長くはかからない
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Release 構成で実機向けにビルドする
+        run: make build-ios-device CONFIGURATION=Release
