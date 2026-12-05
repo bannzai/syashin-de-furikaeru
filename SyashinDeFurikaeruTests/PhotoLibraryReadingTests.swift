@@ -127,7 +127,7 @@ struct PhotoLibraryReadingTests {
 }
 
 /// 呼ばれた回数を数える。別のスレッドから呼ばれるため、Mutex で守る
-final class CallCounter: Sendable {
+nonisolated final class CallCounter: Sendable {
     /// 呼ばれた回数
     private let value = Mutex(0)
 
