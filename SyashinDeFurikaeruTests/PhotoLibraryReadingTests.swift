@@ -14,7 +14,18 @@ struct PhotoLibraryReadingTests {
         let destination = try #require(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(
             destination,
-            try #require(try sampleImage(sampleIdentifier: "png", longEdgePixels: max(width, height)).cropping(to: CGRect(x: 0, y: 0, width: width, height: height))),
+            try #require(
+                CGContext(
+                    data: nil,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                )?
+                .makeImage()
+            ),
             nil
         )
         #expect(CGImageDestinationFinalize(destination))
