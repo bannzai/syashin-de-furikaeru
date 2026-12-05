@@ -1,2 +1,14 @@
-# syashin-de-furikaeru
-写真で振り返る: 今年の写真から AI が選んだハイライトを講評つきで振り返る忘年会向け iOS アプリ
+# 写真で振り返る (syashin-de-furikaeru)
+
+今年の写真から AI が選んだハイライトを、選んだ理由の講評つきで振り返る忘年会向けの iOS アプリ。
+
+- 写真の中身を評価する AI は Apple の Private Cloud Compute だけを使う
+- 無料。アカウントもサーバーも無く、評価は端末の中に保存する
+- iOS 27 以降の iPhone (Apple Intelligence に対応した端末)
+
+## 文書
+
+- 要件: [documents/PROJECT.md](documents/PROJECT.md)
+- 方向性 (仮説・判定基準・必要な機能・決めたこと・用語): [documents/DIRECTION.md](documents/DIRECTION.md)
+- 構成の決定: [documents/adr/](documents/adr/)
+- 開発の進め方と検証方法: [AGENTS.md](AGENTS.md)
