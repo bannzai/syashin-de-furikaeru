@@ -134,15 +134,13 @@ struct CandidateSelectionTests {
     /// 月の上限より写真が多い時は、月の中で等間隔に選ぶ
     @Test func spreadsPicksAcrossMonth() {
         // 6 枚から 2 枚を選ぶ時は、前半と後半の真ん中 (2 枚目と 5 枚目) を取る
-        let march = (0..<6).map { photo(identifier: "march\($0)", date: date(month: 3, day: $0 + 1)) }
-        #expect(select(photos: march, tuning: tuning(candidateLimitPerMonth: 2)) == ["march1", "march4"])
+        #expect(select(photos: (0..<6).map { photo(identifier: "march\($0)", date: date(month: 3, day: $0 + 1)) }, tuning: tuning(candidateLimitPerMonth: 2)) == ["march1", "march4"])
     }
 
     /// 写真が少ない月の空きをほかの月に回さない
     @Test func doesNotMoveEmptySlotsToOtherMonths() {
         // 1 月は 1 枚だけ。空いた 2 枠を 2 月に回さないため、全体は 4 枚になる
-        let february = (0..<10).map { photo(identifier: "february\($0)", date: date(month: 2, hour: $0)) }
-        #expect(select(photos: [photo(identifier: "january", date: date(month: 1))] + february, tuning: tuning(candidateCount: 10, candidateLimitPerMonth: 3)).count == 4)
+        #expect(select(photos: [photo(identifier: "january", date: date(month: 1))] + (0..<10).map { photo(identifier: "february\($0)", date: date(month: 2, hour: $0)) }, tuning: tuning(candidateCount: 10, candidateLimitPerMonth: 3)).count == 4)
     }
 
     /// 全体で candidateCount を超えず、各月の 1 枚目から順に取る
