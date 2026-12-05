@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Synchronization
 import Testing
 import UniformTypeIdentifiers
 
@@ -59,5 +60,82 @@ struct PhotoLibraryReadingTests {
     @Test func sampleImageHasRequestedLongEdge() throws {
         let image = try sampleImage(sampleIdentifier: "sample-1", longEdgePixels: 1024)
         #expect((image.width, image.height) == (1024, 768))
+    }
+
+    @Test func cancellableCallbackResultReturnsCallbackValue() async throws {
+        #expect(
+            try await cancellableCallbackResult { finish in
+                finish(.success(42))
+                return {}
+            } == 42
+        )
+    }
+
+    @Test func cancellableCallbackResultThrowsCallbackError() async {
+        /// callback が返すエラー
+        struct CallbackError: Error, Equatable {}
+        await #expect(throws: CallbackError()) {
+            try await cancellableCallbackResult { (finish: @escaping @Sendable (Result<Int, any Error>) -> Void) in
+                finish(.failure(CallbackError()))
+                return {}
+            }
+        }
+    }
+
+    @Test func cancellableCallbackResultStopsWithoutWaitingForCallbackAndCancelsOperation() async {
+        let cancelCount = CallCounter()
+        let (started, startedContinuation) = AsyncStream.makeStream(of: Void.self)
+        let clock = ContinuousClock()
+        let start = clock.now
+        let task = Task {
+            try await cancellableCallbackResult { (_: @escaping @Sendable (Result<Int, any Error>) -> Void) in
+                // callback を呼ばない (iCloud から写真が届かない場合を作る)
+                startedContinuation.yield()
+                return { cancelCount.increment() }
+            }
+        }
+        // 処理が始まった合図を 1 回待ってからやめる
+        for await _ in started {
+            break
+        }
+        task.cancel()
+        await #expect(throws: CancellationError.self) {
+            try await task.value
+        }
+        #expect(cancelCount.count == 1)
+        // callback を待てば終わらない。2 秒はテストの実行環境の遅れの見込み
+        #expect(start.duration(to: clock.now) < .seconds(2))
+    }
+
+    @Test func cancellableCallbackResultCancelsOperationWhenCancelledBeforeStart() async {
+        let cancelCount = CallCounter()
+        let task = Task {
+            // 始める前にやめる合図が届くように、やめる合図を待つ
+            while !Task.isCancelled {
+                await Task.yield()
+            }
+            return try await cancellableCallbackResult { (_: @escaping @Sendable (Result<Int, any Error>) -> Void) in
+                { cancelCount.increment() }
+            }
+        }
+        task.cancel()
+        await #expect(throws: CancellationError.self) {
+            try await task.value
+        }
+        #expect(cancelCount.count == 1)
+    }
+}
+
+/// 呼ばれた回数を数える。別のスレッドから呼ばれるため、Mutex で守る
+final class CallCounter: Sendable {
+    /// 呼ばれた回数
+    private let value = Mutex(0)
+
+    /// 呼ばれた回数
+    var count: Int { value.withLock { $0 } }
+
+    /// 呼ばれた回数を 1 足す
+    func increment() {
+        value.withLock { $0 += 1 }
     }
 }
