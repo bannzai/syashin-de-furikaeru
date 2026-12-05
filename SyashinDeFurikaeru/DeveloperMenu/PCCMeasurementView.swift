@@ -46,6 +46,14 @@ struct PCCMeasurementView: View {
                         .accessibilityIdentifier("debug_pcc_measurement_export")
                 }
             }
+            if let exportErrorDescription = session.exportErrorDescription {
+                Section {
+                    // ja: 記録を書き出せませんでした
+                    Text("Could not write the record")
+                        .foregroundStyle(.red)
+                    Text(verbatim: exportErrorDescription)
+                }
+            }
         }
         // ja: PCC の実測
         .navigationTitle("PCC measurement")
@@ -85,7 +93,7 @@ struct PCCMeasurementView: View {
                 // ja: 終わり方
                 LabeledContent("Result") {
                     switch end {
-                    case .finished where session.candidateCount == 0:
+                    case .finished where session.hasNoPhotosThisYear:
                         // ja: 今年の写真がありません
                         Text("No photos from this year")
                     case .finished:
@@ -177,19 +185,23 @@ struct PCCMeasurementView: View {
     private(set) var end: PCCMeasurementEnd?
     /// 写真へのアクセスが許可されなかったか
     private(set) var isPhotoAccessDenied = false
+    /// 写真ライブラリから候補を取った時に、今年撮った写真が 1 枚も無かったか (見本の写真を使った時と、候補の枚数が 0 以下の時は false)
+    private(set) var hasNoPhotosThisYear = false
     /// PCC が使えるか。見本の評価で実測した時と、まだ実測していない時は nil
     private(set) var pccAvailability: PrivateCloudComputeLanguageModel.Availability?
     /// PCC の残りの枠。見本の評価で実測した時と、まだ実測していない時は nil
     private(set) var pccQuotaUsage: PrivateCloudComputeLanguageModel.QuotaUsage?
-    /// 書き出す JSON のファイル。実測が終わるまでは nil
+    /// 書き出す JSON のファイル。実測が終わるまでと、書けなかった時は nil
     private(set) var exportFileURL: URL?
+    /// JSON のファイルを書けなかった時のエラーの説明。書けた時と、実測が終わるまでは nil
+    private(set) var exportErrorDescription: String?
     /// 実測を進めているタスク
     private var measurementTask: Task<Void, Never>?
 
-    /// 実測を始める。実測の途中の時は何もしない。前の実測の結果は消す
-    func start() {
+    /// 実測を始め、実測を進めるタスクを返す (テストで終わりを待つため)。実測の途中の時は何もせず nil を返す。前の実測の結果は消す
+    @discardableResult func start() -> Task<Void, Never>? {
         guard !isRunning else {
-            return
+            return nil
         }
         let tuning = currentRecapTuning()
         let usesSamplePhotos = usesSamplePhotos
@@ -200,9 +212,11 @@ struct PCCMeasurementView: View {
         results = []
         end = nil
         isPhotoAccessDenied = false
+        hasNoPhotosThisYear = false
         pccAvailability = nil
         pccQuotaUsage = nil
         exportFileURL = nil
+        exportErrorDescription = nil
         measurementTask = Task {
             if !usesSampleEvaluation {
                 readPCCStatus()
@@ -213,6 +227,7 @@ struct PCCMeasurementView: View {
                 return
             }
             candidateCount = photoIdentifiers.count
+            hasNoPhotosThisYear = !usesSamplePhotos && tuning.candidateCount > 0 && photoIdentifiers.isEmpty
             let loadImage: @Sendable (String, Int) async throws -> CGImage =
                 usesSamplePhotos
                 ? { @Sendable identifier, longEdgePixels in try sampleImage(sampleIdentifier: identifier, longEdgePixels: longEdgePixels) }
@@ -231,20 +246,26 @@ struct PCCMeasurementView: View {
             if !usesSampleEvaluation {
                 readPCCStatus()
             }
-            exportFileURL = try? writePCCMeasurementFile(
-                record: PCCMeasurementRecord(
-                    startedAt: startedAt,
-                    usesSamplePhotos: usesSamplePhotos,
-                    usesSampleEvaluation: usesSampleEvaluation,
-                    tuning: tuning,
-                    deviceModel: deviceModelIdentifier(),
-                    osVersion: UIDevice.current.systemVersion,
-                    results: results.sorted { $0.order < $1.order }
-                ),
-                directory: FileManager.default.temporaryDirectory
-            )
+            do {
+                exportFileURL = try writePCCMeasurementFile(
+                    record: PCCMeasurementRecord(
+                        startedAt: startedAt,
+                        usesSamplePhotos: usesSamplePhotos,
+                        usesSampleEvaluation: usesSampleEvaluation,
+                        tuning: tuning,
+                        deviceModel: deviceModelIdentifier(),
+                        osVersion: UIDevice.current.systemVersion,
+                        results: results.sorted { $0.order < $1.order }
+                    ),
+                    directory: FileManager.default.temporaryDirectory,
+                    timeZone: .current
+                )
+            } catch {
+                exportErrorDescription = String(describing: error)
+            }
             isRunning = false
         }
+        return measurementTask
     }
 
     /// 実測をやめる。進行中の呼び出しの結果は入れない。実測していない時は何もしない
@@ -279,9 +300,10 @@ func candidatePhotoIdentifiers(usesSamplePhotos: Bool, candidateCount: Int) asyn
     }
 }
 
-/// record を JSON にして directory に pcc-<始めた日 (YYYY-MM-DD)>.json の名前で書き、そのファイルの URL を返す。同じ名前のファイルは上書きする
-nonisolated func writePCCMeasurementFile(record: PCCMeasurementRecord, directory: URL) throws -> URL {
-    let fileURL = directory.appending(path: "pcc-\(record.startedAt.formatted(.iso8601.year().month().day())).json")
+/// record を JSON にして directory に pcc-<始めた日 (YYYY-MM-DD)>.json の名前で書き、そのファイルの URL を返す。
+/// 始めた日は timeZone (端末のタイムゾーンを渡す) で数える。同じ名前のファイルは上書きする
+nonisolated func writePCCMeasurementFile(record: PCCMeasurementRecord, directory: URL, timeZone: TimeZone) throws -> URL {
+    let fileURL = directory.appending(path: "pcc-\(record.startedAt.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())).json")
     try pccMeasurementJSON(record: record).write(to: fileURL, options: .atomic)
     return fileURL
 }

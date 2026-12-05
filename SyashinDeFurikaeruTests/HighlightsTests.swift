@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import SyashinDeFurikaeru
 
 /// 評価の一覧からハイライトを作る処理 (highlights(evaluations:highlightCount:)) のテスト

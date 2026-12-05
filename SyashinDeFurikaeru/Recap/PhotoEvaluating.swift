@@ -40,11 +40,10 @@ nonisolated func evaluatePhoto(
     tuning: RecapTuning,
     generate: @escaping @Sendable (CGImage, String) async throws -> PhotoEvaluationContent
 ) async -> Result<PhotoEvaluationContent, PhotoEvaluationFailure> {
-    let instructions = tuning.commentInstructions
     do {
         return .success(
             try await firstResult(timeoutSeconds: tuning.requestTimeoutSeconds) {
-                try await generate(image, instructions)
+                try await generate(image, tuning.commentInstructions)
             }
         )
     } catch {
@@ -87,14 +86,14 @@ nonisolated func firstResult<Value: Sendable>(
     let gate = FirstResultGate<Value>()
     let work = Task {
         do {
-            gate.finish(.success(try await operation()))
+            gate.finish(result: .success(try await operation()))
         } catch {
-            gate.finish(.failure(error))
+            gate.finish(result: .failure(error))
         }
     }
     let timer = Task {
         try await Task.sleep(for: .seconds(timeoutSeconds))
-        gate.finish(.failure(PhotoEvaluationTimeoutError()))
+        gate.finish(result: .failure(PhotoEvaluationTimeoutError()))
     }
     defer {
         work.cancel()
@@ -105,7 +104,7 @@ nonisolated func firstResult<Value: Sendable>(
             gate.wait(continuation: continuation)
         }
     } onCancel: {
-        gate.finish(.failure(CancellationError()))
+        gate.finish(result: .failure(CancellationError()))
     }
 }
 
@@ -140,7 +139,7 @@ nonisolated final class FirstResultGate<Value: Sendable>: Sendable {
     }
 
     /// result を結果に決める。既に決まっている時は何もしない (2 回目以降の結果は捨てる)
-    func finish(_ result: Result<Value, any Error>) {
+    func finish(result result: Result<Value, any Error>) {
         // 待っている側へ渡すのは、鍵を外した後 (withLock から戻った後) にする
         state.withLock { state -> CheckedContinuation<Value, any Error>? in
             switch state {

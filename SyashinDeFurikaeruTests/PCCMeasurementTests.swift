@@ -80,7 +80,7 @@ struct PCCMeasurementTests {
                 tuning: tuning(concurrentRequestCount: 1),
                 loadImage: loadImage(photoIdentifiers: photoIdentifiers),
                 generate: { _, _ in samplePhotoEvaluationContent },
-                onResult: { await collector.append($0) }
+                onResult: { await collector.append(result: $0) }
             )
                 == .finished
         )
@@ -98,7 +98,7 @@ struct PCCMeasurementTests {
                 tuning: tuning(concurrentRequestCount: 0),
                 loadImage: loadImage(photoIdentifiers: photoIdentifiers),
                 generate: { _, _ in samplePhotoEvaluationContent },
-                onResult: { await collector.append($0) }
+                onResult: { await collector.append(result: $0) }
             )
                 == .finished
         )
@@ -113,7 +113,7 @@ struct PCCMeasurementTests {
                 tuning: tuning(concurrentRequestCount: 1),
                 loadImage: loadImage(photoIdentifiers: []),
                 generate: { _, _ in samplePhotoEvaluationContent },
-                onResult: { await collector.append($0) }
+                onResult: { await collector.append(result: $0) }
             )
                 == .finished
         )
@@ -136,7 +136,7 @@ struct PCCMeasurementTests {
                     }
                     return samplePhotoEvaluationContent
                 },
-                onResult: { await collector.append($0) }
+                onResult: { await collector.append(result: $0) }
             )
                 == .quotaLimitReached(resetDate: resetDate)
         )
@@ -163,7 +163,7 @@ struct PCCMeasurementTests {
                     await waitIgnoringCancellation(seconds: 5)
                     return samplePhotoEvaluationContent
                 },
-                onResult: { await collector.append($0) }
+                onResult: { await collector.append(result: $0) }
             )
                 == .quotaLimitReached(resetDate: nil)
         )
@@ -183,13 +183,46 @@ struct PCCMeasurementTests {
                     Issue.record("画像を読めない時に PCC を呼んだ")
                     return samplePhotoEvaluationContent
                 },
-                onResult: { await collector.append($0) }
+                onResult: { await collector.append(result: $0) }
             )
                 == .finished
         )
         #expect(await collector.results.first?.errorKind == .imageLoadFailed)
         #expect(await collector.results.first?.responseSeconds == nil)
         #expect(await collector.results.first?.errorDescription?.contains("3164") == true)
+    }
+
+    @Test func recordsTimedOutNetworkFailureAndOtherErrorKinds() async {
+        /// PCC が出力を作れなかった場合を作るエラー
+        struct GenerationFailed: Error {}
+        let photoIdentifiers = ["a", "b", "c"]
+        var tuning = tuning(concurrentRequestCount: 1)
+        tuning.requestTimeoutSeconds = 1
+        let collector = ResultCollector()
+        #expect(
+            await measurePCC(
+                photoIdentifiers: photoIdentifiers,
+                tuning: tuning,
+                loadImage: loadImage(photoIdentifiers: photoIdentifiers),
+                generate: { image, _ in
+                    switch image.width {
+                    case 1:
+                        await waitIgnoringCancellation(seconds: 3)
+                        return samplePhotoEvaluationContent
+                    case 2:
+                        throw PrivateCloudComputeLanguageModel.Error.networkFailure(.init(debugDescription: "offline"))
+                    default:
+                        throw GenerationFailed()
+                    }
+                },
+                onResult: { await collector.append(result: $0) }
+            )
+                == .finished
+        )
+        let results = await collector.results
+        #expect(results.map(\.errorKind) == [.timedOut, .networkFailure, .other])
+        #expect(results.map(\.errorDescription) == [nil, "offline", "GenerationFailed()"])
+        #expect(results.allSatisfy { $0.evaluation == nil && $0.quotaResetDate == nil })
     }
 
     @Test func returnsCancelledWhenCallerCancels() async {
@@ -204,7 +237,7 @@ struct PCCMeasurementTests {
                     await waitIgnoringCancellation(seconds: 5)
                     return samplePhotoEvaluationContent
                 },
-                onResult: { await collector.append($0) }
+                onResult: { await collector.append(result: $0) }
             )
         }
         task.cancel()
@@ -238,7 +271,7 @@ struct PCCMeasurementTests {
                 }
                 return samplePhotoEvaluationContent
             },
-            onResult: { await collector.append($0) }
+            onResult: { await collector.append(result: $0) }
         )
         let json = try #require(
             String(
@@ -277,6 +310,12 @@ struct PCCMeasurementTests {
         #expect(try decoder.decode(PCCMeasurementRecord.self, from: pccMeasurementJSON(record: record)) == record)
     }
 
+    @Test func sampleImageTreatsNonPositiveLongEdgeAsOne() throws {
+        let image = try sampleImage(sampleIdentifier: "sample-1", longEdgePixels: 0)
+        #expect((image.width, image.height) == (1, 1))
+        #expect(try sampleImage(sampleIdentifier: "sample-1", longEdgePixels: -5).width == 1)
+    }
+
     @Test func samplePhotoIdentifiersHaveRequestedCount() {
         #expect(samplePhotoIdentifiers(count: 3) == ["sample-1", "sample-2", "sample-3"])
         #expect(samplePhotoIdentifiers(count: 0).isEmpty)
@@ -290,7 +329,7 @@ actor ResultCollector {
     private(set) var results: [PCCMeasurementPhotoResult] = []
 
     /// result をためる
-    func append(_ result: PCCMeasurementPhotoResult) {
+    func append(result: PCCMeasurementPhotoResult) {
         results.append(result)
     }
 }

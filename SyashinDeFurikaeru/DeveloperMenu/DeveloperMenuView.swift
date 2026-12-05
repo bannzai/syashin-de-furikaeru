@@ -11,11 +11,11 @@ struct DeveloperMenuView: View {
         Form {
             Section {
                 // ja: ハイライトの枚数
-                integerField(titleKey: "Highlight count", value: $tuning.highlightCount, identifier: "debug_tuning_highlight_count")
+                integerField(titleKey: "Highlight count", value: $tuning.highlightCount, identifier: "debug_tuning_highlight_count", minimum: 1)
                 // ja: PCC に渡す候補の枚数
-                integerField(titleKey: "Candidates sent to PCC", value: $tuning.candidateCount, identifier: "debug_tuning_candidate_count")
+                integerField(titleKey: "Candidates sent to PCC", value: $tuning.candidateCount, identifier: "debug_tuning_candidate_count", minimum: 1)
                 // ja: 1 か月から選ぶ候補の上限
-                integerField(titleKey: "Candidates per month", value: $tuning.candidateLimitPerMonth, identifier: "debug_tuning_candidate_limit_per_month")
+                integerField(titleKey: "Candidates per month", value: $tuning.candidateLimitPerMonth, identifier: "debug_tuning_candidate_limit_per_month", minimum: 1)
                 // ja: お気に入りを優先する
                 Toggle("Prefer favorites", isOn: $tuning.prefersFavorites)
                     .accessibilityIdentifier("debug_tuning_prefers_favorites")
@@ -23,17 +23,18 @@ struct DeveloperMenuView: View {
                 Toggle("Exclude screenshots", isOn: $tuning.excludesScreenshots)
                     .accessibilityIdentifier("debug_tuning_excludes_screenshots")
                 // ja: 近い写真をまとめる間隔 (秒)
-                integerField(titleKey: "Burst merge interval (s)", value: $tuning.burstMergeIntervalSeconds, identifier: "debug_tuning_burst_merge_interval_seconds")
+                integerField(titleKey: "Burst merge interval (s)", value: $tuning.burstMergeIntervalSeconds, identifier: "debug_tuning_burst_merge_interval_seconds", minimum: 0)
                 // ja: 画像の長辺 (px)
-                integerField(titleKey: "Image long edge (px)", value: $tuning.imageLongEdgePixels, identifier: "debug_tuning_image_long_edge_pixels")
+                integerField(titleKey: "Image long edge (px)", value: $tuning.imageLongEdgePixels, identifier: "debug_tuning_image_long_edge_pixels", minimum: 1)
                 // ja: 同時に呼ぶ数
-                integerField(titleKey: "Concurrent requests", value: $tuning.concurrentRequestCount, identifier: "debug_tuning_concurrent_request_count")
+                integerField(titleKey: "Concurrent requests", value: $tuning.concurrentRequestCount, identifier: "debug_tuning_concurrent_request_count", minimum: 1)
                 // ja: 打ち切りの秒数
-                integerField(titleKey: "Request timeout (s)", value: $tuning.requestTimeoutSeconds, identifier: "debug_tuning_request_timeout_seconds")
+                integerField(titleKey: "Request timeout (s)", value: $tuning.requestTimeoutSeconds, identifier: "debug_tuning_request_timeout_seconds", minimum: 1)
                 VStack(alignment: .leading) {
                     // ja: 講評の指示文
                     Text("Comment instructions")
                     TextEditor(text: $tuning.commentInstructions)
+                        // 160: 既定の指示文 (数行) が入力欄の中でスクロールせずに読める高さ
                         .frame(minHeight: 160)
                         .accessibilityIdentifier("debug_tuning_comment_instructions")
                 }
@@ -74,10 +75,11 @@ struct DeveloperMenuView: View {
         }
     }
 
-    /// 名前が titleKey の整数の入力欄。value に入力を書き込み、identifier を accessibilityIdentifier にする
-    private func integerField(titleKey: LocalizedStringKey, value: Binding<Int>, identifier: String) -> some View {
+    /// 名前が titleKey の整数の入力欄。value に入力を書き込み、identifier を accessibilityIdentifier にする。
+    /// minimum より小さい入力は minimum にする (0 以下の枚数・秒数・ピクセル数では実測にならないため。間隔は 0 で「まとめない」を表せる)
+    private func integerField(titleKey: LocalizedStringKey, value: Binding<Int>, identifier: String, minimum: Int) -> some View {
         LabeledContent(titleKey) {
-            TextField(titleKey, value: value, format: .number)
+            TextField(titleKey, value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = max($0, minimum) }), format: .number)
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
                 .accessibilityIdentifier(identifier)

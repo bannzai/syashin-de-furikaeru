@@ -91,6 +91,16 @@
         }
       }
     },
+    "Could not write the record" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を書き出せませんでした"
+          }
+        }
+      }
+    },
     "Developer Menu" : {
       "localizations" : {
         "ja" : {

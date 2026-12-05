@@ -212,6 +212,7 @@ nonisolated func pccMeasurementJSON(record: PCCMeasurementRecord) throws -> Data
 
 /// 開発者メニューの「見本の評価」で、PCC を呼ばずに返す評価の中身
 nonisolated let samplePhotoEvaluationContent = PhotoEvaluationContent(
+    // 80: 0〜100 の真ん中より上で、ハイライトに入る見込みの点数として画面で見分けやすい値
     score: 80,
     awardTitle: "見本の賞",
     comment: "PCC を呼ばずに返した見本の講評です。画面の表示を確かめるために使います。"
