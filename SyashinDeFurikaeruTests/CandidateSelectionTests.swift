@@ -120,8 +120,7 @@ struct CandidateSelectionTests {
     /// 1 か月から選ぶ枚数が candidateLimitPerMonth を超えない
     @Test func doesNotExceedLimitPerMonth() {
         // 3 月に 1 時間おきの 10 枚と、4 月に 1 枚
-        let march = (0..<10).map { photo(identifier: "march\($0)", date: date(month: 3, hour: $0)) }
-        let selected = select(photos: march + [photo(identifier: "april", date: date(month: 4))], tuning: tuning(candidateLimitPerMonth: 3))
+        let selected = select(photos: (0..<10).map { photo(identifier: "march\($0)", date: date(month: 3, hour: $0)) } + [photo(identifier: "april", date: date(month: 4))], tuning: tuning(candidateLimitPerMonth: 3))
         #expect(selected.filter { $0.hasPrefix("march") }.count == 3)
         #expect(selected.contains("april"))
     }
