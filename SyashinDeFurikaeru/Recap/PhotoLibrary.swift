@@ -25,14 +25,7 @@ nonisolated protocol PhotoLibrary: Sendable {
 nonisolated struct PhotoKitLibrary: PhotoLibrary {
     /// 写真の情報を読むため readWrite の段階で聞く (addOnly は追加だけの段階で、選んだ写真だけの状態を持たない)
     func access() -> PhotoLibraryAccess {
-        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
-        case .authorized: .authorized
-        case .limited: .limited
-        case .notDetermined: .notDetermined
-        // restricted は機能制限で利用者が許可を出せない状態で、アプリから見ると読めない点で拒否と同じため denied にまとめる
-        case .denied, .restricted: .denied
-        @unknown default: .denied
-        }
+        photoLibraryAccess(status: PHPhotoLibrary.authorizationStatus(for: .readWrite))
     }
 
     /// 「選んだ写真だけ」の時は、PhotoKit の取得が返す写真 (選ばれた写真だけになる見込み。実機では未確認) をそのまま返す
@@ -53,6 +46,19 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
                 isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot)
             )
         }
+    }
+}
+
+/// PhotoKit の許可の状態 status を、アプリが扱う許可の状態に対応付ける
+nonisolated func photoLibraryAccess(status: PHAuthorizationStatus) -> PhotoLibraryAccess {
+    switch status {
+    case .authorized: .authorized
+    case .limited: .limited
+    case .notDetermined: .notDetermined
+    // restricted は機能制限で利用者が許可を出せない状態で、アプリから見ると読めない点で拒否と同じため denied にまとめる
+    case .denied, .restricted: .denied
+    // 今後 PhotoKit に足される状態は、読めるかが分からないため読まない側に倒す
+    @unknown default: .denied
     }
 }
 

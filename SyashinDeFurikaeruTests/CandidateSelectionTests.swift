@@ -3,7 +3,9 @@ import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// tokyoCalendar で数えた year 年 month 月 day 日 hour 時 minute 分 second 秒
+/// tokyoCalendar で数えた year 年 month 月 day 日 hour 時 minute 分 second 秒。
+/// year の既定 2026 は、テストが候補を選ぶ年 (select の year) に合わせた。
+/// day 1・hour 12 (正午)・minute 0・second 0 は、どの時間帯で数えても日付と年の境目をまたがない時刻にするため
 private func date(year: Int = 2026, month: Int, day: Int = 1, hour: Int = 12, minute: Int = 0, second: Int = 0) -> Date {
     tokyoCalendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute, second: second))!
 }
