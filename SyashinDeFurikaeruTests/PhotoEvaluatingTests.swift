@@ -18,15 +18,14 @@ struct PhotoEvaluatingTests {
     }
 
     @Test func returnsGeneratedContentAndPassesInstructions() async {
-        let content = PhotoEvaluationContent(score: 73, awardTitle: "寄り道で賞", comment: "講評")
         var tuning = tuning(requestTimeoutSeconds: 30)
         tuning.commentInstructions = "指示文のテスト"
+        // 受け取った指示文を講評に入れて返し、指示文が渡ったことを返り値で確かめる
         #expect(
             await evaluatePhoto(image: image, tuning: tuning) { _, instructions in
-                #expect(instructions == "指示文のテスト")
-                return content
+                PhotoEvaluationContent(score: 73, awardTitle: "寄り道で賞", comment: instructions)
             }
-                == .success(content)
+                == .success(PhotoEvaluationContent(score: 73, awardTitle: "寄り道で賞", comment: "指示文のテスト"))
         )
     }
 
