@@ -1,0 +1,296 @@
+import CoreGraphics
+import Foundation
+import FoundationModels
+import Testing
+
+@testable import SyashinDeFurikaeru
+
+/// PCC の実測 (measurePCC)・集計 (summarize(results:))・書き出す JSON (pccMeasurementJSON(record:)) のテスト
+struct PCCMeasurementTests {
+    /// 順番 order の結果。responseSeconds 秒かかり、succeeded なら評価が、そうでなければ打ち切りが返ったもの
+    private func result(order: Int, responseSeconds: Double?, succeeded: Bool) -> PCCMeasurementPhotoResult {
+        PCCMeasurementPhotoResult(
+            order: order,
+            responseSeconds: responseSeconds,
+            errorKind: succeeded ? nil : .timedOut,
+            errorDescription: nil,
+            quotaResetDate: nil,
+            evaluation: succeeded ? samplePhotoEvaluationContent : nil
+        )
+    }
+
+    /// 同時に呼ぶ数だけを変えた調整する値
+    private func tuning(concurrentRequestCount: Int) -> RecapTuning {
+        var tuning = RecapTuning.standard
+        tuning.concurrentRequestCount = concurrentRequestCount
+        return tuning
+    }
+
+    /// identifier ごとに幅の違う画像を返す、写真を読む処理の偽物。幅は photoIdentifiers の中の位置 + 1
+    private func loadImage(photoIdentifiers: [String]) -> @Sendable (String, Int) async throws -> CGImage {
+        { identifier, _ in
+            try sampleImage(sampleIdentifier: identifier, longEdgePixels: (photoIdentifiers.firstIndex(of: identifier) ?? 0) + 1)
+        }
+    }
+
+    @Test func summarizesSucceededAndFailedWithOddMedian() {
+        #expect(
+            summarize(results: [
+                result(order: 1, responseSeconds: 3, succeeded: true),
+                result(order: 2, responseSeconds: 30, succeeded: false),
+                result(order: 3, responseSeconds: 1, succeeded: true),
+                result(order: 4, responseSeconds: 8, succeeded: true),
+                result(order: 5, responseSeconds: nil, succeeded: false),
+            ])
+                == PCCMeasurementSummary(succeededCount: 3, failedCount: 2, medianResponseSeconds: 3, maxResponseSeconds: 8)
+        )
+    }
+
+    @Test func summarizesEvenMedianAsAverageOfMiddleTwo() {
+        #expect(
+            summarize(results: [
+                result(order: 1, responseSeconds: 4, succeeded: true),
+                result(order: 2, responseSeconds: 2, succeeded: true),
+            ])
+                == PCCMeasurementSummary(succeededCount: 2, failedCount: 0, medianResponseSeconds: 3, maxResponseSeconds: 4)
+        )
+    }
+
+    @Test func summarizesNoSuccessWithoutResponseTimes() {
+        #expect(
+            summarize(results: [result(order: 1, responseSeconds: 30, succeeded: false)])
+                == PCCMeasurementSummary(succeededCount: 0, failedCount: 1, medianResponseSeconds: nil, maxResponseSeconds: nil)
+        )
+        #expect(summarize(results: []) == PCCMeasurementSummary(succeededCount: 0, failedCount: 0, medianResponseSeconds: nil, maxResponseSeconds: nil))
+    }
+
+    @Test func summarizesSingleSuccess() {
+        #expect(
+            summarize(results: [result(order: 1, responseSeconds: 5, succeeded: true)])
+                == PCCMeasurementSummary(succeededCount: 1, failedCount: 0, medianResponseSeconds: 5, maxResponseSeconds: 5)
+        )
+    }
+
+    @Test func evaluatesEveryPhotoInOrderAndFinishes() async {
+        let photoIdentifiers = ["a", "b", "c"]
+        let collector = ResultCollector()
+        #expect(
+            await measurePCC(
+                photoIdentifiers: photoIdentifiers,
+                tuning: tuning(concurrentRequestCount: 1),
+                loadImage: loadImage(photoIdentifiers: photoIdentifiers),
+                generate: { _, _ in samplePhotoEvaluationContent },
+                onResult: { await collector.append($0) }
+            )
+                == .finished
+        )
+        let results = await collector.results
+        #expect(results.map(\.order) == [1, 2, 3])
+        #expect(results.allSatisfy { $0.evaluation == samplePhotoEvaluationContent && $0.responseSeconds != nil })
+    }
+
+    @Test func treatsConcurrentRequestCountBelowOneAsOne() async {
+        let photoIdentifiers = ["a", "b"]
+        let collector = ResultCollector()
+        #expect(
+            await measurePCC(
+                photoIdentifiers: photoIdentifiers,
+                tuning: tuning(concurrentRequestCount: 0),
+                loadImage: loadImage(photoIdentifiers: photoIdentifiers),
+                generate: { _, _ in samplePhotoEvaluationContent },
+                onResult: { await collector.append($0) }
+            )
+                == .finished
+        )
+        #expect(await collector.results.count == 2)
+    }
+
+    @Test func finishesWithoutResultsForNoPhotos() async {
+        let collector = ResultCollector()
+        #expect(
+            await measurePCC(
+                photoIdentifiers: [],
+                tuning: tuning(concurrentRequestCount: 1),
+                loadImage: loadImage(photoIdentifiers: []),
+                generate: { _, _ in samplePhotoEvaluationContent },
+                onResult: { await collector.append($0) }
+            )
+                == .finished
+        )
+        #expect(await collector.results.isEmpty)
+    }
+
+    @Test func stopsAtQuotaLimitAndSkipsRemainingPhotos() async {
+        let photoIdentifiers = ["a", "b", "c", "d"]
+        let resetDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let collector = ResultCollector()
+        #expect(
+            await measurePCC(
+                photoIdentifiers: photoIdentifiers,
+                tuning: tuning(concurrentRequestCount: 1),
+                loadImage: loadImage(photoIdentifiers: photoIdentifiers),
+                generate: { image, _ in
+                    // 2 枚目 (幅 2) で上限に達する
+                    guard image.width != 2 else {
+                        throw PrivateCloudComputeLanguageModel.Error.quotaLimitReached(.init(resetDate: resetDate, debugDescription: "limit"))
+                    }
+                    return samplePhotoEvaluationContent
+                },
+                onResult: { await collector.append($0) }
+            )
+                == .quotaLimitReached(resetDate: resetDate)
+        )
+        #expect(await collector.results.map(\.order) == [1, 2])
+        #expect(await collector.results.last?.errorKind == .quotaLimitReached)
+        #expect(await collector.results.last?.quotaResetDate == resetDate)
+    }
+
+    @Test func dropsInFlightCallsWhenQuotaLimitIsReached() async {
+        let photoIdentifiers = ["a", "b", "c"]
+        let collector = ResultCollector()
+        let clock = ContinuousClock()
+        let start = clock.now
+        #expect(
+            await measurePCC(
+                photoIdentifiers: photoIdentifiers,
+                tuning: tuning(concurrentRequestCount: 2),
+                loadImage: loadImage(photoIdentifiers: photoIdentifiers),
+                generate: { image, _ in
+                    // 1 枚目 (幅 1) はすぐ上限に達し、2 枚目は返らないまま待つ
+                    guard image.width != 1 else {
+                        throw PrivateCloudComputeLanguageModel.Error.quotaLimitReached(.init(debugDescription: "limit"))
+                    }
+                    await waitIgnoringCancellation(seconds: 5)
+                    return samplePhotoEvaluationContent
+                },
+                onResult: { await collector.append($0) }
+            )
+                == .quotaLimitReached(resetDate: nil)
+        )
+        #expect(await collector.results.map(\.order) == [1])
+        // 進行中の 2 枚目の 5 秒を待たずに戻る。2 秒はテストの実行環境の遅れの見込み
+        #expect(start.duration(to: clock.now) < .seconds(2))
+    }
+
+    @Test func recordsImageLoadFailureWithoutCallingPCC() async {
+        let collector = ResultCollector()
+        #expect(
+            await measurePCC(
+                photoIdentifiers: ["a"],
+                tuning: tuning(concurrentRequestCount: 1),
+                loadImage: { _, _ in throw PhotoImageLoadingError.dataUnavailable(errorDomain: "PHPhotosErrorDomain", errorCode: 3164) },
+                generate: { _, _ in
+                    Issue.record("画像を読めない時に PCC を呼んだ")
+                    return samplePhotoEvaluationContent
+                },
+                onResult: { await collector.append($0) }
+            )
+                == .finished
+        )
+        #expect(await collector.results.first?.errorKind == .imageLoadFailed)
+        #expect(await collector.results.first?.responseSeconds == nil)
+        #expect(await collector.results.first?.errorDescription?.contains("3164") == true)
+    }
+
+    @Test func returnsCancelledWhenCallerCancels() async {
+        let photoIdentifiers = ["a", "b", "c"]
+        let collector = ResultCollector()
+        let task = Task {
+            await measurePCC(
+                photoIdentifiers: photoIdentifiers,
+                tuning: tuning(concurrentRequestCount: 1),
+                loadImage: loadImage(photoIdentifiers: photoIdentifiers),
+                generate: { _, _ in
+                    await waitIgnoringCancellation(seconds: 5)
+                    return samplePhotoEvaluationContent
+                },
+                onResult: { await collector.append($0) }
+            )
+        }
+        task.cancel()
+        #expect(await task.value == .cancelled)
+        #expect(await collector.results.isEmpty)
+    }
+
+    @Test func exportedJSONContainsNoPhotoLibraryIdentifiers() async throws {
+        // 写真ライブラリの識別子の形 (<UUID>/L0/001) に、見つけやすい印を入れたもの
+        let photoIdentifiers = ["IDENTIFIER-MARK-SUCCEEDED/L0/001", "IDENTIFIER-MARK-LOAD-FAILED/L0/001", "IDENTIFIER-MARK-PCC-FAILED/L0/001"]
+        /// 説明に写真の識別子を含むエラー (写真ライブラリが識別子入りの説明を返した場合を作る)
+        struct ErrorMentioningIdentifier: Error, CustomStringConvertible {
+            /// 説明に入れる写真の識別子
+            let identifier: String
+            /// 写真の識別子を含む説明
+            var description: String { "failed to load \(identifier)" }
+        }
+        let collector = ResultCollector()
+        _ = await measurePCC(
+            photoIdentifiers: photoIdentifiers,
+            tuning: tuning(concurrentRequestCount: 1),
+            loadImage: { identifier, longEdgePixels in
+                guard !identifier.contains("LOAD-FAILED") else {
+                    throw ErrorMentioningIdentifier(identifier: identifier)
+                }
+                return try sampleImage(sampleIdentifier: identifier, longEdgePixels: identifier.contains("PCC-FAILED") ? 3 : 1)
+            },
+            generate: { image, _ in
+                guard image.width != 3 else {
+                    throw PrivateCloudComputeLanguageModel.Error.serviceUnavailable(.init(debugDescription: "busy"))
+                }
+                return samplePhotoEvaluationContent
+            },
+            onResult: { await collector.append($0) }
+        )
+        let json = try #require(
+            String(
+                data: try pccMeasurementJSON(
+                    record: PCCMeasurementRecord(
+                        startedAt: Date(timeIntervalSince1970: 1_767_225_600),
+                        usesSamplePhotos: false,
+                        usesSampleEvaluation: false,
+                        tuning: .standard,
+                        deviceModel: "iPhone17,1",
+                        osVersion: "27.0",
+                        results: await collector.results
+                    )
+                ),
+                encoding: .utf8
+            )
+        )
+        #expect(json.contains("imageLoadFailed"))
+        #expect(json.contains("serviceUnavailable"))
+        #expect(json.contains(samplePhotoEvaluationContent.awardTitle))
+        #expect(!json.contains("IDENTIFIER-MARK"))
+    }
+
+    @Test func exportedJSONRoundTrips() throws {
+        let record = PCCMeasurementRecord(
+            startedAt: Date(timeIntervalSince1970: 1_767_225_600),
+            usesSamplePhotos: true,
+            usesSampleEvaluation: true,
+            tuning: .standard,
+            deviceModel: "iPhone17,1",
+            osVersion: "27.0",
+            results: [result(order: 1, responseSeconds: 2.5, succeeded: true)]
+        )
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        #expect(try decoder.decode(PCCMeasurementRecord.self, from: pccMeasurementJSON(record: record)) == record)
+    }
+
+    @Test func samplePhotoIdentifiersHaveRequestedCount() {
+        #expect(samplePhotoIdentifiers(count: 3) == ["sample-1", "sample-2", "sample-3"])
+        #expect(samplePhotoIdentifiers(count: 0).isEmpty)
+        #expect(samplePhotoIdentifiers(count: -1).isEmpty)
+    }
+}
+
+/// measurePCC が渡す結果を、渡された順にためる
+actor ResultCollector {
+    /// 渡された結果
+    private(set) var results: [PCCMeasurementPhotoResult] = []
+
+    /// result をためる
+    func append(_ result: PCCMeasurementPhotoResult) {
+        results.append(result)
+    }
+}
