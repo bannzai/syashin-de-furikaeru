@@ -1,6 +1,6 @@
 import Foundation
 
-/// 作りながら変えて確かめる値 (調整する値)。候補を絞る処理・PCC を呼ぶ処理・ハイライトを作る処理は、この値を引数で受け取り、値をコードに埋めない。
+/// 作りながら変えて確かめる値 (調整する値)。候補を絞る処理・PCC を呼ぶ処理・ハイライトを作る処理・振り返りの画面は、この値を引数で受け取り、値をコードに埋めない。
 /// App Store に出すビルドは standard をそのまま渡し、開発者メニューを入れたビルドは開発者メニューで変えた値を渡す
 nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     /// ハイライトの枚数
@@ -23,6 +23,16 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var requestTimeoutSeconds: Int
     /// 講評の調子と長さを決める指示文
     var commentInstructions: String
+    /// 振り返りの 1 ページを見せる秒数。この秒数がたつと次のページへ進む
+    var pageDurationSeconds: Double
+    /// ページの切り替わりで、前のページの要素が次のページの位置へ動き終わるまでの秒数
+    var pageTransitionSeconds: Double
+    /// ページの数字が 0 から本当の値まで数え上がる秒数 (棒が伸び切るまでの秒数も同じ)
+    var countUpSeconds: Double
+    /// 書き出す画像と動画の幅 (ピクセル)
+    var exportPixelWidth: Int
+    /// 書き出す画像と動画の高さ (ピクセル)
+    var exportPixelHeight: Int
 }
 
 extension RecapTuning {
@@ -52,6 +62,15 @@ extension RecapTuning {
             賞の名前: 写真の中身に合った、少しふざけた短い賞の名前 (例: 今年いちばんの寄り道で賞)
             講評: なぜこの写真が今年の 1 枚かを、少しツッコミを入れながら 2 文で
             写っている人を悪く言わないでください。
-            """
+            """,
+        // 6: 数字が数え上がり (1.2 秒) 切り替わりが終わった (0.6 秒) 後に、見出しと数字を読み終えられる見当。8 ページで 48 秒になり、全体の動画が 1 分に収まる
+        pageDurationSeconds: 6,
+        // 0.6: 要素が大きく動くのを目で追える速さの見当。根拠になる実測は無い
+        pageTransitionSeconds: 0.6,
+        // 1.2: 数え上がるのが分かり、ページを見せる秒数の 5 分の 1 で止まる見当。根拠になる実測は無い
+        countUpSeconds: 1.2,
+        // 1080 × 1920: 縦長の画面 (9:16) をそのまま共有でき、SNS の縦長の動画と画像でよく使われる大きさ
+        exportPixelWidth: 1080,
+        exportPixelHeight: 1920
     )
 }

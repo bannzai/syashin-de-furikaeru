@@ -1,0 +1,59 @@
+import SwiftUI
+
+/// 振り返りの position の時点の 1 コマ (背景・動く要素・ページだけの要素)。size の大きさで描く。
+/// 暗黙のアニメーションを使わず、渡した値だけで絵が決まるため、画面にも画像の書き出しにも同じものを使う
+struct RecapFrameView: View {
+    /// 振り返りのページの並び
+    let pages: [any RecapPage]
+    /// 描く時点
+    let position: RecapPlaybackPosition
+    /// 調整する値
+    let tuning: RecapTuning
+    /// 描く大きさ (画面か、書き出す画像の大きさ)
+    let size: CGSize
+
+    /// 背景色の上に、動く要素と前後のページだけの要素を重ねる
+    var body: some View {
+        let appearance = recapFrameAppearance(pages: pages, position: position, tuning: tuning)
+        ZStack(alignment: .topLeading) {
+            appearance.backgroundColor.color
+            ForEach(Array(appearance.heroElements.enumerated()), id: \.offset) { _, visibleElement in
+                heroElementView(element: visibleElement.element)
+                    .opacity(visibleElement.opacity)
+            }
+            if let fromPageIndex = position.fromPageIndex, appearance.previousContentOpacity > 0 {
+                pages[fromPageIndex].content(size: size, elapsedSeconds: recapMotionFinishedSeconds(tuning: tuning), tuning: tuning)
+                    .opacity(appearance.previousContentOpacity)
+            }
+            pages[position.pageIndex].content(size: size, elapsedSeconds: position.elapsedSeconds, tuning: tuning)
+                .opacity(appearance.contentOpacity)
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+    }
+
+    /// element を、画面の幅と高さに対する割合の位置と大きさに置いた絵
+    @ViewBuilder
+    private func heroElementView(element: RecapHeroElement) -> some View {
+        let frame = CGRect(x: element.frame.minX * size.width, y: element.frame.minY * size.height, width: element.frame.width * size.width, height: element.frame.height * size.height)
+        Group {
+            switch element.kind {
+            case .roundedRectangle(let cornerRadius):
+                RoundedRectangle(cornerRadius: cornerRadius * size.width)
+                    .fill(element.color.color)
+            case .number(let value, let isCentered):
+                Text(verbatim: value.formatted())
+                    // 0.8: 数字の上下の余白を除いた高さが frame の高さに収まる見当
+                    .font(.system(size: frame.height * 0.8, weight: .heavy))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    // 0.2: 6 桁の枚数が幅に収まるまで縮められる見当
+                    .minimumScaleFactor(0.2)
+                    .foregroundStyle(element.color.color)
+                    .frame(maxWidth: .infinity, alignment: isCentered ? .center : .leading)
+            }
+        }
+        .frame(width: frame.width, height: frame.height)
+        .offset(x: frame.minX, y: frame.minY)
+    }
+}

@@ -38,8 +38,8 @@ nonisolated func store(recapTuning: RecapTuning, userDefaults: UserDefaults) thr
     try save(recapTuning: recapTuning, userDefaults: userDefaults)
 }
 
-/// 開発者メニューの整数の入力欄に入れた value を、保存する値にする。minimum より小さい値は minimum にする
-nonisolated func tuningInputValue(value: Int, minimum: Int) -> Int {
+/// 開発者メニューの数の入力欄 (整数・小数) に入れた value を、保存する値にする。minimum より小さい値は minimum にする
+nonisolated func tuningInputValue<Value: Comparable>(value: Value, minimum: Value) -> Value {
     max(value, minimum)
 }
 

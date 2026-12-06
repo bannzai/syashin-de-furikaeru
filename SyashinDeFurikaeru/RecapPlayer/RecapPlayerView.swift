@@ -1,0 +1,240 @@
+import SwiftUI
+import UIKit
+
+/// 押してから離すまでがこの秒数より短い操作をタップ (前後のページへ進む) とみなし、長い操作は長押し (止めている間だけ止める) とみなす。
+/// 0.3: iOS の標準の長押しの判定 (UILongPressGestureRecognizer の minimumPressDuration の既定 0.5 秒) より短くし、止めたつもりの操作がページを送らないようにした見当
+nonisolated let recapTapMaximumSeconds = 0.3
+
+/// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
+/// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。
+/// 今のページを画像にして共有シートに渡せる。pages は 1 ページ以上を渡す
+struct RecapPlayerView: View {
+    /// 振り返りのページの並び
+    let pages: [any RecapPage]
+    /// 調整する値
+    let tuning: RecapTuning
+    /// ページの進み方
+    @State private var clock: RecapPlaybackClock
+    /// 指を置いた時刻。指が離れている時は nil
+    @State private var touchStartDate: Date?
+    /// 共有シートに渡しているページの画像のファイル。共有シートを開いている間だけ値があり、閉じると nil に戻す
+    @State private var sharedPageImageURL: URL?
+    /// 閉じるボタンを押した時に呼ぶ。呼び出し側が振り返りを閉じる
+    let onClose: () -> Void
+    /// アプリが前に出ているか。前に出ていない間 (別のアプリ・ホーム画面・コントロールセンター) は時計を止め、見ていないページへ進まないようにする
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を呼ぶ。
+    /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く
+    init(pages: [any RecapPage], tuning: RecapTuning, onClose: @escaping () -> Void) {
+        self.pages = pages
+        self.tuning = tuning
+        self.onClose = onClose
+        _clock = State(initialValue: RecapPlaybackClock(pageCount: pages.count, startDate: .now))
+    }
+
+    /// 毎コマの時刻から今のページと秒数を決めて描き、その上に進み具合の線・閉じるボタン・共有のボタンを重ねる
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: clock.isPaused)) { context in
+            let position = clock.position(now: context.date, pageDurationSeconds: tuning.pageDurationSeconds)
+            ZStack(alignment: .top) {
+                // ページの絵は画面の端から端まで描き、上の線とボタンだけを安全な領域の内側に置く
+                GeometryReader { geometry in
+                    if pages.indices.contains(position.pageIndex) {
+                        RecapFrameView(pages: pages, position: position, tuning: tuning, size: geometry.size)
+                            .contentShape(Rectangle())
+                            .gesture(pageGesture(width: geometry.size.width))
+                            .accessibilityIdentifier("recap_page_\(position.pageIndex + 1)")
+                    }
+                }
+                .ignoresSafeArea()
+                // 12: 進み具合の線とボタンの列を離し、線を押そうとしてボタンに触れない間隔の見当
+                VStack(spacing: 12) {
+                    progressBar(position: position)
+                    HStack {
+                        Button {
+                            shareCurrentPage(pageIndex: position.pageIndex)
+                        } label: {
+                            // ja: このページを共有
+                            Label("Share this page", systemImage: "square.and.arrow.up")
+                                // 44: 押せる高さを Apple の Human Interface Guidelines の最小 (44 ポイント) にする
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("recap_share_page")
+                        Spacer()
+                        Button {
+                            onClose()
+                        } label: {
+                            // ja: 閉じる
+                            Label("Close", systemImage: "xmark")
+                                .labelStyle(.iconOnly)
+                                // 44: 押せる範囲を Apple の Human Interface Guidelines の最小 (44 × 44 ポイント) にする。印だけでは 18 ポイントしかなく押しにくい
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("recap_close")
+                    }
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                }
+                // 16: iPhone の標準の画面の左右の余白 (List・NavigationStack の本文と同じ) に揃える
+                .padding(.horizontal, 16)
+                // 8: 安全な領域の上の端 (状態表示の下) に線が付きすぎない最小の見当
+                .padding(.top, 8)
+            }
+        }
+        .statusBarHidden()
+        .sheet(
+            isPresented: Binding(
+                get: { sharedPageImageURL != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        sharedPageImageURL = nil
+                    }
+                }
+            ),
+            onDismiss: {
+                clock.resume(now: .now)
+            }
+        ) {
+            if let sharedPageImageURL {
+                RecapShareSheet(fileURL: sharedPageImageURL) {
+                    self.sharedPageImageURL = nil
+                }
+                .presentationDetents([.medium, .large])
+            }
+        }
+        .onChange(of: scenePhase) { _, newScenePhase in
+            // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻もここで捨てる
+            touchStartDate = nil
+            // 共有シートを開いている間は、前に戻っても止めたままにし、閉じた時に動かし直す
+            if newScenePhase == .active && sharedPageImageURL == nil {
+                clock.resume(now: .now)
+            } else {
+                clock.pause(now: .now)
+            }
+        }
+    }
+
+    /// pageIndex のページの絵を画像に書き出し、時計を止めて共有シートを開く。共有シートを閉じると時計を動かし直す (sheet の onDismiss)。
+    /// 押した時に書き出すのは、共有シートに渡す画像を押した時のページに固定し、開いている間に裏でページが進んで別のページの画像に変わらないようにするため。書き出せない時は何もしない
+    private func shareCurrentPage(pageIndex: Int) {
+        guard pages.indices.contains(pageIndex) else { return }
+        guard
+            let fileURL = try? writeRecapPageImage(
+                page: pages[pageIndex],
+                tuning: tuning,
+                directory: .temporaryDirectory,
+                fileName: "photo-recap-page-\(pageIndex + 1).png"
+            )
+        else { return }
+        clock.pause(now: .now)
+        sharedPageImageURL = fileURL
+    }
+
+    /// ページの数だけ区切った進み具合の線。見終えたページは白く、今のページは見せた秒数の分だけ白くなる
+    private func progressBar(position: RecapPlaybackPosition) -> some View {
+        // 4: ページの区切りが 3 ポイントの太さの線の間で見分けられる隙間
+        HStack(spacing: 4) {
+            ForEach(pages.indices, id: \.self) { pageIndex in
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.35))
+                        Capsule().fill(.white)
+                            .frame(width: geometry.size.width * recapPageProgress(pageIndex: pageIndex, position: position, pageDurationSeconds: tuning.pageDurationSeconds))
+                    }
+                }
+                // 3: 画面の上の端で細い線に見え、指で触れずに済む太さ
+                .frame(height: 3)
+            }
+        }
+    }
+
+    /// 指を置いた時に止め、離した時に動かし直す。置いてから離すまでが短い時は、画面の幅 width の右半分なら次へ、左半分なら前へ進む
+    private func pageGesture(width: Double) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { _ in
+                guard touchStartDate == nil else { return }
+                touchStartDate = .now
+                clock.pause(now: .now)
+            }
+            .onEnded { value in
+                let now = Date.now
+                clock.resume(now: now)
+                if let touchStartDate {
+                    switch recapTouchAction(touchX: value.location.x, width: width, pressedSeconds: now.timeIntervalSince(touchStartDate)) {
+                    case .showNextPage:
+                        clock.showNextPage(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
+                    case .showPreviousPage:
+                        clock.showPreviousPage(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
+                    case .none:
+                        break
+                    }
+                }
+                touchStartDate = nil
+            }
+    }
+}
+
+/// fileURL のファイルを渡す共有シート (UIActivityViewController)。共有を終えた時・取り消した時に onFinish を呼ぶ。
+/// ShareLink を使わないのは、ShareLink は共有シートを開いている間の状態を返さず、開いている間だけ時計を止められないため
+struct RecapShareSheet: UIViewControllerRepresentable {
+    /// 共有するファイル
+    let fileURL: URL
+    /// 共有を終えた時・取り消した時に呼ぶ。呼び出し側が共有シートを閉じる
+    let onFinish: () -> Void
+
+    /// fileURL を渡した共有の画面を作る
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let activityViewController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+        activityViewController.completionWithItemsHandler = { _, _, _, _ in
+            onFinish()
+        }
+        return activityViewController
+    }
+
+    /// 共有の画面は作った後に変えるものが無い
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+/// 振り返りの画面から指を離した時に、ページをどうするか
+nonisolated enum RecapTouchAction: Equatable, Sendable {
+    /// 次のページへ進む
+    case showNextPage
+    /// 前のページへ戻る
+    case showPreviousPage
+    /// ページを変えない (長押しで止めていただけ)
+    case none
+}
+
+/// 幅 width の画面の横の位置 touchX から、pressedSeconds 秒置いて離した指の操作を返す。
+/// recapTapMaximumSeconds 秒より短い時はタップとみなし、右半分 (真ん中を含む) なら次へ、左半分なら前へ。それ以上の時は長押しとみなしてページを変えない
+nonisolated func recapTouchAction(touchX: Double, width: Double, pressedSeconds: Double) -> RecapTouchAction {
+    guard pressedSeconds < recapTapMaximumSeconds else {
+        return .none
+    }
+    return touchX >= width / 2 ? .showNextPage : .showPreviousPage
+}
+
+/// 進み具合の線のうち、pageIndex のページの区切りの埋まり具合 (0〜1)。position より前のページは 1、後のページは 0、今のページは見せた秒数の割合
+nonisolated func recapPageProgress(pageIndex: Int, position: RecapPlaybackPosition, pageDurationSeconds: Double) -> Double {
+    if pageIndex < position.pageIndex {
+        return 1
+    }
+    if pageIndex > position.pageIndex {
+        return 0
+    }
+    return min(position.elapsedSeconds / max(pageDurationSeconds, minimumRecapPageDurationSeconds), 1)
+}
+
+#Preview {
+    RecapPlayerView(
+        pages: [
+            PhotoCountPage(year: 2026, photoCount: 1_234),
+            MonthlyPhotoCountPage(year: 2026, monthlyCounts: sampleRecapMonthlyPhotoCounts),
+        ],
+        tuning: .standard,
+        onClose: {}
+    )
+}
