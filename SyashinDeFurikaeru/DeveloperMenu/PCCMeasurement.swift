@@ -138,12 +138,14 @@ nonisolated func measurePCC(
             guard let result else {
                 continue
             }
-            await onResult(result)
             if result.errorKind == .quotaLimitReached {
+                // 結果を渡す処理を待つ間に、進行中のほかの写真が PCC を呼び始めないよう、渡す前にやめる
                 end = .quotaLimitReached(resetDate: result.quotaResetDate)
                 group.cancelAll()
+                await onResult(result)
                 continue
             }
+            await onResult(result)
             addNextTask()
         }
         return Task.isCancelled && end == .finished ? .cancelled : end

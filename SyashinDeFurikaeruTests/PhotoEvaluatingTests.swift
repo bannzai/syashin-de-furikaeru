@@ -88,6 +88,25 @@ struct PhotoEvaluatingTests {
         #expect(await task.value == .failure(.cancelled))
     }
 
+    @Test func doesNotCallGenerateWhenAlreadyCancelled() async {
+        let generateCount = CallCounter()
+        let task = Task {
+            // 評価を始める前にやめる合図が届くように、やめる合図を待つ
+            while !Task.isCancelled {
+                await Task.yield()
+            }
+            return await evaluatePhoto(image: image, tuning: tuning(requestTimeoutSeconds: 30)) { _, _ in
+                generateCount.increment()
+                return PhotoEvaluationContent(score: 1, awardTitle: "賞", comment: "講評")
+            }
+        }
+        task.cancel()
+        #expect(await task.value == .failure(.cancelled))
+        // やめなければ generate は 1 回呼ばれる。呼ばれたかを確かめる前に、裏で始まった呼び出しが数を足す時間を見込む
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(generateCount.count == 0)
+    }
+
     @Test func firstResultReturnsOperationErrorAsIs() async {
         /// operation が投げるエラー
         struct OperationError: Error, Equatable {}

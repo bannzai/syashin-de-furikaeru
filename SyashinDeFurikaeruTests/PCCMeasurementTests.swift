@@ -193,6 +193,44 @@ struct PCCMeasurementTests {
         #expect(start.duration(to: clock.now) < .seconds(2))
     }
 
+    @Test func doesNotStartAnotherPCCCallWhileDeliveringQuotaResult() async {
+        let photoIdentifiers = ["a", "b"]
+        let generateCount = CallCounter()
+        let (delivered, deliveredContinuation) = AsyncStream.makeStream(of: Void.self)
+        #expect(
+            await measurePCC(
+                photoIdentifiers: photoIdentifiers,
+                tuning: tuning(concurrentRequestCount: 2),
+                loadImage: { identifier, _ in
+                    // 2 枚目の画像は、1 枚目の上限の結果を渡し始めた後に読み終える
+                    if identifier == "b" {
+                        for await _ in delivered {
+                            break
+                        }
+                    }
+                    return try sampleImage(sampleIdentifier: identifier, longEdgePixels: identifier == "a" ? 1 : 2)
+                },
+                generate: { image, _ in
+                    generateCount.increment()
+                    guard image.width != 1 else {
+                        throw PrivateCloudComputeLanguageModel.Error.quotaLimitReached(.init(debugDescription: "limit"))
+                    }
+                    return samplePhotoEvaluationContent
+                },
+                onResult: { result in
+                    guard result.errorKind == .quotaLimitReached else {
+                        return
+                    }
+                    deliveredContinuation.yield()
+                    // 結果を渡す処理が長くかかる間に、2 枚目が PCC を呼び始めないことを確かめる
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+            )
+                == .quotaLimitReached(resetDate: nil)
+        )
+        #expect(generateCount.count == 1)
+    }
+
     @Test func recordsImageLoadFailureWithoutCallingPCC() async {
         let collector = ResultCollector()
         #expect(

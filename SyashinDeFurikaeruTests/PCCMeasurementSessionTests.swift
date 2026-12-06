@@ -86,7 +86,8 @@ import Testing
         let task = try #require(session.start())
         #expect(session.start() == nil)
         await task.value
-        #expect(session.start() != nil)
+        // 2 回目の実測を待ってから終える (後のテストが読む記録のファイルを、このテストの実測が後から書き換えないため)
+        await (try #require(session.start())).value
     }
 
     @Test func stopsWithoutRecordWhenPhotoAccessIsDenied() async throws {

@@ -82,12 +82,14 @@ nonisolated func photoEvaluationFailure(error: any Error) -> PhotoEvaluationFail
 /// firstResult(timeoutSeconds:operation:) が、決めた秒数のうちに処理が終わらなかった時に投げるエラー
 nonisolated struct PhotoEvaluationTimeoutError: Error {}
 
-/// operation の結果を返す。timeoutSeconds 秒のうちに終わらなければ PhotoEvaluationTimeoutError を、呼び出した側がやめた時は CancellationError を、
+/// operation の結果を返す。timeoutSeconds 秒のうちに終わらなければ PhotoEvaluationTimeoutError を、呼び出した側がやめた時 (呼ぶ前にやめていた時は operation を始めずに) は CancellationError を、
 /// operation の終わりを待たずに投げる (operation にはやめる合図を送るが、応じるまで待たない)
 nonisolated func firstResult<Value: Sendable>(
     timeoutSeconds: Int,
     operation: @escaping @Sendable () async throws -> Value
 ) async throws -> Value {
+    // 下の work は呼び出した側のやめる合図を引き継がないため、既にやめている時は operation を始めない
+    try Task.checkCancellation()
     let gate = FirstResultGate<Value>()
     let work = Task {
         do {
