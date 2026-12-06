@@ -64,6 +64,8 @@ struct RecapHomeView: View {
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
+    /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
+    @State private var isOnScreen = false
     /// 評価していない候補が残っているか。「続きを評価する」を出すかを決める
     @State private var hasRemainingCandidates = false
     /// 開いている振り返り。開いていない時は nil
@@ -133,8 +135,13 @@ struct RecapHomeView: View {
         .task {
             await refreshRemainingCandidates()
         }
-        // 画面が消えたら (開発者メニューの見本で作り直した時を含む)、進めている評価を取り消す。消えた画面の進み具合と「やめる」は二度と出ないため
+        .onAppear {
+            isOnScreen = true
+        }
+        // 画面が消えたら (開発者メニューへ進んだ時・見本で作り直した時を含む)、進めている評価を取り消す。画面を離れている間は進み具合と「やめる」が見えず止められないため。
+        // 戻った時は「続きを評価する」で残りを評価できる
         .onDisappear {
+            isOnScreen = false
             evaluationTask?.cancel()
         }
         // ja: 写真へのアクセスが許可されていません
@@ -191,7 +198,13 @@ struct RecapHomeView: View {
             await open(photos: photos, unavailableReason: unavailableReason)
             return
         }
-        await open(photos: photos, unavailableReason: await evaluate(photos: photos)?.unavailableReason)
+        let unavailableReason = await evaluate(photos: photos)?.unavailableReason
+        // 評価の間に画面を離れて評価が取り消された時は、振り返りを開かず「続きを評価する」の表示だけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
+        guard isOnScreen else {
+            await refreshRemainingCandidates()
+            return
+        }
+        await open(photos: photos, unavailableReason: unavailableReason)
     }
 
     /// photos から選んだ候補のうち評価していないものを PCC で評価し、終わり方を返す。評価の間は進み具合を出す。

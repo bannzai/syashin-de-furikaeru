@@ -370,8 +370,8 @@ nonisolated struct ShareSummaryPage: RecapPage {
     /// 上の見出しと、白い板の中に描いたまとめの画像の縮図
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
         // 白い板 (heroElements の板) の内側に、まとめの画像を縮めて描く。0.015: 板の縁が白く見える幅 (画面の幅の 1.5%)
-        let inset = size.width * 0.015
-        let thumbnail = CGRect(x: size.width * 0.3, y: size.height * 0.4, width: size.width * 0.4, height: size.height * 0.36).insetBy(dx: inset, dy: inset)
+        let thumbnail = CGRect(x: size.width * 0.3, y: size.height * 0.4, width: size.width * 0.4, height: size.height * 0.36)
+            .insetBy(dx: size.width * 0.015, dy: size.width * 0.015)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: この 1 年を
