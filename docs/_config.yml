@@ -1,0 +1,5 @@
+# GitHub Pages (Jekyll) の設定。利用規約・プライバシーポリシー等の Markdown を HTML 化して
+# 拡張子なし URL (/Terms-ja) と .html の両方で配信するため .nojekyll は置かない
+title: 写真で振り返る
+description: 今年の写真から AI が選んだハイライトを講評つきで振り返る iOS アプリ
+lang: ja
