@@ -89,7 +89,6 @@ nonisolated func firstResult<Value: Sendable>(
     operation: @escaping @Sendable () async throws -> Value
 ) async throws -> Value {
     // 下の work は呼び出した側のやめる合図を引き継がないため、既にやめている時は operation を始めない
-    try Task.checkCancellation()
     let gate = FirstResultGate<Value>()
     let work = Task {
         do {
