@@ -16,7 +16,8 @@ struct RecapPlayerView: View {
     @State private var clock: RecapPlaybackClock
     /// 指を置いた時刻。指が離れている時は nil
     @State private var touchStartDate: Date?
-    /// 今のページを書き出した画像のファイル。書き出す前と書き出せなかった時は nil
+    /// 最後に書き出したページの画像のファイル。1 枚も書き出していない時は nil。
+    /// ページが変わっても書き出すまでは前の値のままにする (書き出せなかった時だけ nil)。共有シートを開いている間に裏でページが進んだ時に、共有のボタンが消えて共有シートが閉じないようにするため
     @State private var shareImageURL: URL?
     /// 閉じるボタンを押した時に呼ぶ。呼び出し側が振り返りを閉じる
     let onClose: () -> Void
@@ -83,14 +84,15 @@ struct RecapPlayerView: View {
                 .padding(.top, 8)
             }
             .task(id: position.pageIndex) {
-                shareImageURL = nil
                 guard pages.indices.contains(position.pageIndex) else { return }
-                shareImageURL = try? writeRecapPageImage(
-                    page: pages[position.pageIndex],
-                    tuning: tuning,
-                    directory: .temporaryDirectory,
-                    fileName: "photo-recap-page-\(position.pageIndex + 1).png"
-                )
+                shareImageURL =
+                    try? writeRecapPageImage(
+                        page: pages[position.pageIndex],
+                        tuning: tuning,
+                        directory: .temporaryDirectory,
+                        // ページごとに別の名前にし、開いている共有シートが渡したページの画像を、次のページの画像で上書きしない
+                        fileName: "photo-recap-page-\(position.pageIndex + 1).png"
+                    )
             }
         }
         .statusBarHidden()
