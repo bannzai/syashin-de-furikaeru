@@ -183,22 +183,32 @@ struct RecapPagesTests {
         )
     }
 
+    /// PCC を使えなかった理由のすべての種類
+    private static let unavailableReasons: [RecapUnavailableReason] = [
+        .networkFailure, .quotaLimitReached(resetDate: nil), .serviceUnavailable, .deviceNotEligible, .systemNotReady,
+    ]
+
+    /// 1 月と 3 月に評価が 1 枚ずつあり、1 月の写真を 12 選に選んだ年。理由が無ければ photo-1-10 と photo-3-10 をページに描く
+    private var evaluationsOfJanuaryAndMarch: YearEvaluations {
+        YearEvaluations(
+            year: 2026,
+            evaluations: [
+                evaluation(identifier: "photo-1-10", score: 50),
+                evaluation(identifier: "photo-3-10", score: 10),
+            ],
+            selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
+        )
+    }
+
     /// PCC を使えなかった理由がある時は、評価があってもページに描く写真が無い (理由のページだけを出す recapPages と同じ)。
     /// 理由を出す前に、出さない写真を読んで待たせないため (issue #38)
-    @Test(arguments: [RecapUnavailableReason.networkFailure, .quotaLimitReached(resetDate: nil), .serviceUnavailable, .deviceNotEligible, .systemNotReady])
+    @Test(arguments: unavailableReasons)
     func photoIdentifiersAreEmptyWhenUnavailable(unavailableReason: RecapUnavailableReason) {
         #expect(
             recapPhotoAssetLocalIdentifiers(
                 photos: photos,
                 calendar: tokyoCalendar,
-                yearEvaluations: YearEvaluations(
-                    year: 2026,
-                    evaluations: [
-                        evaluation(identifier: "photo-1-10", score: 50),
-                        evaluation(identifier: "photo-3-10", score: 10),
-                    ],
-                    selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
-                ),
+                yearEvaluations: evaluationsOfJanuaryAndMarch,
                 unavailableReason: unavailableReason,
                 tuning: .standard
             ).isEmpty
@@ -206,21 +216,14 @@ struct RecapPagesTests {
     }
 
     /// PCC を使えなかった理由がある時は、写真を 1 枚も読まない (理由のページを出す前に、出さない写真を iCloud から読んで待たせないため。issue #38)
-    @Test(arguments: [RecapUnavailableReason.networkFailure, .quotaLimitReached(resetDate: nil), .serviceUnavailable, .deviceNotEligible, .systemNotReady])
+    @Test(arguments: unavailableReasons)
     func loadsNoPhotoImageWhenUnavailable(unavailableReason: RecapUnavailableReason) async {
         let loadImageCalls = LoadImageCalls()
         #expect(
             (await loadRecapPhotoImages(
                 photos: photos,
                 calendar: tokyoCalendar,
-                yearEvaluations: YearEvaluations(
-                    year: 2026,
-                    evaluations: [
-                        evaluation(identifier: "photo-1-10", score: 50),
-                        evaluation(identifier: "photo-3-10", score: 10),
-                    ],
-                    selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
-                ),
+                yearEvaluations: evaluationsOfJanuaryAndMarch,
                 unavailableReason: unavailableReason,
                 tuning: .standard,
                 excluding: [],
