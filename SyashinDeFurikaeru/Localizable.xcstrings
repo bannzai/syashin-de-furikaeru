@@ -901,6 +901,16 @@
         }
       }
     },
+    "Service unavailable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受け付けられなかった"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "ja" : {

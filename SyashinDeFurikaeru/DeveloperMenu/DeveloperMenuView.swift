@@ -110,6 +110,12 @@ struct DeveloperMenuView: View {
                 // ja: 通信できない
                 Button("Network failure") { presentedUnavailableReason = .networkFailure }
                     .accessibilityIdentifier("debug_show_unavailable_network_failure")
+                // ja: 準備ができていない
+                Button("System not ready") { presentedUnavailableReason = .systemNotReady }
+                    .accessibilityIdentifier("debug_show_unavailable_system_not_ready")
+                // ja: 受け付けられなかった
+                Button("Service unavailable") { presentedUnavailableReason = .serviceUnavailable }
+                    .accessibilityIdentifier("debug_show_unavailable_service_unavailable")
                 // ja: 写真の許可が無い
                 Button("Photo access denied") { isShowingPhotoAccessDenied = true }
                     .accessibilityIdentifier("debug_show_unavailable_photo_access_denied")
