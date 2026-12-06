@@ -1,0 +1,82 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-06T04:22:41Z"
+ },
+ "title": "写真で振り返る: 振り返りのページのモック",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "01 写真の枚数"
+  },
+  "Months.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "02 月ごとの枚数"
+  },
+  "Places.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "03 行った場所"
+  },
+  "People.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "04 一緒に写った人"
+  },
+  "Monthly.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "05 月ごとのハイライト"
+  },
+  "Best12.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "06 1 年のハイライト"
+  },
+  "Summary.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "07 1 年のまとめ"
+  },
+  "Share.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "08 共有"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Months.dc.html",
+  "Places.dc.html",
+  "People.dc.html",
+  "Monthly.dc.html",
+  "Best12.dc.html",
+  "Summary.dc.html",
+  "Share.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

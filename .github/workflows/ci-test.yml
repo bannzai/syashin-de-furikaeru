@@ -1,10 +1,11 @@
 # 手動管理: 写真へのアクセスを許可した simulator でテストするため、setup-ci の雛形から手で変えた
 name: CI Test (xcode)
 
-# 最初の導入の形: この workflow が既定ブランチに入るまで workflow_dispatch で起動できないため、PR の push でも起動する。
-# main に入った後に、setup-ci の雛形どおり (PR の push では起動せず、マージの前に auto-merge-pr.sh が起動する形) に替える
+# simulator で単体テストを流す job は macOS の runner を 5 分以上使うため、PR の push では起動しない (直近の成功は 5 分 43 秒〜7 分 55 秒)。
+# 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる (文書だけの PR を除く)。
+# 手で起動する時: gh workflow run ci-test.yml --ref <ブランチ>
+# dispatch-before-merge: paths-ignore=\.md$
 on:
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:

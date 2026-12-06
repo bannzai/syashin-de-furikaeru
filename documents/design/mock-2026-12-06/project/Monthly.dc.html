@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>月ごとのハイライト</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 20px 22px 28px; background: #0B0B0B; color: #FFFFFF; display: flex; flex-direction: column; gap: 14px; overflow: hidden; font-family: 'Zen Kaku Gothic New', sans-serif"><div style="display: flex; gap: 4px"><div style="flex: 1; height: 4px; border-radius: 2px; background: #C6F432"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #C6F432"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #C6F432"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #C6F432"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #C6F432"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.25)"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.25)"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.25)"></div></div><div style="display: flex; justify-content: space-between; font-family: 'Zen Kaku Gothic New', sans-serif; font-weight: 900; font-size: 12px; letter-spacing: 0.08em; color: #C6F432"><span>写真で振り返る 2026</span><span>05 月のハイライト</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px; margin-top: 10px"><h1 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 900; font-size: 104px; line-height: 0.9; color: #C6F432">8</h1><span style="font-weight: 900; font-size: 40px">月の 5 枚</span></div>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 1.4fr 1fr; gap: 8px">
+<div style="background: #FF3EA5; border-radius: 14px; grid-column: span 4"></div><div style="background: #2B2BF0; border-radius: 14px; grid-column: span 2"></div><div style="background: #FF6A1F; border-radius: 14px; grid-column: span 2"></div><div style="background: #C4A8FF; border-radius: 14px; grid-column: span 2"></div><div style="background: #3EE651; border-radius: 14px; grid-column: span 2"></div>
+</div>
+<div style="background: #C6F432; color: #0B0B0B; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-weight: 900; font-size: 20px">今年いちばんの寄り道で賞</div>
+<div style="font-weight: 500; font-size: 14px; line-height: 1.6">目的地より手前の屋台で 3 時間。計画性はゼロなのに全員の顔がいちばんいい。</div>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+/** 振り返りの「月ごとのハイライト」のページの見本。見本の値は markup に直接書いてあり、外から受け取る値は無い */
+class Component extends DCLogic {
+/** markup に渡す値を返す。このページは渡す値を持たない */
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
