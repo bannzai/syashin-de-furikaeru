@@ -10,7 +10,7 @@ nonisolated let recapYearHighlightCountHeroElementID = "yearHighlightCount"
 nonisolated let recapInk = RecapColor(red: 0.07, green: 0.07, blue: 0.07)
 /// 黄緑。ページ 5 の月の番号と賞の札、ページ 7 のいちばん撮った月の札の色。暗い背景の上でいちばん目立つ明るい色 (documents/design/mock-2026-12-06 の色)
 nonisolated let recapLime = RecapColor(red: 0.78, green: 0.95, blue: 0.2)
-/// 白。ページ 6 の背景色。前のページの黒から大きく変える
+/// 白。ページ 8 の、共有する画像に見立てた板の色
 nonisolated let recapPaper = RecapColor(red: 1, green: 1, blue: 1)
 /// 桃色。ページ 7 の 1 年のひとことの札の色 (documents/design/mock-2026-12-06 の色)
 nonisolated let recapPink = RecapColor(red: 1, green: 0.25, blue: 0.64)
@@ -125,9 +125,9 @@ nonisolated struct YearHighlightsPage: RecapPage {
     /// 写真を並べる範囲。見出しの下から、入れ物が出すボタンの上まで
     private static let gridFrame = CGRect(x: 0.06, y: 0.3, width: 0.88, height: 0.55)
 
-    /// 前のページの黒から大きく変わる白
+    /// 前のページの黒から大きく変わる青 (ページ 2 と同じ色)。入れ物が上に重ねる白い進み具合の線とボタンが見える濃さにする (白い背景では見えなくなるため)
     var backgroundColor: RecapColor {
-        recapPaper
+        recapBlue
     }
 
     /// 写真を入れ替えるボタンを出す
@@ -135,7 +135,7 @@ nonisolated struct YearHighlightsPage: RecapPage {
         .swapYearHighlight
     }
 
-    /// 左上の枚数の数字と、写真の下に敷く薄い灰色の台
+    /// 左上の枚数の数字と、写真の下に敷く少し明るい青の台
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
         [
             RecapHeroElement(
@@ -144,16 +144,16 @@ nonisolated struct YearHighlightsPage: RecapPage {
                 kind: .roundedRectangle(cornerRadius: 0.04),
                 // 写真を並べる範囲を、画面の幅の 2% ずつ広げた台
                 frame: Self.gridFrame.insetBy(dx: -0.02, dy: -0.01),
-                // 薄い灰色: 白い背景の上で写真の並びのまとまりが見える明るさ
-                color: RecapColor(red: 0.93, green: 0.93, blue: 0.93)
+                // 背景より少し明るい青: 青い背景の上で写真の並びのまとまりが見える明るさ
+                color: RecapColor(red: 0.25, green: 0.33, blue: 0.92)
             ),
             RecapHeroElement(
                 id: recapYearHighlightCountHeroElementID,
                 kind: .number(value: recapCountedUpValue(target: highlights.count, elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds), isCentered: false),
                 // 上の進み具合の線と共有・閉じるボタンの下 (画面の高さの 13% から)。幅は 2 桁の数字が収まる 34%
                 frame: CGRect(x: 0.06, y: 0.13, width: 0.34, height: 0.11),
-                // 黒: 白い背景の上の数字
-                color: RecapColor(red: 0.05, green: 0.05, blue: 0.05)
+                // 白: 青い背景の上の数字
+                color: RecapColor(red: 1, green: 1, blue: 1)
             ),
         ]
     }
@@ -168,7 +168,7 @@ nonisolated struct YearHighlightsPage: RecapPage {
                 Text("picks")
                     // 0.1: 画面の幅の 10%。数字より小さく、数字の単位に見える大きさ
                     .font(.system(size: size.width * 0.1, weight: .heavy))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(.white)
                     .frame(width: size.width * 0.5, height: size.height * 0.11, alignment: .bottomLeading)
                     // 数字 (幅 34%) の右、数字の下の端に揃える
                     .offset(x: size.width * 0.42, y: size.height * 0.13)
@@ -176,7 +176,7 @@ nonisolated struct YearHighlightsPage: RecapPage {
                 Text("AI picked your \(highlights.count) best photos of \(String(year))")
                     // 0.045: 画面の幅の 4.5%。見出しの下の補足の大きさ
                     .font(.system(size: size.width * 0.045, weight: .bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(.white)
                     .lineLimit(2)
                     .frame(width: size.width * 0.88, height: size.height * 0.04, alignment: .leading)
                     // 数字の下、写真の台の上
@@ -211,9 +211,10 @@ nonisolated struct YearSummaryPage: RecapPage {
     let yearComment: String?
 
     /// 写真と札を載せる台の位置と大きさ
-    private static let cardFrame = CGRect(x: 0.04, y: 0.12, width: 0.92, height: 0.82)
+    /// 上の進み具合の線と共有・閉じるボタンの下 (画面の高さの 16% から) に置く
+    private static let cardFrame = CGRect(x: 0.04, y: 0.16, width: 0.92, height: 0.8)
     /// 写真を並べる範囲 (台の内側の上)
-    private static let gridFrame = CGRect(x: 0.09, y: 0.21, width: 0.82, height: 0.36)
+    private static let gridFrame = CGRect(x: 0.09, y: 0.25, width: 0.82, height: 0.33)
 
     /// 前のページの白から大きく変わる黒に近い色
     var backgroundColor: RecapColor {
@@ -239,8 +240,8 @@ nonisolated struct YearSummaryPage: RecapPage {
         // 4: 12 枚を 4 列 × 3 段に並べる (documents/design/mock-2026-12-06 のページ 7)。枚数を変えても列の数は変えない
         let columnCount = 4
         // 札の段の位置 (写真の格子の下)
-        let tileFrame = CGRect(x: 0.09, y: 0.59, width: 0.82, height: 0.09)
-        let commentFrame = CGRect(x: 0.09, y: 0.7, width: 0.82, height: 0.21)
+        let tileFrame = CGRect(x: 0.09, y: 0.6, width: 0.82, height: 0.09)
+        let commentFrame = CGRect(x: 0.09, y: 0.71, width: 0.82, height: 0.21)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: わたしの %@
@@ -250,7 +251,7 @@ nonisolated struct YearSummaryPage: RecapPage {
                     .foregroundStyle(.white)
                     .frame(width: size.width * 0.82, height: size.height * 0.06, alignment: .leading)
                     // 台の上の端から少し下
-                    .offset(x: size.width * 0.09, y: size.height * 0.14)
+                    .offset(x: size.width * 0.09, y: size.height * 0.18)
                 ForEach(Array(highlights.enumerated()), id: \.offset) { index, evaluation in
                     recapPhotoTile(
                         image: photoImages[evaluation.assetLocalIdentifier],
