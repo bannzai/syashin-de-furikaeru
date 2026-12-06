@@ -1,5 +1,4 @@
-# managed-by: setup-ci (bannzai/castle)
-# 再生成: /setup-ci (このファイルを手で編集する場合はこのヘッダーを外して手動管理に切り替える)
+# 手動管理: 写真へのアクセスを許可した simulator でテストするため、setup-ci の雛形から手で変えた
 name: CI Test (xcode)
 
 # 最初の導入の形: この workflow が既定ブランチに入るまで workflow_dispatch で起動できないため、PR の push でも起動する。
@@ -24,8 +23,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 写真へのアクセスを許可した simulator を用意する
+        # PhotoKitLibraryTests が simulator の写真ライブラリを読み書きするため、テストの前にアプリへ写真へのアクセスを許可する
+        run: |
+          udid=$(xcrun simctl create ci-test "iPhone 17")
+          xcrun simctl boot "$udid"
+          xcrun simctl privacy "$udid" grant photos com.bannzai.syashin-de-furikaeru
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
       - name: 単体テストを実行する
         run: |
           xcodebuild test -project "SyashinDeFurikaeru.xcodeproj" -scheme "SyashinDeFurikaeru" \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             CODE_SIGNING_ALLOWED=NO
