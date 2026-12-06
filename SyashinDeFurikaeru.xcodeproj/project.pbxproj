@@ -69,6 +69,7 @@
 			buildConfigurationList = 530FE81BEC7BB460090F6C8A /* Build configuration list for PBXNativeTarget "SyashinDeFurikaeru" */;
 			buildPhases = (
 				402EDF63CECBF6C54A9421D2 /* Sources */,
+				8E4B1D7A3C5F4E6A9B0C2D1E /* Resources */,
 			);
 			buildRules = (
 			);
@@ -121,6 +122,7 @@
 			knownRegions = (
 				Base,
 				en,
+				ja,
 			);
 			mainGroup = 5A19EB28FF719C0B2D953B90;
 			minimizedProjectReferenceProxies = 1;
@@ -133,6 +135,16 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8E4B1D7A3C5F4E6A9B0C2D1E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		402EDF63CECBF6C54A9421D2 /* Sources */ = {
@@ -235,9 +247,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/SyashinDeFurikaeru.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				INFOPLIST_KEY_CFBundleDisplayName = "写真で振り返る";
+				INFOPLIST_KEY_CFBundleDisplayName = "Photo Recap";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "今年撮った写真からハイライトを選ぶために写真を読みます。選ぶ候補の写真は講評を書くために Apple の Private Cloud Compute へ送られます。";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -247,7 +259,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.bannzai.syashin-de-furikaeru";
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -257,9 +269,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/SyashinDeFurikaeru.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				INFOPLIST_KEY_CFBundleDisplayName = "写真で振り返る";
+				INFOPLIST_KEY_CFBundleDisplayName = "Photo Recap";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "今年撮った写真からハイライトを選ぶために写真を読みます。選ぶ候補の写真は講評を書くために Apple の Private Cloud Compute へ送られます。";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -269,7 +281,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.bannzai.syashin-de-furikaeru";
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -284,7 +296,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.bannzai.syashin-de-furikaeru.tests";
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SyashinDeFurikaeru.app/SyashinDeFurikaeru";
 			};
 			name = Release;
@@ -300,7 +312,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.bannzai.syashin-de-furikaeru.tests";
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SyashinDeFurikaeru.app/SyashinDeFurikaeru";
 			};
 			name = Debug;
