@@ -24,7 +24,8 @@
 | Swift の書式 | PR の CI (`.github/workflows/ci-lint.yml`。`swift format lint --strict --recursive .`) | 設定は `.swift-format` |
 | スクリプトのテスト | PR の CI (`.github/workflows/ci-scripts.yml`) | |
 | 画面の表示 (最初の画面・ハイライトの画面・使えない時の画面・設定・開発者メニュー) | simtunnel (GitHub Actions の runner 上のリモート iOS Simulator)。caller workflow は `.github/workflows/simulator-session.yml` | 動作確認は特別な理由がない限り simtunnel で行う。手順は下の「動作確認 (UI・挙動)」。ハイライトと評価は、開発者メニューの見本で出す (`.claude/rules/debug-menu-for-verification.md`) |
-| 紹介ページ・利用規約・プライバシーポリシーの表示 | 公開後の GitHub Pages の URL を agent-browser か webtunnel で開く | `docs/` を足す時に、この行に確かめ方を書く |
+| 紹介ページ・利用規約・プライバシーポリシーのビルド | PR の CI (`.github/workflows/ci-docs.yml`。GitHub Pages と同じ Jekyll で `docs/` をビルドし、ストアに登録する URL が指すページができることを確かめる) | `docs/` を変えた PR で動く |
+| 紹介ページ・利用規約・プライバシーポリシーの配信 | GitHub Pages (main の `/docs`) の URL `https://bannzai.github.io/syashin-de-furikaeru/`・`/Terms-ja`・`/PrivacyPolicy-ja` を `curl -sI` で 200 か確かめ、表示は agent-browser か webtunnel で開いて見る | main に入るまで URL は 404 |
 | 今年の写真の読み出し → 候補の絞り込み → PCC の評価 → ハイライトの表示の通しと、PCC の実測 | 実機 (iOS 27。Apple Intelligence に対応した iPhone)。「ユーザー作業の一覧」issue の「実機・実環境での確認」に書いて owner に頼む | 下の「simulator で確かめられないこと」のため。実機には TestFlight の内部テストで入れる (準備中。手順は `documents/ios-testflight-distribution.md` に書く) |
 
 - 動作確認 (UI・挙動): `/ios-simulator` skill を起点にし、simulator に触る前に `bash ~/.claude/skills/ios-simulator/scripts/decide-route.sh bannzai/syashin-de-furikaeru` を実行して、出力の `ROUTE=`・`NEXT=` に従う。この repo は simtunnel (GitHub Actions macOS Runner 上のリモート iOS Simulator) が既定で、ローカル simulator (sim-boot) を使うのはスクリプトが `ROUTE=local` と出した時だけ。issue や手順書にローカル前提の記述 (`make ios` 等) があっても、それだけではローカルに倒す理由にしない
