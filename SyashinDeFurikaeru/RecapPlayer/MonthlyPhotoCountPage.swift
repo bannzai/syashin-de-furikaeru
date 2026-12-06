@@ -28,7 +28,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
             ),
             RecapHeroElement(
                 id: recapPhotoCountHeroElementID,
-                kind: .number(value: monthlyCounts.reduce(0, +)),
+                kind: .number(value: monthlyCounts.reduce(0, +), isCentered: false),
                 // 見出しの下、左寄せの位置 (前のページの大きな数字が縮んでここへ動く)。幅は合計の後ろに単位を置ける 55%
                 frame: CGRect(x: 0.06, y: 0.2, width: 0.55, height: 0.09),
                 // 白: 青い背景の上の数字
@@ -101,9 +101,12 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                         .frame(width: barSlotWidth * 0.7, height: barHeight)
                         .offset(x: panel.minX + inset + barSlotWidth * (Double(monthIndex) + 0.15), y: panel.minY + inset + barAreaHeight - barHeight)
                     Text(verbatim: "\(monthIndex + 1)")
-                        // 0.7: 段の高さの 70%。数字の上下に少し余白を残す
-                        .font(.system(size: labelHeight * 0.7, weight: .semibold))
+                        // 段の高さの 70% (数字の上下に少し余白を残す) と、1 か月の幅の 45% (2 桁の月が幅に収まる) の小さい方
+                        .font(.system(size: min(labelHeight * 0.7, barSlotWidth * 0.45), weight: .semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        // 0.5: 文字の幅が端末で違っても 2 桁の月を省略せずに収める
+                        .minimumScaleFactor(0.5)
                         // 濃い灰色: 白い台の上で、棒より目立たずに読める色
                         .foregroundStyle(Color(.sRGB, red: 0.3, green: 0.3, blue: 0.3))
                         .frame(width: barSlotWidth, height: labelHeight)

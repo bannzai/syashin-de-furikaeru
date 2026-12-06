@@ -28,7 +28,7 @@ private let fromPage = StubPage(
     backgroundColor: black,
     elements: [
         RecapHeroElement(id: "panel", kind: .roundedRectangle(cornerRadius: 0), frame: CGRect(x: 0, y: 0, width: 0.25, height: 0.25), color: black),
-        RecapHeroElement(id: "onlyFrom", kind: .number(value: 1), frame: CGRect(x: 0, y: 0.5, width: 0.5, height: 0.25), color: white),
+        RecapHeroElement(id: "onlyFrom", kind: .number(value: 1, isCentered: true), frame: CGRect(x: 0, y: 0.5, width: 0.5, height: 0.25), color: white),
     ]
 )
 /// 次のページ: 白い背景に、id が panel の四角 (右下) と、このページにだけある四角
@@ -188,7 +188,7 @@ struct RecapPageTests {
 /// page の elapsedSeconds 秒の時点の、写真の枚数の数字の値。数字が無い時は -1
 private func numberValue(page: PhotoCountPage, elapsedSeconds: Double, tuning: RecapTuning) -> Int {
     for element in page.heroElements(elapsedSeconds: elapsedSeconds, tuning: tuning) where element.id == recapPhotoCountHeroElementID {
-        if case .number(let value) = element.kind {
+        if case .number(let value, _) = element.kind {
             return value
         }
     }

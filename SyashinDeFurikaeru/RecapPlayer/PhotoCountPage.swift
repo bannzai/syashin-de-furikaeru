@@ -36,7 +36,7 @@ nonisolated struct PhotoCountPage: RecapPage {
             ),
             RecapHeroElement(
                 id: recapPhotoCountHeroElementID,
-                kind: .number(value: recapCountedUpValue(target: photoCount, elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)),
+                kind: .number(value: recapCountedUpValue(target: photoCount, elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds), isCentered: true),
                 // 台の内側 (左右に台の幅の約 5%、上下に台の高さの約 15% を空けた所)
                 frame: CGRect(x: 0.1, y: 0.38, width: 0.8, height: 0.18),
                 // 黒: 黄色い台の上の数字

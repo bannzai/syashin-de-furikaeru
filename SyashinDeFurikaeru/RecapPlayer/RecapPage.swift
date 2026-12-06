@@ -33,8 +33,8 @@ nonisolated struct RecapHeroElement: Equatable, Sendable {
     nonisolated enum Kind: Equatable, Sendable {
         /// 角の丸い四角。cornerRadius は画面の幅を 1 とした角の丸みの半径
         case roundedRectangle(cornerRadius: Double)
-        /// 数字。frame の高さいっぱいの大きさの文字で描く
-        case number(value: Int)
+        /// 数字。frame の高さいっぱいの大きさの文字で描く。isCentered が true なら frame の中央に、false なら左端に寄せる
+        case number(value: Int, isCentered: Bool)
     }
 
     /// 前後のページで同じ要素を見つけるための名前

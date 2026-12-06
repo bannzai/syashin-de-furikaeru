@@ -31,56 +31,56 @@ struct RecapPlayerView: View {
 
     /// 毎コマの時刻から今のページと秒数を決めて描き、その上に進み具合の線・閉じるボタン・共有のボタンを重ねる
     var body: some View {
-        GeometryReader { geometry in
-            TimelineView(.animation(minimumInterval: nil, paused: clock.isPaused)) { context in
-                let position = clock.position(now: context.date, pageDurationSeconds: tuning.pageDurationSeconds)
-                ZStack(alignment: .top) {
+        TimelineView(.animation(minimumInterval: nil, paused: clock.isPaused)) { context in
+            let position = clock.position(now: context.date, pageDurationSeconds: tuning.pageDurationSeconds)
+            ZStack(alignment: .top) {
+                // ページの絵は画面の端から端まで描き、上の線とボタンだけを安全な領域の内側に置く
+                GeometryReader { geometry in
                     if pages.indices.contains(position.pageIndex) {
                         RecapFrameView(pages: pages, position: position, tuning: tuning, size: geometry.size)
                             .contentShape(Rectangle())
                             .gesture(pageGesture(width: geometry.size.width))
                             .accessibilityIdentifier("recap_page_\(position.pageIndex + 1)")
                     }
-                    VStack(spacing: 12) {
-                        progressBar(position: position)
-                        HStack {
-                            if let shareImageURL {
-                                // ja: このページを共有
-                                ShareLink(item: shareImageURL) {
-                                    Label("Share this page", systemImage: "square.and.arrow.up")
-                                }
-                                .accessibilityIdentifier("recap_share_page")
+                }
+                .ignoresSafeArea()
+                VStack(spacing: 12) {
+                    progressBar(position: position)
+                    HStack {
+                        if let shareImageURL {
+                            // ja: このページを共有
+                            ShareLink(item: shareImageURL) {
+                                Label("Share this page", systemImage: "square.and.arrow.up")
                             }
-                            Spacer()
-                            Button {
-                                dismiss()
-                            } label: {
-                                // ja: 閉じる
-                                Label("Close", systemImage: "xmark")
-                                    .labelStyle(.iconOnly)
-                            }
-                            .accessibilityIdentifier("recap_close")
+                            .accessibilityIdentifier("recap_share_page")
                         }
-                        .font(.headline)
-                        .foregroundStyle(.white)
+                        Spacer()
+                        Button {
+                            dismiss()
+                        } label: {
+                            // ja: 閉じる
+                            Label("Close", systemImage: "xmark")
+                                .labelStyle(.iconOnly)
+                        }
+                        .accessibilityIdentifier("recap_close")
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                    .font(.headline)
+                    .foregroundStyle(.white)
                 }
-                .task(id: position.pageIndex) {
-                    shareImageURL = nil
-                    guard pages.indices.contains(position.pageIndex) else { return }
-                    shareImageURL = try? writeRecapPageImage(
-                        page: pages[position.pageIndex],
-                        tuning: tuning,
-                        directory: .temporaryDirectory,
-                        fileName: "photo-recap-page-\(position.pageIndex + 1).png"
-                    )
-                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+            }
+            .task(id: position.pageIndex) {
+                shareImageURL = nil
+                guard pages.indices.contains(position.pageIndex) else { return }
+                shareImageURL = try? writeRecapPageImage(
+                    page: pages[position.pageIndex],
+                    tuning: tuning,
+                    directory: .temporaryDirectory,
+                    fileName: "photo-recap-page-\(position.pageIndex + 1).png"
+                )
             }
         }
-        .ignoresSafeArea(edges: .bottom)
-        .background(Color.black)
         .statusBarHidden()
     }
 
