@@ -55,7 +55,7 @@ struct RecapStyleTests {
         registerRecapFonts()
         let width = 402 * 0.888
         // 108: iPhone 17 の高さ 874 での、ページ 1 の数字の枠の高さ (12.4%)
-        let maximumSize = 108.0
+        let maximumSize: CGFloat = 108
         let text = photoCount.formatted()
         let size = recapFittingFontSize(text: text, font: .unboundedBlack, maximumSize: maximumSize, kerningRatio: recapBigNumberKerningRatio, width: width)
         let measured = recapTextWidth(text: text, font: .unboundedBlack, size: size, kerning: size * recapBigNumberKerningRatio)

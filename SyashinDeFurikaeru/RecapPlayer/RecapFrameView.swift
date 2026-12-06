@@ -39,7 +39,10 @@ struct RecapFrameView: View {
         Group {
             switch element.kind {
             case .roundedRectangle(let cornerRadius):
+                // 傾きは rotationEffect ではなく図形の rotation で付ける。rotationEffect は画像の書き出し (ImageRenderer) で描き終わるのを待ちきれず、真っ黒な画像になったため
+                // (CI の単体テストの run https://github.com/bannzai/syashin-de-furikaeru/actions/runs/47660111768 の「image provider timed out」)
                 RoundedRectangle(cornerRadius: cornerRadius * size.width)
+                    .rotation(.degrees(element.rotationDegrees))
                     .fill(element.color.color)
             case .number(let value, let finalValue, let isCentered):
                 RecapBigNumberText(
@@ -53,7 +56,6 @@ struct RecapFrameView: View {
                 .frame(width: frame.width, height: frame.height, alignment: isCentered ? .center : .leading)
             }
         }
-        .rotationEffect(.degrees(element.rotationDegrees))
         .frame(width: frame.width, height: frame.height)
         .offset(x: frame.minX, y: frame.minY)
     }

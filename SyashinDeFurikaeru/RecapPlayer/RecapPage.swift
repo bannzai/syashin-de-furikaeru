@@ -88,7 +88,7 @@ nonisolated struct RecapHeroElement: Equatable, Sendable {
     var frame: CGRect
     /// 色
     var color: RecapColor
-    /// frame の中心を軸に時計回りに傾ける角度 (度)。0 (傾けない) を既定にするのは、傾けるのはモックで傾いている角の丸い四角だけのため
+    /// frame の中心を軸に時計回りに傾ける角度 (度)。角の丸い四角 (roundedRectangle) にだけ効く。0 (傾けない) を既定にするのは、傾けるのはモックで傾いている角の丸い四角だけのため
     var rotationDegrees: Double = 0
 }
 

@@ -8,7 +8,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
     let monthlyCounts: [Int]
 
     /// 1 年の合計の数字の位置と大きさ。見出しの下に、モックの大きな数字 (150 × 0.9 / 844) に近い高さで置く
-    private static let totalFrame = CGRect(x: 0.056, y: 0.165, width: 0.888, height: 0.14)
+    private static let totalFrame = CGRect(x: 0.056, y: 0.18, width: 0.888, height: 0.14)
 
     /// 青
     var backgroundColor: RecapColor {
@@ -71,8 +71,8 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                     // 0.6: 長い言語でも 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.6)
                     .frame(width: size.width * 0.888, alignment: .leading)
-                    // 0.1: モックの見出しの位置 (上の進み具合の線とページの名前の行の下。85 / 844)
-                    .offset(x: size.width * 0.056, y: size.height * 0.1)
+                    // 0.13: 上の進み具合の線とページの名前の行 (状態表示の下から 46 ポイント。iPhone 17 では画面の高さの 11.4% まで) の下
+                    .offset(x: size.width * 0.056, y: size.height * 0.13)
                 // 6: 2 つの一文の間
                 VStack(alignment: .leading, spacing: recapScaled(value: 6, size: size)) {
                     // ja: 枚 (1 年の合計)
