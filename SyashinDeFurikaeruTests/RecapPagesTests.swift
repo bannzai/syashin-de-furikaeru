@@ -184,7 +184,7 @@ struct RecapPagesTests {
     }
 
     /// PCC を使えなかった理由のすべての種類
-    private static let unavailableReasons: [RecapUnavailableReason] = [
+    private nonisolated static let unavailableReasons: [RecapUnavailableReason] = [
         .networkFailure, .quotaLimitReached(resetDate: nil), .serviceUnavailable, .deviceNotEligible, .systemNotReady,
     ]
 
