@@ -455,12 +455,12 @@ nonisolated struct RecapUnavailablePage: RecapPage {
                         .font(.system(size: size.width * 0.042, weight: .medium))
                         .accessibilityIdentifier("recap_unavailable_next_step")
                 }
-                    .foregroundStyle(.black)
-                    // 0.06: 台の内側の余白。画面の幅の 6%
-                    .padding(size.width * 0.06)
-                    // heroElements の台と同じ位置と大きさ
-                    .frame(width: size.width * 0.88, height: size.height * 0.3, alignment: .topLeading)
-                    .offset(x: size.width * 0.06, y: size.height * 0.34)
+                .foregroundStyle(.black)
+                // 0.06: 台の内側の余白。画面の幅の 6%
+                .padding(size.width * 0.06)
+                // heroElements の台と同じ位置と大きさ
+                .frame(width: size.width * 0.88, height: size.height * 0.3, alignment: .topLeading)
+                .offset(x: size.width * 0.06, y: size.height * 0.34)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         )
