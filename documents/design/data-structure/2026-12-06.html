@@ -64,7 +64,7 @@ struct YearComment: Codable {
 <tr><td>3. 場所の推移</td><td>場所 (地名) の並び</td><td>写真の位置情報を近いもの同士でまとめ、丸めた座標を Apple の地図のサービスで地名に変える。地名を端末に残すかは、場所のページを作る時に決めてこのディレクトリに書く</td></tr>
 <tr><td>4. 一緒に写った人</td><td>顔の切り抜きの並び</td><td>端末内で顔を検出して似た顔を束ねる。顔の情報を端末に残すかは、人のページを作る時に決めてこのディレクトリに書く</td></tr>
 <tr><td>5. 月ごとのハイライト</td><td>月ごとに 5 枚ほど</td><td><code>evaluations</code> を <code>capturedAt</code> の月で分け、点数の高い順に取る</td></tr>
-<tr><td>6. 1 年のハイライト</td><td>12 枚</td><td><code>selectedHighlightAssetLocalIdentifiers</code> があり、その全部が今の <code>evaluations</code> にあればその並び。無い時と、1 つでも <code>evaluations</code> に無い時は点数の高い順 (写真ライブラリから消された写真は飛ばして出す)</td></tr>
+<tr><td>6. 1 年のハイライト</td><td>12 枚</td><td><code>selectedHighlightAssetLocalIdentifiers</code> があり、その数が今の「1 年のハイライトの枚数」と同じで、全部が今の <code>evaluations</code> にあればその並び。無い時・数が違う時 (枚数を変えた)・1 つでも <code>evaluations</code> に無い時は点数の高い順 (写真ライブラリから消された写真は飛ばして出す)</td></tr>
 <tr><td>7. まとめの画像</td><td>12 選を並べた 1 枚と 1 年のひとこと</td><td>画像は毎回描く。ひとことは、<code>yearComment</code> の <code>highlightAssetLocalIdentifiers</code> が今の 12 選と同じ並びで、今の 12 選の評価の <code>evaluatedAt</code> がどれも <code>requestedAt</code> より前の時だけ出す。当たらない時 (入れ替えた・枚数を変えた・評価が増えた・評価し直した) は出さず、PCC に書かせ直して保存し直す。書かせ直しに失敗した時は、ひとこと無しで画像を出す</td></tr>
 <tr><td>共有</td><td>画像と動画</td><td>書き出して共有シートに渡す一時ファイル。アプリには残さない</td></tr>
 </table>
