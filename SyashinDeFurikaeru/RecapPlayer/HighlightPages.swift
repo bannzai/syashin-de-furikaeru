@@ -31,14 +31,6 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
     /// 写真ライブラリの識別子ごとの、画面に描く写真。読めなかった写真は入れない (色の四角で描く)
     let photoImages: [String: CGImage]
 
-    /// 写真を置く場所 (画面の幅と高さを 1 とした割合)。1 枚目 (いちばん点数の高い写真) を左上に大きく、2 枚目を右に縦長に、3〜5 枚目を下に並べる (documents/design/mock-2026-12-06 のページ 5)
-    private static let photoFrames = [
-        CGRect(x: 0.06, y: 0.27, width: 0.57, height: 0.26),
-        CGRect(x: 0.65, y: 0.27, width: 0.29, height: 0.26),
-        CGRect(x: 0.06, y: 0.545, width: 0.28, height: 0.17),
-        CGRect(x: 0.36, y: 0.545, width: 0.28, height: 0.17),
-        CGRect(x: 0.66, y: 0.545, width: 0.28, height: 0.17),
-    ]
     /// 賞の名前と講評を載せる札の位置と大きさ。写真の下から画面の下の端の手前まで
     private static let awardFrame = CGRect(x: 0.06, y: 0.735, width: 0.88, height: 0.19)
 
@@ -83,7 +75,7 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
                     .frame(width: size.width * 0.62, height: size.height * 0.11, alignment: .bottomLeading)
                     // 月の番号 (幅 24%) の右、番号の下の端に揃える
                     .offset(x: size.width * 0.32, y: size.height * 0.14)
-                ForEach(Array(zip(highlights, Self.photoFrames).enumerated()), id: \.offset) { _, pair in
+                ForEach(Array(zip(highlights, monthlyHighlightPhotoFrames(count: highlights.count)).enumerated()), id: \.offset) { _, pair in
                     recapPhotoTile(image: photoImages[pair.0.assetLocalIdentifier], unitFrame: pair.1, size: size)
                 }
                 if let best = highlights.first {
@@ -511,6 +503,22 @@ nonisolated struct RecapUnavailablePage: RecapPage {
     // 0.025: 画面の幅の 2.5%。写真の角を少し落とす丸み (documents/design/mock-2026-12-06)
     .clipShape(RoundedRectangle(cornerRadius: size.width * 0.025))
     .offset(x: unitFrame.minX * size.width, y: unitFrame.minY * size.height)
+}
+
+/// ページ 5 で月ごとのハイライト count 枚の写真を置く場所 (画面の幅と高さを 1 とした割合)。count 個を返す。
+/// 5 枚までは、1 枚目 (いちばん点数の高い写真) を左上に大きく、2 枚目を右に縦長に、3〜5 枚目を下に並べる (documents/design/mock-2026-12-06 のページ 5)。
+/// 6 枚以上 (開発者メニューで月ごとのハイライトの枚数を増やした時) は、同じ範囲に 3 列の格子で並べる
+nonisolated func monthlyHighlightPhotoFrames(count: Int) -> [CGRect] {
+    let mockFrames = [
+        CGRect(x: 0.06, y: 0.27, width: 0.57, height: 0.26),
+        CGRect(x: 0.65, y: 0.27, width: 0.29, height: 0.26),
+        CGRect(x: 0.06, y: 0.545, width: 0.28, height: 0.17),
+        CGRect(x: 0.36, y: 0.545, width: 0.28, height: 0.17),
+        CGRect(x: 0.66, y: 0.545, width: 0.28, height: 0.17),
+    ]
+    guard count > mockFrames.count else { return Array(mockFrames.prefix(max(count, 0))) }
+    // 3: モックの下の段と同じ列の数。範囲はモックの 5 枚が占める範囲 (上の写真の上の端から下の段の下の端まで)
+    return (0..<count).map { recapGridCellFrame(index: $0, count: count, columnCount: 3, area: CGRect(x: 0.06, y: 0.27, width: 0.88, height: 0.445)) }
 }
 
 /// count 枚の写真を columnCount 列の格子で area (画面の幅と高さを 1 とした割合) に並べた時の、index 番目 (0 から) の写真の位置と大きさ。

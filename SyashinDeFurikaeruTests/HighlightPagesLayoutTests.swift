@@ -45,6 +45,28 @@ struct RecapGridCellFrameTests {
     }
 }
 
+/// ページ 5 の写真の置き場所 (monthlyHighlightPhotoFrames) のテスト
+struct MonthlyHighlightPhotoFramesTests {
+    /// 5 枚まではモックの置き方で、枚数と同じ数の場所を返す。0 枚の時は空
+    @Test func upToFiveUsesMockLayout() {
+        #expect(monthlyHighlightPhotoFrames(count: 0).isEmpty)
+        #expect(monthlyHighlightPhotoFrames(count: 1) == [CGRect(x: 0.06, y: 0.27, width: 0.57, height: 0.26)])
+        #expect(monthlyHighlightPhotoFrames(count: 5).count == 5)
+        #expect(monthlyHighlightPhotoFrames(count: 5)[4] == CGRect(x: 0.66, y: 0.545, width: 0.28, height: 0.17))
+    }
+
+    /// 6 枚以上は枚数と同じ数の場所を、モックの 5 枚が占める範囲の中に重ならずに返す (6 枚目以降が欠けない)
+    @Test func sixOrMoreReturnsFramesForEveryPhotoInsideArea() {
+        let area = CGRect(x: 0.06, y: 0.27, width: 0.88, height: 0.445)
+        for count in [6, 7, 12] {
+            let frames = monthlyHighlightPhotoFrames(count: count)
+            #expect(frames.count == count)
+            #expect(frames.allSatisfy { area.insetBy(dx: -0.000_001, dy: -0.000_001).contains($0) })
+            #expect(Set(frames.map { "\($0.minX),\($0.minY)" }).count == count)
+        }
+    }
+}
+
 /// 開発者メニューの見本の評価の点数 (sampleRecapEvaluationContent) のテスト
 struct SampleRecapEvaluationContentTests {
     /// 点数は 50〜99 に収まり、続けて 50 枚を評価する間は同じ点数が出ない (順位が見分けられる)。51 枚目からは同じ点数に戻る
