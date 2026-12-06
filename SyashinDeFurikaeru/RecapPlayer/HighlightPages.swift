@@ -79,7 +79,8 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
             height: Self.monthFrame.height * size.height
         )
         let monthText = month.formatted()
-        let monthFontSize = recapFittingFontSize(text: monthText, font: .unboundedBlack, maximumSize: monthFrame.height, kerningRatio: recapBigNumberKerningRatio, width: monthFrame.width)
+        // 大きさは動く要素の月の番号 (RecapBigNumberText) と同じ決め方にする。横の文の位置は、数え上がらないため月の番号そのものの幅で決める
+        let monthFontSize = recapFittingFontSize(text: recapReservedNumberText(finalText: monthText, font: .unboundedBlack), font: .unboundedBlack, maximumSize: monthFrame.height, kerningRatio: recapBigNumberKerningRatio, width: monthFrame.width)
         // 10: モックの月の番号と「月の 5 枚」の間
         let labelX = monthFrame.minX + recapTextWidth(text: monthText, font: .unboundedBlack, size: monthFontSize, kerning: monthFontSize * recapBigNumberKerningRatio) + recapScaled(value: 10, size: size)
         return AnyView(
@@ -187,7 +188,8 @@ nonisolated struct YearHighlightsPage: RecapPage {
             width: Self.countFrame.width * size.width,
             height: Self.countFrame.height * size.height
         )
-        let countText = highlights.count.formatted()
+        // 数え上がりの途中の数字も入る幅 (recapReservedNumberText) で、数字の大きさと「選」の位置を決める。途中の数字が単位に重ならないため
+        let countText = recapReservedNumberText(finalText: highlights.count.formatted(), font: .unboundedBlack)
         let countFontSize = recapFittingFontSize(text: countText, font: .unboundedBlack, maximumSize: countFrame.height, kerningRatio: recapBigNumberKerningRatio, width: countFrame.width)
         // 10: モックの数字と「選」の間
         let unitX = countFrame.minX + recapTextWidth(text: countText, font: .unboundedBlack, size: countFontSize, kerning: countFontSize * recapBigNumberKerningRatio) + recapScaled(value: 10, size: size)
@@ -217,8 +219,9 @@ nonisolated struct YearHighlightsPage: RecapPage {
                     recapPhotoTile(
                         image: photoImages[evaluation.assetLocalIdentifier],
                         placeholderIndex: index,
-                        // 3: モックの 3 列。8: モックの写真の間。0.3: 一文の下 (画面の高さの 30%) から並べる
-                        unitFrame: recapSquareGridCellFrame(index: index, columnCount: 3, originX: recapPageSideInset, originY: 0.3, width: recapPageContentWidth, gap: 8, size: size),
+                        // 3: モックの 3 列。8: モックの写真の間。0.3: 一文の下 (画面の高さの 30%) から並べる。
+                        // 0.575: 入れ物の「写真を入れ替える」のボタンの上 (画面の高さの 88% の手前) まで。12 枚の 4 段はこの高さに収まり、幅いっぱいの大きさのまま
+                        unitFrame: recapSquareGridCellFrame(index: index, count: highlights.count, columnCount: 3, originX: recapPageSideInset, originY: 0.3, width: recapPageContentWidth, height: 0.575, gap: 8, size: size),
                         size: size
                     )
                 }
@@ -294,9 +297,9 @@ nonisolated struct YearSummaryPage: RecapPage {
         // 30: モックの見出しの大きさ。1.3: 見出しの 1 行の高さ
         let titleHeight = recapScaled(value: 30 * 1.3, size: size)
         let gridY = titleY + titleHeight + rowGap
-        // 4: モックの 4 列。6: モックの写真の間。枚数を変えても列の数は変えない
+        // 4: モックの 4 列。6: モックの写真の間。枚数を変えても列の数は変えない。0.3: 12 枚の 3 段が幅いっぱいの大きさで収まり、下の札とひとことの場所を残す高さ
         let gridFrames = highlights.indices.map {
-            recapSquareGridCellFrame(index: $0, columnCount: 4, originX: innerX / size.width, originY: gridY / size.height, width: innerWidth / size.width, gap: 6, size: size)
+            recapSquareGridCellFrame(index: $0, count: highlights.count, columnCount: 4, originX: innerX / size.width, originY: gridY / size.height, width: innerWidth / size.width, height: 0.3, gap: 6, size: size)
         }
         let tilesY = (gridFrames.map(\.maxY).max().map { $0 * size.height } ?? gridY) + rowGap
         // 64: モックの札の高さ (名前 11 と値 24 の 2 段と、上下の余白 10)
@@ -624,16 +627,24 @@ nonisolated func monthlyHighlightPhotoFrames(count: Int) -> [CGRect] {
     return (0..<count).map { recapGridCellFrame(index: $0, count: count, columnCount: 3, area: CGRect(x: recapPageSideInset, y: 0.26, width: recapPageContentWidth, height: 0.55)) }
 }
 
-/// 正方形の写真を columnCount 列で並べた時の、index 番目 (0 から) の写真の位置と大きさ (画面の幅と高さを 1 とした割合)。
-/// 格子は画面の (originX, originY) から幅 width (画面の幅を 1 とした割合) に並べ、写真の間はモックの幅 390 の画面での gap ポイント空ける。size は画面の大きさ
-nonisolated func recapSquareGridCellFrame(index: Int, columnCount: Int, originX: Double, originY: Double, width: Double, gap: Double, size: CGSize) -> CGRect {
+/// count 枚の正方形の写真を columnCount 列で並べた時の、index 番目 (0 から) の写真の位置と大きさ (画面の幅と高さを 1 とした割合)。
+/// 格子は画面の (originX, originY) から幅 width・高さ height (画面の幅・高さを 1 とした割合) の範囲に並べ、写真の間はモックの幅 390 の画面での gap ポイント空ける。size は画面の大きさ。
+/// 写真の 1 辺は、幅いっぱいに並べた大きさにし、段の数が多くて高さに収まらない時だけ高さに収まる大きさまで小さくする (開発者メニューで 12 選の枚数を増やした時にページからはみ出さないため)
+nonisolated func recapSquareGridCellFrame(index: Int, count: Int, columnCount: Int, originX: Double, originY: Double, width: Double, height: Double, gap: Double, size: CGSize) -> CGRect {
     let columns = max(columnCount, 1)
+    let rows = max((count + columns - 1) / columns, 1)
     let gapPoints = recapScaled(value: gap, size: size)
-    let side = (width * size.width - gapPoints * Double(columns - 1)) / Double(columns)
+    let side = max(
+        min(
+            (width * size.width - gapPoints * Double(columns - 1)) / Double(columns),
+            (height * size.height - gapPoints * Double(rows - 1)) / Double(rows)
+        ),
+        0
+    )
     return CGRect(
-        x: originX + Double(index % columns) * (side + gapPoints) / size.width,
+        x: originX + Double(index % columns) * (side + gapPoints) / max(size.width, 1),
         y: originY + Double(index / columns) * (side + gapPoints) / max(size.height, 1),
-        width: side / size.width,
+        width: side / max(size.width, 1),
         height: side / max(size.height, 1)
     )
 }

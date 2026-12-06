@@ -18,11 +18,11 @@ struct RootView: View {
                     // ja: 写真で振り返る
                     Text("Photo Recap")
                         // 44: モックのページ 1 の大きな日本語 (「枚」) と同じ大きさ
-                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 44))
+                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 44, relativeTo: .largeTitle))
                     // ja: 今年の写真を枚数・月ごとの推移・AI が選んだハイライトと講評で振り返ります
                     Text("Look back on this year's photos through the photo count, monthly trends, and highlights the AI picks with comments")
                         // 22: モックのページの見出し (26) より一段小さく、説明の数行が画面に収まる大きさ
-                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 22))
+                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 22, relativeTo: .title3))
                         .accessibilityIdentifier("home_app_description")
                     photoHandling
                     RecapHomeView(sources: .live, year: year, tuning: currentRecapTuning())
@@ -67,17 +67,17 @@ struct RootView: View {
             // ja: 写真の扱い
             Text("About your photos")
                 // 16: 説明より一段小さい見出し
-                .font(RecapFont.zenKakuGothicNewBlack.font(size: 16))
+                .font(RecapFont.zenKakuGothicNewBlack.font(size: 16, relativeTo: .headline))
             // ja: AI に見せるために選んだ写真だけを Apple の「%@」へ送ります
             //
             // 開発者のサーバーは無いため写真と評価が開発者に届くことはありません
             Text("Only the photos picked for the AI are sent to Apple's '\(String(localized: "Private Cloud Compute"))'\nThere's no developer server so your photos and evaluations never reach the developer")
                 // 14: モックの講評の本文と同じ大きさ
-                .font(RecapFont.zenKakuGothicNewMedium.font(size: 14))
+                .font(RecapFont.zenKakuGothicNewMedium.font(size: 14, relativeTo: .body))
                 .accessibilityIdentifier("home_photo_handling")
             // ja: プライバシーポリシー
             Link("Privacy Policy", destination: privacyPolicyURL)
-                .font(RecapFont.zenKakuGothicNewBlack.font(size: 14))
+                .font(RecapFont.zenKakuGothicNewBlack.font(size: 14, relativeTo: .body))
                 .underline()
                 .accessibilityIdentifier("home_privacy_policy")
         }

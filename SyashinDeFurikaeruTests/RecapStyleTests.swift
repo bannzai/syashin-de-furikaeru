@@ -77,14 +77,38 @@ struct RecapPageLayoutTests {
     @Test func squareGridWrapsByColumnCount() {
         // 幅 390・高さ 780 の画面の全幅に、2 列・間 0 で並べると 1 辺 195 ポイント (幅の 0.5・高さの 0.25)
         let size = CGSize(width: 390, height: 780)
-        #expect(recapSquareGridCellFrame(index: 0, columnCount: 2, originX: 0, originY: 0, width: 1, gap: 0, size: size) == CGRect(x: 0, y: 0, width: 0.5, height: 0.25))
-        #expect(recapSquareGridCellFrame(index: 1, columnCount: 2, originX: 0, originY: 0, width: 1, gap: 0, size: size) == CGRect(x: 0.5, y: 0, width: 0.5, height: 0.25))
-        #expect(recapSquareGridCellFrame(index: 2, columnCount: 2, originX: 0, originY: 0, width: 1, gap: 0, size: size) == CGRect(x: 0, y: 0.25, width: 0.5, height: 0.25))
+        #expect(recapSquareGridCellFrame(index: 0, count: 4, columnCount: 2, originX: 0, originY: 0, width: 1, height: 1, gap: 0, size: size) == CGRect(x: 0, y: 0, width: 0.5, height: 0.25))
+        #expect(recapSquareGridCellFrame(index: 1, count: 4, columnCount: 2, originX: 0, originY: 0, width: 1, height: 1, gap: 0, size: size) == CGRect(x: 0.5, y: 0, width: 0.5, height: 0.25))
+        #expect(recapSquareGridCellFrame(index: 2, count: 4, columnCount: 2, originX: 0, originY: 0, width: 1, height: 1, gap: 0, size: size) == CGRect(x: 0, y: 0.25, width: 0.5, height: 0.25))
         // 間 10 ポイント (幅 390 の画面ではそのまま 10): 1 辺は (390 - 10) / 2 = 190、2 列目は 200 から
-        let gapped = recapSquareGridCellFrame(index: 1, columnCount: 2, originX: 0, originY: 0, width: 1, gap: 10, size: size)
+        let gapped = recapSquareGridCellFrame(index: 1, count: 2, columnCount: 2, originX: 0, originY: 0, width: 1, height: 1, gap: 10, size: size)
         #expect(abs(gapped.minX * 390 - 200) < 0.001)
         #expect(abs(gapped.width * 390 - 190) < 0.001)
-        #expect(recapSquareGridCellFrame(index: 1, columnCount: 0, originX: 0, originY: 0, width: 1, gap: 0, size: size) == CGRect(x: 0, y: 0.5, width: 1, height: 0.5))
+        #expect(recapSquareGridCellFrame(index: 1, count: 2, columnCount: 0, originX: 0, originY: 0, width: 1, height: 1, gap: 0, size: size) == CGRect(x: 0, y: 0.5, width: 1, height: 0.5))
+    }
+
+    /// 段の数が多くて高さに収まらない時は、全部の写真が高さに収まる大きさまで小さくする。収まる時は幅いっぱいの大きさのまま
+    @Test func squareGridShrinksToFitHeight() {
+        let size = CGSize(width: 390, height: 780)
+        // 2 列・8 段 (16 枚) を高さ 0.5 (390 ポイント) に並べると、1 辺は 390 / 8 = 48.75 ポイント
+        let last = recapSquareGridCellFrame(index: 15, count: 16, columnCount: 2, originX: 0, originY: 0.1, width: 1, height: 0.5, gap: 0, size: size)
+        #expect(abs(last.width * 390 - 48.75) < 0.001)
+        #expect(last.maxY <= 0.6 + 0.000_001)
+        // 2 列・1 段 (2 枚) は高さ 0.5 に幅いっぱいの 195 ポイントで収まる
+        #expect(abs(recapSquareGridCellFrame(index: 0, count: 2, columnCount: 2, originX: 0, originY: 0, width: 1, height: 0.5, gap: 0, size: size).width * 390 - 195) < 0.001)
+    }
+
+    /// 数え上がりの途中の数字 (最後の数字より細い数字だけでできた 111,111 に対する 88,888 等) も、最後の数字の桁から決めた大きさで幅に収まる
+    @Test func intermediateCountUpValuesFitReservedWidth() {
+        registerRecapFonts()
+        let width = 402 * 0.888
+        let size = recapFittingFontSize(text: recapReservedNumberText(finalText: 111_111.formatted(), font: .unboundedBlack), font: .unboundedBlack, maximumSize: 108, kerningRatio: recapBigNumberKerningRatio, width: width)
+        for value in [88_888, 99_999, 100_000, 111_111] {
+            #expect(recapTextWidth(text: value.formatted(), font: .unboundedBlack, size: size, kerning: size * recapBigNumberKerningRatio) <= width)
+        }
+        // 区切りの記号は残し、数字だけを置き換える
+        #expect(recapReservedNumberText(finalText: "1,234", font: .unboundedBlack).filter { $0 == "," }.count == 1)
+        #expect(recapReservedNumberText(finalText: "1,234", font: .unboundedBlack).count == 5)
     }
 
     /// 切り替わりの途中の傾きは、前後の傾きの間の角度になる

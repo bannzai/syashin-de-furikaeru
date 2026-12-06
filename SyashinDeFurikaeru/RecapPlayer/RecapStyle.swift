@@ -46,9 +46,15 @@ nonisolated enum RecapFont: String, CaseIterable, Sendable {
     /// 日本語の本文 (講評) に使う Zen Kaku Gothic New の Medium
     case zenKakuGothicNewMedium = "ZenKakuGothicNew-Medium"
 
-    /// size ポイントの SwiftUI の書体
+    /// size ポイントの SwiftUI の書体。文字の大きさの設定 (Dynamic Type) で変わらない。振り返りのページは画面の大きさに合わせて配置を決めるため、こちらを使う
     func font(size: CGFloat) -> Font {
         .custom(rawValue, fixedSize: size)
+    }
+
+    /// 標準の文字の大きさの設定で size ポイントになり、利用者の文字の大きさの設定 (Dynamic Type) に合わせて textStyle と同じ割合で大きさが変わる SwiftUI の書体。
+    /// 最初の画面のように、文字が大きくなっても配置が崩れない画面で使う
+    func font(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
+        .custom(rawValue, size: size, relativeTo: textStyle)
     }
 }
 
@@ -77,12 +83,26 @@ func recapFittingFontSize(text: String, font: RecapFont, maximumSize: CGFloat, k
     return maximumSize * width / measured * 0.98
 }
 
+/// 数え上がりの最後に見せる finalText の、数え上がりの途中のどの数字よりも幅の広い文字列。finalText の数字をどれも、font の書体でいちばん幅の広い数字に置き換える (区切りの記号はそのまま)。
+/// Unbounded の数字は幅がそろっておらず (例: 1 は 8 より細い)、最後の数字だけで大きさを決めると、途中の数字 (111,111 に対する 88,888 等) が幅からはみ出すため。
+/// 途中の数字は最後の数字より桁が多くならないため、桁ごとにいちばん広い数字を置けば、どの途中の数字もこの幅に収まる
+func recapReservedNumberText(finalText: String, font: RecapFont) -> String {
+    String(
+        finalText.map { character in
+            // 100: 数字どうしの幅を比べるだけの大きさで、どの大きさでも順は同じ。"0": 書体を引けず幅が全部 0 の時の数字 (どの数字でも幅は同じ 0)
+            character.isNumber
+                ? Character((0...9).map(String.init).max { recapTextWidth(text: $0, font: font, size: 100, kerning: 0) < recapTextWidth(text: $1, font: font, size: 100, kerning: 0) } ?? "0")
+                : character
+        }
+    )
+}
+
 /// 1 行に収める大きな数字。text を Unbounded の Black で、幅 width に収まる大きさ (maximumSize を超えない) で描く。
-/// 大きさは今見せている text ではなく、数え上がりの最後に見せる finalText で決める (数え上がる間に桁が増えても大きさが変わらないようにするため)
+/// 大きさは今見せている text ではなく、数え上がりの最後に見せる finalText の桁でいちばん幅の広い数字を並べた文字列 (recapReservedNumberText) で決める (数え上がる間に大きさが変わらず、途中の数字も幅からはみ出さないようにするため)
 struct RecapBigNumberText: View {
     /// 今見せる文字 (数え上がりの途中の数字)
     let text: String
-    /// 数え上がりの最後に見せる文字。大きさはこの文字が幅に収まるように決める
+    /// 数え上がりの最後に見せる文字。大きさはこの文字の桁に、いちばん幅の広い数字を並べた文字列が幅に収まるように決める
     let finalText: String
     /// 収まる時の大きさ (ポイント)。モックの数字の大きさ
     let maximumSize: CGFloat
@@ -93,9 +113,9 @@ struct RecapBigNumberText: View {
     /// 文字の色
     let color: Color
 
-    /// finalText が width に収まる大きさで、text を 1 行に描く
+    /// finalText の桁の、いちばん幅の広い数字の並びが width に収まる大きさで、text を 1 行に描く
     var body: some View {
-        let size = recapFittingFontSize(text: finalText, font: .unboundedBlack, maximumSize: maximumSize, kerningRatio: kerningRatio, width: width)
+        let size = recapFittingFontSize(text: recapReservedNumberText(finalText: finalText, font: .unboundedBlack), font: .unboundedBlack, maximumSize: maximumSize, kerningRatio: kerningRatio, width: width)
         Text(verbatim: text)
             .font(RecapFont.unboundedBlack.font(size: size))
             .kerning(size * kerningRatio)
