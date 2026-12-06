@@ -10,7 +10,7 @@ Photo Recap turns the photos you took this year into a set of bold animated page
 
 - How your photos are handled
 ・The only AI that reads your photos is Apple's Private Cloud Compute
-・Only the candidate photos are sent, never your whole library
+・Only the candidate photos are sent (a few per month)
 ・There is no developer server. Reviews are stored on your device
 ・No account and no ads
 

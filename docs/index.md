@@ -14,6 +14,10 @@
 
 アプリの設定の画面にも、同じ問い合わせ先への案内があります。
 
+### Support (English)
+
+Photo Recap is an iPhone app that looks back on the photos you took this year. For questions or bug reports, email [bannzai.app@gmail.com](mailto:bannzai.app@gmail.com). You can write in English.
+
 ## 規約
 
 - [利用規約](./Terms-ja)
