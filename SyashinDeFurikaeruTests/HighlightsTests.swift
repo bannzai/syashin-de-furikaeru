@@ -66,8 +66,8 @@ struct MonthlyHighlightsTests {
 
     /// 枚数が 0 以下の時は、どの月も空
     @Test func nonPositiveCountGivesEmptyMonths() {
-        #expect(monthlyHighlights(evaluations: [evaluation(identifier: "a", score: 50)], monthlyHighlightCount: 0, calendar: tokyoCalendar).allSatisfy(\.isEmpty))
-        #expect(monthlyHighlights(evaluations: [evaluation(identifier: "a", score: 50)], monthlyHighlightCount: -1, calendar: tokyoCalendar).allSatisfy(\.isEmpty))
+        #expect(monthlyHighlights(evaluations: [evaluation(identifier: "a", score: 50)], monthlyHighlightCount: 0, calendar: tokyoCalendar).allSatisfy { $0.isEmpty })
+        #expect(monthlyHighlights(evaluations: [evaluation(identifier: "a", score: 50)], monthlyHighlightCount: -1, calendar: tokyoCalendar).allSatisfy { $0.isEmpty })
     }
 }
 

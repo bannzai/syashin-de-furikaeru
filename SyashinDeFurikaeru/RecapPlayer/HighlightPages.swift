@@ -451,6 +451,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
 
 /// reason を利用者に伝える文。Private Cloud Compute の名前は固有名詞として補間で埋め込む (.claude/rules/localization-guidelines.md)
 @MainActor func recapUnavailableReasonText(reason: RecapUnavailableReason) -> Text {
+    // ja: Private Cloud Compute
     let privateCloudComputeName = String(localized: "Private Cloud Compute")
     switch reason {
     case .deviceNotEligible:
