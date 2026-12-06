@@ -397,7 +397,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
     }
 }
 
-/// PCC を使えず、ページ 5〜7 の代わりに出す振り返りのページ。理由 (reason) を伝える (理由を伝える画面の作り込みは別の issue)
+/// PCC を使えず、ページ 5〜7 の代わりに出す振り返りのページ。理由 (reason) と、利用者が次にすることを伝える
 nonisolated struct RecapUnavailablePage: RecapPage {
     /// PCC を使えない理由
     let reason: RecapUnavailableReason
@@ -421,9 +421,10 @@ nonisolated struct RecapUnavailablePage: RecapPage {
         ]
     }
 
-    /// 上の見出しと、台の上の理由の文
+    /// 上の見出しと、台の上の理由の文と次にすることの文 (recapUnavailableTexts)
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
-        AnyView(
+        let texts = recapUnavailableTexts(reason: reason)
+        return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: AI のハイライトを出せません
                 Text("AI highlights aren't available")
@@ -435,56 +436,26 @@ nonisolated struct RecapUnavailablePage: RecapPage {
                     .frame(width: size.width * 0.88, height: size.height * 0.15, alignment: .topLeading)
                     // 上の進み具合の線と共有・閉じるボタンの下 (画面の高さの 16% から)
                     .offset(x: size.width * 0.06, y: size.height * 0.16)
-                recapUnavailableReasonText(reason: reason)
-                    // 0.05: 画面の幅の 5%。台の中で数行に収まる大きさ
-                    .font(.system(size: size.width * 0.05, weight: .bold))
-                    .foregroundStyle(.black)
-                    // 0.06: 台の内側の余白。画面の幅の 6%
-                    .padding(size.width * 0.06)
-                    // heroElements の台と同じ位置と大きさ
-                    .frame(width: size.width * 0.88, height: size.height * 0.3, alignment: .topLeading)
-                    .offset(x: size.width * 0.06, y: size.height * 0.34)
+                // 0.03: 理由の文と次にすることの文を別のまとまりに見せる、画面の幅の 3% の間隔の見当
+                VStack(alignment: .leading, spacing: size.width * 0.03) {
+                    Text(texts.reason)
+                        // 0.05: 画面の幅の 5%。台の中で数行に収まる大きさ
+                        .font(.system(size: size.width * 0.05, weight: .bold))
+                        .accessibilityIdentifier("recap_unavailable_reason")
+                    Text(texts.nextStep)
+                        // 0.042: 画面の幅の 4.2%。理由の文より一段小さくし、理由を先に読ませる大きさ
+                        .font(.system(size: size.width * 0.042, weight: .medium))
+                        .accessibilityIdentifier("recap_unavailable_next_step")
+                }
+                .foregroundStyle(.black)
+                // 0.06: 台の内側の余白。画面の幅の 6%
+                .padding(size.width * 0.06)
+                // heroElements の台と同じ位置と大きさ
+                .frame(width: size.width * 0.88, height: size.height * 0.3, alignment: .topLeading)
+                .offset(x: size.width * 0.06, y: size.height * 0.34)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         )
-    }
-}
-
-/// reason を利用者に伝える文。Private Cloud Compute の名前は固有名詞として補間で埋め込む (.claude/rules/localization-guidelines.md)
-@MainActor func recapUnavailableReasonText(reason: RecapUnavailableReason) -> Text {
-    // ja: Private Cloud Compute
-    let privateCloudComputeName = String(localized: "Private Cloud Compute")
-    switch reason {
-    case .deviceNotEligible:
-        // ja: この iPhone では「%@」を使えないため AI がハイライトを選べませんでした
-        return Text("This iPhone can't use '\(privateCloudComputeName)' so the AI couldn't pick your highlights")
-    case .systemNotReady:
-        // ja: 「%1$@」の準備ができていません
-        //
-        // 設定で「%2$@」をオンにしてもう一度試してください
-        return Text(
-            "'\(privateCloudComputeName)' isn't ready\nTurn on '\(String(localized: "Apple Intelligence"))' in Settings and try again"
-        )
-    case .quotaLimitReached(let resetDate?):
-        // ja: 「%1$@」を使える上限に達しました
-        //
-        // %2$@ 以降にもう一度試してください
-        return Text("You've reached the limit for '\(privateCloudComputeName)'\nTry again after \(resetDate.formatted(date: .abbreviated, time: .shortened))")
-    case .quotaLimitReached(nil):
-        // ja: 「%@」を使える上限に達しました
-        //
-        // 時間をおいてもう一度試してください
-        return Text("You've reached the limit for '\(privateCloudComputeName)'\nTry again later")
-    case .networkFailure:
-        // ja: 「%@」につながりませんでした
-        //
-        // 通信を確かめてもう一度試してください
-        return Text("Couldn't connect to '\(privateCloudComputeName)'\nCheck your connection and try again")
-    case .serviceUnavailable:
-        // ja: 「%@」を今は使えません
-        //
-        // 時間をおいてもう一度試してください
-        return Text("'\(privateCloudComputeName)' isn't available right now\nTry again later")
     }
 }
 

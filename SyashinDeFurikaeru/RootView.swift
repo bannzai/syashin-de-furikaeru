@@ -1,23 +1,43 @@
 import SwiftUI
 
-/// アプリを開いた時に出る画面。アプリの名前と、振り返りを開くボタンを出す (説明の文と、写真が PCC へ送られることの表示は、後の変更で足す)。
-/// 開発者メニューの入ったビルド (hasDeveloperMenu) では、右上から開発者メニューを開ける
+/// アプリを開いた時に出る画面。アプリの名前・何をするアプリか・写真が PCC へ送られることとプライバシーポリシーへのリンクを、振り返りを開くボタンより上に出す。
+/// 左上から設定を、開発者メニューの入ったビルド (hasDeveloperMenu) では右上から開発者メニューを開ける
 struct RootView: View {
     /// 開発者メニューで変えて保存した調整する値 (JSON)。値は currentRecapTuning() が読む。ここに置くのは、開発者メニューで値を変えて戻った時に、この画面を描き直させて新しい値を渡すため
     @AppStorage(savedRecapTuningUserDefaultsKey) private var savedRecapTuning: Data?
 
-    /// アプリの名前と、振り返りを始める画面の中身を画面の中央に出す
+    /// 振り返る年。振り返りを始める画面と、設定で評価を消す年に同じ値を使う
+    private let year = recapCalendar.component(.year, from: .now)
+
+    /// 上から、題名・説明・写真の扱い・振り返りを始める画面の中身を並べる。小さい画面や大きな文字でも切れないようスクロールできる
     var body: some View {
         NavigationStack {
-            // 24: 題名と「振り返りを見る」のボタンを別のまとまりに見せる間隔の見当
-            VStack(spacing: 24) {
-                // ja: 写真で振り返る
-                Text("Photo Recap")
-                    .font(.largeTitle.bold())
-                RecapHomeView(sources: .live, year: recapCalendar.component(.year, from: .now), tuning: currentRecapTuning())
+            ScrollView {
+                // 24: 題名・説明・写真の扱い・ボタンを別のまとまりに見せる間隔の見当
+                VStack(alignment: .leading, spacing: 24) {
+                    // ja: 写真で振り返る
+                    Text("Photo Recap")
+                        .font(.largeTitle.bold())
+                    // ja: 今年の写真を枚数・月ごとの推移・AI が選んだハイライトと講評で振り返ります
+                    Text("Look back on this year's photos through the photo count, monthly trends, and highlights the AI picks with comments")
+                        .font(.title3.weight(.semibold))
+                        .accessibilityIdentifier("home_app_description")
+                    photoHandling
+                    RecapHomeView(sources: .live, year: year, tuning: currentRecapTuning())
+                        .frame(maxWidth: .infinity)
+                }
+                .padding()
             }
-            .padding()
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        SettingsView(store: RecapSources.live.store, year: year)
+                    } label: {
+                        // ja: 設定
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                    .accessibilityIdentifier("open_settings")
+                }
                 if hasDeveloperMenu {
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationLink {
@@ -30,6 +50,25 @@ struct RootView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// 写真の扱いの説明 (候補に選んだ写真だけが PCC へ送られること・開発者のサーバーが無いこと) と、プライバシーポリシーを開くリンク。
+    /// 「振り返りを見る」を押す前に読めるよう、ボタンより上に置く (docs/PrivacyPolicy-ja.md「外国にある第三者への提供」が約束する表示)
+    private var photoHandling: some View {
+        // 8: 見出し・本文・リンクを 1 つのまとまりに見せる間隔の見当
+        VStack(alignment: .leading, spacing: 8) {
+            // ja: 写真の扱い
+            Text("About your photos")
+                .font(.headline)
+            // ja: AI に見せるために選んだ写真だけを Apple の「%@」へ送ります
+            //
+            // 開発者のサーバーは無いため写真と評価が開発者に届くことはありません
+            Text("Only the photos picked for the AI are sent to Apple's '\(String(localized: "Private Cloud Compute"))'\nThere's no developer server so your photos and evaluations never reach the developer")
+                .accessibilityIdentifier("home_photo_handling")
+            // ja: プライバシーポリシー
+            Link("Privacy Policy", destination: privacyPolicyURL)
+                .accessibilityIdentifier("home_privacy_policy")
         }
     }
 }

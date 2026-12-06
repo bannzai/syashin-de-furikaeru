@@ -107,6 +107,46 @@ struct YearEvaluationsStoreTests {
         #expect(try await store.load(year: 2026) == YearEvaluations(year: 2026, evaluations: []))
     }
 
+    /// 設定の「保存した評価を削除」(store.delete) の後は、その年の評価・入れ替えた 12 選・1 年のひとことがどれも読み出せず (評価 0 件)、ほかの年の評価は残る
+    @Test func deleteRemovesSwappedHighlightsAndYearCommentButKeepsOtherYears() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: evaluation(identifier: "first", score: 80), year: 2026)
+        try await store.save(selectedHighlightAssetLocalIdentifiers: ["first"], year: 2026)
+        try await store.save(yearComment: YearComment(text: "ひとこと", highlightAssetLocalIdentifiers: ["first"], requestedAt: .distantPast), year: 2026)
+        try await store.add(evaluation: evaluation(identifier: "last-year", score: 60), year: 2025)
+        // 消す前に 3 つとも保存されていることを確かめ、消した後の 0 件が消したことによると分かるようにする
+        let saved = try await store.load(year: 2026)
+        #expect(saved.evaluations.count == 1 && saved.selectedHighlightAssetLocalIdentifiers == ["first"] && saved.yearComment?.text == "ひとこと")
+
+        try await store.delete(year: 2026)
+
+        #expect(try await store.load(year: 2026) == YearEvaluations(year: 2026, evaluations: [], selectedHighlightAssetLocalIdentifiers: nil, yearComment: nil))
+        #expect(try await store.load(year: 2025).evaluations == [evaluation(identifier: "last-year", score: 60)])
+    }
+
+    /// 設定の削除の操作 (deleteSavedEvaluationsReturningError) は、消せた時に理由を返さず (nil)、その年の評価が 0 件になる
+    @Test func settingsDeletionReturnsNoErrorAndRemovesEvaluations() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: evaluation(identifier: "first", score: 80), year: 2026)
+
+        #expect(await deleteSavedEvaluationsReturningError(store: store, year: 2026) == nil)
+        #expect(try await store.load(year: 2026).evaluations.isEmpty)
+    }
+
+    /// 設定の削除の操作は、ファイルを消せない時 (置き場が書き込めない) に理由の説明を返し、評価は残る (設定に留まりアラートで理由を出す分岐)
+    @Test func settingsDeletionReturnsErrorWhenFileCannotBeRemoved() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: evaluation(identifier: "first", score: 80), year: 2026)
+        // 0o555: 読めるが書けない置き場にし、中のファイルを消せなくする。0o755 は終わった後に一時ディレクトリを片付けられるよう戻す値
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path(percentEncoded: false))
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path(percentEncoded: false)) }
+
+        let errorDescription = await deleteSavedEvaluationsReturningError(store: store, year: 2026)
+
+        #expect(errorDescription != nil && errorDescription?.isEmpty == false)
+        #expect(try await store.load(year: 2026).evaluations == [evaluation(identifier: "first", score: 80)])
+    }
+
     /// ディレクトリもファイルも無い時と、ディレクトリだけある時の削除が、どちらも成功する
     @Test func deleteSucceedsWhenNoFile() async throws {
         let store = YearEvaluationsStore(directory: directory)
