@@ -38,7 +38,7 @@ struct RecapPageImageTests {
 
     /// 画像の真ん中より上の左端 (見出しの左の余白) はページ 1 の背景色 (朱色) で描かれる
     @Test func rendersPageBackgroundColor() throws {
-        let pixel = try #require(rgbPixel(image: try #require(renderRecapPageImage(page: PhotoCountPage(year: 2026, photoCount: 1234), tuning: exportTuning(width: 100, height: 200))), x: 1, y: 60))
+        let pixel = try #require(rgbPixel(image: renderRecapPageImage(page: PhotoCountPage(year: 2026, photoCount: 1234), tuning: exportTuning(width: 100, height: 200)), x: 1, y: 60))
         #expect(abs(Double(pixel.red) / 255 - recapVermilion.red) < 0.05)
         #expect(abs(Double(pixel.green) / 255 - recapVermilion.green) < 0.05)
         #expect(abs(Double(pixel.blue) / 255 - recapVermilion.blue) < 0.05)
@@ -59,8 +59,9 @@ struct RecapPageImageTests {
     }
 }
 
-/// image の (x, y) (左上が原点) の画素の赤・緑・青 (0〜255)
-private func rgbPixel(image: CGImage, x: Int, y: Int) -> (red: UInt8, green: UInt8, blue: UInt8)? {
+/// image の (x, y) (左上が原点) の画素の赤・緑・青 (0〜255)。image が nil の時と画素を読めない時は nil
+private func rgbPixel(image: CGImage?, x: Int, y: Int) -> (red: UInt8, green: UInt8, blue: UInt8)? {
+    guard let image else { return nil }
     var bytes = [UInt8](repeating: 0, count: 4)
     return bytes.withUnsafeMutableBytes { buffer in
         guard
