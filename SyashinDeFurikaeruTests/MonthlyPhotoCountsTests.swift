@@ -70,11 +70,11 @@ struct MonthlyPhotoCountsTests {
     }
 
     /// 振り返りの暦は、端末の暦の設定によらずグレゴリオ暦で数える (ヘブライ暦で 13 番目の月になる 2026 年 8 月 14 日が 8 月になる)
-    @Test func recapCalendarCountsGregorianMonths() throws {
+    @Test func recapCalendarCountsGregorianMonths() {
         #expect(recapCalendar.identifier == .gregorian)
         #expect(
             monthlyPhotoCounts(
-                photos: [LibraryPhoto(localIdentifier: "august", creationDate: try #require(recapCalendar.date(from: DateComponents(year: 2026, month: 8, day: 14, hour: 12))), isFavorite: false, isScreenshot: false)],
+                photos: [LibraryPhoto(localIdentifier: "august", creationDate: recapCalendar.date(from: DateComponents(year: 2026, month: 8, day: 14, hour: 12))!, isFavorite: false, isScreenshot: false)],
                 year: 2026,
                 calendar: recapCalendar
             )[7] == 1)
