@@ -29,6 +29,10 @@ struct SampleRecapView: View {
                     }
                     // 選べる枚数を決めて入力の欄にしないのは、数字の入力の欄を simtunnel の操作で消して入れ直せず、桁の多すぎる枚数で写真ライブラリを作って画面が止まったため
                     .accessibilityIdentifier("debug_sample_recap_photo_count")
+                    // 枚数を変えたら見本の評価を消す。見本の写真の割り当て (samplePhotoIndex) は月の枚数で決まり、前の枚数で評価した写真が残ると、同じ写真が何枚も並ぶため
+                    .onChange(of: photoCount) {
+                        generation = resetSampleRecapStores(generation: generation)
+                    }
                     // ja: PCC を使えない理由
                     Picker("PCC unavailable reason", selection: $unavailableReason) {
                         // ja: なし (使える)
@@ -54,8 +58,7 @@ struct SampleRecapView: View {
             .frame(maxHeight: 300)
             RecapHomeView(sources: sampleRecapSources(photoCount: photoCount, unavailableReason: unavailableReason, generation: generation), year: recapCalendar.component(.year, from: .now), tuning: tuning)
                 .padding()
-                // 枚数を変えた時も作り直し、新しい枚数の写真ライブラリから「続きを評価する」の表示を決め直させる
-                .id("\(generation)-\(photoCount)")
+                .id(generation)
             Spacer()
         }
         // ja: 見本で振り返りを開く
