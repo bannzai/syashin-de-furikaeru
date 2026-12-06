@@ -1,7 +1,7 @@
 # managed-by: ios-deploy-actions (bannzai/castle)
 name: ios-deploy
 
-# main へのマージ (push) で自動起動し、workflow_dispatch でも手動起動できる iOS 配布ワークフロー。
+# workflow_dispatch で手動起動する iOS 配布ワークフロー (main への push では起動しない。理由は下の on: のコメント)。
 # SyashinDeFurikaeru を Release / arm64 実機向けにアーカイブし、IPA を書き出して TestFlight (App Store Connect) へアップロードする。
 # 署名は手動署名: Secrets の P12 証明書と App Store 用 provisioning profile を CI 上に復元して署名する。
 # cloud signing (自動署名) は API Key に Admin ロールが必須なため採用しない。
