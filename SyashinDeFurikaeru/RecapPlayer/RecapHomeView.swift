@@ -271,10 +271,16 @@ struct RecapHomeView: View {
         openedRecap?.photoImages.merge(missingImages) { current, _ in current }
     }
 
-    /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する (同時に 1 回だけ。YearCommentRequester)
+    /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する (同時に 1 回だけ。YearCommentRequester)。
+    /// 端末が PCC に対応していない・準備ができていない時は何もしない (保存してある評価で開いた時に、失敗する呼び出しをしないため)。
+    /// 上限・通信の失敗は、開く前に PCC を呼ばないと分からないため、ここでは止めない (本物の判定 privateCloudComputeUnavailableReason もこの 2 つは返さない)
     private func requestYearCommentIfNeeded() async {
-        // PCC を今使えない時 (対応していない端末・準備ができていない) は頼まない (保存してある評価で開いた時に、失敗する呼び出しをしないため)
-        guard sources.unavailableReason() == nil else { return }
+        switch sources.unavailableReason() {
+        case .deviceNotEligible, .systemNotReady:
+            return
+        case .quotaLimitReached, .networkFailure, .serviceUnavailable, nil:
+            break
+        }
         await yearCommentRequester.requestIfNeeded(
             year: year,
             tuning: tuning,
