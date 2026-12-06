@@ -1,0 +1,40 @@
+# docs/ (GitHub Pages で配信する紹介ページ・利用規約・プライバシーポリシー) が Jekyll でビルドでき、
+# ストアに登録する URL が指すページができることを確かめる。配信そのものは GitHub Pages が main の /docs から行う
+name: CI Docs
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - ".github/workflows/ci-docs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - ".github/workflows/ci-docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: GitHub Pages と同じ Jekyll でビルドする
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: ./docs
+          destination: ./_site
+      - name: ストアに登録する URL が指すページがあることを確かめる
+        run: |
+          test -f _site/index.html
+          test -f _site/Terms-ja.html
+          test -f _site/PrivacyPolicy-ja.html
+          grep -q "bannzai.app@gmail.com" _site/index.html
