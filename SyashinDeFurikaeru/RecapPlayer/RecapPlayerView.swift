@@ -7,7 +7,7 @@ nonisolated let recapTapMaximumSeconds = 0.3
 
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
 /// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。
-/// 今のページを画像にして共有シートに渡せる。pages は 1 ページ以上を渡す
+/// 今のページを画像にして共有シートに渡せる。ページが求めるボタン (RecapPage.action) を画面の下に出す。pages は 1 ページ以上を渡す
 struct RecapPlayerView: View {
     /// 振り返りのページの並び
     let pages: [any RecapPage]
@@ -19,17 +19,23 @@ struct RecapPlayerView: View {
     @State private var touchStartDate: Date?
     /// 共有シートに渡しているページの画像のファイル。共有シートを開いている間だけ値があり、閉じると nil に戻す
     @State private var sharedPageImageURL: URL?
+    /// 12 選の写真を入れ替えるシートに渡しているページ。シートを開いている間だけ値があり、閉じると nil に戻す
+    @State private var swappingYearHighlightsPage: YearHighlightsPage?
     /// 閉じるボタンを押した時に呼ぶ。呼び出し側が振り返りを閉じる
     let onClose: () -> Void
+    /// 12 選の写真を入れ替えた時に、入れ替えた後の 12 選の並び (写真ライブラリの識別子) を渡して呼ぶ。呼び出し側が並びを保存し、pages を作り直す
+    let onSelectYearHighlights: ([String]) -> Void
     /// アプリが前に出ているか。前に出ていない間 (別のアプリ・ホーム画面・コントロールセンター) は時計を止め、見ていないページへ進まないようにする
     @Environment(\.scenePhase) private var scenePhase
 
-    /// pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を呼ぶ。
-    /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く
-    init(pages: [any RecapPage], tuning: RecapTuning, onClose: @escaping () -> Void) {
+    /// pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼ぶ。
+    /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く。
+    /// 呼び出し側が pages を作り直して渡しても (入れ替え・1 年のひとことが届いた時)、時計は最初に作ったものを使い続ける。作り直した pages はページの数を変えない
+    init(pages: [any RecapPage], tuning: RecapTuning, onClose: @escaping () -> Void, onSelectYearHighlights: @escaping ([String]) -> Void) {
         self.pages = pages
         self.tuning = tuning
         self.onClose = onClose
+        self.onSelectYearHighlights = onSelectYearHighlights
         _clock = State(initialValue: RecapPlaybackClock(pageCount: pages.count, startDate: .now))
     }
 
@@ -82,6 +88,14 @@ struct RecapPlayerView: View {
                 .padding(.horizontal, 16)
                 // 8: 安全な領域の上の端 (状態表示の下) に線が付きすぎない最小の見当
                 .padding(.top, 8)
+                if pages.indices.contains(position.pageIndex), let action = pages[position.pageIndex].action {
+                    pageActionButton(action: action, pageIndex: position.pageIndex)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        // 16: 上のボタンの列と同じ左右の余白
+                        .padding(.horizontal, 16)
+                        // 16: 安全な領域の下の端 (ホームインジケータの上) からボタンを離す見当
+                        .padding(.bottom, 16)
+                }
             }
         }
         .statusBarHidden()
@@ -105,11 +119,33 @@ struct RecapPlayerView: View {
                 .presentationDetents([.medium, .large])
             }
         }
+        .sheet(
+            isPresented: Binding(
+                get: { swappingYearHighlightsPage != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        swappingYearHighlightsPage = nil
+                    }
+                }
+            ),
+            onDismiss: {
+                clock.resume(now: .now)
+            }
+        ) {
+            if let swappingYearHighlightsPage {
+                YearHighlightSwapView(page: swappingYearHighlightsPage) { assetLocalIdentifiers in
+                    onSelectYearHighlights(assetLocalIdentifiers)
+                    self.swappingYearHighlightsPage = nil
+                } onCancel: {
+                    self.swappingYearHighlightsPage = nil
+                }
+            }
+        }
         .onChange(of: scenePhase) { _, newScenePhase in
             // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻もここで捨てる
             touchStartDate = nil
-            // 共有シートを開いている間は、前に戻っても止めたままにし、閉じた時に動かし直す
-            if newScenePhase == .active && sharedPageImageURL == nil {
+            // 共有シート・入れ替えのシートを開いている間は、前に戻っても止めたままにし、閉じた時に動かし直す
+            if newScenePhase == .active && sharedPageImageURL == nil && swappingYearHighlightsPage == nil {
                 clock.resume(now: .now)
             } else {
                 clock.pause(now: .now)
@@ -119,11 +155,12 @@ struct RecapPlayerView: View {
 
     /// pageIndex のページの絵を画像に書き出し、時計を止めて共有シートを開く。共有シートを閉じると時計を動かし直す (sheet の onDismiss)。
     /// 押した時に書き出すのは、共有シートに渡す画像を押した時のページに固定し、開いている間に裏でページが進んで別のページの画像に変わらないようにするため。書き出せない時は何もしない
+    /// 共有する絵はそのページの sharedImagePage (ページ 8 ではまとめの画像のページ 7)
     private func shareCurrentPage(pageIndex: Int) {
         guard pages.indices.contains(pageIndex) else { return }
         guard
             let fileURL = try? writeRecapPageImage(
-                page: pages[pageIndex],
+                page: pages[pageIndex].sharedImagePage,
                 tuning: tuning,
                 directory: .temporaryDirectory,
                 fileName: "photo-recap-page-\(pageIndex + 1).png"
@@ -131,6 +168,38 @@ struct RecapPlayerView: View {
         else { return }
         clock.pause(now: .now)
         sharedPageImageURL = fileURL
+    }
+
+    /// pageIndex のページが求める操作 action のボタン。ページの絵の上に重ね、共有する画像には入れない
+    @ViewBuilder private func pageActionButton(action: RecapPageAction, pageIndex: Int) -> some View {
+        switch action {
+        case .swapYearHighlight:
+            Button {
+                guard let page = pages[pageIndex] as? YearHighlightsPage else { return }
+                clock.pause(now: .now)
+                swappingYearHighlightsPage = page
+            } label: {
+                // ja: 写真を入れ替える
+                Text("Swap a photo")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.black)
+            .controlSize(.large)
+            .accessibilityIdentifier("recap_swap_year_highlight")
+        case .shareSummaryImage:
+            Button {
+                shareCurrentPage(pageIndex: pageIndex)
+            } label: {
+                // ja: まとめの画像を共有
+                Label("Share your recap image", systemImage: "square.and.arrow.up")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.black)
+            .controlSize(.large)
+            .accessibilityIdentifier("recap_share_summary_image")
+        }
     }
 
     /// ページの数だけ区切った進み具合の線。見終えたページは白く、今のページは見せた秒数の分だけ白くなる
@@ -235,6 +304,7 @@ nonisolated func recapPageProgress(pageIndex: Int, position: RecapPlaybackPositi
             MonthlyPhotoCountPage(year: 2026, monthlyCounts: sampleRecapMonthlyPhotoCounts),
         ],
         tuning: .standard,
-        onClose: {}
+        onClose: {},
+        onSelectYearHighlights: { _ in }
     )
 }

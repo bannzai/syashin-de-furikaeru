@@ -1,6 +1,86 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld of %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 枚中 %1$lld 枚"
+          }
+        }
+      }
+    },
+    "%lld picks of the month" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月の %lld 枚"
+          }
+        }
+      }
+    },
+    "'%@' isn't available right now\nTry again later" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を今は使えません\n時間をおいてもう一度試してください"
+          }
+        }
+      }
+    },
+    "'%@' isn't ready\nTurn on Apple Intelligence in Settings and try again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の準備ができていません\n設定で Apple Intelligence をオンにしてもう一度試してください"
+          }
+        }
+      }
+    },
+    "AI highlights aren't available" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI のハイライトを出せません"
+          }
+        }
+      }
+    },
+    "AI is picking your photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI が写真を選んでいます"
+          }
+        }
+      }
+    },
+    "AI picked your %lld best photos of %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI が選んだ %2$@ 年の %1$lld 枚"
+          }
+        }
+      }
+    },
+    "AI's take" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI のひとこと"
+          }
+        }
+      }
+    },
     "Allow photo access in Settings to make your recap" : {
       "localizations" : {
         "ja" : {
@@ -131,6 +211,16 @@
         }
       }
     },
+    "Couldn't connect to '%@'\nCheck your connection and try again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」につながりませんでした\n通信を確かめてもう一度試してください"
+          }
+        }
+      }
+    },
     "Count-up (s)" : {
       "localizations" : {
         "ja" : {
@@ -141,12 +231,42 @@
         }
       }
     },
+    "Delete sample evaluations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見本の評価を消す"
+          }
+        }
+      }
+    },
     "Developer Menu" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "開発者メニュー"
+          }
+        }
+      }
+    },
+    "Device not eligible" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対応していない端末"
+          }
+        }
+      }
+    },
+    "Evaluate the rest" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続きを評価する"
           }
         }
       }
@@ -261,12 +381,52 @@
         }
       }
     },
+    "Monthly highlight count" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月ごとのハイライトの枚数"
+          }
+        }
+      }
+    },
     "Most photos in %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "いちばん撮ったのは %@"
+          }
+        }
+      }
+    },
+    "My %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "わたしの %@"
+          }
+        }
+      }
+    },
+    "Network failure" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通信できない"
+          }
+        }
+      }
+    },
+    "No other photos to swap in" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入れ替えられる写真がありません"
           }
         }
       }
@@ -287,6 +447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 年の写真はありません"
+          }
+        }
+      }
+    },
+    "None (available)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なし (使える)"
           }
         }
       }
@@ -317,6 +487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PCC の実測"
+          }
+        }
+      }
+    },
+    "PCC unavailable reason" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PCC を使えない理由"
           }
         }
       }
@@ -381,6 +561,16 @@
         }
       }
     },
+    "Photos taken" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮った写真"
+          }
+        }
+      }
+    },
     "Photos you took in %@" : {
       "localizations" : {
         "ja" : {
@@ -391,12 +581,42 @@
         }
       }
     },
+    "Pick a photo to swap" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入れ替える写真を選ぶ"
+          }
+        }
+      }
+    },
+    "Pick a replacement" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "代わりの写真を選ぶ"
+          }
+        }
+      }
+    },
     "Prefer favorites" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "お気に入りを優先する"
+          }
+        }
+      }
+    },
+    "Private Cloud Compute" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private Cloud Compute"
           }
         }
       }
@@ -511,6 +731,26 @@
         }
       }
     },
+    "Share your recap image" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まとめの画像を共有"
+          }
+        }
+      }
+    },
+    "Show off your year" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この 1 年を\n見せびらかす"
+          }
+        }
+      }
+    },
     "Start measurement" : {
       "localizations" : {
         "ja" : {
@@ -561,6 +801,46 @@
         }
       }
     },
+    "Swap a photo" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を入れ替える"
+          }
+        }
+      }
+    },
+    "System not ready" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "準備ができていない"
+          }
+        }
+      }
+    },
+    "This iPhone can't use '%@' so the AI couldn't pick your highlights" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone では「%@」を使えないため AI がハイライトを選べませんでした"
+          }
+        }
+      }
+    },
+    "Top month" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いちばん撮った月"
+          }
+        }
+      }
+    },
     "Tuning values" : {
       "localizations" : {
         "ja" : {
@@ -601,6 +881,36 @@
         }
       }
     },
+    "Year comment instructions" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 年のひとことの指示文"
+          }
+        }
+      }
+    },
+    "You've reached the limit for '%@'\nTry again after %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」を使える上限に達しました\n%2$@ 以降にもう一度試してください"
+          }
+        }
+      }
+    },
+    "You've reached the limit for '%@'\nTry again later" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を使える上限に達しました\n時間をおいてもう一度試してください"
+          }
+        }
+      }
+    },
     "photos" : {
       "localizations" : {
         "ja" : {
@@ -617,6 +927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "枚 (1 年の合計)"
+          }
+        }
+      }
+    },
+    "picks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選"
           }
         }
       }

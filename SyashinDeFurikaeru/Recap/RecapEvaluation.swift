@@ -1,0 +1,171 @@
+import CoreGraphics
+import Foundation
+import FoundationModels
+import Synchronization
+
+/// PCC を使えず、月ごとのハイライト・12 選・まとめのページを作れない理由
+nonisolated enum RecapUnavailableReason: Hashable, Sendable {
+    /// 端末が PCC に対応していない
+    case deviceNotEligible
+    /// 端末の準備 (Apple Intelligence の設定・モデルの準備) ができていない
+    case systemNotReady
+    /// PCC の利用の上限に達した。resetDate は上限が解ける時刻 (PCC が返さない時は nil)
+    case quotaLimitReached(resetDate: Date?)
+    /// PCC と通信できなかった
+    case networkFailure
+    /// PCC が受け付けなかった
+    case serviceUnavailable
+}
+
+/// 振り返りを作る流れ (候補を 1 枚ずつ PCC で評価して保存する) の終わり方
+nonisolated struct RecapEvaluationResult: Equatable, Sendable {
+    /// 候補を渡し終えたか、上限で止めたか、やめたか
+    let end: PCCMeasurementEnd
+    /// PCC を使えなかった理由。上限で止めた時はその理由、ほかは最後に通信できなかった・受け付けられなかった写真の理由。どの写真も PCC を使えた時は nil
+    let unavailableReason: RecapUnavailableReason?
+}
+
+/// PCC (PrivateCloudComputeLanguageModel) を今使えない理由を返す。使える時は nil
+nonisolated func privateCloudComputeUnavailableReason() -> RecapUnavailableReason? {
+    switch PrivateCloudComputeLanguageModel().availability {
+    case .available:
+        nil
+    case .unavailable(.deviceNotEligible):
+        .deviceNotEligible
+    case .unavailable(.systemNotReady):
+        .systemNotReady
+    // 今後足される理由は、端末の準備の問題として扱う (利用者が設定で解けるかもしれない側に倒す)
+    case .unavailable:
+        .systemNotReady
+    }
+}
+
+/// photos (写真ライブラリの year 年の写真) から selectCandidates で候補を選び、store に year 年の評価がまだ無い候補だけを、tuning の値で PCC に 1 枚ずつ評価させ、
+/// 評価が返るたびに store に保存する (撮った日時は写真の creationDate、評価が返った時刻は now())。候補のうち評価を保存してある枚数と候補の枚数を、始める時と評価を保存するたびに onProgress に渡す。
+/// 評価を写真ごとに呼ぶ処理は measurePCC と同じ (同時に呼ぶ数・上限で止める・やめた時に進行中の結果を捨てる)。
+/// 候補を渡し終えた時 (end が finished) は、続けて requestYearComment で 1 年のひとことを書かせて保存する (今のひとことが今の 12 選のものなら書かせない)。
+/// loadImage・generate・generateYearComment は、本物は loadPhotoImage・generatePhotoEvaluationWithPrivateCloudCompute・generateYearCommentWithPrivateCloudCompute、
+/// テストと開発者メニューの見本では決まった値を返す処理を渡す。保存してある評価を読めない時はエラーを投げ、評価を始めない
+nonisolated func evaluateRecap(
+    photos: [LibraryPhoto],
+    year: Int,
+    calendar: Calendar,
+    tuning: RecapTuning,
+    store: YearEvaluationsStore,
+    loadImage: @escaping @Sendable (String, Int) async throws -> CGImage,
+    generate: @escaping @Sendable (CGImage, String) async throws -> PhotoEvaluationContent,
+    generateYearComment: @escaping @Sendable (String, String) async throws -> String,
+    now: @escaping @Sendable () -> Date,
+    onProgress: @escaping @Sendable (_ evaluatedCount: Int, _ candidateCount: Int) async -> Void
+) async throws -> RecapEvaluationResult {
+    let candidateIdentifiers = selectCandidates(photos: photos, tuning: tuning, year: year, calendar: calendar)
+    let photosByIdentifier = Dictionary(photos.map { ($0.localIdentifier, $0) }) { first, _ in first }
+    let evaluatedIdentifiers = Set(try await store.load(year: year).evaluations.map(\.assetLocalIdentifier))
+    let remaining = candidateIdentifiers.filter { !evaluatedIdentifiers.contains($0) }.compactMap { photosByIdentifier[$0] }
+    await onProgress(candidateIdentifiers.count - remaining.count, candidateIdentifiers.count)
+    let lastFailure = LastFailureBox()
+    let end = await measurePCC(
+        photoIdentifiers: remaining.map(\.localIdentifier),
+        tuning: tuning,
+        loadImage: loadImage,
+        generate: generate
+    ) { result in
+        guard let content = result.evaluation else {
+            lastFailure.record(errorKind: result.errorKind)
+            return
+        }
+        // order は photoIdentifiers の中での 1 からの順番
+        let photo = remaining[result.order - 1]
+        guard
+            let saved = try? await store.add(
+                evaluation: PhotoEvaluation(
+                    assetLocalIdentifier: photo.localIdentifier,
+                    score: content.score,
+                    awardTitle: content.awardTitle,
+                    comment: content.comment,
+                    evaluatedAt: now(),
+                    capturedAt: photo.creationDate
+                ),
+                year: year
+            )
+        else { return }
+        await onProgress(saved.evaluations.filter { candidateIdentifiers.contains($0.assetLocalIdentifier) }.count, candidateIdentifiers.count)
+    }
+    if end == .finished, let yearEvaluations = try? await store.load(year: year) {
+        let highlights = yearHighlights(
+            evaluations: yearEvaluations.evaluations.filter { photosByIdentifier[$0.assetLocalIdentifier] != nil },
+            selectedAssetLocalIdentifiers: yearEvaluations.selectedHighlightAssetLocalIdentifiers,
+            highlightCount: tuning.highlightCount
+        )
+        if !isYearCommentCurrent(yearComment: yearEvaluations.yearComment, highlights: highlights) {
+            _ = await requestYearComment(highlights: highlights, year: year, tuning: tuning, store: store, requestedAt: now(), generateYearComment: generateYearComment)
+        }
+    }
+    if case .quotaLimitReached(let resetDate) = end {
+        return RecapEvaluationResult(end: end, unavailableReason: .quotaLimitReached(resetDate: resetDate))
+    }
+    return RecapEvaluationResult(end: end, unavailableReason: lastFailure.reason)
+}
+
+/// 評価が得られなかった写真のうち、PCC を使えなかったことを表す最後の理由を持つ。measurePCC の onResult が別のスレッドから呼び得るため、Mutex で守る
+private nonisolated final class LastFailureBox: Sendable {
+    /// 最後に通信できなかった・受け付けられなかった理由
+    private let state = Mutex<RecapUnavailableReason?>(nil)
+
+    /// 最後の理由
+    var reason: RecapUnavailableReason? {
+        state.withLock { $0 }
+    }
+
+    /// errorKind が通信できなかった・受け付けられなかったことを表す時だけ、最後の理由にする
+    func record(errorKind: PCCMeasurementErrorKind?) {
+        switch errorKind {
+        case .networkFailure:
+            state.withLock { $0 = .networkFailure }
+        case .serviceUnavailable:
+            state.withLock { $0 = .serviceUnavailable }
+        case .imageLoadFailed, .quotaLimitReached, .timedOut, .other, nil:
+            break
+        }
+    }
+}
+
+/// highlights (今の 12 選) の賞の名前と講評から、PCC に渡す 1 年のひとことの依頼の文を作る。写真そのものと写真ライブラリの識別子は入れない
+nonisolated func yearCommentPrompt(highlights: [PhotoEvaluation]) -> String {
+    highlights.enumerated().map { index, evaluation in
+        "\(index + 1). \(evaluation.awardTitle): \(evaluation.comment)"
+    }
+    .joined(separator: "\n")
+}
+
+/// highlights (今の 12 選) の賞の名前と講評を、tuning.yearCommentInstructions の指示文で generateYearComment に渡して 1 年のひとことを書かせ、
+/// store の year 年のファイルに保存し、保存したひとことを返す。保存するひとことの 12 選の並びと頼んだ時刻は、頼んだ時の highlights と requestedAt にする
+/// (返答が届いた時の値にしない。頼んでいる間に入れ替えた・評価し直した 12 選に、古いひとことが出ないようにするため)。
+/// highlights が空の時・tuning.requestTimeoutSeconds 秒のうちに返らない時・失敗した時・保存できなかった時は nil を返す (ひとこと無しで出す)
+nonisolated func requestYearComment(
+    highlights: [PhotoEvaluation],
+    year: Int,
+    tuning: RecapTuning,
+    store: YearEvaluationsStore,
+    requestedAt: Date,
+    generateYearComment: @escaping @Sendable (String, String) async throws -> String
+) async -> YearComment? {
+    guard !highlights.isEmpty else { return nil }
+    guard
+        let text = try? await firstResult(
+            timeoutSeconds: tuning.requestTimeoutSeconds,
+            operation: { try await generateYearComment(yearCommentPrompt(highlights: highlights), tuning.yearCommentInstructions) }
+        )
+    else { return nil }
+    let yearComment = YearComment(text: text, highlightAssetLocalIdentifiers: highlights.map(\.assetLocalIdentifier), requestedAt: requestedAt)
+    guard (try? await store.save(yearComment: yearComment, year: year)) == true else { return nil }
+    return yearComment
+}
+
+/// prompt (12 選の賞の名前と講評) と instructions (指示文) を PCC (PrivateCloudComputeLanguageModel) に渡し、1 年のひとことを書かせて返す。
+/// 写真は渡さない。ひとことを書かせる呼び出し先は PCC だけにする (.claude/rules/pcc-only-photo-evaluation.md)。PCC のエラーはそのまま投げる
+nonisolated func generateYearCommentWithPrivateCloudCompute(prompt: String, instructions: String) async throws -> String {
+    try await LanguageModelSession(model: PrivateCloudComputeLanguageModel(), instructions: instructions)
+        .respond(to: prompt)
+        .content
+}

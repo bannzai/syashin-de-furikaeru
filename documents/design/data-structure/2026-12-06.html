@@ -66,7 +66,7 @@ struct YearComment: Codable {
 <tr><td>4. 一緒に写った人</td><td>顔の切り抜きの並び</td><td>端末内で顔を検出して似た顔を束ねる。顔の情報を端末に残すかは、人のページを作る時に決めてこのディレクトリに書く</td></tr>
 <tr><td>5. 月ごとのハイライト</td><td>月ごとに 5 枚ほど</td><td><code>evaluations</code> を <code>capturedAt</code> の月で分け、点数の高い順に取る</td></tr>
 <tr><td>6. 1 年のハイライト</td><td>12 枚</td><td>次の 1 つの作り方で毎回作る。(1) <code>selectedHighlightAssetLocalIdentifiers</code> の並び (nil なら空) から、今の <code>evaluations</code> に無い写真と写真ライブラリから消された写真を除く。(2) 今の「1 年のハイライトの枚数」に足りなければ、残りの評価 (写真ライブラリにある写真) を点数の高い順に後ろへ足す。(3) 枚数より多ければ先頭からその枚数だけにする。評価が枚数より少ない時は、ある分だけになる。こうして実際に出す並びを「今の 12 選」と呼ぶ。入れ替えていない時は (2) だけで点数の高い順になる</td></tr>
-<tr><td>7. まとめの画像</td><td>12 選を並べた 1 枚と 1 年のひとこと</td><td>画像は毎回描く。ひとことは、<code>yearComment</code> の <code>highlightAssetLocalIdentifiers</code> が今の 12 選と同じ並びで、今の 12 選の評価の <code>evaluatedAt</code> がどれも <code>requestedAt</code> より前の時だけ出す。当たらない時 (入れ替えた・枚数を変えた・写真が消された・評価が増えた・評価し直した) は出さず、PCC に書かせ直して保存し直す。書かせ直しに失敗した時は、ひとこと無しで画像を出す</td></tr>
+<tr><td>7. まとめの画像</td><td>12 選を並べた 1 枚と 1 年のひとこと</td><td>画像は毎回描く。ひとことは、<code>yearComment</code> の <code>highlightAssetLocalIdentifiers</code> が今の 12 選と同じ並びで、今の 12 選の評価の <code>evaluatedAt</code> がどれも <code>requestedAt</code> より前の時だけ出す。当たらない時 (入れ替えた・枚数を変えた・写真が消された・評価が増えて 12 選が変わった・評価し直した) は出さず、PCC に書かせ直して保存し直す。書かせ直しに失敗した時は、ひとこと無しで画像を出す</td></tr>
 <tr><td>8. 共有</td><td>まとめの画像と全体の動画を共有するボタン</td><td>書き出して共有シートに渡す一時ファイル。アプリには残さない</td></tr>
 </table>
 

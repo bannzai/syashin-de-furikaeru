@@ -6,8 +6,6 @@ struct DeveloperMenuView: View {
     @State private var tuning = currentRecapTuning()
     /// 最後に保存できなかった時のエラーの説明。保存できている時は nil
     @State private var saveErrorDescription: String?
-    /// 見本で開いた振り返りのページの並び。開いていない時は nil
-    @State private var sampleRecapPages: [any RecapPage]?
 
     /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りへの入口を並べる
     var body: some View {
@@ -15,6 +13,8 @@ struct DeveloperMenuView: View {
             Section {
                 // ja: ハイライトの枚数
                 numberField(titleKey: "Highlight count", value: $tuning.highlightCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_highlight_count", minimum: 1)
+                // ja: 月ごとのハイライトの枚数
+                numberField(titleKey: "Monthly highlight count", value: $tuning.monthlyHighlightCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_monthly_highlight_count", minimum: 1)
                 // ja: PCC に渡す候補の枚数
                 numberField(titleKey: "Candidates sent to PCC", value: $tuning.candidateCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_candidate_count", minimum: 1)
                 // ja: 1 か月から選ぶ候補の上限
@@ -40,6 +40,14 @@ struct DeveloperMenuView: View {
                         // 160: 既定の指示文 (数行) が入力欄の中でスクロールせずに読める高さ
                         .frame(minHeight: 160)
                         .accessibilityIdentifier("debug_tuning_comment_instructions")
+                }
+                VStack(alignment: .leading) {
+                    // ja: 1 年のひとことの指示文
+                    Text("Year comment instructions")
+                    TextEditor(text: $tuning.yearCommentInstructions)
+                        // 160: 既定の指示文 (数行) が入力欄の中でスクロールせずに読める高さ
+                        .frame(minHeight: 160)
+                        .accessibilityIdentifier("debug_tuning_year_comment_instructions")
                 }
                 // ja: 1 ページを見せる秒数
                 numberField(titleKey: "Seconds per page", value: $tuning.pageDurationSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_page_duration_seconds", minimum: minimumRecapPageDurationSeconds)
@@ -74,19 +82,13 @@ struct DeveloperMenuView: View {
                     Text("PCC measurement")
                 }
                 .accessibilityIdentifier("debug_open_pcc_measurement")
-                // ja: 見本で振り返りを開く
-                Button("Open sample recap") {
-                    Task {
-                        // 最初の画面と同じ関数で、写真ライブラリだけを見本に差し替えてページを作る
-                        sampleRecapPages = await loadRecapPages(library: SampleRecapPhotoLibrary(), year: recapCalendar.component(.year, from: .now), calendar: recapCalendar)
-                    }
+                NavigationLink {
+                    SampleRecapView(tuning: tuning)
+                } label: {
+                    // ja: 見本で振り返りを開く
+                    Text("Open sample recap")
                 }
                 .accessibilityIdentifier("debug_open_sample_recap")
-            }
-        }
-        .fullScreenCover(isPresented: Binding(get: { sampleRecapPages != nil }, set: { if !$0 { sampleRecapPages = nil } })) {
-            if let sampleRecapPages {
-                RecapPlayerView(pages: sampleRecapPages, tuning: tuning, onClose: { self.sampleRecapPages = nil })
             }
         }
         // 数字のキーボードには閉じるキーが無く、入力欄の値はキーボードを閉じた時に決まるため、スクロールで閉じられるようにする

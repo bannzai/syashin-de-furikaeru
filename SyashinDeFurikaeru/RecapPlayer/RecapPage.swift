@@ -10,6 +10,30 @@ nonisolated protocol RecapPage: Sendable {
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement]
     /// ページが出てから elapsedSeconds 秒たった時の、動く要素の上に重ねるこのページだけの要素。size は画面 (書き出す時は画像) の大きさ
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView
+    /// このページを出している間に、入れ物がページの下に出すボタンの操作。ボタンを出さないページは nil
+    var action: RecapPageAction? { get }
+    /// このページで「共有」を押した時に画像にするページ。ほかのページの画像を共有するページ (ページ 8) だけがそのページを返す
+    var sharedImagePage: any RecapPage { get }
+}
+
+nonisolated extension RecapPage {
+    /// ボタンを出さない
+    var action: RecapPageAction? {
+        nil
+    }
+
+    /// このページそのものを画像にする
+    var sharedImagePage: any RecapPage {
+        self
+    }
+}
+
+/// 入れ物がページの下に出すボタンの操作。ボタンはページの絵 (共有する画像) に入れず、入れ物が重ねる
+nonisolated enum RecapPageAction: Equatable, Sendable {
+    /// 1 年のハイライト (12 選) の 1 枚を、月ごとのハイライトの別の写真に入れ替える
+    case swapYearHighlight
+    /// まとめの画像 (ページ 7) を共有する
+    case shareSummaryImage
 }
 
 /// 振り返りで使う色 (sRGB の赤・緑・青をそれぞれ 0〜1 で表す)。切り替わりの途中の色を計算するために、SwiftUI の Color ではなく成分で持つ

@@ -1,0 +1,282 @@
+import CoreGraphics
+import Foundation
+import FoundationModels
+import Testing
+
+@testable import SyashinDeFurikaeru
+
+/// 写真を読んだ識別子・保存した枚数を、別々のタスクから集める入れ物
+private actor RecapEvaluationRecorder {
+    /// 写真を読んだ識別子 (読んだ順)
+    private(set) var loadedIdentifiers: [String] = []
+    /// onProgress に渡された (保存してある枚数, 候補の枚数) (渡された順)
+    private(set) var progress: [(evaluatedCount: Int, candidateCount: Int)] = []
+    /// 1 年のひとことの依頼で渡された文
+    private(set) var yearCommentPrompts: [String] = []
+
+    /// 写真を読んだ識別子を足す
+    func recordLoad(identifier: String) {
+        loadedIdentifiers.append(identifier)
+    }
+
+    /// onProgress に渡された値を足す
+    func recordProgress(evaluatedCount: Int, candidateCount: Int) {
+        progress.append((evaluatedCount, candidateCount))
+    }
+
+    /// 1 年のひとことの依頼で渡された文を足す
+    func recordYearCommentPrompt(prompt: String) {
+        yearCommentPrompts.append(prompt)
+    }
+}
+
+/// 振り返りを作る流れ (evaluateRecap) のテスト。偽物の PCC と見本の写真を渡し、テストごとに作った一時ディレクトリを保存先にする
+struct RecapEvaluationTests {
+    /// このテストだけが使う一時ディレクトリ
+    private let directory = FileManager.default.temporaryDirectory.appending(path: "RecapEvaluationTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    /// 1 月から 4 月の 15 日に 1 枚ずつ撮った 4 枚の写真 (どれも候補になる)
+    private let photos = (1...4).map { month in
+        LibraryPhoto(
+            localIdentifier: "photo-\(month)",
+            creationDate: tokyoCalendar.date(from: DateComponents(year: 2026, month: month, day: 15, hour: 12))!,
+            isFavorite: false,
+            isScreenshot: false
+        )
+    }
+    /// 評価が返った時刻として渡す時刻
+    private let now = Date(timeIntervalSince1970: 1_767_225_600)
+
+    /// 同時に呼ぶ数を 1 にした調整する値 (評価が写真の順に 1 枚ずつ返るようにする)
+    private var tuning: RecapTuning {
+        var tuning = RecapTuning.standard
+        tuning.concurrentRequestCount = 1
+        return tuning
+    }
+
+    /// 識別子 photo-<月> の写真を、幅が 10 × 月 ピクセルの画像として読む偽物。読んだ識別子を recorder に記録する
+    private func loadImage(recorder: RecapEvaluationRecorder) -> @Sendable (String, Int) async throws -> CGImage {
+        { identifier, _ in
+            await recorder.recordLoad(identifier: identifier)
+            return try sampleImage(sampleIdentifier: identifier, longEdgePixels: 10 * (Int(identifier.split(separator: "-").last ?? "") ?? 0))
+        }
+    }
+
+    /// 画像の幅を点数にした評価を返す PCC の偽物 (photo-<月> の点数は 10 × 月)
+    private let generate: @Sendable (CGImage, String) async throws -> PhotoEvaluationContent = { image, _ in
+        PhotoEvaluationContent(score: image.width, awardTitle: "賞 \(image.width)", comment: "講評 \(image.width)")
+    }
+
+    /// store を保存先にして photos を評価する。generate と generateYearComment は差し替えられ、nil の時は self.generate と、ひとことを返して依頼の文を記録する偽物を使う
+    private func evaluate(
+        store: YearEvaluationsStore,
+        recorder: RecapEvaluationRecorder,
+        // nil: ほとんどのテストは既定の偽物で足り、差し替えるテストだけが渡すため
+        generate: (@Sendable (CGImage, String) async throws -> PhotoEvaluationContent)? = nil,
+        // nil: ひとことの失敗を確かめるテストだけが渡すため
+        generateYearComment: (@Sendable (String, String) async throws -> String)? = nil
+    ) async throws -> RecapEvaluationResult {
+        try await evaluateRecap(
+            photos: photos,
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: tuning,
+            store: store,
+            loadImage: loadImage(recorder: recorder),
+            generate: generate ?? self.generate,
+            generateYearComment: generateYearComment ?? { prompt, _ in
+                await recorder.recordYearCommentPrompt(prompt: prompt)
+                return "ひとこと"
+            },
+            now: { [now] in now },
+            onProgress: { await recorder.recordProgress(evaluatedCount: $0, candidateCount: $1) }
+        )
+    }
+
+    /// 評価が 1 枚ずつ保存され、そのたびに保存した枚数が進み具合として渡る。撮った日時は写真の撮影日時になる
+    @Test func savesEvaluationsOneByOne() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let recorder = RecapEvaluationRecorder()
+
+        #expect(try await evaluate(store: store, recorder: recorder) == RecapEvaluationResult(end: .finished, unavailableReason: nil))
+        #expect(await recorder.progress.map(\.evaluatedCount) == [0, 1, 2, 3, 4])
+        #expect(await recorder.progress.allSatisfy { $0.candidateCount == 4 })
+        let saved = try await store.load(year: 2026)
+        #expect(saved.evaluations.map(\.assetLocalIdentifier) == ["photo-1", "photo-2", "photo-3", "photo-4"])
+        #expect(saved.evaluations.map(\.score) == [10, 20, 30, 40])
+        #expect(saved.evaluations.map(\.capturedAt) == photos.map(\.creationDate))
+        #expect(saved.evaluations.allSatisfy { $0.evaluatedAt == now })
+    }
+
+    /// 最後まで終わると、12 選の賞の名前と講評から書かせた 1 年のひとことが、12 選の並びと頼んだ時刻と一緒に保存される
+    @Test func savesYearCommentAfterFinishing() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let recorder = RecapEvaluationRecorder()
+
+        _ = try await evaluate(store: store, recorder: recorder)
+
+        #expect(
+            try await store.load(year: 2026).yearComment
+                == YearComment(text: "ひとこと", highlightAssetLocalIdentifiers: ["photo-4", "photo-3", "photo-2", "photo-1"], requestedAt: now)
+        )
+        #expect(await recorder.yearCommentPrompts == ["1. 賞 40: 講評 40\n2. 賞 30: 講評 30\n3. 賞 20: 講評 20\n4. 賞 10: 講評 10"])
+    }
+
+    /// 1 年のひとことを書かせるのに失敗した時は、ひとこと無しで終わり、評価は残る
+    @Test func finishesWithoutYearCommentWhenCommentFails() async throws {
+        /// PCC がひとことを書けなかったことを表す偽物のエラー
+        struct CommentFailed: Error {}
+        let store = YearEvaluationsStore(directory: directory)
+
+        #expect(try await evaluate(store: store, recorder: RecapEvaluationRecorder(), generateYearComment: { _, _ in throw CommentFailed() }).end == .finished)
+        let saved = try await store.load(year: 2026)
+        #expect(saved.yearComment == nil)
+        #expect(saved.evaluations.count == 4)
+    }
+
+    /// 途中でやめると、そこまでの評価が残り、ひとことは書かせない
+    @Test func cancellingKeepsEvaluationsSoFar() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let recorder = RecapEvaluationRecorder()
+        let task = Task {
+            // 3 枚目からは、取り消されるまで返らない PCC
+            try await evaluate(store: store, recorder: recorder) { image, _ in
+                if image.width >= 30 {
+                    try await Task.sleep(for: .seconds(3600))
+                }
+                return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+            }
+        }
+        // 2 枚目を保存し終えるまで待ってから取り消す
+        while await recorder.progress.last?.evaluatedCount != 2 {
+            await Task.yield()
+        }
+        task.cancel()
+
+        #expect(try await task.value == RecapEvaluationResult(end: .cancelled, unavailableReason: nil))
+        let saved = try await store.load(year: 2026)
+        #expect(saved.evaluations.map(\.assetLocalIdentifier) == ["photo-1", "photo-2"])
+        #expect(saved.yearComment == nil)
+        #expect(await recorder.yearCommentPrompts.isEmpty)
+    }
+
+    /// 続きは、保存してある写真を評価し直さず、残りの候補だけを評価する。進み具合は保存してある枚数から始まる
+    @Test func continuingSkipsSavedPhotos() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let saved = PhotoEvaluation(assetLocalIdentifier: "photo-2", score: 99, awardTitle: "前の賞", comment: "前の講評", evaluatedAt: .distantPast, capturedAt: photos[1].creationDate)
+        try await store.add(evaluation: saved, year: 2026)
+        let recorder = RecapEvaluationRecorder()
+
+        _ = try await evaluate(store: store, recorder: recorder)
+
+        #expect(await recorder.loadedIdentifiers == ["photo-1", "photo-3", "photo-4"])
+        #expect(await recorder.progress.map(\.evaluatedCount) == [1, 2, 3, 4])
+        #expect(try await store.load(year: 2026).evaluations.first == saved)
+    }
+
+    /// PCC が上限のエラーを返すと残りを渡さずに止まり、そこまでの評価が残り、理由に上限が返る
+    @Test func stopsAtQuotaLimitKeepingEvaluationsSoFar() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let resetDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let recorder = RecapEvaluationRecorder()
+
+        #expect(
+            try await evaluate(store: store, recorder: recorder) { image, _ in
+                if image.width == 30 {
+                    throw PrivateCloudComputeLanguageModel.Error.quotaLimitReached(.init(resetDate: resetDate, debugDescription: "limit"))
+                }
+                return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+            } == RecapEvaluationResult(end: .quotaLimitReached(resetDate: resetDate), unavailableReason: .quotaLimitReached(resetDate: resetDate))
+        )
+        #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-1", "photo-2"])
+        #expect(await recorder.loadedIdentifiers == ["photo-1", "photo-2", "photo-3"])
+        #expect(try await store.load(year: 2026).yearComment == nil)
+    }
+
+    /// 通信できなかった写真があった時は、評価できた写真を残し、理由に通信できなかったことが返る
+    @Test func reportsNetworkFailure() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        #expect(
+            try await evaluate(store: store, recorder: RecapEvaluationRecorder()) { image, _ in
+                if image.width == 10 {
+                    throw PrivateCloudComputeLanguageModel.Error.networkFailure(.init(debugDescription: "offline"))
+                }
+                return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+            } == RecapEvaluationResult(end: .finished, unavailableReason: .networkFailure)
+        )
+        #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-2", "photo-3", "photo-4"])
+    }
+
+    /// 保存してある評価が読めない時は、評価を始めずにエラーを投げる
+    @Test func throwsWithoutEvaluatingWhenSavedFileIsBroken() async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("{ not json".utf8).write(to: directory.appending(path: "2026.json"))
+        let recorder = RecapEvaluationRecorder()
+
+        await #expect(throws: DecodingError.self) {
+            try await evaluate(store: YearEvaluationsStore(directory: directory), recorder: recorder)
+        }
+        #expect(await recorder.loadedIdentifiers.isEmpty)
+    }
+}
+
+/// 1 年のひとことを書かせる処理 (requestYearComment) のテスト
+struct RequestYearCommentTests {
+    /// このテストだけが使う一時ディレクトリ
+    private let directory = FileManager.default.temporaryDirectory.appending(path: "RequestYearCommentTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    /// 頼んだ時刻
+    private let requestedAt = Date(timeIntervalSince1970: 1_767_225_600)
+    /// 1 枚の 12 選
+    private let highlight = PhotoEvaluation(assetLocalIdentifier: "first", score: 80, awardTitle: "賞", comment: "講評", evaluatedAt: .distantPast, capturedAt: .distantPast)
+
+    /// 頼んでいる間に利用者が入れ替えた並びを上書きせず、ひとことには頼んだ時の並びと時刻を保存する
+    @Test func keepsSelectionSavedWhileRequesting() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: highlight, year: 2026)
+
+        let yearComment = await requestYearComment(
+            highlights: [highlight],
+            year: 2026,
+            tuning: .standard,
+            store: store,
+            requestedAt: requestedAt
+        ) { _, _ in
+            // PCC が返す前に、利用者が 12 選を入れ替えた
+            try await store.save(selectedHighlightAssetLocalIdentifiers: ["other"], year: 2026)
+            return "ひとこと"
+        }
+
+        let expected = YearComment(text: "ひとこと", highlightAssetLocalIdentifiers: ["first"], requestedAt: requestedAt)
+        #expect(yearComment == expected)
+        let saved = try await store.load(year: 2026)
+        #expect(saved.selectedHighlightAssetLocalIdentifiers == ["other"])
+        #expect(saved.yearComment == expected)
+    }
+
+    /// 12 選が空の時は PCC を呼ばずに nil を返す
+    @Test func returnsNilWithoutHighlights() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: highlight, year: 2026)
+
+        #expect(
+            await requestYearComment(highlights: [], year: 2026, tuning: .standard, store: store, requestedAt: requestedAt) { _, _ in
+                Issue.record("12 選が空なのに PCC を呼んだ")
+                return "ひとこと"
+            } == nil
+        )
+        #expect(try await store.load(year: 2026).yearComment == nil)
+    }
+
+    /// 頼んでいる間にファイルが消された時は、ひとことだけのファイルを作らずに nil を返す
+    @Test func returnsNilWhenFileWasDeletedWhileRequesting() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: highlight, year: 2026)
+
+        #expect(
+            await requestYearComment(highlights: [highlight], year: 2026, tuning: .standard, store: store, requestedAt: requestedAt) { _, _ in
+                try await store.delete(year: 2026)
+                return "ひとこと"
+            } == nil
+        )
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: "2026.json").path(percentEncoded: false)))
+    }
+}

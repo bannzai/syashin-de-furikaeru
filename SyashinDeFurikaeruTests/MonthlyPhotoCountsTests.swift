@@ -27,7 +27,7 @@ private nonisolated struct FixedPhotoLibrary: PhotoLibrary {
     func photos(year: Int, calendar: Calendar) async -> [LibraryPhoto] { fixedPhotos }
 }
 
-/// 月ごとの写真の枚数を数える処理 (monthlyPhotoCounts・loadMonthlyPhotoCounts・loadRecapPages) のテスト
+/// 月ごとの写真の枚数を数える処理 (monthlyPhotoCounts) と、振り返りの写真を読む処理 (loadRecapPhotos) のテスト
 struct MonthlyPhotoCountsTests {
     @Test func countsPhotosIntoTwelveMonths() {
         #expect(
@@ -81,31 +81,19 @@ struct MonthlyPhotoCountsTests {
     }
 
     @Test(arguments: [PhotoLibraryAccess.authorized, .limited])
-    func loadsCountsWhenReadable(access: PhotoLibraryAccess) async {
-        #expect(
-            await loadMonthlyPhotoCounts(library: FixedPhotoLibrary(fixedAccess: access, fixedPhotos: [photo(month: 2)]), year: 2026, calendar: tokyoCalendar)
-                == [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    func loadsPhotosWhenReadable(access: PhotoLibraryAccess) async {
+        #expect(await loadRecapPhotos(library: FixedPhotoLibrary(fixedAccess: access, fixedPhotos: [photo(month: 2)]), year: 2026, calendar: tokyoCalendar) == [photo(month: 2)])
     }
 
     @Test(arguments: [PhotoLibraryAccess.denied, .notDetermined])
     func returnsNilWhenNotReadable(access: PhotoLibraryAccess) async {
-        #expect(await loadMonthlyPhotoCounts(library: FixedPhotoLibrary(fixedAccess: access, fixedPhotos: [photo(month: 2)]), year: 2026, calendar: tokyoCalendar) == nil)
-        #expect(await loadRecapPages(library: FixedPhotoLibrary(fixedAccess: access, fixedPhotos: [photo(month: 2)]), year: 2026, calendar: tokyoCalendar) == nil)
+        #expect(await loadRecapPhotos(library: FixedPhotoLibrary(fixedAccess: access, fixedPhotos: [photo(month: 2)]), year: 2026, calendar: tokyoCalendar) == nil)
     }
 
-    /// 振り返りのページは、ページ 1 (1 年の枚数) とページ 2 (月ごとの枚数) の順
-    @Test func recapPagesArePhotoCountThenMonthlyCounts() async throws {
-        let pages = try #require(
-            await loadRecapPages(library: FixedPhotoLibrary(fixedAccess: .authorized, fixedPhotos: [photo(month: 2), photo(month: 2, day: 3), photo(month: 7)]), year: 2026, calendar: tokyoCalendar))
-        #expect(pages.count == 2)
-        let photoCountPage = try #require(pages[0] as? PhotoCountPage)
-        #expect(photoCountPage.year == 2026)
-        #expect(photoCountPage.photoCount == 3)
-        #expect(try #require(pages[1] as? MonthlyPhotoCountPage).monthlyCounts == [0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0])
-    }
-
-    /// 開発者メニューの見本の写真ライブラリは、見本の月ごとの枚数どおりの写真を返す
-    @Test func samplePhotoLibraryMatchesSampleCounts() async {
-        #expect(await loadMonthlyPhotoCounts(library: SampleRecapPhotoLibrary(), year: 2026, calendar: tokyoCalendar) == sampleRecapMonthlyPhotoCounts)
+    /// 開発者メニューの見本の写真ライブラリは、見本の月ごとの枚数どおりの写真を返し、どの月も月ごとのハイライトの枚数ぶんの候補を選べる
+    @Test func samplePhotoLibraryMatchesSampleCountsAndFillsCandidates() async {
+        let photos = await SampleRecapPhotoLibrary().photos(year: 2026, calendar: tokyoCalendar)
+        #expect(monthlyPhotoCounts(photos: photos, year: 2026, calendar: tokyoCalendar) == sampleRecapMonthlyPhotoCounts)
+        #expect(selectCandidates(photos: photos, tuning: .standard, year: 2026, calendar: tokyoCalendar).count == RecapTuning.standard.candidateCount)
     }
 }
