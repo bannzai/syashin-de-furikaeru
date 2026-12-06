@@ -139,7 +139,7 @@ struct RecapHomeView: View {
             isOnScreen = true
         }
         // 画面が消えたら (開発者メニューへ進んだ時・見本で作り直した時を含む)、進めている評価を取り消す。画面を離れている間は進み具合と「やめる」が見えず止められないため。
-        // 戻った時は「続きを評価する」で残りを評価できる
+        // 戻った時は、評価を 1 枚以上保存していれば「続きを評価する」、1 枚も保存していなければ「振り返りを見る」で評価し直せる
         .onDisappear {
             isOnScreen = false
             evaluationTask?.cancel()
@@ -198,13 +198,7 @@ struct RecapHomeView: View {
             await open(photos: photos, unavailableReason: unavailableReason)
             return
         }
-        let unavailableReason = await evaluate(photos: photos)?.unavailableReason
-        // 評価の間に画面を離れて評価が取り消された時は、振り返りを開かず「続きを評価する」の表示だけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
-        guard isOnScreen else {
-            await refreshRemainingCandidates()
-            return
-        }
-        await open(photos: photos, unavailableReason: unavailableReason)
+        await open(photos: photos, unavailableReason: await evaluate(photos: photos)?.unavailableReason)
     }
 
     /// photos から選んだ候補のうち評価していないものを PCC で評価し、終わり方を返す。評価の間は進み具合を出す。
@@ -234,16 +228,15 @@ struct RecapHomeView: View {
     }
 
     /// 保存してある評価を読み、ページに描く写真を読んで、振り返りを開く。unavailableReason は PCC を使えなかった理由。
-    /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる。「続きを評価する」を出すかも決め直す
+    /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる。「続きを評価する」を出すかも決め直す。
+    /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「続きを評価する」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
     private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?) async {
         let yearEvaluations = await loadOrResetYearEvaluations()
-        openedRecap = OpenedRecap(
-            photos: photos,
-            yearEvaluations: yearEvaluations,
-            unavailableReason: unavailableReason,
-            photoImages: await loadRecapPhotoImages(photos: photos, yearEvaluations: yearEvaluations, excluding: [])
-        )
+        let photoImages = await loadRecapPhotoImages(photos: photos, yearEvaluations: yearEvaluations, excluding: [])
         hasRemainingCandidates = hasRemainingRecapCandidates(photos: photos, yearEvaluations: yearEvaluations, year: year, calendar: recapCalendar, tuning: tuning)
+        // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
+        guard isOnScreen else { return }
+        openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages)
         await requestYearCommentIfNeeded()
     }
 
