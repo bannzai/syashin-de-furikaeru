@@ -11,7 +11,7 @@ struct DeveloperMenuView: View {
     /// 「使えない時の表示」で、写真へのアクセスが許可されていないことを知らせるアラートを出しているか
     @State private var isShowingPhotoAccessDenied = false
 
-    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りへの入口を並べる
+    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りへの入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
     var body: some View {
         Form {
             Section {

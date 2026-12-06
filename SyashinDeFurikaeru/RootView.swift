@@ -15,7 +15,7 @@ struct RootView: View {
                     // ja: 写真で振り返る
                     Text("Photo Recap")
                         .font(.largeTitle.bold())
-                    // ja: 今年の写真を、枚数・月ごとの推移・AI が選んだハイライトと講評で振り返ります
+                    // ja: 今年の写真を枚数・月ごとの推移・AI が選んだハイライトと講評で振り返ります
                     Text("Look back on this year's photos through the photo count, monthly trends, and highlights the AI picks with comments")
                         .font(.title3.weight(.semibold))
                         .accessibilityIdentifier("home_app_description")
