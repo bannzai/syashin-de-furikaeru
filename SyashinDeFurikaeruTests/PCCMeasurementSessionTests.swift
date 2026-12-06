@@ -4,7 +4,8 @@ import Testing
 @testable import SyashinDeFurikaeru
 
 /// 実測の画面が持つ状態 (PCCMeasurementSession) と、記録のファイルを書く処理 (writePCCMeasurementFile(record:directory:timeZone:)) のテスト
-@MainActor struct PCCMeasurementSessionTests {
+// 実測の記録はどのテストも同じパス (一時ディレクトリの pcc-<今日>.json) に書くため、並行に流さない
+@Suite(.serialized) @MainActor struct PCCMeasurementSessionTests {
     /// startedAt に始めた、結果の無い記録
     private func record(startedAt: Date) -> PCCMeasurementRecord {
         PCCMeasurementRecord(
