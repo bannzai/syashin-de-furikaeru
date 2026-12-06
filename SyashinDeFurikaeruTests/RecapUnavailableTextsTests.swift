@@ -11,7 +11,7 @@ struct RecapUnavailableTextsTests {
         let texts = recapUnavailableTexts(reason: .deviceNotEligible)
 
         #expect(texts.reason == "This iPhone can't use 'Private Cloud Compute'")
-        #expect(texts.nextStep == "See AI highlights on an iPhone that supports Apple Intelligence")
+        #expect(texts.nextStep == "See AI highlights on an iPhone that supports 'Apple Intelligence'")
     }
 
     /// 上限に達した・解除の時刻が取れた: 次にすることにその時刻を出す
@@ -46,7 +46,7 @@ struct RecapUnavailableTextsTests {
         let serviceUnavailable = recapUnavailableTexts(reason: .serviceUnavailable)
 
         #expect(systemNotReady.reason == "'Private Cloud Compute' isn't ready")
-        #expect(systemNotReady.nextStep == "Turn on Apple Intelligence in Settings and try again")
+        #expect(systemNotReady.nextStep == "Turn on 'Apple Intelligence' in Settings and try again")
         #expect(serviceUnavailable.reason == "'Private Cloud Compute' isn't available right now")
         #expect(serviceUnavailable.nextStep == "Wait a while and try again")
     }

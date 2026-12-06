@@ -101,6 +101,16 @@
         }
       }
     },
+    "Apple Intelligence" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence"
+          }
+        }
+      }
+    },
     "Approaching limit" : {
       "localizations" : {
         "ja" : {
@@ -891,12 +901,12 @@
         }
       }
     },
-    "See AI highlights on an iPhone that supports Apple Intelligence" : {
+    "See AI highlights on an iPhone that supports '%@'" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI のハイライトは Apple Intelligence に対応した iPhone で見られます"
+            "value" : "AI のハイライトは「%@」に対応した iPhone で見られます"
           }
         }
       }
@@ -1071,12 +1081,12 @@
         }
       }
     },
-    "Turn on Apple Intelligence in Settings and try again" : {
+    "Turn on '%@' in Settings and try again" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定で Apple Intelligence をオンにしてもう一度試してください"
+            "value" : "設定で「%@」をオンにしてもう一度試してください"
           }
         }
       }
