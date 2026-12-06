@@ -64,6 +64,8 @@ struct RecapHomeView: View {
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
+    /// 開いている振り返りを読み直した回数。重なった読み直しのうち最後のものを見分けるために使う
+    @State private var reloadCount = 0
     /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
     @State private var isOnScreen = false
     /// 評価していない候補が残っているか。「続きを評価する」を出すかを決める
@@ -123,8 +125,7 @@ struct RecapHomeView: View {
                             Text("Evaluate the rest")
                         }
                         .buttonStyle(.bordered)
-                        // 1 年のひとことを書かせている間に評価を終えると、評価の流れもひとことを書かせて同時に 2 回になるため、書かせ終えるまで押せなくする
-                        .disabled(isLoadingRecap || yearCommentRequester.isRequesting)
+                        .disabled(!isContinueEvaluationEnabled(isLoadingRecap: isLoadingRecap, isRequestingYearComment: yearCommentRequester.isRequesting))
                         .accessibilityIdentifier("recap_continue_evaluation")
                     }
                 }
@@ -175,7 +176,12 @@ struct RecapHomeView: View {
             isShowingPhotoAccessDenied = true
             return
         }
-        if opensRecapWithoutEvaluation(continuesEvaluation: continuesEvaluation, savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.count) {
+        // 数えるのは写真ライブラリにある写真の評価だけ (保存した写真が全部消された時は、評価してから開き直すため)
+        let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
+        if opensRecapWithoutEvaluation(
+            continuesEvaluation: continuesEvaluation,
+            savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count
+        ) {
             await open(photos: photos, unavailableReason: nil)
             return
         }
@@ -183,6 +189,8 @@ struct RecapHomeView: View {
             await open(photos: photos, unavailableReason: unavailableReason)
             return
         }
+        // 写真の許可と読み出しを待つ間に画面を離れた時は評価を始めない (始めた評価は、画面の外では進み具合も「やめる」も見えず止められないため)
+        guard isOnScreen else { return }
         await open(photos: photos, unavailableReason: await evaluate(photos: photos)?.unavailableReason)
     }
 
@@ -222,7 +230,10 @@ struct RecapHomeView: View {
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
         guard isOnScreen else { return }
         openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages)
-        await requestYearCommentIfNeeded()
+        // PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、ひとことを書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
+        guard unavailableReason == nil else { return }
+        // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)
+        Task { await requestYearCommentIfNeeded() }
     }
 
     /// 12 選の並びを assetLocalIdentifiers にして保存し、開いている振り返りに反映する。並びが変わって 1 年のひとことが今の 12 選のものでなくなったら書かせ直す
@@ -233,16 +244,28 @@ struct RecapHomeView: View {
     }
 
     /// 開いている振り返りの評価を保存先から読み直す。足りない写真 (入れ替えで初めて出る写真) があれば読む
+    /// 読み直しが重なった時は、最後に始めた読み直しの結果だけを反映する (遅れて終わった古い読み直しが、新しい 12 選を古い 12 選で上書きしないため)
     private func reloadOpenedRecap() async {
         guard let photos = openedRecap?.photos else { return }
+        reloadCount += 1
+        let reload = reloadCount
         let yearEvaluations = await loadOrResetYearEvaluations()
         let missingImages = await loadRecapPhotoImages(photos: photos, yearEvaluations: yearEvaluations, excluding: Set(openedRecap?.photoImages.keys.map { $0 } ?? []))
+        guard reload == reloadCount else { return }
         openedRecap?.yearEvaluations = yearEvaluations
         openedRecap?.photoImages.merge(missingImages) { current, _ in current }
     }
 
-    /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する (同時に 1 回だけ。YearCommentRequester)
+    /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する (同時に 1 回だけ。YearCommentRequester)。
+    /// 端末が PCC に対応していない・準備ができていない時は何もしない (保存してある評価で開いた時に、失敗する呼び出しをしないため)。
+    /// 上限・通信の失敗は、開く前に PCC を呼ばないと分からないため、ここでは止めない (本物の判定 privateCloudComputeUnavailableReason もこの 2 つは返さない)
     private func requestYearCommentIfNeeded() async {
+        switch sources.unavailableReason() {
+        case .deviceNotEligible, .systemNotReady:
+            return
+        case .quotaLimitReached, .networkFailure, .serviceUnavailable, nil:
+            break
+        }
         await yearCommentRequester.requestIfNeeded(
             year: year,
             tuning: tuning,

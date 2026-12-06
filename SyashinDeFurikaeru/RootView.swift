@@ -3,6 +3,9 @@ import SwiftUI
 /// アプリを開いた時に出る画面。アプリの名前・何をするアプリか・写真が PCC へ送られることとプライバシーポリシーへのリンクを、振り返りを開くボタンより上に出す。
 /// 左上から設定を、開発者メニューの入ったビルド (hasDeveloperMenu) では右上から開発者メニューを開ける
 struct RootView: View {
+    /// 開発者メニューで変えて保存した調整する値 (JSON)。値は currentRecapTuning() が読む。ここに置くのは、開発者メニューで値を変えて戻った時に、この画面を描き直させて新しい値を渡すため
+    @AppStorage(savedRecapTuningUserDefaultsKey) private var savedRecapTuning: Data?
+
     /// 振り返る年。振り返りを始める画面と、設定で評価を消す年に同じ値を使う
     private let year = recapCalendar.component(.year, from: .now)
 

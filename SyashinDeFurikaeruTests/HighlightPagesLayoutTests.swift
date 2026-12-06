@@ -31,6 +31,14 @@ struct RecapGridCellFrameTests {
         #expect(fifth.maxX < 1)
     }
 
+    /// 段が多い時 (153 枚を 3 列で 51 段) も、段の間の合計を高さの 20% までに抑え、写真に高さが残り、最後の写真は範囲の下の端に付く
+    @Test func manyRowsKeepPositivePhotoHeight() {
+        let first = recapGridCellFrame(index: 0, count: 153, columnCount: 3, area: area)
+        #expect(abs(first.height - (1 - 0.2 / 51 * 50) / 51) < 0.000_001)
+        #expect(first.height > 0.01)
+        #expect(abs(recapGridCellFrame(index: 152, count: 153, columnCount: 3, area: area).maxY - 1) < 0.000_001)
+    }
+
     /// 枚数が 0 の時は 1 段、列の数が 0 以下の時は 1 列として扱い、範囲の外にはみ出さない
     @Test func zeroCountAndNonPositiveColumnsStayInArea() {
         #expect(recapGridCellFrame(index: 0, count: 0, columnCount: 3, area: area).height == 1)
@@ -42,6 +50,28 @@ struct RecapGridCellFrameTests {
     /// 並べる範囲の位置 (左上が 0 でない) だけずらして置く
     @Test func offsetsByAreaOrigin() {
         #expect(recapGridCellFrame(index: 0, count: 1, columnCount: 1, area: CGRect(x: 0.1, y: 0.2, width: 0.5, height: 0.4)) == CGRect(x: 0.1, y: 0.2, width: 0.5, height: 0.4))
+    }
+}
+
+/// ページ 5 の写真の置き場所 (monthlyHighlightPhotoFrames) のテスト
+struct MonthlyHighlightPhotoFramesTests {
+    /// 5 枚まではモックの置き方で、枚数と同じ数の場所を返す。0 枚の時は空
+    @Test func upToFiveUsesMockLayout() {
+        #expect(monthlyHighlightPhotoFrames(count: 0).isEmpty)
+        #expect(monthlyHighlightPhotoFrames(count: 1) == [CGRect(x: 0.06, y: 0.27, width: 0.57, height: 0.26)])
+        #expect(monthlyHighlightPhotoFrames(count: 5).count == 5)
+        #expect(monthlyHighlightPhotoFrames(count: 5)[4] == CGRect(x: 0.66, y: 0.545, width: 0.28, height: 0.17))
+    }
+
+    /// 6 枚以上は枚数と同じ数の場所を、モックの 5 枚が占める範囲の中に重ならずに返す (6 枚目以降が欠けない)
+    @Test func sixOrMoreReturnsFramesForEveryPhotoInsideArea() {
+        let area = CGRect(x: 0.06, y: 0.27, width: 0.88, height: 0.445)
+        for count in [6, 7, 12] {
+            let frames = monthlyHighlightPhotoFrames(count: count)
+            #expect(frames.count == count)
+            #expect(frames.allSatisfy { area.insetBy(dx: -0.000_001, dy: -0.000_001).contains($0) })
+            #expect(Set(frames.map { "\($0.minX),\($0.minY)" }).count == count)
+        }
     }
 }
 
