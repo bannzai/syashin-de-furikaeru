@@ -133,6 +133,10 @@ struct RecapHomeView: View {
         .task {
             await refreshRemainingCandidates()
         }
+        // 画面が消えたら (開発者メニューの見本で作り直した時を含む)、進めている評価を取り消す。消えた画面の進み具合と「やめる」は二度と出ないため
+        .onDisappear {
+            evaluationTask?.cancel()
+        }
         // ja: 写真へのアクセスが許可されていません
         .alert("Photo access is off", isPresented: $isShowingPhotoAccessDenied) {
             // ja: 設定を開く

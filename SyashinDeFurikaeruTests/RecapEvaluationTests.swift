@@ -217,6 +217,73 @@ struct RecapEvaluationTests {
         }
         #expect(await recorder.loadedIdentifiers.isEmpty)
     }
+
+    /// 候補がすべて評価済みで、今の 12 選について書いたひとことが保存してある時は、写真を読まず、ひとことも書かせ直さない
+    @Test func doesNotRequestCommentWhenCurrentCommentExists() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        for (index, photo) in photos.enumerated() {
+            try await store.add(
+                evaluation: PhotoEvaluation(
+                    assetLocalIdentifier: photo.localIdentifier,
+                    score: 10 * (index + 1),
+                    awardTitle: "賞",
+                    comment: "講評",
+                    evaluatedAt: .distantPast,
+                    capturedAt: photo.creationDate
+                ),
+                year: 2026
+            )
+        }
+        // 点数の高い順 (photo-4 から) の 12 選について、評価より後に頼んだひとこと
+        let current = YearComment(text: "前のひとこと", highlightAssetLocalIdentifiers: ["photo-4", "photo-3", "photo-2", "photo-1"], requestedAt: now)
+        try await store.save(yearComment: current, year: 2026)
+        let recorder = RecapEvaluationRecorder()
+
+        #expect(try await evaluate(store: store, recorder: recorder) == RecapEvaluationResult(end: .finished, unavailableReason: nil))
+        #expect(await recorder.loadedIdentifiers.isEmpty)
+        #expect(await recorder.yearCommentPrompts.isEmpty)
+        #expect(try await store.load(year: 2026).yearComment == current)
+    }
+
+    /// PCC が受け付けなかった写真があった時は、理由に受け付けなかったことが返る
+    @Test func reportsServiceUnavailable() async throws {
+        #expect(
+            try await evaluate(store: YearEvaluationsStore(directory: directory), recorder: RecapEvaluationRecorder()) { image, _ in
+                if image.width == 20 {
+                    throw PrivateCloudComputeLanguageModel.Error.serviceUnavailable(.init(debugDescription: "unavailable"))
+                }
+                return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+            } == RecapEvaluationResult(end: .finished, unavailableReason: .serviceUnavailable)
+        )
+    }
+
+    /// 時間内に返らなかった写真は、PCC を使えなかった理由にしない (評価できなかった写真として飛ばすだけ)
+    @Test func timeoutIsNotUnavailableReason() async throws {
+        var tuning = self.tuning
+        tuning.requestTimeoutSeconds = 1
+        let store = YearEvaluationsStore(directory: directory)
+
+        #expect(
+            try await evaluateRecap(
+                photos: photos,
+                year: 2026,
+                calendar: tokyoCalendar,
+                tuning: tuning,
+                store: store,
+                loadImage: loadImage(recorder: RecapEvaluationRecorder()),
+                generate: { image, _ in
+                    if image.width == 10 {
+                        try await Task.sleep(for: .seconds(3600))
+                    }
+                    return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+                },
+                generateYearComment: { _, _ in "ひとこと" },
+                now: { [now] in now },
+                onProgress: { _, _ in }
+            ) == RecapEvaluationResult(end: .finished, unavailableReason: nil)
+        )
+        #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-2", "photo-3", "photo-4"])
+    }
 }
 
 /// 1 年のひとことを書かせる処理 (requestYearComment) のテスト
@@ -278,5 +345,21 @@ struct RequestYearCommentTests {
             } == nil
         )
         #expect(!FileManager.default.fileExists(atPath: directory.appending(path: "2026.json").path(percentEncoded: false)))
+    }
+
+    /// tuning.requestTimeoutSeconds 秒のうちに返らない時は nil を返し、ひとことを保存しない
+    @Test func returnsNilWhenRequestTimesOut() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: highlight, year: 2026)
+        var tuning = RecapTuning.standard
+        tuning.requestTimeoutSeconds = 1
+
+        #expect(
+            await requestYearComment(highlights: [highlight], year: 2026, tuning: tuning, store: store, requestedAt: requestedAt) { _, _ in
+                try await Task.sleep(for: .seconds(3600))
+                return "ひとこと"
+            } == nil
+        )
+        #expect(try await store.load(year: 2026).yearComment == nil)
     }
 }

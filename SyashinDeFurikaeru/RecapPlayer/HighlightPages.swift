@@ -79,6 +79,7 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
                     .lineLimit(1)
                     // 0.5: 長い言語でも 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.5)
+                    // 幅 0.62: 月の番号の右 (画面の幅の 32% から) から右の余白 (6%) まで。高さ 0.11: 月の番号の枠と同じ高さで、下の端を揃える
                     .frame(width: size.width * 0.62, height: size.height * 0.11, alignment: .bottomLeading)
                     // 月の番号 (幅 24%) の右、番号の下の端に揃える
                     .offset(x: size.width * 0.32, y: size.height * 0.14)
@@ -169,8 +170,9 @@ nonisolated struct YearHighlightsPage: RecapPage {
                     // 0.1: 画面の幅の 10%。数字より小さく、数字の単位に見える大きさ
                     .font(.system(size: size.width * 0.1, weight: .heavy))
                     .foregroundStyle(.white)
+                    // 幅 0.5: 数字の右から画面の右の端まで。高さ 0.11: 数字の枠と同じ高さで、下の端を揃える
                     .frame(width: size.width * 0.5, height: size.height * 0.11, alignment: .bottomLeading)
-                    // 数字 (幅 34%) の右、数字の下の端に揃える
+                    // 0.42: 数字の枠 (6% から幅 34%) の右の端から 2% 空けた位置。0.13: 数字の枠と同じ上の端
                     .offset(x: size.width * 0.42, y: size.height * 0.13)
                 // ja: AI が選んだ %2$@ 年の %1$lld 枚
                 Text("AI picked your \(highlights.count) best photos of \(String(year))")
@@ -178,8 +180,9 @@ nonisolated struct YearHighlightsPage: RecapPage {
                     .font(.system(size: size.width * 0.045, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
+                    // 幅 0.88: 左右の余白 (6%) を除いた幅。高さ 0.04: 1 行の文が収まる高さ
                     .frame(width: size.width * 0.88, height: size.height * 0.04, alignment: .leading)
-                    // 数字の下、写真の台の上
+                    // 0.245: 数字の枠の下の端 (24%) と、写真の台の上の端 (29%) の間
                     .offset(x: size.width * 0.06, y: size.height * 0.245)
                 ForEach(Array(highlights.enumerated()), id: \.offset) { index, evaluation in
                     recapPhotoTile(
@@ -249,8 +252,9 @@ nonisolated struct YearSummaryPage: RecapPage {
                     // 0.075: 画面の幅の 7.5%。台の上の見出し
                     .font(.system(size: size.width * 0.075, weight: .heavy))
                     .foregroundStyle(.white)
+                    // 幅 0.82: 写真を並べる範囲と同じ幅。高さ 0.06: 見出しの 1 行が収まる高さ
                     .frame(width: size.width * 0.82, height: size.height * 0.06, alignment: .leading)
-                    // 台の上の端から少し下
+                    // 0.09: 写真を並べる範囲と同じ左の端。0.18: 台の上の端 (16%) から 2% 下
                     .offset(x: size.width * 0.09, y: size.height * 0.18)
                 ForEach(Array(highlights.enumerated()), id: \.offset) { index, evaluation in
                     recapPhotoTile(
@@ -264,6 +268,7 @@ nonisolated struct YearSummaryPage: RecapPage {
                     summaryTile(
                         // ja: いちばん撮った月
                         title: Text("Top month"),
+                        // "-": どの月も 0 枚で、いちばん撮った月が無いことを、札の形を崩さずに示す記号
                         value: Text(verbatim: busiestMonth.map { recapCalendar.standaloneMonthSymbols[$0 - 1] } ?? "-"),
                         color: recapLime,
                         size: size
@@ -379,6 +384,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
                     .lineLimit(2)
                     // 0.6: 長い言語でも 2 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.6)
+                    // 幅 0.88: 左右の余白 (6%) を除いた幅。高さ 0.2: 大きい見出しの 2 行が収まる高さ
                     .frame(width: size.width * 0.88, height: size.height * 0.2, alignment: .topLeading)
                     // 上の進み具合の線と共有・閉じるボタンの下 (画面の高さの 15% から)
                     .offset(x: size.width * 0.06, y: size.height * 0.15)
@@ -433,6 +439,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
                     .font(.system(size: size.width * 0.08, weight: .heavy))
                     .foregroundStyle(.white)
                     .lineLimit(2)
+                    // 幅 0.88: 左右の余白 (6%) を除いた幅。高さ 0.15: 見出しの 2 行が収まる高さ
                     .frame(width: size.width * 0.88, height: size.height * 0.15, alignment: .topLeading)
                     // 上の進み具合の線と共有・閉じるボタンの下 (画面の高さの 16% から)
                     .offset(x: size.width * 0.06, y: size.height * 0.16)
@@ -442,6 +449,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
                     .foregroundStyle(.black)
                     // 0.06: 台の内側の余白。画面の幅の 6%
                     .padding(size.width * 0.06)
+                    // heroElements の台と同じ位置と大きさ
                     .frame(width: size.width * 0.88, height: size.height * 0.3, alignment: .topLeading)
                     .offset(x: size.width * 0.06, y: size.height * 0.34)
             }
