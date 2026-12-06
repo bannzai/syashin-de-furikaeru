@@ -88,14 +88,14 @@ struct RecapPagesTests {
         #expect(try #require(result[2] as? RecapUnavailablePage).reason == .networkFailure)
     }
 
-    /// 評価があれば、PCC を使えなかった理由があってもハイライトのページを出す (評価を途中で上限に止められた時)
-    @Test func evaluationsWinOverUnavailableReason() {
+    /// 評価があっても、PCC を使えなかった理由がある時 (評価の途中で上限に止められた時) は、ページ 5〜8 の代わりに理由のページを 1 つ出す (issue #28 の「やること」6)
+    @Test func unavailableReasonReplacesHighlightPagesEvenWithEvaluations() throws {
         let result = pages(
             yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]),
             unavailableReason: .quotaLimitReached(resetDate: nil)
         )
-        #expect(!result.contains { $0 is RecapUnavailablePage })
-        #expect(result.contains { $0 is YearSummaryPage })
+        #expect(result.count == 3)
+        #expect(try #require(result[2] as? RecapUnavailablePage).reason == .quotaLimitReached(resetDate: nil))
     }
 
     /// 評価も理由も無い時 (候補にできる写真が無い年) は、ページ 1・2 だけ

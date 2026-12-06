@@ -68,8 +68,8 @@ struct RecapHomeView: View {
     @State private var hasRemainingCandidates = false
     /// 開いている振り返り。開いていない時は nil
     @State private var openedRecap: OpenedRecap?
-    /// 1 年のひとことを書かせているか。書かせるのは同時に 1 回だけにする
-    @State private var isRequestingYearComment = false
+    /// 1 年のひとことを書かせる依頼。書かせるのは同時に 1 回だけにする
+    @State private var yearCommentRequester = YearCommentRequester()
     /// 写真へのアクセスが許可されず振り返りを作れないことを知らせているか
     @State private var isShowingPhotoAccessDenied = false
     /// 設定アプリを開く
@@ -124,7 +124,7 @@ struct RecapHomeView: View {
                         }
                         .buttonStyle(.bordered)
                         // 1 年のひとことを書かせている間に評価を終えると、評価の流れもひとことを書かせて同時に 2 回になるため、書かせ終えるまで押せなくする
-                        .disabled(isLoadingRecap || isRequestingYearComment)
+                        .disabled(isLoadingRecap || yearCommentRequester.isRequesting)
                         .accessibilityIdentifier("recap_continue_evaluation")
                     }
                 }
@@ -183,7 +183,7 @@ struct RecapHomeView: View {
             isShowingPhotoAccessDenied = true
             return
         }
-        if !continuesEvaluation, !(await loadOrResetYearEvaluations().evaluations.isEmpty) {
+        if opensRecapWithoutEvaluation(continuesEvaluation: continuesEvaluation, savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.count) {
             await open(photos: photos, unavailableReason: nil)
             return
         }
@@ -230,7 +230,7 @@ struct RecapHomeView: View {
             unavailableReason: unavailableReason,
             photoImages: await loadRecapPhotoImages(photos: photos, yearEvaluations: yearEvaluations, excluding: [])
         )
-        hasRemainingCandidates = hasRemainingCandidates(photos: photos, yearEvaluations: yearEvaluations)
+        hasRemainingCandidates = hasRemainingRecapCandidates(photos: photos, yearEvaluations: yearEvaluations, year: year, calendar: recapCalendar, tuning: tuning)
         await requestYearCommentIfNeeded()
     }
 
@@ -250,58 +250,41 @@ struct RecapHomeView: View {
         openedRecap?.photoImages.merge(missingImages) { current, _ in current }
     }
 
-    /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する。
-    /// 書かせている間は新しく頼まない (同時に 1 回だけ)。書かせ終えた時に 12 選が変わっていて、書かせられた時は、もう一度確かめる。書かせられなかった時はひとこと無しのままにする
+    /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する (同時に 1 回だけ。YearCommentRequester)
     private func requestYearCommentIfNeeded() async {
-        guard !isRequestingYearComment, let openedRecap else { return }
-        let libraryAssetLocalIdentifiers = Set(openedRecap.photos.map(\.localIdentifier))
-        let highlights = yearHighlights(
-            evaluations: openedRecap.yearEvaluations.evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) },
-            selectedAssetLocalIdentifiers: openedRecap.yearEvaluations.selectedHighlightAssetLocalIdentifiers,
-            highlightCount: tuning.highlightCount
+        await yearCommentRequester.requestIfNeeded(
+            year: year,
+            tuning: tuning,
+            store: sources.store,
+            generateYearComment: sources.generateYearComment,
+            now: { .now },
+            current: {
+                openedRecap.map {
+                    (
+                        highlights: libraryYearHighlights(photos: $0.photos, yearEvaluations: $0.yearEvaluations, highlightCount: tuning.highlightCount),
+                        yearComment: $0.yearEvaluations.yearComment
+                    )
+                }
+            },
+            onSaved: { await reloadOpenedRecap() }
         )
-        guard !highlights.isEmpty, !isYearCommentCurrent(yearComment: openedRecap.yearEvaluations.yearComment, highlights: highlights) else { return }
-        isRequestingYearComment = true
-        guard
-            await requestYearComment(
-                highlights: highlights,
-                year: year,
-                tuning: tuning,
-                store: sources.store,
-                requestedAt: .now,
-                generateYearComment: sources.generateYearComment
-            ) != nil
-        else {
-            isRequestingYearComment = false
-            return
-        }
-        isRequestingYearComment = false
-        await reloadOpenedRecap()
-        await requestYearCommentIfNeeded()
     }
 
     /// 写真へのアクセスが既にある時だけ写真を読み、評価していない候補が残っているかを決め直す。許可を求めるダイアログは出さない
     private func refreshRemainingCandidates() async {
         guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else { return }
-        hasRemainingCandidates = hasRemainingCandidates(photos: photos, yearEvaluations: await loadOrResetYearEvaluations())
+        hasRemainingCandidates = hasRemainingRecapCandidates(
+            photos: photos,
+            yearEvaluations: await loadOrResetYearEvaluations(),
+            year: year,
+            calendar: recapCalendar,
+            tuning: tuning
+        )
     }
 
-    /// photos から選んだ候補のうち、yearEvaluations に評価が無いものが残っていて、かつ評価が 1 枚以上ある (一度は評価を始めた) 時に true
-    private func hasRemainingCandidates(photos: [LibraryPhoto], yearEvaluations: YearEvaluations) -> Bool {
-        let evaluatedIdentifiers = Set(yearEvaluations.evaluations.map(\.assetLocalIdentifier))
-        return !yearEvaluations.evaluations.isEmpty
-            && selectCandidates(photos: photos, tuning: tuning, year: year, calendar: recapCalendar).contains { !evaluatedIdentifiers.contains($0) }
-    }
-
-    /// year の保存してある評価を返す。読めないファイル (評価に撮った日時を足す前の形で保存したファイルを含む) は消して、評価が 0 件の一覧を返す
-    /// (公開の前で、読めないファイルは作り直してよいため。issue #28 の「やること」1)
+    /// year の保存してある評価を返す。読めないファイルは消して作り直す (loadYearEvaluationsResettingUnreadable)
     private func loadOrResetYearEvaluations() async -> YearEvaluations {
-        do {
-            return try await sources.store.load(year: year)
-        } catch {
-            try? await sources.store.delete(year: year)
-            return YearEvaluations(year: year, evaluations: [])
-        }
+        await loadYearEvaluationsResettingUnreadable(store: sources.store, year: year)
     }
 
     /// ページに描く写真 (recapPhotoAssetLocalIdentifiers) のうち excluding に無いものを読み、識別子ごとに返す。読めなかった写真は入れない

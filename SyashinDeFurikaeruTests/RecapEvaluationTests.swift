@@ -192,8 +192,19 @@ struct RecapEvaluationTests {
         #expect(try await store.load(year: 2026).yearComment == nil)
     }
 
-    /// 通信できなかった写真があった時は、評価できた写真を残し、理由に通信できなかったことが返る
-    @Test func reportsNetworkFailure() async throws {
+    /// どの写真も通信できなかった時は、評価を保存せず、理由に通信できなかったことが返る
+    @Test func reportsNetworkFailureWhenNoPhotoIsEvaluated() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        #expect(
+            try await evaluate(store: store, recorder: RecapEvaluationRecorder()) { _, _ in
+                throw PrivateCloudComputeLanguageModel.Error.networkFailure(.init(debugDescription: "offline"))
+            } == RecapEvaluationResult(end: .finished, unavailableReason: .networkFailure)
+        )
+        #expect(try await store.load(year: 2026).evaluations.isEmpty)
+    }
+
+    /// 一部の写真だけが通信できなかった時は、評価できた写真を残し、PCC を使えた回として理由を返さない
+    @Test func partialNetworkFailureIsNotUnavailableReason() async throws {
         let store = YearEvaluationsStore(directory: directory)
         #expect(
             try await evaluate(store: store, recorder: RecapEvaluationRecorder()) { image, _ in
@@ -201,7 +212,7 @@ struct RecapEvaluationTests {
                     throw PrivateCloudComputeLanguageModel.Error.networkFailure(.init(debugDescription: "offline"))
                 }
                 return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
-            } == RecapEvaluationResult(end: .finished, unavailableReason: .networkFailure)
+            } == RecapEvaluationResult(end: .finished, unavailableReason: nil)
         )
         #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-2", "photo-3", "photo-4"])
     }
@@ -245,14 +256,11 @@ struct RecapEvaluationTests {
         #expect(try await store.load(year: 2026).yearComment == current)
     }
 
-    /// PCC が受け付けなかった写真があった時は、理由に受け付けなかったことが返る
+    /// どの写真も PCC が受け付けなかった時は、理由に受け付けなかったことが返る
     @Test func reportsServiceUnavailable() async throws {
         #expect(
-            try await evaluate(store: YearEvaluationsStore(directory: directory), recorder: RecapEvaluationRecorder()) { image, _ in
-                if image.width == 20 {
-                    throw PrivateCloudComputeLanguageModel.Error.serviceUnavailable(.init(debugDescription: "unavailable"))
-                }
-                return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+            try await evaluate(store: YearEvaluationsStore(directory: directory), recorder: RecapEvaluationRecorder()) { _, _ in
+                throw PrivateCloudComputeLanguageModel.Error.serviceUnavailable(.init(debugDescription: "unavailable"))
             } == RecapEvaluationResult(end: .finished, unavailableReason: .serviceUnavailable)
         )
     }

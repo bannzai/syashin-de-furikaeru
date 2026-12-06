@@ -14,7 +14,7 @@ nonisolated func loadRecapPhotos(library: some PhotoLibrary, year: Int, calendar
 
 /// 振り返りのページの並びを返す。ページ 1 (写真の枚数)・ページ 2 (月ごとの枚数) の後に、
 /// yearEvaluations の評価のうち photos (写真ライブラリにある year 年の写真) の評価から作ったページ 5 (評価のある月ごとに 1 ページ)・ページ 6 (12 選)・ページ 7 (まとめ)・ページ 8 (共有) を並べる。
-/// 評価が 1 枚も無く unavailableReason (PCC を使えなかった理由) がある時は、ページ 5〜8 の代わりに理由を伝えるページを 1 つ出す。
+/// unavailableReason (PCC を使えなかった理由) がある時は、評価があってもページ 5〜8 の代わりに理由を伝えるページを 1 つ出す (issue #28 の「やること」6)。
 /// 評価が 1 枚も無く理由も無い時 (候補にできる写真が無い年) は、ページ 1・2 だけを返す。
 /// 1 年のひとことは、今の 12 選について書いたもの (isYearCommentCurrent) の時だけページ 7 に出す。photoImages は写真ライブラリの識別子ごとの、ページに描く写真
 nonisolated func recapPages(
@@ -32,13 +32,14 @@ nonisolated func recapPages(
         PhotoCountPage(year: year, photoCount: photoCount),
         MonthlyPhotoCountPage(year: year, monthlyCounts: monthlyCounts),
     ]
+    if let unavailableReason {
+        return pages + [RecapUnavailablePage(reason: unavailableReason)]
+    }
     let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
     let evaluations = yearEvaluations.evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }
-    guard !evaluations.isEmpty else {
-        return pages + (unavailableReason.map { [RecapUnavailablePage(reason: $0)] } ?? [])
-    }
+    guard !evaluations.isEmpty else { return pages }
     let monthly = monthlyHighlights(evaluations: evaluations, monthlyHighlightCount: tuning.monthlyHighlightCount, calendar: calendar)
-    let highlights = yearHighlights(evaluations: evaluations, selectedAssetLocalIdentifiers: yearEvaluations.selectedHighlightAssetLocalIdentifiers, highlightCount: tuning.highlightCount)
+    let highlights = libraryYearHighlights(photos: photos, yearEvaluations: yearEvaluations, highlightCount: tuning.highlightCount)
     let highlightIdentifiers = Set(highlights.map(\.assetLocalIdentifier))
     let summaryPage = YearSummaryPage(
         year: year,
@@ -66,10 +67,12 @@ nonisolated func recapPages(
 /// yearEvaluations の評価のうち photos にある写真の評価だけから作る (recapPages と同じ)
 nonisolated func recapPhotoAssetLocalIdentifiers(photos: [LibraryPhoto], calendar: Calendar, yearEvaluations: YearEvaluations, tuning: RecapTuning) -> Set<String> {
     let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
-    let evaluations = yearEvaluations.evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }
     return Set(
-        (monthlyHighlights(evaluations: evaluations, monthlyHighlightCount: tuning.monthlyHighlightCount, calendar: calendar).flatMap { $0 }
-            + yearHighlights(evaluations: evaluations, selectedAssetLocalIdentifiers: yearEvaluations.selectedHighlightAssetLocalIdentifiers, highlightCount: tuning.highlightCount))
+        (monthlyHighlights(
+            evaluations: yearEvaluations.evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) },
+            monthlyHighlightCount: tuning.monthlyHighlightCount, calendar: calendar
+        ).flatMap { $0 }
+            + libraryYearHighlights(photos: photos, yearEvaluations: yearEvaluations, highlightCount: tuning.highlightCount))
             .map(\.assetLocalIdentifier)
     )
 }

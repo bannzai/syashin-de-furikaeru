@@ -40,6 +40,13 @@ nonisolated func sampleRecapStore(generation: Int) -> YearEvaluationsStore {
     YearEvaluationsStore(directory: sampleRecapStoresDirectory.appending(path: String(generation), directoryHint: .isDirectory))
 }
 
+/// 「見本の評価を消す」: generation より前の番号も含めて見本の評価をすべて消し、次に使う番号 (generation + 1) を返す。
+/// 消した後に前の番号の保存先へ書き込まれても、返した番号の保存先には混ざらない。消すディレクトリが無い時も同じ番号を返す
+nonisolated func resetSampleRecapStores(generation: Int) -> Int {
+    try? FileManager.default.removeItem(at: sampleRecapStoresDirectory)
+    return generation + 1
+}
+
 /// 見本の評価の order 番目 (0 から) に返す評価の中身。点数を 50〜99 に散らし (順位が見分けられるようにするため)、賞の名前に番号を付ける
 nonisolated func sampleRecapEvaluationContent(order: Int) -> PhotoEvaluationContent {
     PhotoEvaluationContent(

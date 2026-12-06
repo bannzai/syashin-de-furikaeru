@@ -33,9 +33,7 @@ struct SampleRecapView: View {
                     .accessibilityIdentifier("debug_sample_recap_unavailable_reason")
                     // ja: 見本の評価を消す
                     Button("Delete sample evaluations", role: .destructive) {
-                        // 前の番号の評価も含めて消す。消した後に前の画面の評価が書き込んでも、次の番号の保存先には混ざらない
-                        try? FileManager.default.removeItem(at: sampleRecapStoresDirectory)
-                        generation += 1
+                        generation = resetSampleRecapStores(generation: generation)
                     }
                     .accessibilityIdentifier("debug_delete_sample_evaluations")
                 }
