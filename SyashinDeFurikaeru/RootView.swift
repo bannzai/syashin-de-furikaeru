@@ -66,7 +66,7 @@ struct RootView: View {
             }
             .fullScreenCover(isPresented: Binding(get: { recapPages != nil }, set: { if !$0 { recapPages = nil } })) {
                 if let recapPages {
-                    RecapPlayerView(pages: recapPages, tuning: currentRecapTuning())
+                    RecapPlayerView(pages: recapPages, tuning: currentRecapTuning(), onClose: { self.recapPages = nil })
                 }
             }
         }

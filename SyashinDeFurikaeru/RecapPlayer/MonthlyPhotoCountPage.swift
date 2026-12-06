@@ -7,8 +7,8 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
     /// 1 月から 12 月の順の写真の枚数 (12 個)
     let monthlyCounts: [Int]
 
-    /// 棒を載せる白い台の位置と大きさ (画面の幅と高さを 1 とした割合)。左右に画面の幅の 6% を空け、見出しと合計の下から画面の高さの 52% を使う
-    private static let panelFrame = CGRect(x: 0.06, y: 0.32, width: 0.88, height: 0.52)
+    /// 棒を載せる白い台の位置と大きさ (画面の幅と高さを 1 とした割合)。左右に画面の幅の 6% を空け、見出しと合計の下から画面の高さの 49% を使う
+    private static let panelFrame = CGRect(x: 0.06, y: 0.35, width: 0.88, height: 0.49)
 
     /// 前のページの朱色から大きく変わる青
     var backgroundColor: RecapColor {
@@ -30,7 +30,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                 id: recapPhotoCountHeroElementID,
                 kind: .number(value: monthlyCounts.reduce(0, +), isCentered: false),
                 // 見出しの下、左寄せの位置 (前のページの大きな数字が縮んでここへ動く)。幅は合計の後ろに単位を置ける 55%
-                frame: CGRect(x: 0.06, y: 0.2, width: 0.55, height: 0.09),
+                frame: CGRect(x: 0.06, y: 0.21, width: 0.55, height: 0.09),
                 // 白: 青い背景の上の数字
                 color: RecapColor(red: 1, green: 1, blue: 1)
             ),
@@ -60,8 +60,8 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                         // 0.07: 画面の幅の 7%。ページ 1 の見出しより小さくし、下の棒を主役にする
                         .font(.system(size: size.width * 0.07, weight: .bold))
                         .foregroundStyle(.white)
-                        // 画面の高さの 12% から置く (上の進み具合の線と閉じるボタンの下)
-                        .padding(.top, size.height * 0.12)
+                        // 画面の高さの 16% から置く (上の進み具合の線と共有・閉じるボタンの下。iPhone 17 の simulator で重ならないことを見た)
+                        .padding(.top, size.height * 0.16)
                     Spacer(minLength: 0)
                     if let busiest {
                         // ja: いちばん撮ったのは %@
@@ -87,7 +87,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                     .font(.system(size: size.width * 0.045, weight: .semibold))
                     .foregroundStyle(.white)
                     // 合計の数字の下に置く
-                    .offset(x: size.width * 0.06, y: size.height * 0.29)
+                    .offset(x: size.width * 0.06, y: size.height * 0.305)
                 ForEach(0..<12, id: \.self) { monthIndex in
                     // 12 個に足りない月ごとの枚数を渡された時は、足りない月を 0 枚として描く
                     let barHeight =

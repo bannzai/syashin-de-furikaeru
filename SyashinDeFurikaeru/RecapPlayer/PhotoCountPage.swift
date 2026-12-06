@@ -54,8 +54,8 @@ nonisolated struct PhotoCountPage: RecapPage {
                     // 0.09: 画面の幅の 9%。数字より小さく、画面の幅いっぱいに 2 行で収まる大きさ
                     .font(.system(size: size.width * 0.09, weight: .bold))
                     .foregroundStyle(.white)
-                    // 画面の高さの 14% から置く (上の進み具合の線と閉じるボタンの下)
-                    .padding(.top, size.height * 0.14)
+                    // 画面の高さの 17% から置く (上の進み具合の線と共有・閉じるボタンの下。iPhone 17 の simulator で重ならないことを見た)
+                    .padding(.top, size.height * 0.17)
                 Spacer(minLength: 0)
                 // ja: 枚
                 Text("photos")

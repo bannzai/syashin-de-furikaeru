@@ -18,14 +18,15 @@ struct RecapPlayerView: View {
     @State private var touchStartDate: Date?
     /// 今のページを書き出した画像のファイル。書き出す前と書き出せなかった時は nil
     @State private var shareImageURL: URL?
-    /// 振り返りを閉じる
-    @Environment(\.dismiss) private var dismiss
+    /// 閉じるボタンを押した時に呼ぶ。呼び出し側が振り返りを閉じる
+    let onClose: () -> Void
 
-    /// pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。
+    /// pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を呼ぶ。
     /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く
-    init(pages: [any RecapPage], tuning: RecapTuning) {
+    init(pages: [any RecapPage], tuning: RecapTuning, onClose: @escaping () -> Void) {
         self.pages = pages
         self.tuning = tuning
+        self.onClose = onClose
         _clock = State(initialValue: RecapPlaybackClock(pageCount: pages.count, startDate: .now))
     }
 
@@ -51,16 +52,22 @@ struct RecapPlayerView: View {
                             // ja: このページを共有
                             ShareLink(item: shareImageURL) {
                                 Label("Share this page", systemImage: "square.and.arrow.up")
+                                    // 44: 押せる高さを Apple の Human Interface Guidelines の最小 (44 ポイント) にする
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .accessibilityIdentifier("recap_share_page")
                         }
                         Spacer()
                         Button {
-                            dismiss()
+                            onClose()
                         } label: {
                             // ja: 閉じる
                             Label("Close", systemImage: "xmark")
                                 .labelStyle(.iconOnly)
+                                // 44: 押せる範囲を Apple の Human Interface Guidelines の最小 (44 × 44 ポイント) にする。印だけでは 18 ポイントしかなく押しにくい
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("recap_close")
                     }
@@ -141,6 +148,7 @@ nonisolated func recapPageProgress(pageIndex: Int, position: RecapPlaybackPositi
             PhotoCountPage(year: 2026, photoCount: 1_234),
             MonthlyPhotoCountPage(year: 2026, monthlyCounts: sampleRecapMonthlyPhotoCounts),
         ],
-        tuning: .standard
+        tuning: .standard,
+        onClose: {}
     )
 }

@@ -86,7 +86,7 @@ struct DeveloperMenuView: View {
         }
         .fullScreenCover(isPresented: Binding(get: { sampleRecapPages != nil }, set: { if !$0 { sampleRecapPages = nil } })) {
             if let sampleRecapPages {
-                RecapPlayerView(pages: sampleRecapPages, tuning: tuning)
+                RecapPlayerView(pages: sampleRecapPages, tuning: tuning, onClose: { self.sampleRecapPages = nil })
             }
         }
         // 数字のキーボードには閉じるキーが無く、入力欄の値はキーボードを閉じた時に決まるため、スクロールで閉じられるようにする
