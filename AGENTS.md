@@ -20,7 +20,7 @@
 
 | 確かめること | 経路 | 補足 |
 | --- | --- | --- |
-| ビルドとユニットテスト | GitHub Actions (`.github/workflows/ci-test.yml`。`xcodebuild test`) | PR を作る前のブランチは `gh workflow run ci-test.yml --ref <ブランチ>` で流す。runner は `xcode-27` (iOS 27 の SDK と simulator がある GitHub-hosted runner はこれだけ) |
+| ビルドとユニットテスト | GitHub Actions (`.github/workflows/ci-test.yml`。`xcodebuild test`) | PR の push では起動しない (macOS の runner を 5 分以上使うため)。確かめたい時は `gh workflow run ci-test.yml --ref <ブランチ>` で流し、マージの前には自動マージの検査が PR の head で起動して成功を確かめる。runner は `xcode-27` (iOS 27 の SDK と simulator がある GitHub-hosted runner はこれだけ) |
 | Swift の書式 | PR の CI (`.github/workflows/ci-lint.yml`。`swift format lint --strict --recursive .`) | 設定は `.swift-format` |
 | スクリプトのテスト | PR の CI (`.github/workflows/ci-scripts.yml`) | |
 | 画面の表示 (最初の画面・ハイライトの画面・使えない時の画面・設定・開発者メニュー) | simtunnel (GitHub Actions の runner 上のリモート iOS Simulator)。caller workflow は `.github/workflows/simulator-session.yml` | 動作確認は特別な理由がない限り simtunnel で行う。手順は下の「動作確認 (UI・挙動)」。ハイライトと評価は、開発者メニューの見本で出す (`.claude/rules/debug-menu-for-verification.md`) |
