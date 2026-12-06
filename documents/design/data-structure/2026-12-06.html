@@ -52,6 +52,8 @@ struct YearComment: Codable {
     let text: String
     /// このひとことを書かせた時の 12 選の、写真ライブラリの識別子の並び
     let highlightAssetLocalIdentifiers: [String]
+    /// PCC にこのひとことを頼んだ時刻。頼んだ後に評価し直された 12 選のひとことを、今のものとして出さないために持つ
+    let requestedAt: Date
 }</code></pre>
 
 <h2>保存しないもの</h2>
@@ -63,7 +65,7 @@ struct YearComment: Codable {
 <tr><td>4. 一緒に写った人</td><td>顔の切り抜きの並び</td><td>端末内で顔を検出して似た顔を束ねる。顔の情報を端末に残すかは、人のページを作る時に決めてこのディレクトリに書く</td></tr>
 <tr><td>5. 月ごとのハイライト</td><td>月ごとに 5 枚ほど</td><td><code>evaluations</code> を <code>capturedAt</code> の月で分け、点数の高い順に取る</td></tr>
 <tr><td>6. 1 年のハイライト</td><td>12 枚</td><td><code>selectedHighlightAssetLocalIdentifiers</code> があり、その全部が今の <code>evaluations</code> にあればその並び。無い時と、1 つでも <code>evaluations</code> に無い時は点数の高い順 (写真ライブラリから消された写真は飛ばして出す)</td></tr>
-<tr><td>7. まとめの画像</td><td>12 選を並べた 1 枚と 1 年のひとこと</td><td>画像は毎回描く。ひとことは、<code>yearComment</code> の <code>highlightAssetLocalIdentifiers</code> が今の 12 選と同じ時だけ出す。違う時 (入れ替えた・枚数を変えた・評価が増えた) は出さず、PCC に書かせ直して保存し直す。書かせ直しに失敗した時は、ひとこと無しで画像を出す</td></tr>
+<tr><td>7. まとめの画像</td><td>12 選を並べた 1 枚と 1 年のひとこと</td><td>画像は毎回描く。ひとことは、<code>yearComment</code> の <code>highlightAssetLocalIdentifiers</code> が今の 12 選と同じ並びで、今の 12 選の評価の <code>evaluatedAt</code> がどれも <code>requestedAt</code> より前の時だけ出す。当たらない時 (入れ替えた・枚数を変えた・評価が増えた・評価し直した) は出さず、PCC に書かせ直して保存し直す。書かせ直しに失敗した時は、ひとこと無しで画像を出す</td></tr>
 <tr><td>共有</td><td>画像と動画</td><td>書き出して共有シートに渡す一時ファイル。アプリには残さない</td></tr>
 </table>
 
@@ -86,6 +88,7 @@ struct YearComment: Codable {
 <li>ひとことに、書いた時の 12 選を持たせる: 「入れ替えた後か」をその場の流れで覚えるのではなく、保存した値だけで古いひとことを見分けるため。</li>
 <li>自動の 12 選は保存しない (2026-12-05 と同じ): 点数の高い順で決まり、評価から作れる。保存するのは利用者が入れ替えた時だけ。</li>
 <li><code>capturedAt</code> を評価に持つ: 月ごとに分けるたびに写真ライブラリへ日時を聞き直さずに済み、写真が消された後も月ごとの並びが変わらない。</li>
+<li>PCC の返答を保存する時の規則: 保存する <code>highlightAssetLocalIdentifiers</code> と <code>requestedAt</code> は、頼んだ時の並びと時刻にする (返答が届いた時の値にしない)。頼んだ後に 12 選を入れ替えた・評価し直した・ファイルを消した時は、届いた返答は上の出す条件に当たらないので、古いひとことが今のものとして出ることは無い。ファイルを消した後に届いた返答は保存しない (その年のファイルが無い時は、ひとことだけのファイルを作らない)。</li>
 <li>公開の前なので、既に保存したファイルの移行は要らない (プロパティを足した後の読み出しで、足す前のファイルは作り直す)。</li>
 </ul>
 </body>
