@@ -79,14 +79,24 @@ struct SettingsView: View {
         }
     }
 
-    /// year の保存した評価 (入れ替えた 12 選と 1 年のひとことを含む) を消し、最初の画面に戻る。消せなかった時は戻らずに理由を知らせる
+    /// year の保存した評価を消し、最初の画面に戻る。消せなかった時は戻らずに理由を知らせる
     private func deleteSavedEvaluations() async {
-        do {
-            try await store.delete(year: year)
+        if let errorDescription = await deleteSavedEvaluationsReturningError(store: store, year: year) {
+            deletionErrorDescription = errorDescription
+        } else {
             dismiss()
-        } catch {
-            deletionErrorDescription = error.localizedDescription
         }
+    }
+}
+
+/// store から year の保存した評価 (入れ替えた 12 選と 1 年のひとことを含む) を消す。
+/// 消せた時 (消すものが無かった時を含む) は nil を、消せなかった時は利用者に見せる理由の説明を返す。設定の「保存した評価を削除」が使う
+func deleteSavedEvaluationsReturningError(store: YearEvaluationsStore, year: Int) async -> String? {
+    do {
+        try await store.delete(year: year)
+        return nil
+    } catch {
+        return error.localizedDescription
     }
 }
 

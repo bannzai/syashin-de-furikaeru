@@ -53,17 +53,15 @@ struct RootView: View {
     /// 写真の扱いの説明 (候補に選んだ写真だけが PCC へ送られること・開発者のサーバーが無いこと) と、プライバシーポリシーを開くリンク。
     /// 「振り返りを見る」を押す前に読めるよう、ボタンより上に置く (docs/PrivacyPolicy-ja.md「外国にある第三者への提供」が約束する表示)
     private var photoHandling: some View {
-        // ja: Private Cloud Compute
-        let privateCloudComputeName = String(localized: "Private Cloud Compute")
         // 8: 見出し・本文・リンクを 1 つのまとまりに見せる間隔の見当
-        return VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             // ja: 写真の扱い
             Text("About your photos")
                 .font(.headline)
             // ja: AI に見せるために選んだ写真だけを Apple の「%@」へ送ります
             //
             // 開発者のサーバーは無いため写真と評価が開発者に届くことはありません
-            Text("Only the photos picked for the AI are sent to Apple's '\(privateCloudComputeName)'\nThere's no developer server so your photos and evaluations never reach the developer")
+            Text("Only the photos picked for the AI are sent to Apple's '\(String(localized: "Private Cloud Compute"))'\nThere's no developer server so your photos and evaluations never reach the developer")
                 .accessibilityIdentifier("home_photo_handling")
             // ja: プライバシーポリシー
             Link("Privacy Policy", destination: privacyPolicyURL)
