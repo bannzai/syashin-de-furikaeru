@@ -122,6 +122,7 @@
 			knownRegions = (
 				Base,
 				en,
+				ja,
 			);
 			mainGroup = 5A19EB28FF719C0B2D953B90;
 			minimizedProjectReferenceProxies = 1;
@@ -246,9 +247,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/SyashinDeFurikaeru.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				INFOPLIST_KEY_CFBundleDisplayName = "写真で振り返る";
+				INFOPLIST_KEY_CFBundleDisplayName = "Photo Recap";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "今年撮った写真からハイライトを選ぶために写真を読みます。選ぶ候補の写真は講評を書くために Apple の Private Cloud Compute へ送られます。";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -268,9 +269,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/SyashinDeFurikaeru.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				INFOPLIST_KEY_CFBundleDisplayName = "写真で振り返る";
+				INFOPLIST_KEY_CFBundleDisplayName = "Photo Recap";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "今年撮った写真からハイライトを選ぶために写真を読みます。選ぶ候補の写真は講評を書くために Apple の Private Cloud Compute へ送られます。";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
