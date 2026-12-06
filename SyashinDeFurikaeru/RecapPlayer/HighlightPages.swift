@@ -459,10 +459,12 @@ nonisolated struct RecapUnavailablePage: RecapPage {
         // ja: この iPhone では「%@」を使えないため AI がハイライトを選べませんでした
         return Text("This iPhone can't use '\(privateCloudComputeName)' so the AI couldn't pick your highlights")
     case .systemNotReady:
-        // ja: 「%@」の準備ができていません
+        // ja: 「%1$@」の準備ができていません
         //
-        // 設定で Apple Intelligence をオンにしてもう一度試してください
-        return Text("'\(privateCloudComputeName)' isn't ready\nTurn on Apple Intelligence in Settings and try again")
+        // 設定で「%2$@」をオンにしてもう一度試してください
+        return Text(
+            "'\(privateCloudComputeName)' isn't ready\nTurn on '\(String(localized: "Apple Intelligence"))' in Settings and try again"
+        )
     case .quotaLimitReached(let resetDate?):
         // ja: 「%1$@」を使える上限に達しました
         //
@@ -522,13 +524,14 @@ nonisolated func monthlyHighlightPhotoFrames(count: Int) -> [CGRect] {
 }
 
 /// count 枚の写真を columnCount 列の格子で area (画面の幅と高さを 1 とした割合) に並べた時の、index 番目 (0 から) の写真の位置と大きさ。
-/// 段の数は写真の枚数から決め、area の高さを段で等分する。列と段の間は area の幅の 3%・高さの 2% 空ける
+/// 段の数は写真の枚数から決め、area の高さを段で等分する。列の間は area の幅の 3%、段の間は area の高さの 2% 空ける。
+/// 段が多い時は、段の間の合計が area の高さの 20% を超えないよう段の間を狭める (写真の高さが 0 にならないようにするため)
 nonisolated func recapGridCellFrame(index: Int, count: Int, columnCount: Int, area: CGRect) -> CGRect {
     let columns = max(columnCount, 1)
     let rows = max((count + columns - 1) / columns, 1)
-    // 0.03・0.02: 写真どうしが別の写真に見える最小の隙間の見当
+    // 0.03・0.02: 写真どうしが別の写真に見える最小の隙間の見当。0.2: 段の間の合計の上限 (写真に高さの 8 割以上を残す見当)
     let columnGap = area.width * 0.03
-    let rowGap = area.height * 0.02
+    let rowGap = area.height * min(0.02, 0.2 / Double(rows))
     let cellWidth = (area.width - columnGap * Double(columns - 1)) / Double(columns)
     let cellHeight = (area.height - rowGap * Double(rows - 1)) / Double(rows)
     return CGRect(

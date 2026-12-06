@@ -31,6 +31,14 @@ struct RecapGridCellFrameTests {
         #expect(fifth.maxX < 1)
     }
 
+    /// 段が多い時 (153 枚を 3 列で 51 段) も、段の間の合計を高さの 20% までに抑え、写真に高さが残り、最後の写真は範囲の下の端に付く
+    @Test func manyRowsKeepPositivePhotoHeight() {
+        let first = recapGridCellFrame(index: 0, count: 153, columnCount: 3, area: area)
+        #expect(abs(first.height - (1 - 0.2 / 51 * 50) / 51) < 0.000_001)
+        #expect(first.height > 0.01)
+        #expect(abs(recapGridCellFrame(index: 152, count: 153, columnCount: 3, area: area).maxY - 1) < 0.000_001)
+    }
+
     /// 枚数が 0 の時は 1 段、列の数が 0 以下の時は 1 列として扱い、範囲の外にはみ出さない
     @Test func zeroCountAndNonPositiveColumnsStayInArea() {
         #expect(recapGridCellFrame(index: 0, count: 0, columnCount: 3, area: area).height == 1)

@@ -31,12 +31,12 @@
         }
       }
     },
-    "'%@' isn't ready\nTurn on Apple Intelligence in Settings and try again" : {
+    "'%@' isn't ready\nTurn on '%@' in Settings and try again" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」の準備ができていません\n設定で Apple Intelligence をオンにしてもう一度試してください"
+            "value" : "「%1$@」の準備ができていません\n設定で「%2$@」をオンにしてもう一度試してください"
           }
         }
       }
@@ -87,6 +87,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "振り返りを作るには設定アプリで写真へのアクセスを許可してください"
+          }
+        }
+      }
+    },
+    "Apple Intelligence" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence"
           }
         }
       }

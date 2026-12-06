@@ -64,6 +64,8 @@ struct RecapHomeView: View {
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
+    /// 開いている振り返りを読み直した回数。重なった読み直しのうち最後のものを見分けるために使う
+    @State private var reloadCount = 0
     /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
     @State private var isOnScreen = false
     /// 評価していない候補が残っているか。「続きを評価する」を出すかを決める
@@ -189,7 +191,12 @@ struct RecapHomeView: View {
             isShowingPhotoAccessDenied = true
             return
         }
-        if opensRecapWithoutEvaluation(continuesEvaluation: continuesEvaluation, savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.count) {
+        // 数えるのは写真ライブラリにある写真の評価だけ (保存した写真が全部消された時は、評価してから開き直すため)
+        let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
+        if opensRecapWithoutEvaluation(
+            continuesEvaluation: continuesEvaluation,
+            savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count
+        ) {
             await open(photos: photos, unavailableReason: nil)
             return
         }
@@ -251,10 +258,14 @@ struct RecapHomeView: View {
     }
 
     /// 開いている振り返りの評価を保存先から読み直す。足りない写真 (入れ替えで初めて出る写真) があれば読む
+    /// 読み直しが重なった時は、最後に始めた読み直しの結果だけを反映する (遅れて終わった古い読み直しが、新しい 12 選を古い 12 選で上書きしないため)
     private func reloadOpenedRecap() async {
         guard let photos = openedRecap?.photos else { return }
+        reloadCount += 1
+        let reload = reloadCount
         let yearEvaluations = await loadOrResetYearEvaluations()
         let missingImages = await loadRecapPhotoImages(photos: photos, yearEvaluations: yearEvaluations, excluding: Set(openedRecap?.photoImages.keys.map { $0 } ?? []))
+        guard reload == reloadCount else { return }
         openedRecap?.yearEvaluations = yearEvaluations
         openedRecap?.photoImages.merge(missingImages) { current, _ in current }
     }
