@@ -1,0 +1,184 @@
+import Foundation
+import Testing
+
+@testable import SyashinDeFurikaeru
+
+/// 振り返りのページの並びを作る処理 (recapPages・recapPhotoAssetLocalIdentifiers) のテスト
+struct RecapPagesTests {
+    /// 1 月に 2 枚、3 月に 1 枚撮った写真
+    private let photos = [(1, 10), (1, 20), (3, 10)].map { (month: Int, day: Int) in
+        LibraryPhoto(
+            localIdentifier: "photo-\(month)-\(day)",
+            creationDate: tokyoCalendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 12))!,
+            isFavorite: false,
+            isScreenshot: false
+        )
+    }
+
+    /// photos の識別子 identifier の写真に score の点数を付けた評価。評価が返った時刻は .distantPast
+    private func evaluation(identifier: String, score: Int) -> PhotoEvaluation {
+        PhotoEvaluation(
+            assetLocalIdentifier: identifier,
+            score: score,
+            awardTitle: "賞",
+            comment: "講評",
+            evaluatedAt: .distantPast,
+            capturedAt: photos.first { $0.localIdentifier == identifier }?.creationDate ?? .distantPast
+        )
+    }
+
+    /// yearEvaluations と unavailableReason でページを作る
+    private func pages(yearEvaluations: YearEvaluations, unavailableReason: RecapUnavailableReason?) -> [any RecapPage] {
+        recapPages(
+            year: 2026,
+            photos: photos,
+            calendar: tokyoCalendar,
+            yearEvaluations: yearEvaluations,
+            unavailableReason: unavailableReason,
+            photoImages: [:],
+            tuning: .standard
+        )
+    }
+
+    /// 評価があれば、ページ 1・2 の後に、評価のある月ごとのページ 5 (月の順)・ページ 6・ページ 7・ページ 8 が並ぶ。評価の無い月 (2 月) のページは無い
+    @Test func evaluationsAddHighlightPagesForMonthsWithEvaluations() throws {
+        let result = pages(
+            yearEvaluations: YearEvaluations(
+                year: 2026,
+                evaluations: [evaluation(identifier: "photo-3-10", score: 90), evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-1-20", score: 70)]
+            ),
+            unavailableReason: nil
+        )
+        #expect(result.count == 7)
+        #expect(result[0] is PhotoCountPage)
+        #expect(result[1] is MonthlyPhotoCountPage)
+        let january = try #require(result[2] as? MonthlyHighlightPage)
+        #expect(january.month == 1)
+        #expect(january.highlights.map(\.assetLocalIdentifier) == ["photo-1-20", "photo-1-10"])
+        #expect(try #require(result[3] as? MonthlyHighlightPage).month == 3)
+        #expect(try #require(result[4] as? YearHighlightsPage).highlights.map(\.assetLocalIdentifier) == ["photo-3-10", "photo-1-20", "photo-1-10"])
+        let summary = try #require(result[5] as? YearSummaryPage)
+        #expect(summary.photoCount == 3)
+        #expect(summary.busiestMonth == 1)
+        let share = try #require(result[6] as? ShareSummaryPage)
+        #expect(share.action == .shareSummaryImage)
+        #expect((share.sharedImagePage as? YearSummaryPage)?.highlights == summary.highlights)
+    }
+
+    /// 写真ライブラリに無い写真 (消された写真) の評価は、どのページにも出ない
+    @Test func evaluationsOfDeletedPhotosAreLeftOut() throws {
+        let result = pages(
+            yearEvaluations: YearEvaluations(
+                year: 2026,
+                evaluations: [
+                    evaluation(identifier: "photo-1-10", score: 50),
+                    PhotoEvaluation(assetLocalIdentifier: "deleted", score: 99, awardTitle: "賞", comment: "講評", evaluatedAt: .distantPast, capturedAt: photos[0].creationDate),
+                ]
+            ),
+            unavailableReason: nil
+        )
+        #expect(try #require(result[2] as? MonthlyHighlightPage).highlights.map(\.assetLocalIdentifier) == ["photo-1-10"])
+        #expect(try #require(result[3] as? YearHighlightsPage).highlights.map(\.assetLocalIdentifier) == ["photo-1-10"])
+    }
+
+    /// 評価が無く PCC を使えなかった時は、ページ 1・2 の後に理由を伝えるページが 1 つだけ並ぶ
+    @Test func unavailableReasonReplacesHighlightPagesWithoutEvaluations() throws {
+        let result = pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: .networkFailure)
+        #expect(result.count == 3)
+        #expect(try #require(result[2] as? RecapUnavailablePage).reason == .networkFailure)
+    }
+
+    /// 評価があっても、PCC を使えなかった理由がある時 (評価の途中で上限に止められた時) は、ページ 5〜8 の代わりに理由のページを 1 つ出す (issue #28 の「やること」6)
+    @Test func unavailableReasonReplacesHighlightPagesEvenWithEvaluations() throws {
+        let result = pages(
+            yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]),
+            unavailableReason: .quotaLimitReached(resetDate: nil)
+        )
+        #expect(result.count == 3)
+        #expect(try #require(result[2] as? RecapUnavailablePage).reason == .quotaLimitReached(resetDate: nil))
+    }
+
+    /// 評価も理由も無い時 (候補にできる写真が無い年) は、ページ 1・2 だけ
+    @Test func onlyCountPagesWithoutEvaluationsOrReason() {
+        #expect(pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil).count == 2)
+    }
+
+    /// ページ 7 には、今の 12 選について書いたひとことだけを出す。12 選が変わった後の古いひとことは出さない
+    @Test func summaryShowsOnlyCurrentYearComment() throws {
+        let evaluations = [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-3-10", score: 90)]
+        // 今の 12 選 (点数の高い順) と同じ並びのひとこと
+        #expect(
+            try #require(
+                pages(
+                    yearEvaluations: YearEvaluations(
+                        year: 2026,
+                        evaluations: evaluations,
+                        yearComment: YearComment(text: "今のひとこと", highlightAssetLocalIdentifiers: ["photo-3-10", "photo-1-10"], requestedAt: .now)
+                    ),
+                    unavailableReason: nil
+                ).first { $0 is YearSummaryPage } as? YearSummaryPage
+            ).yearComment == "今のひとこと"
+        )
+        // 並びが今の 12 選と違う古いひとこと
+        #expect(
+            try #require(
+                pages(
+                    yearEvaluations: YearEvaluations(
+                        year: 2026,
+                        evaluations: evaluations,
+                        yearComment: YearComment(text: "古いひとこと", highlightAssetLocalIdentifiers: ["photo-1-10", "photo-3-10"], requestedAt: .now)
+                    ),
+                    unavailableReason: nil
+                ).first { $0 is YearSummaryPage } as? YearSummaryPage
+            ).yearComment == nil
+        )
+    }
+
+    /// 入れ替えた並びの 12 選がページ 6・7 に出て、入れ替えられる写真には月ごとのハイライトのうち 12 選に無い写真が並ぶ
+    @Test func selectionIsUsedAndReplacementCandidatesExcludeHighlights() throws {
+        var tuning = RecapTuning.standard
+        tuning.highlightCount = 1
+        let yearPage = try #require(
+            recapPages(
+                year: 2026,
+                photos: photos,
+                calendar: tokyoCalendar,
+                yearEvaluations: YearEvaluations(
+                    year: 2026,
+                    evaluations: [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-3-10", score: 90)],
+                    selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
+                ),
+                unavailableReason: nil,
+                photoImages: [:],
+                tuning: tuning
+            ).first { $0 is YearHighlightsPage } as? YearHighlightsPage
+        )
+        #expect(yearPage.highlights.map(\.assetLocalIdentifier) == ["photo-1-10"])
+        #expect(yearPage.replacementCandidates.map(\.assetLocalIdentifier) == ["photo-3-10"])
+        #expect(yearPage.action == .swapYearHighlight)
+    }
+
+    /// ページに描く写真は、月ごとのハイライトと 12 選の写真で、写真ライブラリに無い写真は含まない
+    @Test func photoIdentifiersCoverMonthlyAndYearHighlights() {
+        var tuning = RecapTuning.standard
+        tuning.monthlyHighlightCount = 1
+        tuning.highlightCount = 1
+        #expect(
+            recapPhotoAssetLocalIdentifiers(
+                photos: photos,
+                calendar: tokyoCalendar,
+                yearEvaluations: YearEvaluations(
+                    year: 2026,
+                    evaluations: [
+                        evaluation(identifier: "photo-1-10", score: 50),
+                        evaluation(identifier: "photo-1-20", score: 70),
+                        evaluation(identifier: "photo-3-10", score: 10),
+                        PhotoEvaluation(assetLocalIdentifier: "deleted", score: 99, awardTitle: "賞", comment: "講評", evaluatedAt: .distantPast, capturedAt: photos[0].creationDate),
+                    ],
+                    selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
+                ),
+                tuning: tuning
+            ) == ["photo-1-10", "photo-1-20", "photo-3-10"]
+        )
+    }
+}

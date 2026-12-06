@@ -11,6 +11,7 @@ struct CurrentRecapTuningTests {
     /// 全部の値を RecapTuning.standard から変えた調整する値
     private let changedTuning = RecapTuning(
         highlightCount: 3,
+        monthlyHighlightCount: 2,
         candidateCount: 7,
         candidateLimitPerMonth: 2,
         prefersFavorites: false,
@@ -20,6 +21,7 @@ struct CurrentRecapTuningTests {
         concurrentRequestCount: 4,
         requestTimeoutSeconds: 9,
         commentInstructions: "変えた指示文",
+        yearCommentInstructions: "変えたひとことの指示文",
         pageDurationSeconds: 2,
         pageTransitionSeconds: 0.1,
         countUpSeconds: 0.5,
@@ -29,6 +31,7 @@ struct CurrentRecapTuningTests {
 
     @Test func changedTuningDiffersFromStandardInEveryValue() {
         #expect(changedTuning.highlightCount != RecapTuning.standard.highlightCount)
+        #expect(changedTuning.monthlyHighlightCount != RecapTuning.standard.monthlyHighlightCount)
         #expect(changedTuning.candidateCount != RecapTuning.standard.candidateCount)
         #expect(changedTuning.candidateLimitPerMonth != RecapTuning.standard.candidateLimitPerMonth)
         #expect(changedTuning.prefersFavorites != RecapTuning.standard.prefersFavorites)
@@ -38,6 +41,7 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.concurrentRequestCount != RecapTuning.standard.concurrentRequestCount)
         #expect(changedTuning.requestTimeoutSeconds != RecapTuning.standard.requestTimeoutSeconds)
         #expect(changedTuning.commentInstructions != RecapTuning.standard.commentInstructions)
+        #expect(changedTuning.yearCommentInstructions != RecapTuning.standard.yearCommentInstructions)
         #expect(changedTuning.pageDurationSeconds != RecapTuning.standard.pageDurationSeconds)
         #expect(changedTuning.pageTransitionSeconds != RecapTuning.standard.pageTransitionSeconds)
         #expect(changedTuning.countUpSeconds != RecapTuning.standard.countUpSeconds)

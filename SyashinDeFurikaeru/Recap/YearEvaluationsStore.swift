@@ -24,7 +24,7 @@ actor YearEvaluationsStore {
         YearEvaluationsStore(directory: URL.applicationSupportDirectory.appending(path: "YearEvaluations", directoryHint: .isDirectory))
     }
 
-    /// year の評価の一覧を返す。ファイルが無い年は評価が 0 件の一覧を返し、読めないファイルはエラーを投げる
+    /// year の評価の一覧を返す。ファイルが無い年は評価が 0 件の一覧を返し、読めないファイル (評価に撮った日時を足す前の形で保存したファイルを含む) はエラーを投げる
     func load(year: Int) throws -> YearEvaluations {
         let data: Data
         do {
@@ -51,6 +51,30 @@ actor YearEvaluationsStore {
         }
         try save(yearEvaluations: yearEvaluations)
         return yearEvaluations
+    }
+
+    /// year の、利用者が入れ替えた 12 選の並びを assetLocalIdentifiers にして保存する。ほかの値 (評価・1 年のひとこと) は読み直したファイルのまま残す。
+    /// その年のファイルが無い時は保存せずに false を返す (並びだけのファイルを作らない)。既存のファイルが読めない時は上書きせずにエラーを投げる
+    @discardableResult
+    func save(selectedHighlightAssetLocalIdentifiers assetLocalIdentifiers: [String], year: Int) throws -> Bool {
+        try update(year: year) { $0.selectedHighlightAssetLocalIdentifiers = assetLocalIdentifiers }
+    }
+
+    /// year の 1 年のひとことを yearComment にして保存する。保存の直前にファイルを読み直し、ひとことだけを差し替える
+    /// (頼んでいる間に利用者が入れ替えた 12 選の並びを、古い値で上書きしないため)。
+    /// その年のファイルが無い時は保存せずに false を返す (頼んでいる間にファイルが消された時に、ひとことだけのファイルを作らない)。既存のファイルが読めない時は上書きせずにエラーを投げる
+    @discardableResult
+    func save(yearComment: YearComment, year: Int) throws -> Bool {
+        try update(year: year) { $0.yearComment = yearComment }
+    }
+
+    /// year のファイルを読み直し、change で変えて保存し、true を返す。ファイルが無い時は何もせずに false を返す
+    private func update(year: Int, change: (inout YearEvaluations) -> Void) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: fileURL(year: year).path(percentEncoded: false)) else { return false }
+        var yearEvaluations = try load(year: year)
+        change(&yearEvaluations)
+        try save(yearEvaluations: yearEvaluations)
+        return true
     }
 
     /// year のファイルを消す。ファイルが無い時も成功する

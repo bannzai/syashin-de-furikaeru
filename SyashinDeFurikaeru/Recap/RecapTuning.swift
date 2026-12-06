@@ -3,8 +3,10 @@ import Foundation
 /// 作りながら変えて確かめる値 (調整する値)。候補を絞る処理・PCC を呼ぶ処理・ハイライトを作る処理・振り返りの画面は、この値を引数で受け取り、値をコードに埋めない。
 /// App Store に出すビルドは standard をそのまま渡し、開発者メニューを入れたビルドは開発者メニューで変えた値を渡す
 nonisolated struct RecapTuning: Codable, Equatable, Sendable {
-    /// ハイライトの枚数
+    /// 1 年のハイライト (12 選) の枚数
     var highlightCount: Int
+    /// 月ごとのハイライトの、1 か月の枚数
+    var monthlyHighlightCount: Int
     /// PCC に渡す候補の枚数
     var candidateCount: Int
     /// 1 か月から選ぶ候補の上限
@@ -23,6 +25,8 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var requestTimeoutSeconds: Int
     /// 講評の調子と長さを決める指示文
     var commentInstructions: String
+    /// 1 年のひとことの調子と長さを決める指示文
+    var yearCommentInstructions: String
     /// 振り返りの 1 ページを見せる秒数。この秒数がたつと次のページへ進む
     var pageDurationSeconds: Double
     /// ページの切り替わりで、前のページの要素が次のページの位置へ動き終わるまでの秒数
@@ -40,9 +44,12 @@ extension RecapTuning {
     nonisolated static let standard = RecapTuning(
         // 12: 1 か月に 1 枚の見当。1 画面に 3 列 4 行で並べられる数
         highlightCount: 12,
-        // 50: 起票元の issue の合格の線 (1 日に 50 枚以上を評価できること) と同じ枚数。1 日の上限は公開されておらず、これより多く渡して足りるかは実測していない
-        candidateCount: 50,
-        // 5: 候補 50 枚を 12 か月で割って切り上げた数。旅行の月の写真だけで候補が埋まらないようにする
+        // 5: owner の指定「月ごとに 5 枚ずつくらい」(https://github.com/bannzai/syashin-de-furikaeru/issues/1#issuecomment-7450530560 )
+        monthlyHighlightCount: 5,
+        // 60: 月ごとのハイライトの枚数 (5) × 12 か月。1 回の評価の通しで、どの月のハイライトも埋められる枚数 (documents/DIRECTION.md「決めたこと」2026-12-06 の 60 枚の行)。
+        // 1 日の上限は公開されておらず、ひとことの 1 回を足した 61 回が足りるかは実測していない
+        candidateCount: 60,
+        // 5: 月ごとのハイライトの枚数と同じ。旅行の月の写真だけで候補が埋まらないようにし、どの月も月ごとのハイライトを埋められる上限
         candidateLimitPerMonth: 5,
         // true: お気に入りの印は利用者が自分で選んだ写真の印で、写真の中身を見ずに使える数少ない手がかりのため
         prefersFavorites: true,
@@ -63,7 +70,13 @@ extension RecapTuning {
             講評: なぜこの写真が今年の 1 枚かを、少しツッコミを入れながら 2 文で
             写っている人を悪く言わないでください。
             """,
-        // 6: 数字が数え上がり (1.2 秒) 切り替わりが終わった (0.6 秒) 後に、見出しと数字を読み終えられる見当。8 ページで 48 秒になり、全体の動画が 1 分に収まる
+        // 2 文: ページ 7 のまとめの画像に、12 選の下に収まって読み上げられる長さの見当。賞の名前と講評だけを材料にし、写真は渡さない。実機で読んで決め直す
+        yearCommentInstructions: """
+            あなたは忘年会で 1 年の写真を振り返る司会者です。今年のハイライトの写真に付けた賞の名前と講評の一覧を読み、
+            この人の 1 年を、少しツッコミを入れながら日本語の 2 文でまとめてください。写っている人を悪く言わないでください。
+            """,
+        // 6: 数字が数え上がり (1.2 秒) 切り替わりが終わった (0.6 秒) 後に、見出しと数字を読み終えられる見当。
+        // 月ごとのハイライトは評価のある月ごとに 1 ページ (多くて 12 ページ) のため、ページ 1〜8 の合計は多くて 17 ページで 102 秒になる。全体の動画の長さは動画の共有を足す時に決め直す
         pageDurationSeconds: 6,
         // 0.6: 要素が大きく動くのを目で追える速さの見当。根拠になる実測は無い
         pageTransitionSeconds: 0.6,

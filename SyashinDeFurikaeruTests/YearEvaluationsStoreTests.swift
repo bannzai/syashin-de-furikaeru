@@ -15,7 +15,9 @@ struct YearEvaluationsStoreTests {
             score: score,
             awardTitle: awardTitle,
             comment: "講評",
-            evaluatedAt: Date(timeIntervalSince1970: 1_767_225_600 + secondsAfterStart)
+            evaluatedAt: Date(timeIntervalSince1970: 1_767_225_600 + secondsAfterStart),
+            // 2026-01-01 00:00 UTC の 1 日前 (撮った日時は評価の時刻より前)
+            capturedAt: Date(timeIntervalSince1970: 1_767_225_600 - 86_400)
         )
     }
 
@@ -165,5 +167,69 @@ struct YearEvaluationsStoreTests {
         }
 
         #expect(Set(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier)) == Set((0..<20).map { "photo-\($0)" }))
+    }
+
+    /// 12 選の入れ替えの並びを保存すると、別の置き場のインスタンス (アプリを開き直した時) から読み直しても残り、評価は変わらない
+    @Test func selectedHighlightsSurviveReload() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: evaluation(identifier: "first", score: 80), year: 2026)
+
+        #expect(try await store.save(selectedHighlightAssetLocalIdentifiers: ["first", "missing"], year: 2026))
+
+        let reloaded = try await YearEvaluationsStore(directory: directory).load(year: 2026)
+        #expect(reloaded.selectedHighlightAssetLocalIdentifiers == ["first", "missing"])
+        #expect(reloaded.evaluations == [evaluation(identifier: "first", score: 80)])
+    }
+
+    /// 1 年のひとことの保存は、頼んでいる間に保存された入れ替えの並びと、頼んでいる間に足された評価を上書きしない
+    @Test func savingYearCommentKeepsSelectionSavedWhileRequesting() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: evaluation(identifier: "first", score: 80), year: 2026)
+        // ひとことを頼んだ時の 12 選
+        let yearComment = YearComment(text: "ひとこと", highlightAssetLocalIdentifiers: ["first"], requestedAt: Date(timeIntervalSince1970: 1_767_225_700))
+        // 頼んでいる間に、評価が足され、利用者が 12 選を入れ替えた
+        try await store.add(evaluation: evaluation(identifier: "second", score: 90), year: 2026)
+        try await store.save(selectedHighlightAssetLocalIdentifiers: ["second"], year: 2026)
+
+        #expect(try await store.save(yearComment: yearComment, year: 2026))
+
+        let reloaded = try await store.load(year: 2026)
+        #expect(reloaded.selectedHighlightAssetLocalIdentifiers == ["second"])
+        #expect(reloaded.evaluations.map(\.assetLocalIdentifier) == ["first", "second"])
+        #expect(reloaded.yearComment == yearComment)
+    }
+
+    /// ファイルが無い年には、入れ替えの並びもひとことも保存せず (false を返し)、ファイルを作らない
+    @Test func savingSelectionOrCommentWithoutFileDoesNotCreateFile() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+
+        #expect(try await !store.save(selectedHighlightAssetLocalIdentifiers: ["first"], year: 2026))
+        #expect(
+            try await !store.save(yearComment: YearComment(text: "ひとこと", highlightAssetLocalIdentifiers: ["first"], requestedAt: .now), year: 2026)
+        )
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: "2026.json").path(percentEncoded: false)))
+    }
+
+    /// 読めないファイルがある年には、入れ替えの並びを保存せずにエラーを投げ、ファイルの中身を書き換えない
+    @Test func savingSelectionDoesNotOverwriteBrokenFile() async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("{ not json".utf8).write(to: directory.appending(path: "2026.json"))
+
+        await #expect(throws: DecodingError.self) {
+            try await YearEvaluationsStore(directory: directory).save(selectedHighlightAssetLocalIdentifiers: ["first"], year: 2026)
+        }
+        #expect(try Data(contentsOf: directory.appending(path: "2026.json")) == Data("{ not json".utf8))
+    }
+
+    /// 撮った日時を足す前の形 (capturedAt の無い評価) で保存したファイルは、読み出すとエラーを投げる (呼び出し側が消して作り直す)
+    @Test func loadThrowsForFileSavedBeforeCapturedAt() async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(
+            #"{"year":2026,"evaluations":[{"assetLocalIdentifier":"first","score":80,"awardTitle":"賞","comment":"講評","evaluatedAt":0}]}"#.utf8
+        ).write(to: directory.appending(path: "2026.json"))
+
+        await #expect(throws: DecodingError.self) {
+            try await YearEvaluationsStore(directory: directory).load(year: 2026)
+        }
     }
 }

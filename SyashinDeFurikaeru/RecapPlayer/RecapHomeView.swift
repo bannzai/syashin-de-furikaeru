@@ -1,0 +1,327 @@
+import CoreGraphics
+import Photos
+import SwiftUI
+
+/// 振り返りを作る流れが使う相手。アプリは本物 (写真ライブラリ・PCC・端末の中の保存先) を、開発者メニューは見本を渡す。
+/// 差し替えるのは写真・PCC・保存先と PCC を使えるかの判定だけで、流れ (RecapHomeView と evaluateRecap) は同じものを通す
+nonisolated struct RecapSources: Sendable {
+    /// 写真の情報を読む相手
+    let library: any PhotoLibrary
+    /// 評価の保存先
+    let store: YearEvaluationsStore
+    /// 写真へのアクセスの許可を求める。許可の結果は library.access() で読む
+    let requestPhotoAccess: @Sendable () async -> Void
+    /// 識別子と長辺のピクセル数から写真の画像を読む
+    let loadImage: @Sendable (String, Int) async throws -> CGImage
+    /// 画像と指示文から評価の中身を書かせる
+    let generate: @Sendable (CGImage, String) async throws -> PhotoEvaluationContent
+    /// 12 選の賞の名前と講評の文と指示文から、1 年のひとことを書かせる
+    let generateYearComment: @Sendable (String, String) async throws -> String
+    /// PCC を今使えない理由。使える時は nil
+    let unavailableReason: @Sendable () -> RecapUnavailableReason?
+
+    /// アプリが使う本物
+    static let live = RecapSources(
+        library: PhotoKitLibrary(),
+        store: .applicationSupport(),
+        requestPhotoAccess: { _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite) },
+        loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
+        generate: { try await generatePhotoEvaluationWithPrivateCloudCompute(image: $0, instructions: $1) },
+        generateYearComment: { try await generateYearCommentWithPrivateCloudCompute(prompt: $0, instructions: $1) },
+        unavailableReason: { privateCloudComputeUnavailableReason() }
+    )
+}
+
+/// ページに描く写真を読む時の長辺のピクセル数。
+/// 1024: ページ 5 のいちばん大きい写真 (画面の幅の 57%) を、幅 440 ポイント・3 倍の画面 (iPhone の Pro Max) で描くと約 750 ピクセルになり、それを下回らない大きさ。PCC に渡す画像の長辺の既定と同じ
+nonisolated let recapPagePhotoLongEdgePixels = 1024
+
+/// 開いている振り返りの元になる値。ページの並びは recapPages でこの値から作る
+struct OpenedRecap {
+    /// 写真ライブラリにある振り返る年の写真
+    let photos: [LibraryPhoto]
+    /// 保存してある評価・12 選の並び・1 年のひとこと
+    var yearEvaluations: YearEvaluations
+    /// PCC を使えなかった理由。使えた時は nil
+    let unavailableReason: RecapUnavailableReason?
+    /// 写真ライブラリの識別子ごとの、ページに描く写真
+    var photoImages: [String: CGImage]
+}
+
+/// 振り返りを始める画面の中身。「振り返りを見る」で、評価が保存されていない年は候補を PCC で評価してから、保存されている年はすぐに振り返りを開く。
+/// 評価の間は何枚中の何枚目かと「やめる」を出し、やめた時はそこまでの評価で振り返りを開く。評価していない候補が残る時は「続きを評価する」を出す。
+/// 最初の画面 (RootView) は sources に RecapSources.live を、開発者メニューは見本を渡す
+struct RecapHomeView: View {
+    /// 写真・PCC・保存先
+    let sources: RecapSources
+    /// 振り返る年
+    let year: Int
+    /// 調整する値
+    let tuning: RecapTuning
+    /// 写真の許可を求めているか、写真を読み出しているか、評価が終わってページを作っているか
+    @State private var isLoadingRecap = false
+    /// 評価の進み具合 (評価を保存した枚数, 候補の枚数)。評価していない時は nil
+    @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
+    /// 進めている評価。「やめる」で取り消す
+    @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
+    /// 開いている振り返りを読み直した回数。重なった読み直しのうち最後のものを見分けるために使う
+    @State private var reloadCount = 0
+    /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
+    @State private var isOnScreen = false
+    /// 評価していない候補が残っているか。「続きを評価する」を出すかを決める
+    @State private var hasRemainingCandidates = false
+    /// 開いている振り返り。開いていない時は nil
+    @State private var openedRecap: OpenedRecap?
+    /// 1 年のひとことを書かせる依頼。書かせるのは同時に 1 回だけにする
+    @State private var yearCommentRequester = YearCommentRequester()
+    /// 写真へのアクセスが許可されず振り返りを作れないことを知らせているか
+    @State private var isShowingPhotoAccessDenied = false
+    /// 設定アプリを開く
+    @Environment(\.openURL) private var openURL
+
+    /// 評価の間は進み具合と「やめる」を、それ以外は「振り返りを見る」と「続きを評価する」を出す
+    var body: some View {
+        Group {
+            if let evaluationProgress {
+                // 16: 進み具合の文・線・「やめる」を 1 つのまとまりに見せる間隔の見当
+                VStack(spacing: 16) {
+                    // ja: AI が写真を選んでいます
+                    Text("AI is picking your photos")
+                        .font(.headline)
+                    ProgressView(value: Double(evaluationProgress.evaluatedCount), total: Double(max(evaluationProgress.candidateCount, 1)))
+                    // ja: %2$lld 枚中 %1$lld 枚
+                    Text("\(evaluationProgress.evaluatedCount) of \(evaluationProgress.candidateCount)")
+                        .monospacedDigit()
+                        .accessibilityIdentifier("recap_evaluation_progress")
+                    // ja: やめる
+                    Button("Stop", role: .cancel) {
+                        evaluationTask?.cancel()
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("recap_stop_evaluation")
+                }
+                .padding()
+            } else {
+                // 12: 「振り返りを見る」と「続きを評価する」を 1 つのまとまりに見せる間隔の見当
+                VStack(spacing: 12) {
+                    Button {
+                        Task { await openRecap(continuesEvaluation: false) }
+                    } label: {
+                        if isLoadingRecap {
+                            ProgressView()
+                        } else {
+                            // ja: 振り返りを見る
+                            Text("Start recap")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle)
+                    .controlSize(.large)
+                    .disabled(isLoadingRecap)
+                    .accessibilityIdentifier("open_recap")
+                    if hasRemainingCandidates {
+                        Button {
+                            Task { await openRecap(continuesEvaluation: true) }
+                        } label: {
+                            // ja: 続きを評価する
+                            Text("Evaluate the rest")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(!isContinueEvaluationEnabled(isLoadingRecap: isLoadingRecap, isRequestingYearComment: yearCommentRequester.isRequesting))
+                        .accessibilityIdentifier("recap_continue_evaluation")
+                    }
+                }
+            }
+        }
+        .task {
+            await refreshRemainingCandidates()
+        }
+        .onAppear {
+            isOnScreen = true
+        }
+        // 画面が消えたら (開発者メニューへ進んだ時・見本で作り直した時を含む)、進めている評価を取り消す。画面を離れている間は進み具合と「やめる」が見えず止められないため。
+        // 戻った時は、評価を 1 枚以上保存していれば「続きを評価する」、1 枚も保存していなければ「振り返りを見る」で評価し直せる
+        .onDisappear {
+            isOnScreen = false
+            evaluationTask?.cancel()
+        }
+        // ja: 写真へのアクセスが許可されていません
+        .alert("Photo access is off", isPresented: $isShowingPhotoAccessDenied) {
+            // ja: 設定を開く
+            Button("Open Settings") {
+                if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(settingsURL)
+                }
+            }
+            // ja: キャンセル
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            // ja: 振り返りを作るには設定アプリで写真へのアクセスを許可してください
+            Text("Allow photo access in Settings to make your recap")
+        }
+        .fullScreenCover(isPresented: Binding(get: { openedRecap != nil }, set: { if !$0 { openedRecap = nil } })) {
+            if let openedRecap {
+                RecapPlayerView(
+                    pages: recapPages(
+                        year: year,
+                        photos: openedRecap.photos,
+                        calendar: recapCalendar,
+                        yearEvaluations: openedRecap.yearEvaluations,
+                        unavailableReason: openedRecap.unavailableReason,
+                        photoImages: openedRecap.photoImages,
+                        tuning: tuning
+                    ),
+                    tuning: tuning,
+                    onClose: { self.openedRecap = nil },
+                    onSelectYearHighlights: { assetLocalIdentifiers in
+                        Task { await saveYearHighlights(assetLocalIdentifiers: assetLocalIdentifiers) }
+                    }
+                )
+            }
+        }
+    }
+
+    /// 写真へのアクセスの許可を求め、許可されたら振り返りを開く。許可されない時は理由を知らせる。
+    /// continuesEvaluation が false で評価が保存されている年は、評価せずに開く。そうでない時は、PCC を使えれば評価していない候補を評価してから開き、使えなければ理由を添えて開く
+    private func openRecap(continuesEvaluation: Bool) async {
+        isLoadingRecap = true
+        defer { isLoadingRecap = false }
+        await sources.requestPhotoAccess()
+        guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else {
+            isShowingPhotoAccessDenied = true
+            return
+        }
+        // 数えるのは写真ライブラリにある写真の評価だけ (保存した写真が全部消された時は、評価してから開き直すため)
+        let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
+        if opensRecapWithoutEvaluation(
+            continuesEvaluation: continuesEvaluation,
+            savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count
+        ) {
+            await open(photos: photos, unavailableReason: nil)
+            return
+        }
+        if let unavailableReason = sources.unavailableReason() {
+            await open(photos: photos, unavailableReason: unavailableReason)
+            return
+        }
+        // 写真の許可と読み出しを待つ間に画面を離れた時は評価を始めない (始めた評価は、画面の外では進み具合も「やめる」も見えず止められないため)
+        guard isOnScreen else { return }
+        await open(photos: photos, unavailableReason: await evaluate(photos: photos)?.unavailableReason)
+    }
+
+    /// photos から選んだ候補のうち評価していないものを PCC で評価し、終わり方を返す。評価の間は進み具合を出す。
+    /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す
+    private func evaluate(photos: [LibraryPhoto]) async -> RecapEvaluationResult? {
+        evaluationProgress = (0, 0)
+        defer { evaluationProgress = nil }
+        let task = Task { [sources, year, tuning] in
+            try await evaluateRecap(
+                photos: photos,
+                year: year,
+                calendar: recapCalendar,
+                tuning: tuning,
+                store: sources.store,
+                loadImage: sources.loadImage,
+                generate: sources.generate,
+                generateYearComment: sources.generateYearComment,
+                now: { .now },
+                onProgress: { evaluatedCount, candidateCount in
+                    await MainActor.run { evaluationProgress = (evaluatedCount, candidateCount) }
+                }
+            )
+        }
+        evaluationTask = task
+        defer { evaluationTask = nil }
+        return try? await task.value
+    }
+
+    /// 保存してある評価を読み、ページに描く写真を読んで、振り返りを開く。unavailableReason は PCC を使えなかった理由。
+    /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる。「続きを評価する」を出すかも決め直す。
+    /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「続きを評価する」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
+    private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?) async {
+        let yearEvaluations = await loadOrResetYearEvaluations()
+        let photoImages = await loadRecapPhotoImages(photos: photos, yearEvaluations: yearEvaluations, excluding: [])
+        hasRemainingCandidates = hasRemainingRecapCandidates(photos: photos, yearEvaluations: yearEvaluations, year: year, calendar: recapCalendar, tuning: tuning)
+        // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
+        guard isOnScreen else { return }
+        openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages)
+        // PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、ひとことを書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
+        guard unavailableReason == nil else { return }
+        // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)
+        Task { await requestYearCommentIfNeeded() }
+    }
+
+    /// 12 選の並びを assetLocalIdentifiers にして保存し、開いている振り返りに反映する。並びが変わって 1 年のひとことが今の 12 選のものでなくなったら書かせ直す
+    private func saveYearHighlights(assetLocalIdentifiers: [String]) async {
+        guard (try? await sources.store.save(selectedHighlightAssetLocalIdentifiers: assetLocalIdentifiers, year: year)) == true else { return }
+        await reloadOpenedRecap()
+        await requestYearCommentIfNeeded()
+    }
+
+    /// 開いている振り返りの評価を保存先から読み直す。足りない写真 (入れ替えで初めて出る写真) があれば読む
+    /// 読み直しが重なった時は、最後に始めた読み直しの結果だけを反映する (遅れて終わった古い読み直しが、新しい 12 選を古い 12 選で上書きしないため)
+    private func reloadOpenedRecap() async {
+        guard let photos = openedRecap?.photos else { return }
+        reloadCount += 1
+        let reload = reloadCount
+        let yearEvaluations = await loadOrResetYearEvaluations()
+        let missingImages = await loadRecapPhotoImages(photos: photos, yearEvaluations: yearEvaluations, excluding: Set(openedRecap?.photoImages.keys.map { $0 } ?? []))
+        guard reload == reloadCount else { return }
+        openedRecap?.yearEvaluations = yearEvaluations
+        openedRecap?.photoImages.merge(missingImages) { current, _ in current }
+    }
+
+    /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する (同時に 1 回だけ。YearCommentRequester)。
+    /// 端末が PCC に対応していない・準備ができていない時は何もしない (保存してある評価で開いた時に、失敗する呼び出しをしないため)。
+    /// 上限・通信の失敗は、開く前に PCC を呼ばないと分からないため、ここでは止めない (本物の判定 privateCloudComputeUnavailableReason もこの 2 つは返さない)
+    private func requestYearCommentIfNeeded() async {
+        switch sources.unavailableReason() {
+        case .deviceNotEligible, .systemNotReady:
+            return
+        case .quotaLimitReached, .networkFailure, .serviceUnavailable, nil:
+            break
+        }
+        await yearCommentRequester.requestIfNeeded(
+            year: year,
+            tuning: tuning,
+            store: sources.store,
+            generateYearComment: sources.generateYearComment,
+            now: { .now },
+            current: {
+                openedRecap.map {
+                    (
+                        highlights: libraryYearHighlights(photos: $0.photos, yearEvaluations: $0.yearEvaluations, highlightCount: tuning.highlightCount),
+                        yearComment: $0.yearEvaluations.yearComment
+                    )
+                }
+            },
+            onSaved: { await reloadOpenedRecap() }
+        )
+    }
+
+    /// 写真へのアクセスが既にある時だけ写真を読み、評価していない候補が残っているかを決め直す。許可を求めるダイアログは出さない
+    private func refreshRemainingCandidates() async {
+        guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else { return }
+        hasRemainingCandidates = hasRemainingRecapCandidates(
+            photos: photos,
+            yearEvaluations: await loadOrResetYearEvaluations(),
+            year: year,
+            calendar: recapCalendar,
+            tuning: tuning
+        )
+    }
+
+    /// year の保存してある評価を返す。読めないファイルは消して作り直す (loadYearEvaluationsResettingUnreadable)
+    private func loadOrResetYearEvaluations() async -> YearEvaluations {
+        await loadYearEvaluationsResettingUnreadable(store: sources.store, year: year)
+    }
+
+    /// ページに描く写真 (recapPhotoAssetLocalIdentifiers) のうち excluding に無いものを読み、識別子ごとに返す。読めなかった写真は入れない
+    private func loadRecapPhotoImages(photos: [LibraryPhoto], yearEvaluations: YearEvaluations, excluding: Set<String>) async -> [String: CGImage] {
+        var photoImages: [String: CGImage] = [:]
+        for assetLocalIdentifier in recapPhotoAssetLocalIdentifiers(photos: photos, calendar: recapCalendar, yearEvaluations: yearEvaluations, tuning: tuning).subtracting(excluding) {
+            photoImages[assetLocalIdentifier] = try? await sources.loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)
+        }
+        return photoImages
+    }
+}
