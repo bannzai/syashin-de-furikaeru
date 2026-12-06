@@ -26,14 +26,14 @@
 | 画面の表示 (最初の画面・ハイライトの画面・使えない時の画面・設定・開発者メニュー) | simtunnel (GitHub Actions の runner 上のリモート iOS Simulator)。caller workflow は `.github/workflows/simulator-session.yml` | 動作確認は特別な理由がない限り simtunnel で行う。手順は下の「動作確認 (UI・挙動)」。ハイライトと評価は、開発者メニューの見本で出す (`.claude/rules/debug-menu-for-verification.md`) |
 | 紹介ページ・利用規約・プライバシーポリシーのビルド | PR の CI (`.github/workflows/ci-docs.yml`。GitHub Pages と同じ Jekyll で `docs/` をビルドし、ストアに登録する URL が指すページができることを確かめる) | `docs/` を変えた PR で動く |
 | 紹介ページ・利用規約・プライバシーポリシーの配信 | GitHub Pages (main の `/docs`) の URL `https://bannzai.github.io/syashin-de-furikaeru/`・`/Terms-ja`・`/PrivacyPolicy-ja` を `curl -sI` で 200 か確かめ、表示は agent-browser か webtunnel で開いて見る | main に入るまで URL は 404 |
-| 今年の写真の読み出し → 候補の絞り込み → PCC の評価 → ハイライトの表示の通しと、PCC の実測 | 実機 (iOS 27。Apple Intelligence に対応した iPhone)。「ユーザー作業の一覧」issue の「実機・実環境での確認」に書いて owner に頼む | 下の「simulator で確かめられないこと」のため。実機には TestFlight の内部テストで入れる (準備中。手順は `documents/ios-testflight-distribution.md` に書く) |
+| 今年の写真の読み出し → 候補の絞り込み → PCC の評価 → ハイライトの表示の通しと、PCC の実測 | 実機 (iOS 27。Apple Intelligence に対応した iPhone)。「ユーザー作業の一覧」issue の「実機・実環境での確認」に書いて owner に頼む | 下の「simulator で確かめられないこと」のため。実機には TestFlight の内部テストで入れる (手順は `documents/ios-testflight-distribution.md`) |
 
 - 動作確認 (UI・挙動): `/ios-simulator` skill を起点にし、simulator に触る前に `bash ~/.claude/skills/ios-simulator/scripts/decide-route.sh bannzai/syashin-de-furikaeru` を実行して、出力の `ROUTE=`・`NEXT=` に従う。この repo は simtunnel (GitHub Actions macOS Runner 上のリモート iOS Simulator) が既定で、ローカル simulator (sim-boot) を使うのはスクリプトが `ROUTE=local` と出した時だけ。issue や手順書にローカル前提の記述 (`make ios` 等) があっても、それだけではローカルに倒す理由にしない
   - 手順: 検証対象のブランチを push してから `SIMTUNNEL_REPO=bannzai/syashin-de-furikaeru ~/ghq/github.com/bannzai/simtunnel/local/simtunnel up <セッション名> --ref <ブランチ> --wait` で起動する (`--ref` を省略すると main がビルドされる)。セッション名は `syashin-de-furikaeru-<worktree 名>` (例: `syashin-de-furikaeru-issue-12`)。操作・スクリーンショットは `/ios-simulator` skill の `scripts/ios-wda.sh --session <セッション名>` か、`.mcp.json` に書き込んだ mobile-mcp 互換ツールで行う。確認が終わったら `SIMTUNNEL_REPO=bannzai/syashin-de-furikaeru ~/ghq/github.com/bannzai/simtunnel/local/simtunnel down <セッション名>` で閉じる (macOS runner の並列上限を CI と共有するため放置しない)
   - 到達困難な状態 (今年の写真・PCC の評価・使えない状態) は開発者メニューで作る。リモートでは `xcrun simctl` を使えないため、必要な操作が無ければ開発者メニューに追加してから検証する。ロケールの切り替えのようにアプリ起動前に効かせる設定は、`ios-wda.sh launch` の `--arg` (例: `--arg -AppleLanguages --arg '(ja)'`) で起動引数として渡す
   - simtunnel で成立しない検証と、simtunnel を使えない事情は、`decide-route.sh` に `--reason <条件名>` で申告する (条件名の一覧は `decide-route.sh --help`)。ローカルになった時は `REASON=` を完了報告に書く
 
-simtunnel は、リポジトリの Secrets の `TS_OIDC_CLIENT_ID` と `TS_OIDC_AUDIENCE` で tailnet に参加する (`gh secret list` で確かめる。2026-12-05 の時点で未登録で、登録は「ユーザー作業の一覧」issue に書いてある)。
+simtunnel は、リポジトリの Secrets の `TS_OIDC_CLIENT_ID` と `TS_OIDC_AUDIENCE` で tailnet に参加する (`gh secret list` で確かめる)。
 
 ### simulator で確かめられないこと
 
