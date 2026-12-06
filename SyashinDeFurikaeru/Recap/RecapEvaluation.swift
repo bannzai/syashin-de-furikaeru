@@ -21,7 +21,7 @@ nonisolated enum RecapUnavailableReason: Hashable, Sendable {
 nonisolated struct RecapEvaluationResult: Equatable, Sendable {
     /// 候補を渡し終えたか、上限で止めたか、やめたか
     let end: PCCMeasurementEnd
-    /// PCC を使えなかった理由。上限で止めた時はその理由。この回で 1 枚も評価を保存できず、通信できなかった・受け付けられなかった写真があった時は、最後のその理由。
+    /// PCC を使えなかった理由。上限で止めた時はその理由。この回で 1 枚も評価が返らず、通信できなかった・受け付けられなかった写真があった時は、最後のその理由。
     /// それ以外は nil (一部の写真だけが通信できなかった時は、PCC を使えた回として扱う)
     let unavailableReason: RecapUnavailableReason?
 }
