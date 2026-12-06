@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import SyashinDeFurikaeru
 
 /// 年ごとの評価の保存・読み出し・削除 (YearEvaluationsStore) のテスト。どのテストも、テストごとに作った一時ディレクトリを置き場にする

@@ -19,7 +19,12 @@ struct CurrentRecapTuningTests {
         imageLongEdgePixels: 256,
         concurrentRequestCount: 4,
         requestTimeoutSeconds: 9,
-        commentInstructions: "変えた指示文"
+        commentInstructions: "変えた指示文",
+        pageDurationSeconds: 2,
+        pageTransitionSeconds: 0.1,
+        countUpSeconds: 0.5,
+        exportPixelWidth: 540,
+        exportPixelHeight: 960
     )
 
     @Test func changedTuningDiffersFromStandardInEveryValue() {
@@ -33,6 +38,11 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.concurrentRequestCount != RecapTuning.standard.concurrentRequestCount)
         #expect(changedTuning.requestTimeoutSeconds != RecapTuning.standard.requestTimeoutSeconds)
         #expect(changedTuning.commentInstructions != RecapTuning.standard.commentInstructions)
+        #expect(changedTuning.pageDurationSeconds != RecapTuning.standard.pageDurationSeconds)
+        #expect(changedTuning.pageTransitionSeconds != RecapTuning.standard.pageTransitionSeconds)
+        #expect(changedTuning.countUpSeconds != RecapTuning.standard.countUpSeconds)
+        #expect(changedTuning.exportPixelWidth != RecapTuning.standard.exportPixelWidth)
+        #expect(changedTuning.exportPixelHeight != RecapTuning.standard.exportPixelHeight)
     }
 
     @Test func returnsStandardWhenNothingIsSaved() {
@@ -97,5 +107,13 @@ struct CurrentRecapTuningTests {
         #expect(tuningInputValue(value: 2, minimum: 1) == 2)
         #expect(tuningInputValue(value: -1, minimum: 0) == 0)
         #expect(tuningInputValue(value: 0, minimum: 0) == 0)
+    }
+
+    /// 小数の入力欄 (秒数) も、下限より小さい値は下限にする
+    @Test func decimalTuningInputValueRaisesValuesBelowMinimum() {
+        #expect(tuningInputValue(value: 0.25, minimum: minimumRecapPageDurationSeconds) == minimumRecapPageDurationSeconds)
+        #expect(tuningInputValue(value: 0.5, minimum: 0.5) == 0.5)
+        #expect(tuningInputValue(value: 1.5, minimum: 0.5) == 1.5)
+        #expect(tuningInputValue(value: -0.5, minimum: 0.0) == 0)
     }
 }

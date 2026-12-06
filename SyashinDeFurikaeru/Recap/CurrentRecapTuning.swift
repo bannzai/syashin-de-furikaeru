@@ -43,6 +43,11 @@ nonisolated func tuningInputValue(value: Int, minimum: Int) -> Int {
     max(value, minimum)
 }
 
+/// 開発者メニューの小数の入力欄に入れた value を、保存する値にする。minimum より小さい値は minimum にする
+nonisolated func tuningInputValue(value: Double, minimum: Double) -> Double {
+    max(value, minimum)
+}
+
 /// userDefaults に保存した調整する値を消し、RecapTuning.standard に戻す。保存していない時は何もしない
 nonisolated func removeSavedRecapTuning(userDefaults: UserDefaults) {
     userDefaults.removeObject(forKey: savedRecapTuningUserDefaultsKey)

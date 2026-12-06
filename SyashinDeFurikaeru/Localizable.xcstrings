@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Allow photo access in Settings to make your recap" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "振り返りを作るには設定アプリで写真へのアクセスを許可してください"
+          }
+        }
+      }
+    },
     "Approaching limit" : {
       "localizations" : {
         "ja" : {
@@ -51,6 +61,16 @@
         }
       }
     },
+    "Cancel" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        }
+      }
+    },
     "Candidates per month" : {
       "localizations" : {
         "ja" : {
@@ -67,6 +87,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PCC に渡す候補の枚数"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
           }
         }
       }
@@ -101,6 +131,16 @@
         }
       }
     },
+    "Count-up (s)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数字が数え上がる秒数"
+          }
+        }
+      }
+    },
     "Developer Menu" : {
       "localizations" : {
         "ja" : {
@@ -121,12 +161,32 @@
         }
       }
     },
+    "Export height (px)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書き出す高さ (px)"
+          }
+        }
+      }
+    },
     "Export record as JSON" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "記録を JSON で書き出す"
+          }
+        }
+      }
+    },
+    "Export width (px)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書き出す幅 (px)"
           }
         }
       }
@@ -201,6 +261,16 @@
         }
       }
     },
+    "Most photos in %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いちばん撮ったのは %@"
+          }
+        }
+      }
+    },
     "No photos from this year" : {
       "localizations" : {
         "ja" : {
@@ -211,12 +281,52 @@
         }
       }
     },
+    "No photos in %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 年の写真はありません"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定を開く"
+          }
+        }
+      }
+    },
+    "Open sample recap" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見本で振り返りを開く"
+          }
+        }
+      }
+    },
     "PCC measurement" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "PCC の実測"
+          }
+        }
+      }
+    },
+    "Page transition (s)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページの切り替わりの秒数"
           }
         }
       }
@@ -241,12 +351,42 @@
         }
       }
     },
+    "Photo access is off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真へのアクセスが許可されていません"
+          }
+        }
+      }
+    },
     "Photos" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "写真"
+          }
+        }
+      }
+    },
+    "Photos by month in %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 年の月ごとの写真"
+          }
+        }
+      }
+    },
+    "Photos you took in %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 年に撮った写真"
           }
         }
       }
@@ -351,12 +491,42 @@
         }
       }
     },
+    "Seconds per page" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ページを見せる秒数"
+          }
+        }
+      }
+    },
+    "Share this page" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このページを共有"
+          }
+        }
+      }
+    },
     "Start measurement" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "実測を始める"
+          }
+        }
+      }
+    },
+    "Start recap" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "振り返りを見る"
           }
         }
       }
@@ -427,6 +597,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "見本の写真を使う"
+          }
+        }
+      }
+    },
+    "photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "枚"
+          }
+        }
+      }
+    },
+    "photos in total" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "枚 (1 年の合計)"
           }
         }
       }
