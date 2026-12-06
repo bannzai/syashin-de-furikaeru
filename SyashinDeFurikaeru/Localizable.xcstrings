@@ -1,0 +1,16 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Photo Recap" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真で振り返る"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

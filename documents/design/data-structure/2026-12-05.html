@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>写真で振り返る: 保存するデータと調整する値の形</title>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", sans-serif; line-height: 1.7; max-width: 920px; margin: 0 auto; padding: 24px; color: #1d1d1f; background: #fbfbf8; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.15rem; margin-top: 2.2em; border-bottom: 1px solid #d8d8d0; padding-bottom: 4px; }
+  pre { background: #1f2430; color: #e6e6e6; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { border: 1px solid #d8d8d0; padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: #efefe8; }
+  code { background: #efefe8; padding: 1px 4px; border-radius: 3px; }
+  pre code { background: none; padding: 0; }
+  .note { color: #555; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<h1>写真で振り返る: 保存するデータと調整する値の形</h1>
+<aside class="session-origin" style="font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid #d0d7de;border-radius:6px;padding:8px 12px;margin:0 0 16px">
+<div>tmux window: 2.1.337 (syashin-de-furikaeru:0)</div>
+<div>セッション再開:</div>
+<pre style="margin:4px 0 0;white-space:pre-wrap">cd /Users/bannzai/ghq/github.com/bannzai/syashin-de-furikaeru
+claude --resume 72892834-92fb-4f28-9325-f3afb24e8d85</pre>
+</aside>
+<p class="note">2026-12-05。実装の前に、端末に保存する型と、外から渡す調整する値の型を見せるためのページ。言葉の意味は <code>documents/DIRECTION.md</code>「用語」。</p>
+
+<h2>端末に保存する型 (1 つだけ)</h2>
+<p>保存するのは、PCC が返した写真ごとの評価の一覧だけ。ハイライトは保存せず、評価の点数が高い順に「ハイライトの枚数」だけ取って毎回作る (枚数を変えても PCC を呼び直さない)。写真そのものは保存せず、写真ライブラリの識別子で指す。保存先は端末内のファイル 1 つ (年ごと)。サーバーと DB は無い。</p>
+<pre><code>/// PCC が候補の写真 1 枚の中身を見て返した評価。端末内のファイルに、年ごとの一覧で保存する
+struct PhotoEvaluation: Codable {
+    /// 写真ライブラリがその写真に付けている識別子 (PHAsset.localIdentifier)。写真そのものは保存しない
+    let assetLocalIdentifier: String
+    /// 今年の 1 枚としての点数 (0〜100)。ハイライトを選ぶ順序にだけ使い、画面には出さない
+    let score: Int
+    /// 賞の名前 (例: 今年いちばんの寄り道で賞)
+    let awardTitle: String
+    /// 講評 (なぜ今年の 1 枚か)
+    let comment: String
+    /// 評価が返った時刻
+    let evaluatedAt: Date
+}
+
+/// 1 年分の評価の一覧。ファイル 1 つがこの型 1 つ
+struct YearEvaluations: Codable {
+    /// 振り返る年 (例: 2026)
+    let year: Int
+    /// その年の候補のうち、PCC から評価が返ったもの。評価に失敗した写真は入れない
+    var evaluations: [PhotoEvaluation]
+}</code></pre>
+
+<h2>保存しない型: 調整する値 (外から渡す)</h2>
+<p>候補を絞る処理・PCC を呼ぶ処理・ハイライトを作る処理は、この型を引数で受け取る。App Store に出すビルドは既定値をそのまま渡し、開発者メニューを入れたビルドは開発者メニューで変えた値を渡す。</p>
+<pre><code>/// 作りながら変えて確かめる値。処理はこの値を引数で受け取り、値をコードに埋めない
+struct RecapTuning: Codable, Equatable {
+    /// ハイライトの枚数
+    var highlightCount: Int
+    /// PCC に渡す候補の枚数
+    var candidateCount: Int
+    /// 1 か月から選ぶ候補の上限
+    var candidateLimitPerMonth: Int
+    /// お気に入りの印が付いた写真を候補に優先して入れるか
+    var prefersFavorites: Bool
+    /// スクリーンショットを候補から外すか
+    var excludesScreenshots: Bool
+    /// この秒数より近い時刻に撮った写真を 1 枚にまとめる
+    var burstMergeIntervalSeconds: Int
+    /// PCC に渡す画像の長辺 (ピクセル)
+    var imageLongEdgePixels: Int
+    /// PCC を同時に呼ぶ数
+    var concurrentRequestCount: Int
+    /// 1 回の呼び出しを打ち切る秒数
+    var requestTimeoutSeconds: Int
+    /// 講評の調子と長さを決める指示文
+    var commentInstructions: String
+}</code></pre>
+
+<h2>利用者の操作と、読み書きするデータ</h2>
+<table>
+<tr><th>#</th><th>利用者の操作</th><th>アプリがすること</th><th>読むデータ</th><th>書くデータ</th></tr>
+<tr><td>1</td><td>アプリを開く (初めて)</td><td>最初の画面を出す (何をするアプリか、写真が Apple の PCC へ送られること、「今年を振り返る」ボタン)</td><td><code>YearEvaluations</code> (無い)</td><td>なし</td></tr>
+<tr><td>2</td><td>「今年を振り返る」を押す</td><td>写真ライブラリの許可を求める。許可されたら、今年の写真の日時・お気に入りの印・種類を読んで候補を絞る (写真の中身は見ない)</td><td>写真ライブラリ、<code>RecapTuning</code></td><td>なし</td></tr>
+<tr><td>3</td><td>待つ (進み具合が「50 枚中 12 枚目」のように出る。やめるボタンがある)</td><td>候補を 1 枚ずつ縮めて PCC に渡し、点数・賞の名前・講評を受け取る。受け取るたびに保存する</td><td>写真ライブラリ、<code>RecapTuning</code></td><td><code>YearEvaluations</code> に <code>PhotoEvaluation</code> を足す</td></tr>
+<tr><td>4</td><td>ハイライトを見る</td><td>評価の点数が高い順にハイライトの枚数だけ取り、写真・賞の名前・講評を 1 画面に並べる</td><td><code>YearEvaluations</code>、写真ライブラリ、<code>RecapTuning</code></td><td>なし</td></tr>
+<tr><td>5</td><td>写真を 1 枚タップする</td><td>その写真を大きく出し、賞の名前と講評を添える (場で見せる画面)。左右に送れる</td><td>同上</td><td>なし</td></tr>
+<tr><td>6</td><td>アプリを開く (2 回目以降)</td><td>PCC を呼ばずに 4 の画面を出す</td><td><code>YearEvaluations</code></td><td>なし</td></tr>
+<tr><td>7</td><td>「選び直す」を押す</td><td>保存した評価を消して 2 からやり直す</td><td>—</td><td><code>YearEvaluations</code> を消す</td></tr>
+<tr><td>8</td><td>設定で「保存した評価を削除」を押す</td><td>保存した評価を消して 1 の画面に戻る</td><td>—</td><td><code>YearEvaluations</code> を消す</td></tr>
+<tr><td>9</td><td>(使えない時) 2 か 3 の途中</td><td>理由を伝える画面を出す: PCC を使えない端末 / 1 日の上限に達した / 通信できない / 写真の許可が無い。3 の途中で止まった時は、そこまでの評価でハイライトを出せる</td><td><code>YearEvaluations</code></td><td>なし</td></tr>
+</table>
+
+<h2>この形にした理由と、変えた点</h2>
+<ul>
+<li>ハイライトを別に保存しない: ハイライトは「評価の高い順に N 枚」で決まり、評価の一覧から作れる。両方を保存すると、枚数を変えた時に 2 つがずれる。</li>
+<li>点数は画面に出さない: owner の発言にあるのは「ハイライト」と「講評」で、点数は選ぶ順序を決めるための内部の値。利用者が理解する規則として見せない。</li>
+<li>候補に入ったが評価が返らなかった写真は保存しない: 次に「選び直す」を押した時に候補を絞り直すため、覚えておく必要が無い。</li>
+<li>写真の識別子で指した写真が後で消されていた時は、その評価を飛ばして次の評価を取る (保存は書き換えない)。</li>
+</ul>
+</body>
+</html>

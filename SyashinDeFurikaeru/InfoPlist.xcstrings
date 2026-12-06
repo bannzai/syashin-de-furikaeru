@@ -1,0 +1,40 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Recap"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真で振り返る"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今年撮った写真からハイライトを選ぶために写真を読みます。選ぶ候補の写真は講評を書くために Apple の Private Cloud Compute へ送られます。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

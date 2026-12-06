@@ -1,0 +1,31 @@
+# managed-by: setup-ci (bannzai/castle)
+# 再生成: /setup-ci (このファイルを手で編集する場合はこのヘッダーを外して手動管理に切り替える)
+name: CI Test (xcode)
+
+# 最初の導入の形: この workflow が既定ブランチに入るまで workflow_dispatch で起動できないため、PR の push でも起動する。
+# main に入った後に、setup-ci の雛形どおり (PR の push では起動せず、マージの前に auto-merge-pr.sh が起動する形) に替える
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # iOS 27 の SDK と simulator が入っている GitHub-hosted runner は xcode-27 だけ
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 単体テストを実行する
+        run: |
+          xcodebuild test -project "SyashinDeFurikaeru.xcodeproj" -scheme "SyashinDeFurikaeru" \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            CODE_SIGNING_ALLOWED=NO

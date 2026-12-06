@@ -1,0 +1,51 @@
+# 写真で振り返る: 要件
+
+今年撮った写真の中から、AI が中身を見て選んだハイライトを、選んだ理由の講評つきで並べる iOS アプリ。忘年会の場で 1 台の画面を全員で見る使い方を想定する。
+
+判断の根拠 (仮説・判定基準・必要な機能・決めたこと・用語) は [DIRECTION.md](DIRECTION.md) が正で、この文書は作る物の説明を持つ。起票元は https://github.com/bannzai/IdeaMemo/issues/418 。
+
+## 事前調査
+
+需要・競合・実現性の評価は [evaluation/2026-12-05-report.md](evaluation/2026-12-05-report.md)。結論は「作る」で、owner が採用した。
+
+## 構成
+
+| 項目 | 決定 | 理由 |
+| --- | --- | --- |
+| 対象 | iOS 27 以降の iPhone。SwiftUI | PCC を呼ぶ Foundation Models の API が iOS 27 から |
+| 写真の評価 | Apple の Private Cloud Compute (PCC) だけ | owner の決定。端末内のモデルと Apple 以外の外部のサービスは使わない |
+| 候補の絞り込み | 端末内。写真の日時・お気に入りの印・種類だけを使う | PCC が 1 回に受け取れる量と 1 日の上限のため。写真の中身を評価する AI を PCC だけにするため、絞る段で中身を見ない |
+| 保存 | 端末内のファイル 1 つ (写真ごとの評価の一覧) | サーバーも DB も要らない。形は [design/data-structure/2026-12-05.html](design/data-structure/2026-12-05.html) |
+| サーバー・DB・認証 | 持たない | 利用者ごとのデータを端末の外に置かない |
+| 計測・クラッシュ収集 | SDK を入れない | 端末の外へ出るものを PCC だけにする。ダウンロード数は App Store Connect で見る |
+| 課金 | 無い | owner の決定 |
+| 配信先 | App Store。実機での確認は TestFlight の内部テスト | owner の決定 |
+| 紹介ページ・法務ドキュメント | GitHub Pages (`docs/`) | |
+
+構成の決定の記録は [adr/](adr/)。
+
+## 処理の流れ
+
+1. 写真ライブラリの許可を得る
+2. 今年の写真の情報 (日時・お気に入りの印・種類) を読み、候補を絞る
+3. 候補を 1 枚ずつ縮めて PCC に渡し、点数・賞の名前・講評を受け取って保存する
+4. 評価の点数が高い順にハイライトの枚数だけ取り、1 画面に並べる
+
+2〜4 の量 (候補の枚数・ハイライトの枚数・画像の大きさなど) は調整する値として外から渡す (DIRECTION.md「作りながら調整する値」)。写真の読み出しと PCC の呼び出しも外から渡せる形にし、simulator とテストでは見本に差し替える (simulator には今年の写真も PCC も無いため)。
+
+## 最初に確かめること
+
+実装より先に、PCC が忘年会の場で待てる速さと回数で写真を評価できるかを実機で測る。開発者メニューの「PCC の実測」で、今年の写真を PCC に渡し、通った回数・1 枚あたりの応答時間・上限に当たった時のエラーを記録して書き出す。結果は [measurements/](measurements/) に置く。
+
+- 50 枚以上を 1 枚 10 秒以内: 今の形で進める
+- 10〜49 枚: 候補を絞る段を厚くし、PCC に渡す枚数を減らす
+- 50 枚以上だが 1 枚 10 秒を超える: 渡す画像の長辺を下げて測り直し、それでも超える時は事前に結果を作っておく導線を前に出す
+- 10 枚未満: 起票元のセッションに結果を伝えて進め方を聞く (実装側がほかの AI に替えない)
+
+## PCC を使う条件 (2026-12-05 に調べた範囲)
+
+- 第三者のアプリから PCC のモデルへ画像を渡せる。出典: https://developer.apple.com/documentation/foundationmodels/adding-server-side-intelligence-with-private-cloud-compute
+- 利用の条件は、App Store Small Business Program への加入、アプリの初回ダウンロード数が 200 万未満、利用資格 (entitlement) の割り当て。出典: https://developer.apple.com/private-cloud-compute/
+- App ID で Private Cloud Compute の Capability を有効にする操作は、App Store Connect API では拒否された (2026-12-05 に `com.bannzai.syashin-de-furikaeru` で `POST /v1/bundleIdCapabilities` の `PRIVATE_CLOUD_COMPUTE` を試した)。Apple ID でログインした状態から有効にする (別のアプリで 2026-11-25 に通った方法)。新しい App ID ですぐ有効にできるかは、ログインの後に試す
+- 1 日に呼べる回数には上限があり、数は公開されていない (同じページの脚注: 「Daily limits may vary by feature, request complexity, system demand, system policies, and other factors. Expanded access to such features will be available for a fee in the future.」)
+- 開発者側の費用は、同じページが「with no cloud API cost」と書いている (条件を満たす開発者について)
