@@ -263,25 +263,26 @@ struct RecapEvaluationTests {
         tuning.requestTimeoutSeconds = 1
         let store = YearEvaluationsStore(directory: directory)
 
-        #expect(
-            try await evaluateRecap(
-                photos: photos,
-                year: 2026,
-                calendar: tokyoCalendar,
-                tuning: tuning,
-                store: store,
-                loadImage: loadImage(recorder: RecapEvaluationRecorder()),
-                generate: { image, _ in
-                    if image.width == 10 {
-                        try await Task.sleep(for: .seconds(3600))
-                    }
-                    return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
-                },
-                generateYearComment: { _, _ in "ひとこと" },
-                now: { [now] in now },
-                onProgress: { _, _ in }
-            ) == RecapEvaluationResult(end: .finished, unavailableReason: nil)
+        // #expect の中に書くと、マクロの展開が大きすぎてコンパイラが式を型検査できない (CI の run 47629385991 の「failed to produce diagnostic」) ため変数に置く
+        let result = try await evaluateRecap(
+            photos: photos,
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: tuning,
+            store: store,
+            loadImage: loadImage(recorder: RecapEvaluationRecorder()),
+            generate: { image, _ in
+                if image.width == 10 {
+                    try await Task.sleep(for: .seconds(3600))
+                }
+                return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+            },
+            generateYearComment: { _, _ in "ひとこと" },
+            now: { [now] in now },
+            onProgress: { _, _ in }
         )
+
+        #expect(result == RecapEvaluationResult(end: .finished, unavailableReason: nil))
         #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-2", "photo-3", "photo-4"])
     }
 }
