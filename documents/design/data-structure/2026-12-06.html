@@ -26,7 +26,7 @@
 claude --resume 72892834-92fb-4f28-9325-f3afb24e8d85</pre>
 </aside>
 
-<p class="note">2026-12-06。2026-12-05 の形 (<code>documents/design/data-structure/2026-12-05.html</code>) に、8 つのページの振り返りのために足すものを書く。新しい型は作らず、既にある 2 つの型にプロパティを足す。言葉の意味は <code>documents/DIRECTION.md</code>「用語」。</p>
+<p class="note">2026-12-06。2026-12-05 の形 (<code>documents/design/data-structure/2026-12-05.html</code>) に、8 つのページの振り返りのために足すものを書く。既にある 2 つの型にプロパティを足し、1 年のひとことの型を 1 つ足す。言葉の意味は <code>documents/DIRECTION.md</code>「用語」。</p>
 
 <h2>足すプロパティ</h2>
 <pre><code>struct PhotoEvaluation: Codable {
@@ -42,8 +42,18 @@ struct YearEvaluations: Codable {
     /// 利用者が入れ替えた 1 年のハイライト (12 選) の、写真ライブラリの識別子の並び。
     /// 入れ替えていない時は nil で、その時の 12 選は評価の点数が高い順に毎回作る
     var selectedHighlightAssetLocalIdentifiers: [String]?
-    /// PCC が 12 選の賞の名前と講評から書いた 1 年のひとこと。まだ書かせていない時は nil
-    var yearComment: String?
+    /// PCC が書いた 1 年のひとこと。まだ書かせていない時は nil
+    var yearComment: YearComment?
+}
+
+/// PCC が 12 選の賞の名前と講評から書いた 1 年のひとこと。どの 12 選について書いたかを一緒に持つ
+struct YearComment: Codable {
+    /// ひとことの文
+    let text: String
+    /// このひとことを書かせた時の 12 選の、写真ライブラリの識別子の並び
+    let highlightAssetLocalIdentifiers: [String]
+    /// PCC にこのひとことを頼んだ時刻。頼んだ後に評価し直された 12 選のひとことを、今のものとして出さないために持つ
+    let requestedAt: Date
 }</code></pre>
 
 <h2>保存しないもの</h2>
@@ -54,8 +64,8 @@ struct YearEvaluations: Codable {
 <tr><td>3. 場所の推移</td><td>場所 (地名) の並び</td><td>写真の位置情報を近いもの同士でまとめ、丸めた座標を Apple の地図のサービスで地名に変える。地名を端末に残すかは、場所のページを作る時に決めてこのディレクトリに書く</td></tr>
 <tr><td>4. 一緒に写った人</td><td>顔の切り抜きの並び</td><td>端末内で顔を検出して似た顔を束ねる。顔の情報を端末に残すかは、人のページを作る時に決めてこのディレクトリに書く</td></tr>
 <tr><td>5. 月ごとのハイライト</td><td>月ごとに 5 枚ほど</td><td><code>evaluations</code> を <code>capturedAt</code> の月で分け、点数の高い順に取る</td></tr>
-<tr><td>6. 1 年のハイライト</td><td>12 枚</td><td><code>selectedHighlightAssetLocalIdentifiers</code> があればその並び、無ければ点数の高い順</td></tr>
-<tr><td>7. まとめの画像</td><td>12 選を並べた 1 枚と 1 年のひとこと</td><td>画像は毎回描く。ひとことは <code>yearComment</code></td></tr>
+<tr><td>6. 1 年のハイライト</td><td>12 枚</td><td><code>selectedHighlightAssetLocalIdentifiers</code> があり、その全部が今の <code>evaluations</code> にあればその並び。無い時と、1 つでも <code>evaluations</code> に無い時は点数の高い順 (写真ライブラリから消された写真は飛ばして出す)</td></tr>
+<tr><td>7. まとめの画像</td><td>12 選を並べた 1 枚と 1 年のひとこと</td><td>画像は毎回描く。ひとことは、<code>yearComment</code> の <code>highlightAssetLocalIdentifiers</code> が今の 12 選と同じ並びで、今の 12 選の評価の <code>evaluatedAt</code> がどれも <code>requestedAt</code> より前の時だけ出す。当たらない時 (入れ替えた・枚数を変えた・評価が増えた・評価し直した) は出さず、PCC に書かせ直して保存し直す。書かせ直しに失敗した時は、ひとこと無しで画像を出す</td></tr>
 <tr><td>共有</td><td>画像と動画</td><td>書き出して共有シートに渡す一時ファイル。アプリには残さない</td></tr>
 </table>
 
@@ -66,16 +76,19 @@ struct YearEvaluations: Codable {
 <tr><td>2</td><td>評価が終わる</td><td>12 選の賞の名前と講評を PCC に渡し、1 年のひとことを書かせる</td><td><code>yearComment</code></td></tr>
 <tr><td>3</td><td>振り返りを見る (ページ 1〜7 を進む)</td><td>上の表のとおり作って出す</td><td>なし</td></tr>
 <tr><td>4</td><td>ページ 6 で 12 選の 1 枚を別の写真に入れ替える</td><td>月ごとのハイライトの中から選ばせ、12 選を置き換える</td><td><code>selectedHighlightAssetLocalIdentifiers</code></td></tr>
-<tr><td>5</td><td>12 選を入れ替えた後にページ 7 を見る</td><td>入れ替えた 12 選で 1 年のひとことを書かせ直す (PCC を 1 回呼ぶ)</td><td><code>yearComment</code></td></tr>
+<tr><td>5</td><td>12 選を入れ替えた後にページ 7 を見る</td><td>保存したひとことの 12 選が今の 12 選と違うため、書かせ直す (PCC を 1 回呼ぶ)。アプリを開き直した後でも同じ判定になる</td><td><code>yearComment</code></td></tr>
 <tr><td>6</td><td>ページで「共有」を押す</td><td>そのページの画像、または全体の動画を書き出して共有シートを出す</td><td>なし</td></tr>
-<tr><td>7</td><td>設定で「保存した評価を削除」を押す</td><td>その年のファイルを消す</td><td><code>YearEvaluations</code> を消す</td></tr>
+<tr><td>7</td><td>「選び直す」を押す (評価し直す)</td><td>その年のファイルを消してから、1 の流れをやり直す。前の回の入れ替えとひとことは残らない</td><td><code>YearEvaluations</code> を消す</td></tr>
+<tr><td>8</td><td>設定で「保存した評価を削除」を押す</td><td>その年のファイルを消す</td><td><code>YearEvaluations</code> を消す</td></tr>
 </table>
 
 <h2>この形にした理由</h2>
 <ul>
-<li>新しい型を作らない: 入れ替えた 12 選も 1 年のひとことも「その年の評価」に付く値で、同じファイルに置けば年ごとの削除で一緒に消える。</li>
+<li>保存するファイルは増やさない: 入れ替えた 12 選も 1 年のひとことも「その年の評価」に付く値で、同じファイルに置けば年ごとの削除で一緒に消える。</li>
+<li>ひとことに、書いた時の 12 選を持たせる: 「入れ替えた後か」をその場の流れで覚えるのではなく、保存した値だけで古いひとことを見分けるため。</li>
 <li>自動の 12 選は保存しない (2026-12-05 と同じ): 点数の高い順で決まり、評価から作れる。保存するのは利用者が入れ替えた時だけ。</li>
 <li><code>capturedAt</code> を評価に持つ: 月ごとに分けるたびに写真ライブラリへ日時を聞き直さずに済み、写真が消された後も月ごとの並びが変わらない。</li>
+<li>PCC の返答を保存する時の規則: 保存する <code>highlightAssetLocalIdentifiers</code> と <code>requestedAt</code> は、頼んだ時の並びと時刻にする (返答が届いた時の値にしない)。頼んだ後に 12 選を入れ替えた・評価し直した・ファイルを消した時は、届いた返答は上の出す条件に当たらないので、古いひとことが今のものとして出ることは無い。ファイルを消した後に届いた返答は保存しない (その年のファイルが無い時は、ひとことだけのファイルを作らない)。</li>
 <li>公開の前なので、既に保存したファイルの移行は要らない (プロパティを足した後の読み出しで、足す前のファイルは作り直す)。</li>
 </ul>
 </body>
