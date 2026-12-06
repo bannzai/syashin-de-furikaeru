@@ -77,7 +77,7 @@ struct RootView: View {
         isLoadingRecap = true
         defer { isLoadingRecap = false }
         _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        guard let pages = await loadRecapPages(library: PhotoKitLibrary(), year: Calendar.current.component(.year, from: .now), calendar: .current) else {
+        guard let pages = await loadRecapPages(library: PhotoKitLibrary(), year: recapCalendar.component(.year, from: .now), calendar: recapCalendar) else {
             isShowingPhotoAccessDenied = true
             return
         }

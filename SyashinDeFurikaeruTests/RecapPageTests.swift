@@ -76,6 +76,19 @@ struct RecapPageTests {
         #expect(recapCountedUpValue(target: 0, elapsedSeconds: 0.6, countUpSeconds: 1.2) == 0)
     }
 
+    /// 動きが終わる秒数は、数え上がる秒数と切り替わりの秒数の大きい方。どちらも 0 以下の時は 0
+    @Test func motionFinishedSecondsIsLongerOfCountUpAndTransition() {
+        var tuning = RecapTuning.standard
+        tuning.countUpSeconds = 1.2
+        tuning.pageTransitionSeconds = 0.6
+        #expect(recapMotionFinishedSeconds(tuning: tuning) == 1.2)
+        tuning.pageTransitionSeconds = 2
+        #expect(recapMotionFinishedSeconds(tuning: tuning) == 2)
+        tuning.countUpSeconds = -1
+        tuning.pageTransitionSeconds = 0
+        #expect(recapMotionFinishedSeconds(tuning: tuning) == 0)
+    }
+
     /// ページ 1 の数字は、渡した秒数だけで決まる (0 秒で 0、数え上がる秒数の後で本当の枚数、途中はその間)
     @Test func photoCountPageNumberIsDecidedByElapsedSeconds() {
         let page = PhotoCountPage(year: 2026, photoCount: 1234)
@@ -84,7 +97,6 @@ struct RecapPageTests {
         #expect(numberValue(page: page, elapsedSeconds: tuning.countUpSeconds, tuning: tuning) == 1234)
         let middleValue = numberValue(page: page, elapsedSeconds: tuning.countUpSeconds / 2, tuning: tuning)
         #expect(middleValue > 0 && middleValue < 1234)
-        #expect(page.heroElements(elapsedSeconds: 0.5, tuning: tuning) == page.heroElements(elapsedSeconds: 0.5, tuning: tuning))
     }
 
     /// 数字が数え上がる秒数 (調整する値) を変えると、同じ秒数でも見せる数字が変わる

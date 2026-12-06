@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import SwiftUI
 import Testing
 
 @testable import SyashinDeFurikaeru
@@ -11,6 +12,27 @@ private func exportTuning(width: Int, height: Int) -> RecapTuning {
     tuning.exportPixelWidth = width
     tuning.exportPixelHeight = height
     return tuning
+}
+
+/// 動きが終わった秒数 (recapMotionFinishedSeconds) より前は黒、その秒数からは白い四角を画面いっぱいに描くページ。背景は朱色
+private nonisolated struct MotionFinishedStubPage: RecapPage {
+    /// 朱色
+    var backgroundColor: RecapColor { recapVermilion }
+
+    /// elapsedSeconds が動きの終わった秒数に届いているかで色を変えた、画面いっぱいの四角
+    func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
+        [
+            RecapHeroElement(
+                id: "stub",
+                kind: .roundedRectangle(cornerRadius: 0),
+                frame: CGRect(x: 0, y: 0, width: 1, height: 1),
+                color: elapsedSeconds >= recapMotionFinishedSeconds(tuning: tuning) ? RecapColor(red: 1, green: 1, blue: 1) : RecapColor(red: 0, green: 0, blue: 0)
+            )
+        ]
+    }
+
+    /// ページだけの要素は描かない
+    @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView { AnyView(EmptyView()) }
 }
 
 /// 振り返りのページを画像に書き出す処理 (renderRecapPageImage・writeRecapPageImage) のテスト
@@ -42,6 +64,15 @@ struct RecapPageImageTests {
         #expect(abs(Double(pixel.red) / 255 - recapVermilion.red) < 0.05)
         #expect(abs(Double(pixel.green) / 255 - recapVermilion.green) < 0.05)
         #expect(abs(Double(pixel.blue) / 255 - recapVermilion.blue) < 0.05)
+    }
+
+    /// 書き出す画像は、動きが全部終わった時の絵になる
+    @Test func rendersMotionFinishedFrame() throws {
+        let pixel = try #require(rgbPixel(image: renderRecapPageImage(page: MotionFinishedStubPage(), tuning: exportTuning(width: 100, height: 200)), x: 50, y: 100))
+        // 250: 白 (255) の色の変換の誤差を許し、黒 (0) や朱色の青 (約 41) と見分けられる境
+        #expect(pixel.red > 250)
+        #expect(pixel.green > 250)
+        #expect(pixel.blue > 250)
     }
 
     /// PNG のファイルに書き、読み直すと同じ大きさの画像になる。同じ名前で書き直すと上書きする

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 押してから離すまでがこの秒数より短い操作をタップ (前後のページへ進む) とみなし、長い操作は長押し (止めている間だけ止める) とみなす。
 /// 0.3: iOS の標準の長押しの判定 (UILongPressGestureRecognizer の minimumPressDuration の既定 0.5 秒) より短くし、止めたつもりの操作がページを送らないようにした見当
-private let recapTapMaximumSeconds = 0.3
+nonisolated let recapTapMaximumSeconds = 0.3
 
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
 /// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。
@@ -20,6 +20,8 @@ struct RecapPlayerView: View {
     @State private var shareImageURL: URL?
     /// 閉じるボタンを押した時に呼ぶ。呼び出し側が振り返りを閉じる
     let onClose: () -> Void
+    /// アプリが前に出ているか。前に出ていない間 (別のアプリ・ホーム画面・コントロールセンター) は時計を止め、見ていないページへ進まないようにする
+    @Environment(\.scenePhase) private var scenePhase
 
     /// pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を呼ぶ。
     /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く
@@ -89,6 +91,15 @@ struct RecapPlayerView: View {
             }
         }
         .statusBarHidden()
+        .onChange(of: scenePhase) { _, newScenePhase in
+            // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻もここで捨てる
+            touchStartDate = nil
+            if newScenePhase == .active {
+                clock.resume(now: .now)
+            } else {
+                clock.pause(now: .now)
+            }
+        }
     }
 
     /// ページの数だけ区切った進み具合の線。見終えたページは白く、今のページは見せた秒数の分だけ白くなる
@@ -119,16 +130,38 @@ struct RecapPlayerView: View {
             .onEnded { value in
                 let now = Date.now
                 clock.resume(now: now)
-                if let touchStartDate, now.timeIntervalSince(touchStartDate) < recapTapMaximumSeconds {
-                    if value.location.x >= width / 2 {
+                if let touchStartDate {
+                    switch recapTouchAction(touchX: value.location.x, width: width, pressedSeconds: now.timeIntervalSince(touchStartDate)) {
+                    case .showNextPage:
                         clock.showNextPage(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
-                    } else {
+                    case .showPreviousPage:
                         clock.showPreviousPage(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
+                    case .none:
+                        break
                     }
                 }
                 touchStartDate = nil
             }
     }
+}
+
+/// 振り返りの画面から指を離した時に、ページをどうするか
+nonisolated enum RecapTouchAction: Equatable, Sendable {
+    /// 次のページへ進む
+    case showNextPage
+    /// 前のページへ戻る
+    case showPreviousPage
+    /// ページを変えない (長押しで止めていただけ)
+    case none
+}
+
+/// 幅 width の画面の横の位置 touchX から、pressedSeconds 秒置いて離した指の操作を返す。
+/// recapTapMaximumSeconds 秒より短い時はタップとみなし、右半分 (真ん中を含む) なら次へ、左半分なら前へ。それ以上の時は長押しとみなしてページを変えない
+nonisolated func recapTouchAction(touchX: Double, width: Double, pressedSeconds: Double) -> RecapTouchAction {
+    guard pressedSeconds < recapTapMaximumSeconds else {
+        return .none
+    }
+    return touchX >= width / 2 ? .showNextPage : .showPreviousPage
 }
 
 /// 進み具合の線のうち、pageIndex のページの区切りの埋まり具合 (0〜1)。position より前のページは 1、後のページは 0、今のページは見せた秒数の割合

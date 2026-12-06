@@ -63,22 +63,23 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                         // 画面の高さの 16% から置く (上の進み具合の線と共有・閉じるボタンの下。iPhone 17 の simulator で重ならないことを見た)
                         .padding(.top, size.height * 0.16)
                     Spacer(minLength: 0)
-                    if let busiest {
-                        // ja: いちばん撮ったのは %@
-                        Text("Most photos in \(Calendar.current.standaloneMonthSymbols[busiest - 1])")
-                            // 0.06: 見出しより一段小さい大きさ
-                            .font(.system(size: size.width * 0.06, weight: .semibold))
-                            .foregroundStyle(.white)
-                    } else {
-                        // ja: %@ 年の写真はありません
-                        Text("No photos in \(String(year))")
-                            .font(.system(size: size.width * 0.06, weight: .semibold))
-                            .foregroundStyle(.white)
+                    Group {
+                        if let busiest {
+                            // ja: いちばん撮ったのは %@
+                            Text("Most photos in \(recapCalendar.standaloneMonthSymbols[busiest - 1])")
+                        } else {
+                            // ja: %@ 年の写真はありません
+                            Text("No photos in \(String(year))")
+                        }
                     }
+                    // 0.06: 見出しより一段小さい大きさ
+                    .font(.system(size: size.width * 0.06, weight: .semibold))
+                    .foregroundStyle(.white)
                     // 台の下 (画面の高さの 84%) と画面の下の端の間に置く
                     Spacer(minLength: 0)
                         .frame(height: size.height * 0.07)
                 }
+                // 左右に画面の幅の 6% を空ける (台・合計の数字の左端と同じ)
                 .padding(.horizontal, size.width * 0.06)
                 .frame(width: size.width, height: size.height, alignment: .leading)
                 // ja: 枚 (1 年の合計)
@@ -86,7 +87,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                     // 0.045: 合計の数字より小さい、添え書きの大きさ
                     .font(.system(size: size.width * 0.045, weight: .semibold))
                     .foregroundStyle(.white)
-                    // 合計の数字の下に置く
+                    // 横は合計の数字の左端 (画面の幅の 6%)。縦は合計の数字の下端 (画面の高さの 30%) から画面の高さの 0.5% 下げ、数字の下に詰めて読める位置
                     .offset(x: size.width * 0.06, y: size.height * 0.305)
                 ForEach(0..<12, id: \.self) { monthIndex in
                     // 12 個に足りない月ごとの枚数を渡された時は、足りない月を 0 枚として描く

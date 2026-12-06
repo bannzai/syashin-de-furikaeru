@@ -59,6 +59,27 @@ struct MonthlyPhotoCountsTests {
                 == [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0])
     }
 
+    /// 13 番目の月を持つ暦 (ヘブライ暦の 13 番目の月 Elul) の写真を渡しても落ちず、12 か月の枚数を返す
+    @Test func thirteenthMonthOfCalendarIsNotCounted() throws {
+        let hebrewCalendar = Calendar(identifier: .hebrew)
+        let date = try #require(hebrewCalendar.date(from: DateComponents(year: 5786, month: 13, day: 1, hour: 12)))
+        #expect(hebrewCalendar.component(.month, from: date) == 13)
+        #expect(
+            monthlyPhotoCounts(photos: [LibraryPhoto(localIdentifier: "elul", creationDate: date, isFavorite: false, isScreenshot: false)], year: 5786, calendar: hebrewCalendar)
+                == Array(repeating: 0, count: 12))
+    }
+
+    /// 振り返りの暦は、端末の暦の設定によらずグレゴリオ暦で数える (ヘブライ暦で 13 番目の月になる 2026 年 8 月 14 日が 8 月になる)
+    @Test func recapCalendarCountsGregorianMonths() throws {
+        #expect(recapCalendar.identifier == .gregorian)
+        #expect(
+            monthlyPhotoCounts(
+                photos: [LibraryPhoto(localIdentifier: "august", creationDate: try #require(recapCalendar.date(from: DateComponents(year: 2026, month: 8, day: 14, hour: 12))), isFavorite: false, isScreenshot: false)],
+                year: 2026,
+                calendar: recapCalendar
+            )[7] == 1)
+    }
+
     @Test(arguments: [PhotoLibraryAccess.authorized, .limited])
     func loadsCountsWhenReadable(access: PhotoLibraryAccess) async {
         #expect(
