@@ -29,7 +29,7 @@ nonisolated enum PhotoEvaluationFailure: Error, Equatable, Sendable {
     case networkFailure(description: String)
     /// PCC が受け付けなかった。説明は PCC が返したもの
     case serviceUnavailable(description: String)
-    /// 評価を待っている間に、呼び出した側がやめた
+    /// 評価を待っている間に、呼び出した側がやめた。評価を始める前にやめていた時も含む (その時は generate を呼ばない)
     case cancelled
     /// ほかの理由 (PCC が出力を作れなかった等)。説明は投げられたエラーのもの
     case other(description: String)
@@ -39,7 +39,8 @@ nonisolated enum PhotoEvaluationFailure: Error, Equatable, Sendable {
 /// generate は画像と指示文を受け取って評価の中身を返す処理で、本物は generatePhotoEvaluationWithPrivateCloudCompute(image:instructions:)、
 /// テストと開発者メニューの「見本の評価」では決まった中身を返す処理を渡す。
 /// generate が tuning.requestTimeoutSeconds 秒のうちに返らない時は、generate の終わりを待たずに timedOut を返す
-/// (generate が打ち切りに応じるかは PCC の実装次第で、応じなくても次の写真へ進めるため)
+/// (generate が打ち切りに応じるかは PCC の実装次第で、応じなくても次の写真へ進めるため)。
+/// 呼び出した側が既にやめている時は、generate を呼ばずに cancelled を返す
 nonisolated func evaluatePhoto(
     image: CGImage,
     tuning: RecapTuning,
