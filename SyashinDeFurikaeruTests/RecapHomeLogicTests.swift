@@ -44,6 +44,13 @@ struct RecapHomeDecisionTests {
         #expect(!opensRecapWithoutEvaluation(continuesEvaluation: true, savedEvaluationCount: 1))
     }
 
+    /// 「続きを評価する」は、振り返りを開く途中でもひとことを書かせている間でもない時だけ押せる
+    @Test func continueEvaluationIsEnabledOnlyWhenIdle() {
+        #expect(isContinueEvaluationEnabled(isLoadingRecap: false, isRequestingYearComment: false))
+        #expect(!isContinueEvaluationEnabled(isLoadingRecap: true, isRequestingYearComment: false))
+        #expect(!isContinueEvaluationEnabled(isLoadingRecap: false, isRequestingYearComment: true))
+    }
+
     /// 写真ライブラリから消された写真は、入れ替えた並びにあっても 12 選に入らない
     @Test func libraryHighlightsLeaveOutDeletedPhotos() {
         #expect(

@@ -199,6 +199,12 @@ nonisolated func opensRecapWithoutEvaluation(continuesEvaluation: Bool, savedEva
     !continuesEvaluation && savedEvaluationCount > 0
 }
 
+/// 「続きを評価する」を押せるか。振り返りを開く途中 (isLoadingRecap) と、1 年のひとことを書かせている間 (isRequestingYearComment) は押せない
+/// (ひとことを書かせている間に評価を終えると、評価の流れもひとことを書かせて同時に 2 回になるため)
+nonisolated func isContinueEvaluationEnabled(isLoadingRecap: Bool, isRequestingYearComment: Bool) -> Bool {
+    !isLoadingRecap && !isRequestingYearComment
+}
+
 /// store の year の評価を返す。読めないファイル (評価に撮った日時を足す前の形で保存したファイルを含む) は消して、評価が 0 件の一覧を返す
 /// (公開の前で、読めないファイルは作り直してよいため。issue #28 の「やること」1)
 nonisolated func loadYearEvaluationsResettingUnreadable(store: YearEvaluationsStore, year: Int) async -> YearEvaluations {

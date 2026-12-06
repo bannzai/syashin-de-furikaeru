@@ -125,8 +125,7 @@ struct RecapHomeView: View {
                             Text("Evaluate the rest")
                         }
                         .buttonStyle(.bordered)
-                        // 1 年のひとことを書かせている間に評価を終えると、評価の流れもひとことを書かせて同時に 2 回になるため、書かせ終えるまで押せなくする
-                        .disabled(isLoadingRecap || yearCommentRequester.isRequesting)
+                        .disabled(!isContinueEvaluationEnabled(isLoadingRecap: isLoadingRecap, isRequestingYearComment: yearCommentRequester.isRequesting))
                         .accessibilityIdentifier("recap_continue_evaluation")
                     }
                 }
@@ -198,6 +197,8 @@ struct RecapHomeView: View {
             await open(photos: photos, unavailableReason: unavailableReason)
             return
         }
+        // 写真の許可と読み出しを待つ間に画面を離れた時は評価を始めない (始めた評価は、画面の外では進み具合も「やめる」も見えず止められないため)
+        guard isOnScreen else { return }
         await open(photos: photos, unavailableReason: await evaluate(photos: photos)?.unavailableReason)
     }
 
