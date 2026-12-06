@@ -301,8 +301,6 @@ nonisolated struct YearSummaryPage: RecapPage {
         let tilesY = (gridFrames.map(\.maxY).max().map { $0 * size.height } ?? gridY) + rowGap
         // 64: モックの札の高さ (名前 11 と値 24 の 2 段と、上下の余白 10)
         let tilesHeight = recapScaled(value: 64, size: size)
-        let commentY = tilesY + tilesHeight + rowGap
-        let commentHeight = max(Self.cardFrame.maxY * size.height - cardPadding - commentY, 0)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: わたしの %@
@@ -365,10 +363,11 @@ nonisolated struct YearSummaryPage: RecapPage {
                     .padding(.vertical, recapScaled(value: 12, size: size))
                     .padding(.horizontal, recapScaled(value: 14, size: size))
                     .frame(width: innerWidth, alignment: .topLeading)
-                    .frame(maxHeight: commentHeight, alignment: .top)
+                    // 札の高さはひとことの行の数に合わせる (モックの札は文の高さだけで、台の下まで伸ばさない)
+                    .fixedSize(horizontal: false, vertical: true)
                     // 12: モックの札の角の丸み
                     .background(RecapColor.pink.color, in: RoundedRectangle(cornerRadius: recapScaled(value: 12, size: size)))
-                    .offset(x: innerX, y: commentY)
+                    .offset(x: innerX, y: tilesY + tilesHeight + rowGap)
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)

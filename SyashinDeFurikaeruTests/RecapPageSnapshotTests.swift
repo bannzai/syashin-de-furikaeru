@@ -52,8 +52,8 @@ struct RecapPageSnapshotTests {
         tuning.exportPixelHeight = 2622
         let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        // 2 (ページ 1・2) + 12 (月ごと) + 3 (12 選・まとめ・共有): 見本の評価はどの月にもある
-        #expect(pages.count == 17)
+        // 2 (ページ 1・2) + 写真のある月の数 (月ごとのハイライト) + 3 (12 選・まとめ・共有)。1 枚の時は 1 か月、ほかは 12 か月
+        #expect(pages.count == (photoCount == 1 ? 6 : 17))
         for (index, page) in pages.enumerated() {
             #expect(
                 FileManager.default.fileExists(
