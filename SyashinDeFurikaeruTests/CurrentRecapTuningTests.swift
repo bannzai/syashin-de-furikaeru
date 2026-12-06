@@ -112,8 +112,8 @@ struct CurrentRecapTuningTests {
     /// 小数の入力欄 (秒数) も、下限より小さい値は下限にする
     @Test func decimalTuningInputValueRaisesValuesBelowMinimum() {
         #expect(tuningInputValue(value: 0.25, minimum: minimumRecapPageDurationSeconds) == minimumRecapPageDurationSeconds)
-        #expect(tuningInputValue(value: 0.5, minimum: 0.5) == 0.5)
-        #expect(tuningInputValue(value: 1.5, minimum: 0.5) == 1.5)
-        #expect(tuningInputValue(value: -0.5, minimum: 0.0) == 0)
+        #expect(tuningInputValue(value: 0.5, minimum: 0.5 as Double) == 0.5)
+        #expect(tuningInputValue(value: 1.5, minimum: 0.5 as Double) == 1.5)
+        #expect(tuningInputValue(value: -0.5, minimum: 0.0 as Double) == 0)
     }
 }
