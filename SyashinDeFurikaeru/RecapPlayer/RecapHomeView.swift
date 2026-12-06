@@ -74,8 +74,6 @@ struct RecapHomeView: View {
     @State private var yearCommentRequester = YearCommentRequester()
     /// 写真へのアクセスが許可されず振り返りを作れないことを知らせているか
     @State private var isShowingPhotoAccessDenied = false
-    /// 設定アプリを開く
-    @Environment(\.openURL) private var openURL
 
     /// 評価の間は進み具合と「やめる」を、それ以外は「振り返りを見る」と「続きを評価する」を出す
     var body: some View {
@@ -144,20 +142,7 @@ struct RecapHomeView: View {
             isOnScreen = false
             evaluationTask?.cancel()
         }
-        // ja: 写真へのアクセスが許可されていません
-        .alert("Photo access is off", isPresented: $isShowingPhotoAccessDenied) {
-            // ja: 設定を開く
-            Button("Open Settings") {
-                if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
-                    openURL(settingsURL)
-                }
-            }
-            // ja: キャンセル
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            // ja: 振り返りを作るには設定アプリで写真へのアクセスを許可してください
-            Text("Allow photo access in Settings to make your recap")
-        }
+        .photoAccessDeniedAlert(isPresented: $isShowingPhotoAccessDenied)
         .fullScreenCover(isPresented: Binding(get: { openedRecap != nil }, set: { if !$0 { openedRecap = nil } })) {
             if let openedRecap {
                 RecapPlayerView(

@@ -1,11 +1,15 @@
 import SwiftUI
 
-/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りを開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
+/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りと、使えない時の表示を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
 struct DeveloperMenuView: View {
     /// 編集中の調整する値。変えるたびに端末に保存する (既定と同じ値になった時は保存した値を消す)
     @State private var tuning = currentRecapTuning()
     /// 最後に保存できなかった時のエラーの説明。保存できている時は nil
     @State private var saveErrorDescription: String?
+    /// 「使えない時の表示」で開いている、PCC を使えない理由のページの理由。開いていない時は nil
+    @State private var presentedUnavailableReason: RecapUnavailableReason?
+    /// 「使えない時の表示」で、写真へのアクセスが許可されていないことを知らせるアラートを出しているか
+    @State private var isShowingPhotoAccessDenied = false
 
     /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りへの入口を並べる
     var body: some View {
@@ -90,7 +94,42 @@ struct DeveloperMenuView: View {
                 }
                 .accessibilityIdentifier("debug_open_sample_recap")
             }
+            Section {
+                // ja: 対応していない端末
+                Button("Device not eligible") { presentedUnavailableReason = .deviceNotEligible }
+                    .accessibilityIdentifier("debug_show_unavailable_device_not_eligible")
+                // ja: 上限に達した (解除の時刻あり)
+                Button("Quota limit reached (with reset time)") {
+                    // 3600: 解除の時刻を、今から 1 時間後という見分けやすい時刻にする
+                    presentedUnavailableReason = .quotaLimitReached(resetDate: .now.addingTimeInterval(3600))
+                }
+                .accessibilityIdentifier("debug_show_unavailable_quota_with_reset_date")
+                // ja: 上限に達した (解除の時刻なし)
+                Button("Quota limit reached (no reset time)") { presentedUnavailableReason = .quotaLimitReached(resetDate: nil) }
+                    .accessibilityIdentifier("debug_show_unavailable_quota_without_reset_date")
+                // ja: 通信できない
+                Button("Network failure") { presentedUnavailableReason = .networkFailure }
+                    .accessibilityIdentifier("debug_show_unavailable_network_failure")
+                // ja: 写真の許可が無い
+                Button("Photo access denied") { isShowingPhotoAccessDenied = true }
+                    .accessibilityIdentifier("debug_show_unavailable_photo_access_denied")
+            } header: {
+                // ja: 使えない時の表示
+                Text("Unavailable screens")
+            }
         }
+        .fullScreenCover(isPresented: Binding(get: { presentedUnavailableReason != nil }, set: { if !$0 { presentedUnavailableReason = nil } })) {
+            if let presentedUnavailableReason {
+                // 本物の振り返りと同じ画面とページを、理由のページだけで開く
+                RecapPlayerView(
+                    pages: [RecapUnavailablePage(reason: presentedUnavailableReason)],
+                    tuning: tuning,
+                    onClose: { self.presentedUnavailableReason = nil },
+                    onSelectYearHighlights: { _ in }
+                )
+            }
+        }
+        .photoAccessDeniedAlert(isPresented: $isShowingPhotoAccessDenied)
         // 数字のキーボードには閉じるキーが無く、入力欄の値はキーボードを閉じた時に決まるため、スクロールで閉じられるようにする
         .scrollDismissesKeyboard(.immediately)
         // ja: 開発者メニュー

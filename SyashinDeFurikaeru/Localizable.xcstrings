@@ -21,22 +21,22 @@
         }
       }
     },
-    "'%@' isn't available right now\nTry again later" : {
+    "'%@' isn't available right now" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」を今は使えません\n時間をおいてもう一度試してください"
+            "value" : "「%@」を今は使えません"
           }
         }
       }
     },
-    "'%@' isn't ready\nTurn on Apple Intelligence in Settings and try again" : {
+    "'%@' isn't ready" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」の準備ができていません\n設定で Apple Intelligence をオンにしてもう一度試してください"
+            "value" : "「%@」の準備ができていません"
           }
         }
       }
@@ -77,6 +77,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI のひとこと"
+          }
+        }
+      }
+    },
+    "About your photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真の扱い"
           }
         }
       }
@@ -171,6 +181,16 @@
         }
       }
     },
+    "Check your connection and try again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通信を確かめてもう一度試してください"
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "ja" : {
@@ -201,6 +221,16 @@
         }
       }
     },
+    "Contact" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お問い合わせ"
+          }
+        }
+      }
+    },
     "Could not write the record" : {
       "localizations" : {
         "ja" : {
@@ -211,12 +241,22 @@
         }
       }
     },
-    "Couldn't connect to '%@'\nCheck your connection and try again" : {
+    "Couldn't connect to '%@'" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」につながりませんでした\n通信を確かめてもう一度試してください"
+            "value" : "「%@」につながりませんでした"
+          }
+        }
+      }
+    },
+    "Couldn't delete evaluations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評価を削除できませんでした"
           }
         }
       }
@@ -231,12 +271,52 @@
         }
       }
     },
+    "Delete" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除"
+          }
+        }
+      }
+    },
     "Delete sample evaluations" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "見本の評価を消す"
+          }
+        }
+      }
+    },
+    "Delete saved evaluations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した評価を削除"
+          }
+        }
+      }
+    },
+    "Delete saved evaluations?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した評価を削除しますか"
+          }
+        }
+      }
+    },
+    "Deletes the AI's awards and comments, your swapped top 12, and the year comment for %@ saved on this iPhone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone に保存した %@ 年の AI の評価 (賞の名前と講評・入れ替えた 12 選・1 年のひとこと) を消します"
           }
         }
       }
@@ -257,6 +337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "対応していない端末"
+          }
+        }
+      }
+    },
+    "Email us" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メールで問い合わせる"
           }
         }
       }
@@ -361,6 +451,16 @@
         }
       }
     },
+    "Look back on this year's photos through the photo count, monthly trends, and highlights the AI picks with comments" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今年の写真を、枚数・月ごとの推移・AI が選んだハイライトと講評で振り返ります"
+          }
+        }
+      }
+    },
     "Max response" : {
       "localizations" : {
         "ja" : {
@@ -421,6 +521,16 @@
         }
       }
     },
+    "Next time you start a recap the AI will review your photos again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次に振り返りを見る時は写真をもう一度 AI に評価させます"
+          }
+        }
+      }
+    },
     "No other photos to swap in" : {
       "localizations" : {
         "ja" : {
@@ -457,6 +567,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "なし (使える)"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Only the photos picked for the AI are sent to Apple's '%@'\nThere's no developer server so your photos and evaluations never reach the developer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI に見せるために選んだ写真だけを Apple の「%@」へ送ります\n開発者のサーバーは無いため写真と評価が開発者に届くことはありません"
           }
         }
       }
@@ -517,6 +647,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "写真で振り返る"
+          }
+        }
+      }
+    },
+    "Photo access denied" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真の許可が無い"
           }
         }
       }
@@ -611,6 +751,16 @@
         }
       }
     },
+    "Privacy Policy" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシーポリシー"
+          }
+        }
+      }
+    },
     "Private Cloud Compute" : {
       "localizations" : {
         "ja" : {
@@ -651,12 +801,32 @@
         }
       }
     },
+    "Quota limit reached (no reset time)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上限に達した (解除の時刻なし)"
+          }
+        }
+      }
+    },
     "Quota limit reached (resets %@)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "上限に達した (%@ に解除)"
+          }
+        }
+      }
+    },
+    "Quota limit reached (with reset time)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上限に達した (解除の時刻あり)"
           }
         }
       }
@@ -717,6 +887,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 ページを見せる秒数"
+          }
+        }
+      }
+    },
+    "See AI highlights on an iPhone that supports Apple Intelligence" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI のハイライトは Apple Intelligence に対応した iPhone で見られます"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
           }
         }
       }
@@ -821,12 +1011,22 @@
         }
       }
     },
-    "This iPhone can't use '%@' so the AI couldn't pick your highlights" : {
+    "Terms of Service" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone では「%@」を使えないため AI がハイライトを選べませんでした"
+            "value" : "利用規約"
+          }
+        }
+      }
+    },
+    "This iPhone can't use '%@'" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone では「%@」を使えません"
           }
         }
       }
@@ -841,6 +1041,16 @@
         }
       }
     },
+    "Try again after %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 以降にもう一度試してください"
+          }
+        }
+      }
+    },
     "Tuning values" : {
       "localizations" : {
         "ja" : {
@@ -851,12 +1061,32 @@
         }
       }
     },
+    "Turn on Apple Intelligence in Settings and try again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定で Apple Intelligence をオンにしてもう一度試してください"
+          }
+        }
+      }
+    },
     "Unavailable (%@)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "使えない (%@)"
+          }
+        }
+      }
+    },
+    "Unavailable screens" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使えない時の表示"
           }
         }
       }
@@ -881,6 +1111,26 @@
         }
       }
     },
+    "Version" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バージョン"
+          }
+        }
+      }
+    },
+    "Wait a while and try again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時間をおいてもう一度試してください"
+          }
+        }
+      }
+    },
     "Year comment instructions" : {
       "localizations" : {
         "ja" : {
@@ -891,22 +1141,12 @@
         }
       }
     },
-    "You've reached the limit for '%@'\nTry again after %@" : {
+    "You've reached the limit for '%@'" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%1$@」を使える上限に達しました\n%2$@ 以降にもう一度試してください"
-          }
-        }
-      }
-    },
-    "You've reached the limit for '%@'\nTry again later" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」を使える上限に達しました\n時間をおいてもう一度試してください"
+            "value" : "「%@」を使える上限に達しました"
           }
         }
       }

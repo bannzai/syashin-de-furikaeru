@@ -107,6 +107,23 @@ struct YearEvaluationsStoreTests {
         #expect(try await store.load(year: 2026) == YearEvaluations(year: 2026, evaluations: []))
     }
 
+    /// 設定の「保存した評価を削除」(store.delete) の後は、その年の評価・入れ替えた 12 選・1 年のひとことがどれも読み出せず (評価 0 件)、ほかの年の評価は残る
+    @Test func deleteRemovesSwappedHighlightsAndYearCommentButKeepsOtherYears() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(evaluation: evaluation(identifier: "first", score: 80), year: 2026)
+        try await store.save(selectedHighlightAssetLocalIdentifiers: ["first"], year: 2026)
+        try await store.save(yearComment: YearComment(text: "ひとこと", highlightAssetLocalIdentifiers: ["first"], requestedAt: .distantPast), year: 2026)
+        try await store.add(evaluation: evaluation(identifier: "last-year", score: 60), year: 2025)
+        // 消す前に 3 つとも保存されていることを確かめ、消した後の 0 件が消したことによると分かるようにする
+        let saved = try await store.load(year: 2026)
+        #expect(saved.evaluations.count == 1 && saved.selectedHighlightAssetLocalIdentifiers == ["first"] && saved.yearComment?.text == "ひとこと")
+
+        try await store.delete(year: 2026)
+
+        #expect(try await store.load(year: 2026) == YearEvaluations(year: 2026, evaluations: [], selectedHighlightAssetLocalIdentifiers: nil, yearComment: nil))
+        #expect(try await store.load(year: 2025).evaluations == [evaluation(identifier: "last-year", score: 60)])
+    }
+
     /// ディレクトリもファイルも無い時と、ディレクトリだけある時の削除が、どちらも成功する
     @Test func deleteSucceedsWhenNoFile() async throws {
         let store = YearEvaluationsStore(directory: directory)
