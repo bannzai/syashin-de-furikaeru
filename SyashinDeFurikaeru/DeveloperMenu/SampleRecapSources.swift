@@ -11,7 +11,7 @@ nonisolated let sampleRecapYearComment = "寄り道と夜更かしで出来た 1
 
 /// 開発者メニューで振り返りを見本で開く時の RecapSources。写真ライブラリは SampleRecapPhotoLibrary、写真は単色の見本の画像、
 /// PCC の代わりに決まった評価と 1 年のひとことを返し、評価は sampleRecapStore(generation:) に保存する (本物の評価と混ぜないため)。
-/// unavailableReason を渡すと、PCC をその理由で使えないものとして扱う
+/// unavailableReason を渡すと、PCC をその理由で使えないものとして扱う (使えるかの判定がその理由を返し、1 年のひとことを頼むと失敗する)
 nonisolated func sampleRecapSources(unavailableReason: RecapUnavailableReason?, generation: Int) -> RecapSources {
     let counter = SampleEvaluationCounter()
     return RecapSources(
@@ -25,6 +25,10 @@ nonisolated func sampleRecapSources(unavailableReason: RecapUnavailableReason?, 
         },
         generateYearComment: { _, _ in
             try await Task.sleep(for: .seconds(sampleRecapEvaluationSeconds))
+            // 上限・通信できない時の本物の PCC と同じく、頼むと失敗させる (保存した評価で開いた時に、ひとこと無しで出ることを見本で確かめるため)
+            if let unavailableReason {
+                throw SampleRecapUnavailableError(reason: unavailableReason)
+            }
             return sampleRecapYearComment
         },
         unavailableReason: { unavailableReason }
@@ -69,4 +73,10 @@ private nonisolated final class SampleEvaluationCounter: Sendable {
             return value
         }
     }
+}
+
+/// 開発者メニューの見本で、PCC を使えない理由を選んだ時に 1 年のひとことの依頼が投げるエラー
+nonisolated struct SampleRecapUnavailableError: Error {
+    /// 選んだ使えない理由
+    let reason: RecapUnavailableReason
 }
