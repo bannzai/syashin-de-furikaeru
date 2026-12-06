@@ -16,6 +16,7 @@ struct RootView: View {
     /// アプリの名前と、振り返りを開くボタンを画面の中央に出す
     var body: some View {
         NavigationStack {
+            // 24: 題名と「振り返りを見る」のボタンを別のまとまりに見せる間隔の見当
             VStack(spacing: 24) {
                 // ja: 写真で振り返る
                 Text("Photo Recap")

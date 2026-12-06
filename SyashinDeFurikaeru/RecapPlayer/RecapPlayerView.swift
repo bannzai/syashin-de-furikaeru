@@ -47,6 +47,7 @@ struct RecapPlayerView: View {
                     }
                 }
                 .ignoresSafeArea()
+                // 12: 進み具合の線とボタンの列を離し、線を押そうとしてボタンに触れない間隔の見当
                 VStack(spacing: 12) {
                     progressBar(position: position)
                     HStack {
@@ -76,7 +77,9 @@ struct RecapPlayerView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                 }
+                // 16: iPhone の標準の画面の左右の余白 (List・NavigationStack の本文と同じ) に揃える
                 .padding(.horizontal, 16)
+                // 8: 安全な領域の上の端 (状態表示の下) に線が付きすぎない最小の見当
                 .padding(.top, 8)
             }
             .task(id: position.pageIndex) {
@@ -104,6 +107,7 @@ struct RecapPlayerView: View {
 
     /// ページの数だけ区切った進み具合の線。見終えたページは白く、今のページは見せた秒数の分だけ白くなる
     private func progressBar(position: RecapPlaybackPosition) -> some View {
+        // 4: ページの区切りが 3 ポイントの太さの線の間で見分けられる隙間
         HStack(spacing: 4) {
             ForEach(pages.indices, id: \.self) { pageIndex in
                 GeometryReader { geometry in
