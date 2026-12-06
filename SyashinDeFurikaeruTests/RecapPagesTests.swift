@@ -177,8 +177,31 @@ struct RecapPagesTests {
                     ],
                     selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
                 ),
+                unavailableReason: nil,
                 tuning: tuning
             ) == ["photo-1-10", "photo-1-20", "photo-3-10"]
+        )
+    }
+
+    /// PCC を使えなかった理由がある時は、評価があってもページに描く写真が無い (理由のページだけを出す recapPages と同じ)。
+    /// 理由を出す前に、出さない写真を読んで待たせないため (issue #38)
+    @Test(arguments: [RecapUnavailableReason.networkFailure, .quotaLimitReached(resetDate: nil), .serviceUnavailable, .deviceNotEligible, .systemNotReady])
+    func photoIdentifiersAreEmptyWhenUnavailable(unavailableReason: RecapUnavailableReason) {
+        #expect(
+            recapPhotoAssetLocalIdentifiers(
+                photos: photos,
+                calendar: tokyoCalendar,
+                yearEvaluations: YearEvaluations(
+                    year: 2026,
+                    evaluations: [
+                        evaluation(identifier: "photo-1-10", score: 50),
+                        evaluation(identifier: "photo-3-10", score: 10),
+                    ],
+                    selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
+                ),
+                unavailableReason: unavailableReason,
+                tuning: .standard
+            ).isEmpty
         )
     }
 }

@@ -64,8 +64,16 @@ nonisolated func recapPages(
 }
 
 /// recapPages がページに描く写真 (月ごとのハイライトと 12 選) の、写真ライブラリの識別子を返す。
-/// yearEvaluations の評価のうち photos にある写真の評価だけから作る (recapPages と同じ)
-nonisolated func recapPhotoAssetLocalIdentifiers(photos: [LibraryPhoto], calendar: Calendar, yearEvaluations: YearEvaluations, tuning: RecapTuning) -> Set<String> {
+/// yearEvaluations の評価のうち photos にある写真の評価だけから作る (recapPages と同じ)。
+/// unavailableReason (PCC を使えなかった理由) がある時は、recapPages が写真を描くページを出さないため空を返す
+nonisolated func recapPhotoAssetLocalIdentifiers(
+    photos: [LibraryPhoto],
+    calendar: Calendar,
+    yearEvaluations: YearEvaluations,
+    unavailableReason: RecapUnavailableReason?,
+    tuning: RecapTuning
+) -> Set<String> {
+    guard unavailableReason == nil else { return [] }
     let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
     return Set(
         (monthlyHighlights(
