@@ -44,7 +44,7 @@ nonisolated func privateCloudComputeUnavailableReason() -> RecapUnavailableReaso
 /// photos (写真ライブラリの year 年の写真) から selectCandidates で候補を選び、store に year 年の評価がまだ無い候補だけを、tuning の値で PCC に 1 枚ずつ評価させ、
 /// 評価が返るたびに store に保存する (撮った日時は写真の creationDate、評価が返った時刻は now())。候補のうち評価を保存してある枚数と候補の枚数を、始める時と評価を保存するたびに onProgress に渡す。
 /// 評価を写真ごとに呼ぶ処理は measurePCC と同じ (同時に呼ぶ数・上限で止める・やめた時に進行中の結果を捨てる)。
-/// 候補を渡し終えた時 (end が finished) は、続けて requestYearComment で 1 年のひとことを書かせて保存する (今のひとことが今の 12 選のものなら書かせない)。
+/// 候補を渡し終えた時 (end が finished) は、続けて requestYearComment で 1 年のひとことを書かせて保存する (今のひとことが今の 12 選のものなら書かせない。PCC を使えなかった回も書かせない)。
 /// loadImage・generate・generateYearComment は、本物は loadPhotoImage・generatePhotoEvaluationWithPrivateCloudCompute・generateYearCommentWithPrivateCloudCompute、
 /// テストと開発者メニューの見本では決まった値を返す処理を渡す。保存してある評価を読めない時はエラーを投げ、評価を始めない
 nonisolated func evaluateRecap(
@@ -93,7 +93,8 @@ nonisolated func evaluateRecap(
         else { return }
         await onProgress(saved.evaluations.filter { candidateIdentifiers.contains($0.assetLocalIdentifier) }.count, candidateIdentifiers.count)
     }
-    if end == .finished, let yearEvaluations = try? await store.load(year: year) {
+    // PCC を使えなかった回 (この回で 1 枚も評価できず通信できなかった・受け付けられなかった) は理由のページだけを出すため、ひとことを書かせない
+    if end == .finished, lastFailure.reasonWithoutSaved == nil, let yearEvaluations = try? await store.load(year: year) {
         let highlights = libraryYearHighlights(photos: photos, yearEvaluations: yearEvaluations, highlightCount: tuning.highlightCount)
         if !isYearCommentCurrent(yearComment: yearEvaluations.yearComment, highlights: highlights) {
             _ = await requestYearComment(highlights: highlights, year: year, tuning: tuning, store: store, requestedAt: now(), generateYearComment: generateYearComment)

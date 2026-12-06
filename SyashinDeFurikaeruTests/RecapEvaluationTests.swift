@@ -203,6 +203,24 @@ struct RecapEvaluationTests {
         #expect(try await store.load(year: 2026).evaluations.isEmpty)
     }
 
+    /// 保存してある評価があり、続きの回の写真が全部通信できなかった時は、理由に通信できなかったことが返り、ひとことを書かせない (理由のページだけを出す回のため)
+    @Test func doesNotRequestCommentWhenContinuationCannotReachPCC() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(
+            evaluation: PhotoEvaluation(assetLocalIdentifier: "photo-1", score: 10, awardTitle: "賞", comment: "講評", evaluatedAt: .distantPast, capturedAt: photos[0].creationDate),
+            year: 2026
+        )
+        let recorder = RecapEvaluationRecorder()
+
+        #expect(
+            try await evaluate(store: store, recorder: recorder) { _, _ in
+                throw PrivateCloudComputeLanguageModel.Error.networkFailure(.init(debugDescription: "offline"))
+            } == RecapEvaluationResult(end: .finished, unavailableReason: .networkFailure)
+        )
+        #expect(await recorder.yearCommentPrompts.isEmpty)
+        #expect(try await store.load(year: 2026).yearComment == nil)
+    }
+
     /// 一部の写真だけが通信できなかった時は、評価できた写真を残し、PCC を使えた回として理由を返さない
     @Test func partialNetworkFailureIsNotUnavailableReason() async throws {
         let store = YearEvaluationsStore(directory: directory)
