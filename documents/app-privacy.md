@@ -4,7 +4,7 @@
 
 ## 回答: データを収集しない (`DATA_NOT_COLLECTED`)
 
-アプリが端末の外へ送るのは、評価のために Apple の Private Cloud Compute (PCC) へ送る、候補の写真を縮小した画像と指示の文だけ。提供者のサーバーは無く、計測・広告・クラッシュ収集の SDK も入れていない (`documents/adr/0002-evaluate-photos-only-with-private-cloud-compute-and-keep-no-backend.md`)。
+アプリが端末の外へ送るのは 2 つ。評価のために Apple の Private Cloud Compute (PCC) へ送る、候補の写真を縮小した画像と指示の文・賞の名前と講評の文。場所のページのために Apple の地図のサービスへ送る、約 1 km に丸めた座標 (場所のページを持つ版だけ。`documents/adr/0003-wrapped-story-with-on-device-face-grouping-and-apple-geocoding.md`)。顔の検出は端末内だけで行い、送らない。提供者のサーバーは無く、計測・広告・クラッシュ収集の SDK も入れていない (`documents/adr/0002-evaluate-photos-only-with-private-cloud-compute-and-keep-no-backend.md`)。
 
 PCC への送信を「収集」に数えない根拠 (どちらも 2026-12-05 に確認):
 
@@ -13,6 +13,8 @@ PCC への送信を「収集」に数えない根拠 (どちらも 2026-12-05 �
 - 提供者は PCC へ送った画像と PCC が返した評価を受け取るサーバーを持たない (評価は端末内のファイルにだけ保存する)
 
 未確認のこと:
+
+- 丸めた座標を Apple の地図のサービスへ送ることが「収集」に当たるか。提供者と提供者の委託先は座標を受け取らず、送り先は OS が用意する Apple の機能 (`CLGeocoder`) だが、Apple の側での保存期間は確認できていない。場所のページを入れる版を審査へ出す前に、App Privacy の回答 (位置情報の「おおよその場所」) が要るかを Apple の文書で確かめ直す
 
 - 上の App Privacy のページは、PCC や Apple が運用するサービスへの送信を名指しして扱っていない。「収集しない」は上の 2 つの文からの提供者の読みで、Apple が開発者のアプリの PCC の利用をこう数えると明記した文は見つけていない
 - PCC の説明は Apple Intelligence の要求についてのもので、開発者のアプリからの要求に限った説明は確認できていない
