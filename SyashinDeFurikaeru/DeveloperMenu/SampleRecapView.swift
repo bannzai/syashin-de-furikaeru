@@ -20,16 +20,15 @@ struct SampleRecapView: View {
         VStack {
             Form {
                 Section {
-                    LabeledContent {
-                        // ja: 枚数
-                        TextField("Photos", value: Binding(get: { photoCount }, set: { photoCount = max($0, 1) }), format: .number)
-                            .keyboardType(.numberPad)
-                            .multilineTextAlignment(.trailing)
-                            .accessibilityIdentifier("debug_sample_recap_photo_count")
-                    } label: {
-                        // ja: 見本の写真の枚数
-                        Text("Sample photo count")
+                    // ja: 見本の写真の枚数
+                    Picker("Sample photo count", selection: $photoCount) {
+                        // 1: いちばん少ない数字 / 既定の枚数 / 3,482: モックの数字 / 123,456: 6 桁の数字が 1 行に収まるかを確かめる枚数 (issue #34 の完了条件の 3 つの枚数)
+                        ForEach([1, sampleRecapMonthlyPhotoCounts.reduce(0, +), 3_482, 123_456], id: \.self) { count in
+                            Text(verbatim: count.formatted()).tag(count)
+                        }
                     }
+                    // 選べる枚数を決めて入力の欄にしないのは、数字の入力の欄を simtunnel の操作で消して入れ直せず、桁の多すぎる枚数で写真ライブラリを作って画面が止まったため
+                    .accessibilityIdentifier("debug_sample_recap_photo_count")
                     // ja: PCC を使えない理由
                     Picker("PCC unavailable reason", selection: $unavailableReason) {
                         // ja: なし (使える)
@@ -53,7 +52,6 @@ struct SampleRecapView: View {
             }
             // 300: 枚数・理由の選択・消すボタンの 3 行が収まる高さの見当
             .frame(maxHeight: 300)
-            .scrollDismissesKeyboard(.immediately)
             RecapHomeView(sources: sampleRecapSources(photoCount: photoCount, unavailableReason: unavailableReason, generation: generation), year: recapCalendar.component(.year, from: .now), tuning: tuning)
                 .padding()
                 // 枚数を変えた時も作り直し、新しい枚数の写真ライブラリから「続きを評価する」の表示を決め直させる
