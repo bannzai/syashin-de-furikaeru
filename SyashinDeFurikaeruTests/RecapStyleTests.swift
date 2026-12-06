@@ -70,6 +70,50 @@ struct RecapStyleTests {
     }
 }
 
+/// ページの格子の位置・傾きの補間・大きな数字の最後の値・進み具合の線の濃さのテスト
+@MainActor
+struct RecapPageLayoutTests {
+    /// 正方形の格子は、列の数で折り返し、写真の間を空けて並ぶ。列の数が 0 以下の時は 1 列にする
+    @Test func squareGridWrapsByColumnCount() {
+        // 幅 390・高さ 780 の画面の全幅に、2 列・間 0 で並べると 1 辺 195 ポイント (幅の 0.5・高さの 0.25)
+        let size = CGSize(width: 390, height: 780)
+        #expect(recapSquareGridCellFrame(index: 0, columnCount: 2, originX: 0, originY: 0, width: 1, gap: 0, size: size) == CGRect(x: 0, y: 0, width: 0.5, height: 0.25))
+        #expect(recapSquareGridCellFrame(index: 1, columnCount: 2, originX: 0, originY: 0, width: 1, gap: 0, size: size) == CGRect(x: 0.5, y: 0, width: 0.5, height: 0.25))
+        #expect(recapSquareGridCellFrame(index: 2, columnCount: 2, originX: 0, originY: 0, width: 1, gap: 0, size: size) == CGRect(x: 0, y: 0.25, width: 0.5, height: 0.25))
+        // 間 10 ポイント (幅 390 の画面ではそのまま 10): 1 辺は (390 - 10) / 2 = 190、2 列目は 200 から
+        let gapped = recapSquareGridCellFrame(index: 1, columnCount: 2, originX: 0, originY: 0, width: 1, gap: 10, size: size)
+        #expect(abs(gapped.minX * 390 - 200) < 0.001)
+        #expect(abs(gapped.width * 390 - 190) < 0.001)
+        #expect(recapSquareGridCellFrame(index: 1, columnCount: 0, originX: 0, originY: 0, width: 1, gap: 0, size: size) == CGRect(x: 0, y: 0.5, width: 1, height: 0.5))
+    }
+
+    /// 切り替わりの途中の傾きは、前後の傾きの間の角度になる
+    @Test func interpolatesRotation() {
+        let from = RecapHeroElement(id: "panel", kind: .roundedRectangle(cornerRadius: 0), frame: .zero, color: .ink, rotationDegrees: 0)
+        let to = RecapHeroElement(id: "panel", kind: .roundedRectangle(cornerRadius: 0), frame: .zero, color: .ink, rotationDegrees: 8)
+        #expect(interpolated(from: from, to: to, progress: 0).rotationDegrees == 0)
+        #expect(interpolated(from: from, to: to, progress: 0.5).rotationDegrees == 4)
+        #expect(interpolated(from: from, to: to, progress: 1).rotationDegrees == 8)
+    }
+
+    /// 数え上がりの途中 (0 秒) でも、ページ 1 の大きな数字の最後の値 (文字の大きさを決める値) は写真の枚数のまま
+    @Test func bigNumberKeepsFinalValueWhileCountingUp() {
+        #expect(
+            PhotoCountPage(year: 2026, photoCount: 3_482).heroElements(elapsedSeconds: 0, tuning: .standard).compactMap { element -> [Int]? in
+                if case .number(let value, let finalValue, _) = element.kind { return [value, finalValue] }
+                return nil
+            } == [[0, 3_482]]
+        )
+    }
+
+    /// 進み具合の線のまだ見ていない部分の濃さは、黒い文字のページで 0.2、白い文字のページで 0.25、青のページで 0.3 (モックの値)
+    @Test func progressTrackOpacityFollowsMock() {
+        #expect(PhotoCountPage(year: 2026, photoCount: 1).progressTrackOpacity == 0.2)
+        #expect(RecapUnavailablePage(reason: .networkFailure).progressTrackOpacity == 0.25)
+        #expect(MonthlyPhotoCountPage(year: 2026, monthlyCounts: Array(repeating: 1, count: 12)).progressTrackOpacity == 0.3)
+    }
+}
+
 /// 開発者メニューの見本の写真の枚数と、見本の写真の割り当てのテスト
 struct SamplePhotoTests {
     /// 割り振った月ごとの枚数の合計は、求めた枚数と同じ。既定の枚数は見本の月ごとの枚数そのものになり、0 以下は全部の月が 0
@@ -110,19 +154,7 @@ struct SamplePhotoTests {
         let photoKindCount = samplePhotoURLs().count
         // 17: 同梱した見本の写真の枚数 (SyashinDeFurikaeru/SamplePhotos)
         #expect(photoKindCount == 17)
-        let photos = await SampleRecapPhotoLibrary().photos(year: 2026, calendar: tokyoCalendar)
-        let photosByIdentifier = Dictionary(uniqueKeysWithValues: photos.map { ($0.localIdentifier, $0) })
-        let evaluations = try selectCandidates(photos: photos, tuning: .standard, year: 2026, calendar: tokyoCalendar).enumerated().map { order, identifier in
-            let content = sampleRecapEvaluationContent(order: order)
-            return PhotoEvaluation(
-                assetLocalIdentifier: identifier,
-                score: content.score,
-                awardTitle: content.awardTitle,
-                comment: content.comment,
-                evaluatedAt: .now,
-                capturedAt: try #require(photosByIdentifier[identifier]).creationDate
-            )
-        }
+        let evaluations = try await sampleRecapEvaluations(photos: SampleRecapPhotoLibrary().photos(year: 2026, calendar: tokyoCalendar))
         let indexOf = { (evaluation: PhotoEvaluation) in
             samplePhotoIndex(assetLocalIdentifier: evaluation.assetLocalIdentifier, monthlyCounts: sampleRecapMonthlyPhotoCounts, photoKindCount: photoKindCount)
         }
@@ -136,6 +168,22 @@ struct SamplePhotoTests {
         }
     }
 
+    /// 月の番号が範囲の外 (0)・番号が数字でない識別子は割り当てない。その月の枚数が 0 の時も割り当てが決まる (0 で割らない)
+    @Test func indexHandlesOutOfRangeMonthAndEmptyMonth() {
+        let counts = sampleRecapMonthlyPhotoCounts
+        #expect(samplePhotoIndex(assetLocalIdentifier: "sample-0-0", monthlyCounts: counts, photoKindCount: 17) == nil)
+        #expect(samplePhotoIndex(assetLocalIdentifier: "sample-a-0", monthlyCounts: counts, photoKindCount: 17) == nil)
+        #expect(samplePhotoIndex(assetLocalIdentifier: "sample-1-b", monthlyCounts: counts, photoKindCount: 17) == nil)
+        // 3 月 (月ごとに 7 ずらす) の 0 枚目は 14 番目
+        #expect(samplePhotoIndex(assetLocalIdentifier: "sample-3-0", monthlyCounts: Array(repeating: 0, count: 12), photoKindCount: 17) == 14)
+    }
+
+    /// 長辺に 0 以下を求めた時は 1 ピクセルの画像を返す
+    @Test func loadsOnePixelPhotoForNonPositiveLongEdge() throws {
+        let image = try sampleRecapPhotoImage(assetLocalIdentifier: "sample-8-0", monthlyCounts: sampleRecapMonthlyPhotoCounts, longEdgePixels: 0)
+        #expect(max(image.width, image.height) == 1)
+    }
+
     /// 見本の写真は、求めた長辺を超えない大きさで読める。見本の形でない識別子は写真が無いエラーになる
     @Test func loadsBundledPhotoWithinLongEdge() throws {
         let image = try sampleRecapPhotoImage(assetLocalIdentifier: "sample-8-0", monthlyCounts: sampleRecapMonthlyPhotoCounts, longEdgePixels: 300)
@@ -144,5 +192,22 @@ struct SamplePhotoTests {
         #expect(throws: PhotoImageLoadingError.assetNotFound) {
             try sampleRecapPhotoImage(assetLocalIdentifier: "photo-1", monthlyCounts: sampleRecapMonthlyPhotoCounts, longEdgePixels: 300)
         }
+    }
+}
+
+/// 見本の振り返りの流れで作る評価: photos (見本の写真ライブラリの写真) から候補を選び、候補の順に見本の評価 (sampleRecapEvaluationContent) を付けたもの。
+/// 開発者メニューの見本 (sampleRecapSources) が PCC の代わりに返すのと同じ評価を、テストの中で作る
+func sampleRecapEvaluations(photos: [LibraryPhoto]) throws -> [PhotoEvaluation] {
+    let photosByIdentifier = Dictionary(uniqueKeysWithValues: photos.map { ($0.localIdentifier, $0) })
+    return try selectCandidates(photos: photos, tuning: .standard, year: 2026, calendar: tokyoCalendar).enumerated().map { order, identifier in
+        let content = sampleRecapEvaluationContent(order: order)
+        return PhotoEvaluation(
+            assetLocalIdentifier: identifier,
+            score: content.score,
+            awardTitle: content.awardTitle,
+            comment: content.comment,
+            evaluatedAt: .now,
+            capturedAt: try #require(photosByIdentifier[identifier]).creationDate
+        )
     }
 }

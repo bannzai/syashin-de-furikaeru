@@ -65,6 +65,7 @@ struct RecapPlayerView: View {
                         HStack(spacing: 0) {
                             // ja: 写真で振り返る %@
                             Text("Photo Recap \(String(year))")
+                            // 8: アプリの名前とページの名前が詰まって 1 つの語に見えないための最小の間
                             Spacer(minLength: 8)
                             // ページの番号 (2 桁。モックの「01 枚数」) とページの名前。名前は pageName で訳す
                             Text(verbatim: "\(String(format: "%02d", position.pageIndex + 1)) \(String(localized: page.pageName))")

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 振り返りの動く要素の id: 1 年に撮った写真の枚数の数字。ページ 1 の大きな数字が、ページ 2 の合計の数字へ動く
 nonisolated let recapPhotoCountHeroElementID = "photoCount"
-/// 振り返りの動く要素の id: 傾いた角の丸い四角。ページ 1 の右下の黒い四角が、次のページで消えていく
+/// 振り返りの動く要素の id: ページの中の角の丸い四角 (ページ 1 の右下の傾いた四角・賞の札・まとめの台・共有のページの白い板・使えない時の台)。同じ id の四角は、切り替わりで次のページの位置と大きさへ動く
 nonisolated let recapPanelHeroElementID = "panel"
 
 /// 振り返りのページ 1。year 年に撮った写真の枚数 (photoCount) が 0 から数え上がる。見た目はモックの「01 写真の枚数」
@@ -12,8 +12,8 @@ nonisolated struct PhotoCountPage: RecapPage {
     /// year 年に撮った写真の枚数
     let photoCount: Int
 
-    /// 枚数の数字の位置と大きさ。横はモックの左右の余白 (22 / 390) の内側いっぱい。縦はモックで画面の中ほどに置いた数字の高さ (118 × 0.92)
-    private static let numberFrame = CGRect(x: 0.056, y: 0.4, width: 0.888, height: 0.124)
+    /// 枚数の数字の位置と大きさ。横はモックの左右の余白 の内側いっぱい。縦はモックで画面の中ほどに置いた数字の高さ (118 × 0.92)
+    private static let numberFrame = CGRect(x: recapPageSideInset, y: 0.4, width: recapPageContentWidth, height: 0.124)
 
     /// 黄緑
     var backgroundColor: RecapColor {
@@ -67,14 +67,14 @@ nonisolated struct PhotoCountPage: RecapPage {
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 26, size: size)))
                     .lineLimit(2)
                     // 幅は左右の余白を除いた幅。高さは見出しの 2 行が入る高さで、下の端を数字の上 (モックの間 6) に揃える
-                    .frame(width: size.width * 0.888, height: size.height * 0.09, alignment: .bottomLeading)
-                    .offset(x: size.width * 0.056, y: size.height * (Self.numberFrame.minY - 0.097))
+                    .frame(width: size.width * recapPageContentWidth, height: size.height * 0.09, alignment: .bottomLeading)
+                    .offset(x: size.width * recapPageSideInset, y: size.height * (Self.numberFrame.minY - 0.097))
                 // ja: 枚
                 Text("photos")
                     // 44: モックの単位の大きさ
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 44, size: size)))
                     // 数字の下の端から、モックの間 (6) だけ下
-                    .offset(x: size.width * 0.056, y: size.height * (Self.numberFrame.maxY + 0.007))
+                    .offset(x: size.width * recapPageSideInset, y: size.height * (Self.numberFrame.maxY + 0.007))
             }
             .foregroundStyle(foregroundColor.color)
             .frame(width: size.width, height: size.height, alignment: .topLeading)

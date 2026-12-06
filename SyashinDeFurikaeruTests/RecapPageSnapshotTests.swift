@@ -14,18 +14,7 @@ struct RecapPageSnapshotTests {
     func writesEverySamplePage(photoCount: Int) async throws {
         registerRecapFonts()
         let photos = await SampleRecapPhotoLibrary(photoCount: photoCount).photos(year: 2026, calendar: tokyoCalendar)
-        let photosByIdentifier = Dictionary(uniqueKeysWithValues: photos.map { ($0.localIdentifier, $0) })
-        let evaluations = try selectCandidates(photos: photos, tuning: .standard, year: 2026, calendar: tokyoCalendar).enumerated().map { order, identifier in
-            let content = sampleRecapEvaluationContent(order: order)
-            return PhotoEvaluation(
-                assetLocalIdentifier: identifier,
-                score: content.score,
-                awardTitle: content.awardTitle,
-                comment: content.comment,
-                evaluatedAt: .now,
-                capturedAt: try #require(photosByIdentifier[identifier]).creationDate
-            )
-        }
+        let evaluations = try sampleRecapEvaluations(photos: photos)
         let pages = recapPages(
             year: 2026,
             photos: photos,
@@ -35,7 +24,7 @@ struct RecapPageSnapshotTests {
                 evaluations: evaluations,
                 selectedHighlightAssetLocalIdentifiers: nil,
                 yearComment: YearComment(
-                    text: "寄り道と夜更かしで出来た 1 年。予定どおりの写真は 1 枚もないのに全部ちゃんと楽しそう。",
+                    text: sampleRecapYearComment,
                     highlightAssetLocalIdentifiers: yearHighlights(evaluations: evaluations, selectedAssetLocalIdentifiers: nil, highlightCount: RecapTuning.standard.highlightCount).map(\.assetLocalIdentifier),
                     requestedAt: .now
                 )

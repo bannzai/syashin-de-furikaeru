@@ -8,7 +8,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
     let monthlyCounts: [Int]
 
     /// 1 年の合計の数字の位置と大きさ。見出しの下に、モックの大きな数字 (150 × 0.9 / 844) に近い高さで置く
-    private static let totalFrame = CGRect(x: 0.056, y: 0.18, width: 0.888, height: 0.14)
+    private static let totalFrame = CGRect(x: recapPageSideInset, y: 0.18, width: recapPageContentWidth, height: 0.14)
 
     /// 青
     var backgroundColor: RecapColor {
@@ -48,12 +48,13 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
     /// 上の見出し、合計の単位、いちばん多い月の一文、12 本の棒と月の番号
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
         let busiest = busiestMonth(monthlyCounts: monthlyCounts)
-        // モックの棒の範囲: 左右の余白 (22 / 390) の内側で、棒の間は 6 ポイント
-        let barsX = size.width * 0.056
+        // モックの棒の範囲: 左右の余白 の内側で、棒の間は 6 ポイント
+        let barsX = size.width * recapPageSideInset
         let barGap = recapScaled(value: 6, size: size)
-        let barWidth = (size.width * 0.888 - barGap * 11) / 12
+        let barWidth = (size.width * recapPageContentWidth - barGap * 11) / 12
         // 10: モックの月の番号の大きさ。6: 棒と月の番号の間
         let labelSize = recapScaled(value: 10, size: size)
+        // 1.4: 月の番号の 1 行が上下に切れずに収まる高さの見当 (文字の大きさの 1.4 倍)
         let labelHeight = labelSize * 1.4
         // 下の余白 (28 / 844) の上に月の番号を置き、その上に棒の下の端を揃える
         let labelY = size.height * (1 - 0.033) - labelHeight
@@ -70,9 +71,9 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                     .lineLimit(1)
                     // 0.6: 長い言語でも 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.6)
-                    .frame(width: size.width * 0.888, alignment: .leading)
+                    .frame(width: size.width * recapPageContentWidth, alignment: .leading)
                     // 0.13: 上の進み具合の線とページの名前の行 (状態表示の下から 46 ポイント。iPhone 17 では画面の高さの 11.4% まで) の下
-                    .offset(x: size.width * 0.056, y: size.height * 0.13)
+                    .offset(x: size.width * recapPageSideInset, y: size.height * 0.13)
                 // 6: 2 つの一文の間
                 VStack(alignment: .leading, spacing: recapScaled(value: 6, size: size)) {
                     // ja: 枚 (1 年の合計)
@@ -89,9 +90,9 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                 }
                 // 20: モックの数字の下の一文の大きさ
                 .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 20, size: size)))
-                .frame(width: size.width * 0.888, alignment: .leading)
+                .frame(width: size.width * recapPageContentWidth, alignment: .leading)
                 // 合計の数字の枠の下の端のすぐ下
-                .offset(x: size.width * 0.056, y: size.height * (Self.totalFrame.maxY + 0.01))
+                .offset(x: size.width * recapPageSideInset, y: size.height * (Self.totalFrame.maxY + 0.01))
                 ForEach(0..<12, id: \.self) { monthIndex in
                     // 12 個に足りない月ごとの枚数を渡された時は、足りない月を 0 枚として描く
                     let barHeight =

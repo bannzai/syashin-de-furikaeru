@@ -111,6 +111,12 @@ nonisolated let recapBigNumberKerningRatio: CGFloat = -0.04
 /// モックの画面の幅 (ポイント)。モックの文字の大きさ・余白は幅 390 の画面での値のため、画面の幅をこの値で割った倍率を掛けて使う
 nonisolated let recapMockScreenWidth: CGFloat = 390
 
+/// ページの左右の余白 (画面の幅を 1 とした割合)。22 / 390: モックの画面の左右の余白
+nonisolated let recapPageSideInset: Double = 22 / 390
+
+/// ページの左右の余白の内側の幅 (画面の幅を 1 とした割合)
+nonisolated let recapPageContentWidth: Double = 1 - recapPageSideInset * 2
+
 /// size の画面で、モックの幅 390 の画面の value ポイントにあたる大きさ (ポイント)
 nonisolated func recapScaled(value: CGFloat, size: CGSize) -> CGFloat {
     value * size.width / recapMockScreenWidth

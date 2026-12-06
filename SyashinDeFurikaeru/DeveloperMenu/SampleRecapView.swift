@@ -14,7 +14,7 @@ struct SampleRecapView: View {
     /// 見本の写真ライブラリの 1 年の写真の枚数。既定は月ごとの見本の枚数の合計。この画面を離れて戻っても同じ枚数で開くよう UserDefaults に置く
     @AppStorage("debug_sample_recap_photo_count") private var photoCount = sampleRecapMonthlyPhotoCounts.reduce(0, +)
 
-    /// PCC を使えない理由の選択・見本の評価を消すボタンと、振り返りを始める画面
+    /// 見本の写真の枚数の選択 (変えると見本の評価を消す)・PCC を使えない理由の選択・見本の評価を消すボタンと、振り返りを始める画面
     var body: some View {
         // RecapHomeView は Form の行に入れない。評価の後に行の高さが変わるのと振り返りの全画面の表示が重なると、表示されないことが simtunnel で 1 回あったため (原因は未確認)
         VStack {

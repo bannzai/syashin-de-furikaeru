@@ -26,9 +26,9 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
     let photoImages: [String: CGImage]
 
     /// 賞の名前と講評を載せる札の位置と大きさ。写真の下から、画面の下の端 (ホームインジケータ) の手前まで。高さはモックの札 (賞の名前 1 行と講評 2 行) の高さ
-    private static let awardFrame = CGRect(x: 0.056, y: 0.826, width: 0.888, height: 0.135)
+    private static let awardFrame = CGRect(x: recapPageSideInset, y: 0.826, width: recapPageContentWidth, height: 0.135)
     /// 月の番号の位置と大きさ。上の進み具合の線とページの名前の行の下に、モックの数字の高さ (104 × 0.9) で置く。幅は 2 桁の月が収まる見当
-    private static let monthFrame = CGRect(x: 0.056, y: 0.137, width: 0.36, height: 0.107)
+    private static let monthFrame = CGRect(x: recapPageSideInset, y: 0.137, width: 0.36, height: 0.107)
 
     /// 黒
     var backgroundColor: RecapColor {
@@ -93,7 +93,7 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
                     // 0.4: 長い言語でも月の番号の横の 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.4)
                     // 月の番号の右から右の余白まで。高さは月の番号の枠と同じで、下の端を揃える
-                    .frame(width: max(size.width * 0.944 - labelX, 0), height: monthFrame.height, alignment: .bottomLeading)
+                    .frame(width: max(size.width * (1 - recapPageSideInset) - labelX, 0), height: monthFrame.height, alignment: .bottomLeading)
                     .offset(x: labelX, y: monthFrame.minY)
                 ForEach(Array(zip(highlights, monthlyHighlightPhotoFrames(count: highlights.count)).enumerated()), id: \.offset) { index, pair in
                     recapPhotoTile(image: photoImages[pair.0.assetLocalIdentifier], placeholderIndex: index, unitFrame: pair.1, size: size)
@@ -140,7 +140,7 @@ nonisolated struct YearHighlightsPage: RecapPage {
     let photoImages: [String: CGImage]
 
     /// 12 選の枚数の数字の位置と大きさ。上の進み具合の線とページの名前の行の下に、モックの数字の高さ (96 × 0.9) で置く
-    private static let countFrame = CGRect(x: 0.056, y: 0.137, width: 0.5, height: 0.099)
+    private static let countFrame = CGRect(x: recapPageSideInset, y: 0.137, width: 0.5, height: 0.099)
 
     /// 白
     var backgroundColor: RecapColor {
@@ -200,7 +200,7 @@ nonisolated struct YearHighlightsPage: RecapPage {
                     .lineLimit(1)
                     // 0.5: 長い言語でも数字の横の 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.5)
-                    .frame(width: max(size.width * 0.944 - unitX, 0), height: countFrame.height, alignment: .bottomLeading)
+                    .frame(width: max(size.width * (1 - recapPageSideInset) - unitX, 0), height: countFrame.height, alignment: .bottomLeading)
                     .offset(x: unitX, y: countFrame.minY)
                 // ja: AI が選んだ %2$@ 年の %1$lld 枚
                 Text("AI picked your \(highlights.count) best photos of \(String(year))")
@@ -209,16 +209,16 @@ nonisolated struct YearHighlightsPage: RecapPage {
                     .lineLimit(1)
                     // 0.6: 長い言語でも 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.6)
-                    // 幅は左右の余白 (22 / 390) を除いた幅。高さ 0.04: 1 行の文が収まる高さ
-                    .frame(width: size.width * 0.888, height: size.height * 0.04, alignment: .leading)
+                    // 幅は左右の余白 を除いた幅。高さ 0.04: 1 行の文が収まる高さ
+                    .frame(width: size.width * recapPageContentWidth, height: size.height * 0.04, alignment: .leading)
                     // 0.252: 数字の枠の下の端 (23.6%) から、モックの段の間 (14) だけ下
-                    .offset(x: size.width * 0.056, y: size.height * 0.252)
+                    .offset(x: size.width * recapPageSideInset, y: size.height * 0.252)
                 ForEach(Array(highlights.enumerated()), id: \.offset) { index, evaluation in
                     recapPhotoTile(
                         image: photoImages[evaluation.assetLocalIdentifier],
                         placeholderIndex: index,
                         // 3: モックの 3 列。8: モックの写真の間。0.3: 一文の下 (画面の高さの 30%) から並べる
-                        unitFrame: recapSquareGridCellFrame(index: index, columnCount: 3, originX: 0.056, originY: 0.3, width: 0.888, gap: 8, size: size),
+                        unitFrame: recapSquareGridCellFrame(index: index, columnCount: 3, originX: recapPageSideInset, originY: 0.3, width: recapPageContentWidth, gap: 8, size: size),
                         size: size
                     )
                 }
@@ -245,8 +245,8 @@ nonisolated struct YearSummaryPage: RecapPage {
     /// 今の 12 選について PCC が書いた 1 年のひとこと。出す条件 (isYearCommentCurrent) に当たらない時と、書かせている途中・書かせられなかった時は nil
     let yearComment: String?
 
-    /// 写真と札を載せる台の位置と大きさ。上の進み具合の線とページの名前の行の下から、画面の下の端 (ホームインジケータ) の手前まで。左右はモックの余白 (22 / 390)
-    private static let cardFrame = CGRect(x: 0.056, y: 0.135, width: 0.888, height: 0.826)
+    /// 写真と札を載せる台の位置と大きさ。上の進み具合の線とページの名前の行の下から、画面の下の端 (ホームインジケータ) の手前まで。左右はモックの余白
+    private static let cardFrame = CGRect(x: recapPageSideInset, y: 0.135, width: recapPageContentWidth, height: 0.826)
 
     /// 黒
     var backgroundColor: RecapColor {
@@ -486,10 +486,10 @@ nonisolated struct ShareSummaryPage: RecapPage {
                     .lineLimit(2)
                     // 0.6: 長い言語でも 2 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.6)
-                    // 幅は左右の余白 (22 / 390) を除いた幅。高さ 0.17: 大きい見出しの 2 行が収まる高さ
-                    .frame(width: size.width * 0.888, height: size.height * 0.17, alignment: .topLeading)
+                    // 幅は左右の余白 を除いた幅。高さ 0.17: 大きい見出しの 2 行が収まる高さ
+                    .frame(width: size.width * recapPageContentWidth, height: size.height * 0.17, alignment: .topLeading)
                     // 上の進み具合の線とページの名前の行の下 (画面の高さの 17% から)
-                    .offset(x: size.width * 0.056, y: size.height * 0.17)
+                    .offset(x: size.width * recapPageSideInset, y: size.height * 0.17)
                 RecapFrameView(
                     pages: [summaryPage],
                     position: RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: recapMotionFinishedSeconds(tuning: tuning)),
@@ -519,7 +519,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
     let reason: RecapUnavailableReason
 
     /// 理由を載せる台の位置と大きさ。見出しの下の、画面の中ほど
-    private static let panelFrame = CGRect(x: 0.056, y: 0.36, width: 0.888, height: 0.32)
+    private static let panelFrame = CGRect(x: recapPageSideInset, y: 0.36, width: recapPageContentWidth, height: 0.32)
 
     /// 黒
     var backgroundColor: RecapColor {
@@ -561,10 +561,10 @@ nonisolated struct RecapUnavailablePage: RecapPage {
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 30, size: size)))
                     .foregroundStyle(foregroundColor.color)
                     .lineLimit(2)
-                    // 幅は左右の余白 (22 / 390) を除いた幅。高さ 0.15: 見出しの 2 行が収まる高さ
-                    .frame(width: size.width * 0.888, height: size.height * 0.15, alignment: .topLeading)
+                    // 幅は左右の余白 を除いた幅。高さ 0.15: 見出しの 2 行が収まる高さ
+                    .frame(width: size.width * recapPageContentWidth, height: size.height * 0.15, alignment: .topLeading)
                     // 上の進み具合の線とページの名前の行の下 (画面の高さの 17% から)
-                    .offset(x: size.width * 0.056, y: size.height * 0.17)
+                    .offset(x: size.width * recapPageSideInset, y: size.height * 0.17)
                 // 12: 理由の文と次にすることの文を別のまとまりに見せる間隔の見当
                 VStack(alignment: .leading, spacing: recapScaled(value: 12, size: size)) {
                     Text(texts.reason)
@@ -613,15 +613,15 @@ nonisolated struct RecapUnavailablePage: RecapPage {
 /// 6 枚以上 (開発者メニューで月ごとのハイライトの枚数を増やした時) は、同じ範囲に 3 列の格子で並べる
 nonisolated func monthlyHighlightPhotoFrames(count: Int) -> [CGRect] {
     let mockFrames = [
-        CGRect(x: 0.056, y: 0.26, width: 0.5846, height: 0.3155),
+        CGRect(x: recapPageSideInset, y: 0.26, width: 0.5846, height: 0.3155),
         CGRect(x: 0.6615, y: 0.26, width: 0.2821, height: 0.3155),
-        CGRect(x: 0.056, y: 0.5847, width: 0.2821, height: 0.2253),
+        CGRect(x: recapPageSideInset, y: 0.5847, width: 0.2821, height: 0.2253),
         CGRect(x: 0.359, y: 0.5847, width: 0.2821, height: 0.2253),
         CGRect(x: 0.6615, y: 0.5847, width: 0.2821, height: 0.2253),
     ]
     guard count > mockFrames.count else { return Array(mockFrames.prefix(max(count, 0))) }
     // 3: モックの下の段と同じ列の数。範囲はモックの 5 枚が占める範囲 (上の写真の上の端から下の段の下の端まで)
-    return (0..<count).map { recapGridCellFrame(index: $0, count: count, columnCount: 3, area: CGRect(x: 0.056, y: 0.26, width: 0.888, height: 0.55)) }
+    return (0..<count).map { recapGridCellFrame(index: $0, count: count, columnCount: 3, area: CGRect(x: recapPageSideInset, y: 0.26, width: recapPageContentWidth, height: 0.55)) }
 }
 
 /// 正方形の写真を columnCount 列で並べた時の、index 番目 (0 から) の写真の位置と大きさ (画面の幅と高さを 1 とした割合)。

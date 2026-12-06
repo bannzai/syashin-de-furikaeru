@@ -92,7 +92,7 @@ nonisolated func samplePhotoURLs(bundle: Bundle = .main) -> [URL] {
 /// SampleRecapPhotoLibrary の写真 (識別子 assetLocalIdentifier は「sample-<月>-<月の中の番号>」) に割り当てる、見本の写真の番号 (0 から photoKindCount 未満)。
 /// monthlyCounts は 1 月から 12 月の順の写真の枚数。識別子の形が違う時と photoKindCount が 0 以下の時は nil。
 ///
-/// 候補を選ぶ処理 (selectCandidates) は、月の写真を候補の数 (RecapTuning.standard の candidateLimitPerMonth = 5) の区間に分けて各区間から 1 枚を選ぶ。
+/// 候補を選ぶ処理 (selectCandidates) は、月の写真を候補の数 (RecapTuning.standard の candidateLimitPerMonth) の区間に分けて各区間から 1 枚を選ぶ。
 /// 区間の番号と月の番号から写真を決めるため、同じ月の候補 (月ごとのハイライトの 5 枚) はいつも別の写真になる。
 /// 月ごとに 7 つずらすのは、見本の評価 (sampleRecapEvaluationContent) の点数の上位 12 枚 (12 選) も 17 枚の写真で別々の写真になる歩幅のため (総当たりで確かめた。テストで確かめている)
 nonisolated func samplePhotoIndex(assetLocalIdentifier: String, monthlyCounts: [Int], photoKindCount: Int) -> Int? {
@@ -100,8 +100,8 @@ nonisolated func samplePhotoIndex(assetLocalIdentifier: String, monthlyCounts: [
     guard photoKindCount > 0, parts.count == 3, parts[0] == "sample", let month = Int(parts[1]), let photoIndex = Int(parts[2]), monthlyCounts.indices.contains(month - 1) else {
         return nil
     }
-    // 5: RecapTuning.standard の candidateLimitPerMonth (月の候補の数)。7: 上の説明の、月ごとにずらす歩幅
-    return (photoIndex * 5 / max(monthlyCounts[month - 1], 1) + 7 * (month - 1)) % photoKindCount
+    // 7: 上の説明の、月ごとにずらす歩幅
+    return (photoIndex * RecapTuning.standard.candidateLimitPerMonth / max(monthlyCounts[month - 1], 1) + 7 * (month - 1)) % photoKindCount
 }
 
 /// 見本の写真ライブラリの写真 assetLocalIdentifier の画像として、同梱した見本の写真 (samplePhotoIndex で選ぶ) を、長辺が longEdgePixels (1 未満は 1) を超えないよう縮めて返す。
