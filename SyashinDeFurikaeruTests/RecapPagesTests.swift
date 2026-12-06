@@ -6,7 +6,7 @@ import Testing
 /// 振り返りのページの並びを作る処理 (recapPages・recapPhotoAssetLocalIdentifiers) のテスト
 struct RecapPagesTests {
     /// 1 月に 2 枚、3 月に 1 枚撮った写真
-    private let photos = [(1, 10), (1, 20), (3, 10)].map { month, day in
+    private let photos = [(1, 10), (1, 20), (3, 10)].map { (month: Int, day: Int) in
         LibraryPhoto(
             localIdentifier: "photo-\(month)-\(day)",
             creationDate: tokyoCalendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 12))!,

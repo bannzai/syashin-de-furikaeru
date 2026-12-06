@@ -35,7 +35,7 @@ struct RecapEvaluationTests {
     /// このテストだけが使う一時ディレクトリ
     private let directory = FileManager.default.temporaryDirectory.appending(path: "RecapEvaluationTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     /// 1 月から 4 月の 15 日に 1 枚ずつ撮った 4 枚の写真 (どれも候補になる)
-    private let photos = (1...4).map { month in
+    private let photos = (1...4).map { (month: Int) in
         LibraryPhoto(
             localIdentifier: "photo-\(month)",
             creationDate: tokyoCalendar.date(from: DateComponents(year: 2026, month: month, day: 15, hour: 12))!,
