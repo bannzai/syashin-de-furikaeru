@@ -8,8 +8,9 @@ struct SampleRecapView: View {
     /// 見本で PCC を使えないものとして扱う理由。使えるものとして扱う時は nil
     @State private var unavailableReason: RecapUnavailableReason?
     /// 見本の評価の保存先の番号 (sampleRecapStore(generation:))。「見本の評価を消す」を押すたびに変え、
-    /// RecapHomeView を作り直して (前の画面が進めていた評価は取り消される)「続きを評価する」の表示を決め直させる
-    @State private var generation = 0
+    /// RecapHomeView を作り直して (前の画面が進めていた評価は取り消される)「続きを評価する」の表示を決め直させる。
+    /// この画面を離れて戻っても同じ保存先を使うよう、画面の状態ではなく UserDefaults に置く (0: まだ一度も消していない時の番号)
+    @AppStorage("debug_sample_recap_generation") private var generation = 0
 
     /// PCC を使えない理由の選択・見本の評価を消すボタンと、振り返りを始める画面
     var body: some View {
