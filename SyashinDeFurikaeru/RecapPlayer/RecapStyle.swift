@@ -1,0 +1,152 @@
+import CoreText
+import SwiftUI
+import UIKit
+
+/// 振り返りのページと最初の画面で使う色。値は owner が決めたモック (documents/design/mock-2026-12-06/index.html) の style と同じにする。
+/// ページと画面は色の値を直接書かず、ここの色だけを使う
+nonisolated extension RecapColor {
+    /// 黒。明るいページの文字・ページ 5 と 7 の背景
+    static let ink = RecapColor(hex: 0x0B0B0B)
+    /// 白。暗いページの文字・ページ 6 の背景
+    static let white = RecapColor(hex: 0xFFFFFF)
+    /// 黄緑。ページ 1 と最初の画面の背景・暗いページの強調
+    static let lime = RecapColor(hex: 0xC6F432)
+    /// 青。ページ 2 の背景
+    static let blue = RecapColor(hex: 0x2B2BF0)
+    /// 桃色。いちばん多い月の数字と棒・1 年のひとことの札・ページ 7 の進み具合の線
+    static let pink = RecapColor(hex: 0xFF3EA5)
+    /// 薄紫。ページ 7 の 2 つ目の札
+    static let lavender = RecapColor(hex: 0xC4A8FF)
+    /// 緑。写真が無い時の四角の色の 1 つ
+    static let green = RecapColor(hex: 0x3EE651)
+    /// 橙。ページ 8 の背景
+    static let orange = RecapColor(hex: 0xFF6A1F)
+    /// 黄。写真が無い時の四角の色の 1 つ
+    static let yellow = RecapColor(hex: 0xFFD23E)
+    /// 青緑。写真が無い時の四角の色の 1 つ
+    static let teal = RecapColor(hex: 0x19C2C2)
+    /// 黒に近い灰色。ページ 7 のまとめのカードの台
+    static let card = RecapColor(hex: 0x17171A)
+
+    /// 写真を読めなかった時に写真の場所へ出す四角の色。モックが写真の場所に置いた色の順
+    static let photoPlaceholders: [RecapColor] = [.pink, .blue, .lime, .orange, .lavender, .green, .yellow, .teal]
+
+    /// 0xRRGGBB の 16 進の値から作る。モックの style の色 (#RRGGBB) と同じ書き方で値を突き合わせられるようにするため、memberwise initializer とは別に置く
+    init(hex: UInt32) {
+        self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+/// アプリに同梱した書体 (出どころとライセンスは assets/CREDITS.md)。rawValue は書体のファイルの PostScript 名で、ファイル名 (拡張子 .ttf を除く) も同じにしてある
+nonisolated enum RecapFont: String, CaseIterable, Sendable {
+    /// 英数字の大きな数字に使う Unbounded の Black
+    case unboundedBlack = "Unbounded-Black"
+    /// 日本語の見出しとボタンに使う Zen Kaku Gothic New の Black
+    case zenKakuGothicNewBlack = "ZenKakuGothicNew-Black"
+    /// 日本語の本文 (講評) に使う Zen Kaku Gothic New の Medium
+    case zenKakuGothicNewMedium = "ZenKakuGothicNew-Medium"
+
+    /// size ポイントの SwiftUI の書体
+    func font(size: CGFloat) -> Font {
+        .custom(rawValue, fixedSize: size)
+    }
+}
+
+/// アプリに同梱した書体 (RecapFont) を、このプロセスの中で名前で引けるように登録する。
+/// 登録済みの書体をもう一度登録しようとした時のエラーは無視する (起動のたびと、テストから何度呼んでも同じ状態になるようにするため)。
+/// Info.plist の UIAppFonts で登録しないのは、このプロジェクトは Info.plist を build setting から作っていて、配列の値を書けないため
+func registerRecapFonts(bundle: Bundle = .main) {
+    for recapFont in RecapFont.allCases {
+        guard let url = bundle.url(forResource: recapFont.rawValue, withExtension: "ttf") else { continue }
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+    }
+}
+
+/// text を font の書体・size ポイント・字間 kerning ポイントで 1 行に描いた時の幅 (ポイント)。書体を引けない時は 0
+func recapTextWidth(text: String, font: RecapFont, size: CGFloat, kerning: CGFloat) -> CGFloat {
+    guard let uiFont = UIFont(name: font.rawValue, size: size) else { return 0 }
+    return (text as NSString).size(withAttributes: [.font: uiFont, .kern: kerning]).width
+}
+
+/// text を font の書体で、字間を大きさの kerningRatio 倍にして 1 行に描く時に、幅 width に収まる大きさ (ポイント)。
+/// maximumSize で収まる時は maximumSize を返し、収まらない時は幅に収まるところまで小さくする (大きな数字を折り返さず、左右も切らないため)
+func recapFittingFontSize(text: String, font: RecapFont, maximumSize: CGFloat, kerningRatio: CGFloat, width: CGFloat) -> CGFloat {
+    let measured = recapTextWidth(text: text, font: font, size: maximumSize, kerning: maximumSize * kerningRatio)
+    guard measured > width, measured > 0 else { return maximumSize }
+    // 0.98: 計った幅と描いた幅の端数の違いで最後の 1 文字が切れないための余り
+    return maximumSize * width / measured * 0.98
+}
+
+/// 1 行に収める大きな数字。text を Unbounded の Black で、幅 width に収まる大きさ (maximumSize を超えない) で描く。
+/// 大きさは今見せている text ではなく、数え上がりの最後に見せる finalText で決める (数え上がる間に桁が増えても大きさが変わらないようにするため)
+struct RecapBigNumberText: View {
+    /// 今見せる文字 (数え上がりの途中の数字)
+    let text: String
+    /// 数え上がりの最後に見せる文字。大きさはこの文字が幅に収まるように決める
+    let finalText: String
+    /// 収まる時の大きさ (ポイント)。モックの数字の大きさ
+    let maximumSize: CGFloat
+    /// 字間を大きさの何倍にするか。モックの letter-spacing (em) と同じ値
+    let kerningRatio: CGFloat
+    /// 数字を収める幅 (ポイント)
+    let width: CGFloat
+    /// 文字の色
+    let color: Color
+
+    /// finalText が width に収まる大きさで、text を 1 行に描く
+    var body: some View {
+        let size = recapFittingFontSize(text: finalText, font: .unboundedBlack, maximumSize: maximumSize, kerningRatio: kerningRatio, width: width)
+        Text(verbatim: text)
+            .font(RecapFont.unboundedBlack.font(size: size))
+            .kerning(size * kerningRatio)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .fixedSize()
+    }
+}
+
+/// 大きな数字の字間を、文字の大きさの何倍にするか。-0.04: モックのページ 1 の枚数の letter-spacing (-0.04em)
+nonisolated let recapBigNumberKerningRatio: CGFloat = -0.04
+
+/// モックの画面の幅 (ポイント)。モックの文字の大きさ・余白は幅 390 の画面での値のため、画面の幅をこの値で割った倍率を掛けて使う
+nonisolated let recapMockScreenWidth: CGFloat = 390
+
+/// size の画面で、モックの幅 390 の画面の value ポイントにあたる大きさ (ポイント)
+nonisolated func recapScaled(value: CGFloat, size: CGSize) -> CGFloat {
+    value * size.width / recapMockScreenWidth
+}
+
+/// 振り返りのボタンの文字を、モックの角の丸いボタンの形にする飾り。style で黒く塗るか、黒い縁取りにするかを選ぶ
+struct RecapCapsuleButtonLabel: ViewModifier {
+    /// ボタンの塗り方
+    enum Style {
+        /// 黒く塗り、文字は白 (モックの共有のページのボタン)
+        case filled
+        /// 黒い縁取りで、文字は黒 (モックの 12 選のページの「写真を入れ替える」)
+        case outlined
+    }
+
+    /// ボタンの塗り方
+    let style: Style
+
+    /// 文字をモックの書体にし、幅いっぱいの角の丸いボタンの形に囲む
+    func body(content: Content) -> some View {
+        content
+            // 16: モックのボタンの文字の大きさ
+            .font(RecapFont.zenKakuGothicNewBlack.font(size: 16))
+            .foregroundStyle((style == .filled ? RecapColor.white : RecapColor.ink).color)
+            .frame(maxWidth: .infinity)
+            // 52: モックのボタンの高さ
+            .frame(height: 52)
+            .background {
+                switch style {
+                case .filled:
+                    Capsule().fill(RecapColor.ink.color)
+                case .outlined:
+                    // 2: モックのボタンの縁の太さ
+                    Capsule().strokeBorder(RecapColor.ink.color, lineWidth: 2)
+                }
+            }
+            .contentShape(Capsule())
+    }
+}

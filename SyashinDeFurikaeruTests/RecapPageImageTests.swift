@@ -14,10 +14,14 @@ private func exportTuning(width: Int, height: Int) -> RecapTuning {
     return tuning
 }
 
-/// 動きが終わった秒数 (recapMotionFinishedSeconds) より前は黒、その秒数からは白い四角を画面いっぱいに描くページ。背景は朱色
+/// 動きが終わった秒数 (recapMotionFinishedSeconds) より前は黒、その秒数からは白い四角を画面いっぱいに描くページ。背景は橙
 private nonisolated struct MotionFinishedStubPage: RecapPage {
-    /// 朱色
-    var backgroundColor: RecapColor { recapVermilion }
+    /// 橙
+    var backgroundColor: RecapColor { .orange }
+    /// 黒
+    var foregroundColor: RecapColor { .ink }
+    /// 名前は使わない
+    var pageName: LocalizedStringResource { "Stub" }
 
     /// elapsedSeconds が動きの終わった秒数に届いているかで色を変えた、画面いっぱいの四角
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
@@ -58,18 +62,18 @@ struct RecapPageImageTests {
         #expect(image.height == 1)
     }
 
-    /// 画像の真ん中より上の左端 (見出しの左の余白) はページ 1 の背景色 (朱色) で描かれる
+    /// 画像の真ん中より上の左端 (見出しの左の余白) はページ 1 の背景色 (黄緑) で描かれる
     @Test func rendersPageBackgroundColor() throws {
         let pixel = try #require(rgbPixel(image: renderRecapPageImage(page: PhotoCountPage(year: 2026, photoCount: 1234), tuning: exportTuning(width: 100, height: 200)), x: 1, y: 60))
-        #expect(abs(Double(pixel.red) / 255 - recapVermilion.red) < 0.05)
-        #expect(abs(Double(pixel.green) / 255 - recapVermilion.green) < 0.05)
-        #expect(abs(Double(pixel.blue) / 255 - recapVermilion.blue) < 0.05)
+        #expect(abs(Double(pixel.red) / 255 - RecapColor.lime.red) < 0.05)
+        #expect(abs(Double(pixel.green) / 255 - RecapColor.lime.green) < 0.05)
+        #expect(abs(Double(pixel.blue) / 255 - RecapColor.lime.blue) < 0.05)
     }
 
     /// 書き出す画像は、動きが全部終わった時の絵になる
     @Test func rendersMotionFinishedFrame() throws {
         let pixel = try #require(rgbPixel(image: renderRecapPageImage(page: MotionFinishedStubPage(), tuning: exportTuning(width: 100, height: 200)), x: 50, y: 100))
-        // 250: 白 (255) の色の変換の誤差を許し、黒 (0) や朱色の青 (約 41) と見分けられる境
+        // 250: 白 (255) の色の変換の誤差を許し、黒 (0) や橙の青 (約 31) と見分けられる境
         #expect(pixel.red > 250)
         #expect(pixel.green > 250)
         #expect(pixel.blue > 250)

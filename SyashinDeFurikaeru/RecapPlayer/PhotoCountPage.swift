@@ -1,73 +1,83 @@
 import SwiftUI
 
-/// 振り返りの動く要素の id: 1 年に撮った写真の枚数の数字。ページ 1 の大きな数字が、ページ 2 の小さな合計の数字へ動く
+/// 振り返りの動く要素の id: 1 年に撮った写真の枚数の数字。ページ 1 の大きな数字が、ページ 2 の合計の数字へ動く
 nonisolated let recapPhotoCountHeroElementID = "photoCount"
-/// 振り返りの動く要素の id: 数字や棒を載せる角の丸い四角。ページ 1 の数字の台が、ページ 2 の棒の台へ広がる
+/// 振り返りの動く要素の id: 傾いた角の丸い四角。ページ 1 の右下の黒い四角が、次のページで消えていく
 nonisolated let recapPanelHeroElementID = "panel"
 
-/// 朱色。ページ 1 の背景色と、ページ 2 のいちばん多い月の棒の色。ページごとに背景色を大きく変える方向 (documents/DIRECTION.md「デザインの方向」) の最初の色
-nonisolated let recapVermilion = RecapColor(red: 0.96, green: 0.33, blue: 0.16)
-/// 青。ページ 2 の背景色とほかの月の棒の色。朱色から大きく離れた色
-nonisolated let recapBlue = RecapColor(red: 0.13, green: 0.22, blue: 0.86)
-
-/// 振り返りのページ 1。year 年に撮った写真の枚数 (photoCount) が 0 から数え上がる
+/// 振り返りのページ 1。year 年に撮った写真の枚数 (photoCount) が 0 から数え上がる。見た目はモックの「01 写真の枚数」
 nonisolated struct PhotoCountPage: RecapPage {
     /// 振り返る年
     let year: Int
     /// year 年に撮った写真の枚数
     let photoCount: Int
 
-    /// 朱色
+    /// 枚数の数字の位置と大きさ。横はモックの左右の余白 (22 / 390) の内側いっぱい。縦はモックで画面の中ほどに置いた数字の高さ (118 × 0.92)
+    private static let numberFrame = CGRect(x: 0.056, y: 0.4, width: 0.888, height: 0.124)
+
+    /// 黄緑
     var backgroundColor: RecapColor {
-        recapVermilion
+        .lime
     }
 
-    /// 画面の中ほどの黄色い台と、その上で数え上がる枚数
+    /// 黒
+    var foregroundColor: RecapColor {
+        .ink
+    }
+
+    /// 枚数
+    var pageName: LocalizedStringResource {
+        // ja: 枚数
+        "Count"
+    }
+
+    /// 数え上がる枚数と、右下の傾いた黒い四角
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
         [
             RecapHeroElement(
-                id: recapPanelHeroElementID,
-                // 0.04: 画面の幅の 4% の丸み。台が四角い板に見える程度に角を落とす
-                kind: .roundedRectangle(cornerRadius: 0.04),
-                // 左右に画面の幅の 6% を空け、画面の高さの 34% から 26% の高さに置く。上の見出しと下の単位の間で、数字がいちばん大きく見える位置
-                frame: CGRect(x: 0.06, y: 0.34, width: 0.88, height: 0.26),
-                // 黄色: 朱色の背景の上で黒い数字がいちばん読みやすい明るい色
-                color: RecapColor(red: 1, green: 0.84, blue: 0.2)
+                id: recapPhotoCountHeroElementID,
+                kind: .number(
+                    value: recapCountedUpValue(target: photoCount, elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds),
+                    finalValue: photoCount,
+                    isCentered: false
+                ),
+                frame: Self.numberFrame,
+                color: .ink
             ),
             RecapHeroElement(
-                id: recapPhotoCountHeroElementID,
-                kind: .number(value: recapCountedUpValue(target: photoCount, elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds), isCentered: true),
-                // 台の内側 (左右に台の幅の約 5%、上下に台の高さの約 15% を空けた所)
-                frame: CGRect(x: 0.1, y: 0.38, width: 0.8, height: 0.18),
-                // 黒: 黄色い台の上の数字
-                color: RecapColor(red: 0.08, green: 0.08, blue: 0.08)
+                id: recapPanelHeroElementID,
+                // 0.056: モックの四角の角の丸み (22 / 390)
+                kind: .roundedRectangle(cornerRadius: 0.056),
+                // モックの右下の 92 ポイントの四角 (右の余白 22。下はホームインジケータの上にモックの余白 28 を空ける。幅 402・高さ 874 の画面 (iPhone 17) に対する割合)
+                frame: CGRect(x: 0.708, y: 0.856, width: 0.236, height: 0.105),
+                color: .ink,
+                // 8: モックの四角の傾き (rotate(8deg))
+                rotationDegrees: 8
             ),
         ]
     }
 
-    /// 上の見出しと、台の下の単位
+    /// 数字の上の見出しと、数字の下の単位
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
         AnyView(
-            VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .topLeading) {
                 // ja: %@ 年に撮った写真
                 Text("Photos you took in \(String(year))")
-                    // 0.09: 画面の幅の 9%。数字より小さく、画面の幅いっぱいに 2 行で収まる大きさ
-                    .font(.system(size: size.width * 0.09, weight: .bold))
-                    .foregroundStyle(.white)
-                    // 画面の高さの 17% から置く (上の進み具合の線と共有・閉じるボタンの下。iPhone 17 の simulator で重ならないことを見た)
-                    .padding(.top, size.height * 0.17)
-                Spacer(minLength: 0)
+                    // 26: モックの見出しの大きさ
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 26, size: size)))
+                    .lineLimit(2)
+                    // 幅は左右の余白を除いた幅。高さは見出しの 2 行が入る高さで、下の端を数字の上 (モックの間 6) に揃える
+                    .frame(width: size.width * 0.888, height: size.height * 0.09, alignment: .bottomLeading)
+                    .offset(x: size.width * 0.056, y: size.height * (Self.numberFrame.minY - 0.097))
                 // ja: 枚
                 Text("photos")
-                    // 0.07: 見出しより一段小さい大きさ
-                    .font(.system(size: size.width * 0.07, weight: .semibold))
-                    .foregroundStyle(.white)
-                    // 台の下 (画面の高さの 60%) の少し下に置く
-                    .padding(.bottom, size.height * 0.34)
+                    // 44: モックの単位の大きさ
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 44, size: size)))
+                    // 数字の下の端から、モックの間 (6) だけ下
+                    .offset(x: size.width * 0.056, y: size.height * (Self.numberFrame.maxY + 0.007))
             }
-            // 左右に画面の幅の 6% を空ける (台と同じ)
-            .padding(.horizontal, size.width * 0.06)
-            .frame(width: size.width, height: size.height, alignment: .leading)
+            .foregroundStyle(foregroundColor.color)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
         )
     }
 }

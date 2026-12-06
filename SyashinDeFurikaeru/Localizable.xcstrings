@@ -41,6 +41,16 @@
         }
       }
     },
+    "AI highlights" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI のハイライト"
+          }
+        }
+      }
+    },
     "AI highlights aren't available" : {
       "localizations" : {
         "ja" : {
@@ -161,6 +171,16 @@
         }
       }
     },
+    "By month" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月ごと"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "ja" : {
@@ -267,6 +287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "評価を削除できませんでした"
+          }
+        }
+      }
+    },
+    "Count" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "枚数"
           }
         }
       }
@@ -661,6 +691,16 @@
         }
       }
     },
+    "Photo Recap %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真で振り返る %@"
+          }
+        }
+      }
+    },
     "Photo access denied" : {
       "localizations" : {
         "ja" : {
@@ -747,6 +787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "代わりの写真を選ぶ"
+          }
+        }
+      }
+    },
+    "Picks of the month" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月のハイライト"
           }
         }
       }
@@ -881,6 +931,16 @@
         }
       }
     },
+    "Sample photo count" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見本の写真の枚数"
+          }
+        }
+      }
+    },
     "Sample photos skip the photo library and sample evaluations skip PCC" : {
       "localizations" : {
         "ja" : {
@@ -927,6 +987,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定"
+          }
+        }
+      }
+    },
+    "Share" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有"
           }
         }
       }
@@ -1011,6 +1081,16 @@
         }
       }
     },
+    "Summary" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まとめ"
+          }
+        }
+      }
+    },
     "Swap a photo" : {
       "localizations" : {
         "ja" : {
@@ -1057,6 +1137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "いちばん撮った月"
+          }
+        }
+      }
+    },
+    "Top picks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 選"
           }
         }
       }

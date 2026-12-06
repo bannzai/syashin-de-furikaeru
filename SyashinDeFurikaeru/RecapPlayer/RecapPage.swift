@@ -6,6 +6,14 @@ import SwiftUI
 nonisolated protocol RecapPage: Sendable {
     /// ページの背景色。切り替わりの間は前のページの背景色から変わっていく
     var backgroundColor: RecapColor { get }
+    /// ページの文字の色。入れ物が描く進み具合の線の、まだ見ていない部分の色にも使う
+    var foregroundColor: RecapColor { get }
+    /// 入れ物が描く進み具合の線の見た部分と、ページの名前の行 (アプリの名前・ページの番号と名前・共有と閉じるボタン) の色
+    var chromeColor: RecapColor { get }
+    /// 進み具合の線の、まだ見ていない部分の濃さ (0〜1)
+    var progressTrackOpacity: Double { get }
+    /// ページの名前の行の右に出す、このページの名前。番号は入れ物が並びの順で付ける
+    var pageName: LocalizedStringResource { get }
     /// ページが出てから elapsedSeconds 秒たった時の、ページの切り替わりで前後のページとの間を動く要素。同じ id の要素が前のページにあれば、その位置と大きさから動いてくる
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement]
     /// ページが出てから elapsedSeconds 秒たった時の、動く要素の上に重ねるこのページだけの要素。size は画面 (書き出す時は画像) の大きさ
@@ -17,6 +25,16 @@ nonisolated protocol RecapPage: Sendable {
 }
 
 nonisolated extension RecapPage {
+    /// 文字と同じ色
+    var chromeColor: RecapColor {
+        foregroundColor
+    }
+
+    /// モックの進み具合の線の値: 黒い文字のページは黒の 20%、白い文字のページは白の 25%
+    var progressTrackOpacity: Double {
+        foregroundColor == .ink ? 0.2 : 0.25
+    }
+
     /// ボタンを出さない
     var action: RecapPageAction? {
         nil
@@ -57,8 +75,9 @@ nonisolated struct RecapHeroElement: Equatable, Sendable {
     nonisolated enum Kind: Equatable, Sendable {
         /// 角の丸い四角。cornerRadius は画面の幅を 1 とした角の丸みの半径
         case roundedRectangle(cornerRadius: Double)
-        /// 数字。frame の高さいっぱいの大きさの文字で描く。isCentered が true なら frame の中央に、false なら左端に寄せる
-        case number(value: Int, isCentered: Bool)
+        /// 数字。frame の高さいっぱいの大きさの文字で、1 行で描く。frame の幅に収まらない時は、数え上がりの最後に見せる finalValue が収まる大きさまで小さくする。
+        /// isCentered が true なら frame の中央に、false なら左端に寄せる
+        case number(value: Int, finalValue: Int, isCentered: Bool)
     }
 
     /// 前後のページで同じ要素を見つけるための名前
@@ -69,6 +88,8 @@ nonisolated struct RecapHeroElement: Equatable, Sendable {
     var frame: CGRect
     /// 色
     var color: RecapColor
+    /// frame の中心を軸に時計回りに傾ける角度 (度)。0 (傾けない) を既定にするのは、傾けるのはモックで傾いている角の丸い四角だけのため
+    var rotationDegrees: Double = 0
 }
 
 /// ページの切り替わりの途中の要素。opacity は濃さ (0〜1。前のページにだけある要素は消えていき、次のページにだけある要素は現れてくる)
@@ -169,7 +190,7 @@ nonisolated func interpolated(from: CGRect, to: CGRect, progress: Double) -> CGR
     )
 }
 
-/// 同じ id の 2 つの要素の、from から to へ progress (0〜1) だけ進んだ要素。数字は to の値を見せ、角の丸みは種類が同じ時だけ途中の値にする
+/// 同じ id の 2 つの要素の、from から to へ progress (0〜1) だけ進んだ要素。数字は to の値を見せ、角の丸みは種類が同じ時だけ途中の値にする。傾きは途中の角度にする
 nonisolated func interpolated(from: RecapHeroElement, to: RecapHeroElement, progress: Double) -> RecapHeroElement {
     var kind = to.kind
     if case .roundedRectangle(let fromCornerRadius) = from.kind, case .roundedRectangle(let toCornerRadius) = to.kind {
@@ -179,6 +200,7 @@ nonisolated func interpolated(from: RecapHeroElement, to: RecapHeroElement, prog
         id: to.id,
         kind: kind,
         frame: interpolated(from: from.frame, to: to.frame, progress: progress),
-        color: interpolated(from: from.color, to: to.color, progress: progress)
+        color: interpolated(from: from.color, to: to.color, progress: progress),
+        rotationDegrees: interpolated(from: from.rotationDegrees, to: to.rotationDegrees, progress: progress)
     )
 }

@@ -8,6 +8,10 @@ import Testing
 private nonisolated struct StubPage: RecapPage {
     /// 背景色
     let backgroundColor: RecapColor
+    /// 文字の色は使わない
+    var foregroundColor: RecapColor { .ink }
+    /// 名前は使わない
+    var pageName: LocalizedStringResource { "Stub" }
     /// 秒数によらず返す動く要素
     let elements: [RecapHeroElement]
 
@@ -28,7 +32,7 @@ private let fromPage = StubPage(
     backgroundColor: black,
     elements: [
         RecapHeroElement(id: "panel", kind: .roundedRectangle(cornerRadius: 0), frame: CGRect(x: 0, y: 0, width: 0.25, height: 0.25), color: black),
-        RecapHeroElement(id: "onlyFrom", kind: .number(value: 1, isCentered: true), frame: CGRect(x: 0, y: 0.5, width: 0.5, height: 0.25), color: white),
+        RecapHeroElement(id: "onlyFrom", kind: .number(value: 1, finalValue: 1, isCentered: true), frame: CGRect(x: 0, y: 0.5, width: 0.5, height: 0.25), color: white),
     ]
 )
 /// 次のページ: 白い背景に、id が panel の四角 (右下) と、このページにだけある四角
@@ -175,9 +179,10 @@ struct RecapPageTests {
         #expect(appearance.previousContentOpacity == 0)
     }
 
-    /// ページ 1 の数字と台は、ページ 2 の同じ id の要素へ動く (どちらのページも同じ id を持つ)
-    @Test func photoCountPagesShareHeroElements() {
-        #expect(PhotoCountPage(year: 2026, photoCount: 10).heroElements(elapsedSeconds: 0, tuning: .standard).map(\.id).sorted() == MonthlyPhotoCountPage(year: 2026, monthlyCounts: Array(repeating: 1, count: 12)).heroElements(elapsedSeconds: 0, tuning: .standard).map(\.id).sorted())
+    /// ページ 1 の数字は、ページ 2 の同じ id の数字へ動く。ページ 1 の傾いた四角はページ 2 に無い (モックのページ 2 に四角が無いため、切り替わりで消えていく)
+    @Test func photoCountPagesShareNumberHeroElement() {
+        #expect(PhotoCountPage(year: 2026, photoCount: 10).heroElements(elapsedSeconds: 0, tuning: .standard).map(\.id).sorted() == [recapPanelHeroElementID, recapPhotoCountHeroElementID].sorted())
+        #expect(MonthlyPhotoCountPage(year: 2026, monthlyCounts: Array(repeating: 1, count: 12)).heroElements(elapsedSeconds: 0, tuning: .standard).map(\.id) == [recapPhotoCountHeroElementID])
     }
 
     @Test func busiestMonthIsMonthWithMostPhotos() {
@@ -200,7 +205,7 @@ struct RecapPageTests {
 /// page の elapsedSeconds 秒の時点の、写真の枚数の数字の値。数字が無い時は -1
 private func numberValue(page: PhotoCountPage, elapsedSeconds: Double, tuning: RecapTuning) -> Int {
     for element in page.heroElements(elapsedSeconds: elapsedSeconds, tuning: tuning) where element.id == recapPhotoCountHeroElementID {
-        if case .number(let value, _) = element.kind {
+        if case .number(let value, _, _) = element.kind {
             return value
         }
     }

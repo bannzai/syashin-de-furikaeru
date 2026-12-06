@@ -58,14 +58,14 @@ struct MonthlyHighlightPhotoFramesTests {
     /// 5 枚まではモックの置き方で、枚数と同じ数の場所を返す。0 枚の時は空
     @Test func upToFiveUsesMockLayout() {
         #expect(monthlyHighlightPhotoFrames(count: 0).isEmpty)
-        #expect(monthlyHighlightPhotoFrames(count: 1) == [CGRect(x: 0.06, y: 0.27, width: 0.57, height: 0.26)])
+        #expect(monthlyHighlightPhotoFrames(count: 1) == [CGRect(x: 0.056, y: 0.26, width: 0.5846, height: 0.3155)])
         #expect(monthlyHighlightPhotoFrames(count: 5).count == 5)
-        #expect(monthlyHighlightPhotoFrames(count: 5)[4] == CGRect(x: 0.66, y: 0.545, width: 0.28, height: 0.17))
+        #expect(monthlyHighlightPhotoFrames(count: 5)[4] == CGRect(x: 0.6615, y: 0.5847, width: 0.2821, height: 0.2253))
     }
 
     /// 6 枚以上は枚数と同じ数の場所を、モックの 5 枚が占める範囲の中に重ならずに返す (6 枚目以降が欠けない)
     @Test func sixOrMoreReturnsFramesForEveryPhotoInsideArea() {
-        let area = CGRect(x: 0.06, y: 0.27, width: 0.88, height: 0.445)
+        let area = CGRect(x: 0.056, y: 0.26, width: 0.888, height: 0.55)
         for count in [6, 7, 12] {
             let frames = monthlyHighlightPhotoFrames(count: count)
             #expect(frames.count == count)

@@ -1,0 +1,37 @@
+# 同梱した素材の出どころとライセンス
+
+アプリに同梱した書体と、開発者メニューの見本の振り返りに使う写真の一覧。
+
+## 書体
+
+SIL Open Font License 1.1。ライセンスの全文は書体と同じフォルダ (`SyashinDeFurikaeru/Fonts/`) の `*-OFL.txt`。ファイルは出どころの静的な書体のファイルをそのまま置いた (名前・中身を変えていない)。
+
+| ファイル | 書体 | 作者 | 出どころ |
+| --- | --- | --- | --- |
+| `SyashinDeFurikaeru/Fonts/Unbounded-Black.ttf` | Unbounded Black | The Unbounded Project Authors | https://github.com/googlefonts/unbounded/blob/f3ec43228a864a72487e41552e2140efab9884ea/fonts/ttf/Unbounded-Black.ttf |
+| `SyashinDeFurikaeru/Fonts/ZenKakuGothicNew-Black.ttf` | Zen Kaku Gothic New Black | The Zen Kaku Gothic Project Authors | https://github.com/google/fonts/blob/ba225958c40ae6268a256861d80355a84b26e535/ofl/zenkakugothicnew/ZenKakuGothicNew-Black.ttf |
+| `SyashinDeFurikaeru/Fonts/ZenKakuGothicNew-Medium.ttf` | Zen Kaku Gothic New Medium | The Zen Kaku Gothic Project Authors | https://github.com/google/fonts/blob/ba225958c40ae6268a256861d80355a84b26e535/ofl/zenkakugothicnew/ZenKakuGothicNew-Medium.ttf |
+
+## 見本の写真
+
+Wikimedia Commons の写真。どれもファイルのページで CC0 1.0 (Creative Commons Zero) と示されているもの。長い辺を 1,200 ピクセルに縮め、撮影の情報 (Exif・位置情報) を外して JPEG で置いた。人の顔が主題の写真は入れていない。
+
+| ファイル | 作者 | ライセンス | 出どころ |
+| --- | --- | --- | --- |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-01-mount-fuji.jpg` | Quercus acuta | CC0 | https://commons.wikimedia.org/wiki/File:View_of_Mount_Fuji_from_Lake_Ashi.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-02-fried-rice.jpg` | Ocdp | CC0 | https://commons.wikimedia.org/wiki/File:Ramen_and_Chahan_002.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-03-sushi.jpg` | Ocdp | CC0 | https://commons.wikimedia.org/wiki/File:Typical_box_of_sushi_001.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-04-tuna-bowl.jpg` | Daderot | CC0 | https://commons.wikimedia.org/wiki/File:Tekka_don,_tuna_over_sushi_rice_-_Massachusetts.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-05-cat.jpg` | Tasy Hong | CC0 | https://commons.wikimedia.org/wiki/File:Munchkin_cat_2_(cropped).jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-06-autumn-leaves.jpg` | Alpsdake | CC0 | https://commons.wikimedia.org/wiki/File:Acer_diabolicum_(autumn_leaves).jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-07-snowy-mountain-road.jpg` | Omina006 | CC0 | https://commons.wikimedia.org/wiki/File:Snowing_mountain.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-08-inukshuk-dusk.jpg` | Velatrix | CC0 | https://commons.wikimedia.org/wiki/File:Inukshuk_Sunset_Kuujjuaraapik_January.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-09-hydrangea.jpg` | Ірина Бучнєва | CC0 | https://commons.wikimedia.org/wiki/File:Hydrangea_macrophylla_flowers_1.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-10-mushrooms.jpg` | Fumikas Sagisavas | CC0 | https://commons.wikimedia.org/wiki/File:Daxinganling_snow_mountain_matsutake_mushrooms.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-11-cherry-blossoms.jpg` | On-chan | CC0 | https://commons.wikimedia.org/wiki/File:Cherry_blossom_in_Fukuokazeki_sakura_park.JPG |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-12-latte.jpg` | Petr Kratochvil | CC0 | https://commons.wikimedia.org/wiki/File:Coffee-latte_-_Petr_Kratochvil.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-13-lighthouse.jpg` | Bj.schoenmakers | CC0 | https://commons.wikimedia.org/wiki/File:Lighthouse_of_Calaburras,_Mijas,_Spain.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-14-rice-fields.jpg` | Zicheng zic | CC0 | https://commons.wikimedia.org/wiki/File:Rice_fields_of_Longxian_Village,_Fangshan,_Qingtian.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-15-sea-sunset.jpg` | Austin Neill arstyy | CC0 | https://commons.wikimedia.org/wiki/File:Sunset_reflected_in_the_sea%27s_waves_(Unsplash).jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-16-tower-lighthouse.jpg` | Anna Frodesiak | CC0 | https://commons.wikimedia.org/wiki/File:Baishamen_Lighthouse_in_2013_-_01.jpg |
+| `SyashinDeFurikaeru/SamplePhotos/sample-photo-17-snow-peak.jpg` | www.Pixel.la Free Stock Photos | CC0 | https://commons.wikimedia.org/wiki/File:Cold-snow-mountains-nature_(23698701434).jpg |

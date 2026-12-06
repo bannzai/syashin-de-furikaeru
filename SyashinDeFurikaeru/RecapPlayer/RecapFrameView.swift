@@ -41,18 +41,19 @@ struct RecapFrameView: View {
             case .roundedRectangle(let cornerRadius):
                 RoundedRectangle(cornerRadius: cornerRadius * size.width)
                     .fill(element.color.color)
-            case .number(let value, let isCentered):
-                Text(verbatim: value.formatted())
-                    // 0.8: 数字の上下の余白を除いた高さが frame の高さに収まる見当
-                    .font(.system(size: frame.height * 0.8, weight: .heavy))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    // 0.2: 6 桁の枚数が幅に収まるまで縮められる見当
-                    .minimumScaleFactor(0.2)
-                    .foregroundStyle(element.color.color)
-                    .frame(maxWidth: .infinity, alignment: isCentered ? .center : .leading)
+            case .number(let value, let finalValue, let isCentered):
+                RecapBigNumberText(
+                    text: value.formatted(),
+                    finalText: finalValue.formatted(),
+                    maximumSize: frame.height,
+                    kerningRatio: recapBigNumberKerningRatio,
+                    width: frame.width,
+                    color: element.color.color
+                )
+                .frame(width: frame.width, height: frame.height, alignment: isCentered ? .center : .leading)
             }
         }
+        .rotationEffect(.degrees(element.rotationDegrees))
         .frame(width: frame.width, height: frame.height)
         .offset(x: frame.minX, y: frame.minY)
     }

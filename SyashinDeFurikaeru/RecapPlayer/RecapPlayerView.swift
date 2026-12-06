@@ -11,6 +11,8 @@ nonisolated let recapTapMaximumSeconds = 0.3
 struct RecapPlayerView: View {
     /// 振り返りのページの並び
     let pages: [any RecapPage]
+    /// 振り返る年。ページの名前の行の左に出す
+    let year: Int
     /// 調整する値
     let tuning: RecapTuning
     /// ページの進み方
@@ -28,11 +30,12 @@ struct RecapPlayerView: View {
     /// アプリが前に出ているか。前に出ていない間 (別のアプリ・ホーム画面・コントロールセンター) は時計を止め、見ていないページへ進まないようにする
     @Environment(\.scenePhase) private var scenePhase
 
-    /// pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼ぶ。
+    /// year 年の pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼ぶ。
     /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く。
     /// 呼び出し側が pages を作り直して渡しても (入れ替え・1 年のひとことが届いた時)、時計は最初に作ったものを使い続ける。作り直した pages はページの数を変えない
-    init(pages: [any RecapPage], tuning: RecapTuning, onClose: @escaping () -> Void, onSelectYearHighlights: @escaping ([String]) -> Void) {
+    init(pages: [any RecapPage], year: Int, tuning: RecapTuning, onClose: @escaping () -> Void, onSelectYearHighlights: @escaping ([String]) -> Void) {
         self.pages = pages
+        self.year = year
         self.tuning = tuning
         self.onClose = onClose
         self.onSelectYearHighlights = onSelectYearHighlights
@@ -54,45 +57,59 @@ struct RecapPlayerView: View {
                     }
                 }
                 .ignoresSafeArea()
-                // 12: 進み具合の線とボタンの列を離し、線を押そうとしてボタンに触れない間隔の見当
-                VStack(spacing: 12) {
-                    progressBar(position: position)
-                    HStack {
-                        Button {
-                            shareCurrentPage(pageIndex: position.pageIndex)
-                        } label: {
-                            // ja: このページを共有
-                            Label("Share this page", systemImage: "square.and.arrow.up")
-                                // 44: 押せる高さを Apple の Human Interface Guidelines の最小 (44 ポイント) にする
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
+                if pages.indices.contains(position.pageIndex) {
+                    let page = pages[position.pageIndex]
+                    // 14: モックの進み具合の線とページの名前の行の間
+                    VStack(spacing: 14) {
+                        progressBar(position: position, page: page)
+                        HStack(spacing: 0) {
+                            // ja: 写真で振り返る %@
+                            Text("Photo Recap \(String(year))")
+                            Spacer(minLength: 8)
+                            // ページの番号 (2 桁。モックの「01 枚数」) とページの名前。名前は pageName で訳す
+                            Text(verbatim: "\(String(format: "%02d", position.pageIndex + 1)) \(String(localized: page.pageName))")
+                            Button {
+                                shareCurrentPage(pageIndex: position.pageIndex)
+                            } label: {
+                                // ja: このページを共有
+                                Label("Share this page", systemImage: "square.and.arrow.up")
+                                    .labelStyle(.iconOnly)
+                                    // 44: 押せる範囲を Apple の Human Interface Guidelines の最小 (44 × 44 ポイント) にする
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("recap_share_page")
+                            Button {
+                                onClose()
+                            } label: {
+                                // ja: 閉じる
+                                Label("Close", systemImage: "xmark")
+                                    .labelStyle(.iconOnly)
+                                    // 44: 押せる範囲を Apple の Human Interface Guidelines の最小 (44 × 44 ポイント) にする。印だけでは 18 ポイントしかなく押しにくい
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("recap_close")
                         }
-                        .accessibilityIdentifier("recap_share_page")
-                        Spacer()
-                        Button {
-                            onClose()
-                        } label: {
-                            // ja: 閉じる
-                            Label("Close", systemImage: "xmark")
-                                .labelStyle(.iconOnly)
-                                // 44: 押せる範囲を Apple の Human Interface Guidelines の最小 (44 × 44 ポイント) にする。印だけでは 18 ポイントしかなく押しにくい
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityIdentifier("recap_close")
+                        // 12: モックのページの名前の行の大きさ
+                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 12))
+                        // 0.96: モックの行の letter-spacing (0.08em) を 12 ポイントで
+                        .kerning(0.96)
+                        .lineLimit(1)
+                        .foregroundStyle(page.chromeColor.color)
+                        // 44 ポイントのボタンで行が高くなる分を、線との間に入れない
+                        .frame(height: 20)
                     }
-                    .font(.headline)
-                    .foregroundStyle(.white)
+                    // 22: モックの左右の余白
+                    .padding(.horizontal, 22)
+                    // 8: 安全な領域の上の端 (状態表示の下) に線が付きすぎない最小の見当
+                    .padding(.top, 8)
                 }
-                // 16: iPhone の標準の画面の左右の余白 (List・NavigationStack の本文と同じ) に揃える
-                .padding(.horizontal, 16)
-                // 8: 安全な領域の上の端 (状態表示の下) に線が付きすぎない最小の見当
-                .padding(.top, 8)
                 if pages.indices.contains(position.pageIndex), let action = pages[position.pageIndex].action {
                     pageActionButton(action: action, pageIndex: position.pageIndex)
                         .frame(maxHeight: .infinity, alignment: .bottom)
-                        // 16: 上のボタンの列と同じ左右の余白
-                        .padding(.horizontal, 16)
+                        // 22: モックの左右の余白
+                        .padding(.horizontal, 22)
                         // 16: 安全な領域の下の端 (ホームインジケータの上) からボタンを離す見当
                         .padding(.bottom, 16)
                 }
@@ -181,11 +198,8 @@ struct RecapPlayerView: View {
             } label: {
                 // ja: 写真を入れ替える
                 Text("Swap a photo")
-                    .frame(maxWidth: .infinity)
+                    .modifier(RecapCapsuleButtonLabel(style: .outlined))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.black)
-            .controlSize(.large)
             .accessibilityIdentifier("recap_swap_year_highlight")
         case .shareSummaryImage:
             Button {
@@ -193,29 +207,30 @@ struct RecapPlayerView: View {
             } label: {
                 // ja: まとめの画像を共有
                 Label("Share your recap image", systemImage: "square.and.arrow.up")
-                    .frame(maxWidth: .infinity)
+                    .modifier(RecapCapsuleButtonLabel(style: .filled))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.black)
-            .controlSize(.large)
+            // 16: モックの共有のページの白い台の内側の余白。22: 台の角の丸み
+            .padding(16)
+            .background(RecapColor.white.color, in: RoundedRectangle(cornerRadius: 22))
             .accessibilityIdentifier("recap_share_summary_image")
         }
     }
 
-    /// ページの数だけ区切った進み具合の線。見終えたページは白く、今のページは見せた秒数の分だけ白くなる
-    private func progressBar(position: RecapPlaybackPosition) -> some View {
-        // 4: ページの区切りが 3 ポイントの太さの線の間で見分けられる隙間
+    /// ページの数だけ区切った進み具合の線。見終えたページと、今のページの見せた秒数の分を page (今のページ) の chromeColor で描き、残りを page の文字の色を薄くして描く
+    private func progressBar(position: RecapPlaybackPosition, page: any RecapPage) -> some View {
+        // 4: モックの線の間
         HStack(spacing: 4) {
             ForEach(pages.indices, id: \.self) { pageIndex in
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.35))
-                        Capsule().fill(.white)
+                        // 2: モックの線の角の丸み
+                        RoundedRectangle(cornerRadius: 2).fill(page.foregroundColor.color.opacity(page.progressTrackOpacity))
+                        RoundedRectangle(cornerRadius: 2).fill(page.chromeColor.color)
                             .frame(width: geometry.size.width * recapPageProgress(pageIndex: pageIndex, position: position, pageDurationSeconds: tuning.pageDurationSeconds))
                     }
                 }
-                // 3: 画面の上の端で細い線に見え、指で触れずに済む太さ
-                .frame(height: 3)
+                // 4: モックの線の太さ
+                .frame(height: 4)
             }
         }
     }
@@ -303,6 +318,7 @@ nonisolated func recapPageProgress(pageIndex: Int, position: RecapPlaybackPositi
             PhotoCountPage(year: 2026, photoCount: 1_234),
             MonthlyPhotoCountPage(year: 2026, monthlyCounts: sampleRecapMonthlyPhotoCounts),
         ],
+        year: 2026,
         tuning: .standard,
         onClose: {},
         onSelectYearHighlights: { _ in }
