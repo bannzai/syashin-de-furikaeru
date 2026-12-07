@@ -251,7 +251,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_KEY_CFBundleDisplayName = "Photo Recap";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one. To show the places you went, photo locations rounded to about 1 km are sent to Apple's map service.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -274,7 +274,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_KEY_CFBundleDisplayName = "Photo Recap";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one. To show the places you went, photo locations rounded to about 1 km are sent to Apple's map service.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
