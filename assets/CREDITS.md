@@ -35,3 +35,5 @@ Wikimedia Commons の写真。どれもファイルのページで CC0 1.0 (Crea
 | `SyashinDeFurikaeru/SamplePhotos/sample-photo-15-sea-sunset.jpg` | Austin Neill arstyy | CC0 | https://commons.wikimedia.org/wiki/File:Sunset_reflected_in_the_sea%27s_waves_(Unsplash).jpg |
 | `SyashinDeFurikaeru/SamplePhotos/sample-photo-16-tower-lighthouse.jpg` | Anna Frodesiak | CC0 | https://commons.wikimedia.org/wiki/File:Baishamen_Lighthouse_in_2013_-_01.jpg |
 | `SyashinDeFurikaeru/SamplePhotos/sample-photo-17-snow-peak.jpg` | www.Pixel.la Free Stock Photos | CC0 | https://commons.wikimedia.org/wiki/File:Cold-snow-mountains-nature_(23698701434).jpg |
+
+`sample-photo-15-sea-sunset.jpg` のファイルのページには「Images from Unsplash (review needed)」の分類が付いている。この分類は、2017-06-05 より前に Unsplash に出た写真かを人が確かめる印 (分類のページ https://commons.wikimedia.org/wiki/Category:Images_from_Unsplash_(review_needed) の「have been uploaded to Unsplash prior to 5 June 2017」)。この写真は、Unsplash のページ (https://unsplash.com/photos/vot1mpfUwZA) が 2017-05-05 に Wayback Machine に保存されている (https://web.archive.org/web/20170505191239/https://unsplash.com/photos/vot1mpfUwZA 。2026-12-07 に Wayback Machine の API で保存の日時と状態 200 を確かめた) ため、ライセンスが変わる前に CC0 で出ていた写真として使う。

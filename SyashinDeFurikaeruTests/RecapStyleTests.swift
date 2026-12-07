@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 
@@ -45,6 +46,29 @@ struct RecapStyleTests {
         for recapFont in RecapFont.allCases {
             #expect(Bundle.main.url(forResource: recapFont.rawValue, withExtension: "ttf") != nil)
             #expect(UIFont(name: recapFont.rawValue, size: 12)?.fontName == recapFont.rawValue)
+        }
+    }
+
+    /// 押せないボタンは、押せるボタンより薄く描く (色を明示したボタンでも、押せない時に押せる時と同じ見た目にならない)
+    @Test(arguments: [true, false])
+    func capsuleButtonFadesOnlyWhenDisabled(isEnabled: Bool) {
+        // (20, 26): 高さ 52 の黒い丸い枠の左端の中で、文字から離れた画素。押せる時は黒 (0x0B)、押せない時は白い背景が透けて明るくなる
+        let red = rgbPixel(
+            image: ImageRenderer(
+                content: Text(verbatim: "A")
+                    .modifier(RecapCapsuleButtonLabel(style: .filled))
+                    // 200: ボタンの丸い端と文字から離れた画素を読める幅の見当
+                    .frame(width: 200)
+                    .background(Color.white)
+                    .disabled(!isEnabled)
+            ).cgImage,
+            x: 20,
+            y: 26
+        )?.red
+        if isEnabled {
+            #expect(red == 0x0B)
+        } else {
+            #expect((red ?? 0) > 0x80)
         }
     }
 
@@ -175,13 +199,15 @@ struct SamplePhotoTests {
 
     /// 見本の振り返りの流れ (見本の写真ライブラリ → 候補を選ぶ → 見本の評価を候補の順に返す → 月ごとのハイライトと 12 選) で、
     /// 12 選の写真どうしと、同じ月のハイライトの写真どうしに、同じ見本の写真が出ない
-    @Test func sampleRecapShowsDistinctPhotos() async throws {
+    /// 開発者メニューで選べる枚数のうち、どの月にも 5 枚以上の写真がある枚数ごとに確かめる (1 枚は写真が 1 枚だけで重なりようがない)
+    @Test(arguments: [sampleRecapDefaultPhotoCount, 3_482, 123_456])
+    func sampleRecapShowsDistinctPhotos(photoCount: Int) async throws {
         let photoKindCount = samplePhotoURLs().count
         // 17: 同梱した見本の写真の枚数 (SyashinDeFurikaeru/SamplePhotos)
         #expect(photoKindCount == 17)
-        let evaluations = try await sampleRecapEvaluations(photos: SampleRecapPhotoLibrary().photos(year: 2026, calendar: tokyoCalendar))
+        let evaluations = try await sampleRecapEvaluations(photos: SampleRecapPhotoLibrary(photoCount: photoCount).photos(year: 2026, calendar: tokyoCalendar))
         let indexOf = { (evaluation: PhotoEvaluation) in
-            samplePhotoIndex(assetLocalIdentifier: evaluation.assetLocalIdentifier, monthlyCounts: sampleRecapMonthlyPhotoCounts, photoKindCount: photoKindCount)
+            samplePhotoIndex(assetLocalIdentifier: evaluation.assetLocalIdentifier, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), photoKindCount: photoKindCount)
         }
         let yearIndexes = yearHighlights(evaluations: evaluations, selectedAssetLocalIdentifiers: nil, highlightCount: RecapTuning.standard.highlightCount).compactMap(indexOf)
         #expect(yearIndexes.count == RecapTuning.standard.highlightCount)

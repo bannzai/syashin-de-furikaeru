@@ -95,7 +95,7 @@ struct RecapPageImageTests {
 }
 
 /// image の (x, y) (左上が原点) の画素の赤・緑・青 (0〜255)。image が nil の時と画素を読めない時は nil
-private func rgbPixel(image: CGImage?, x: Int, y: Int) -> (red: UInt8, green: UInt8, blue: UInt8)? {
+func rgbPixel(image: CGImage?, x: Int, y: Int) -> (red: UInt8, green: UInt8, blue: UInt8)? {
     guard let image else { return nil }
     var bytes = [UInt8](repeating: 0, count: 4)
     return bytes.withUnsafeMutableBytes { buffer in

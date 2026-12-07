@@ -167,8 +167,10 @@ struct RecapCapsuleButtonLabel: ViewModifier {
 
     /// ボタンの塗り方
     let style: Style
+    /// ボタンを押せるか (Button の .disabled が false にする)。押せない時は薄く描く
+    @Environment(\.isEnabled) private var isEnabled
 
-    /// 文字をモックの書体にし、幅いっぱいの角の丸いボタンの形に囲む
+    /// 文字をモックの書体にし、幅いっぱいの角の丸いボタンの形に囲む。押せない時は薄く描く
     func body(content: Content) -> some View {
         content
             // 16: モックのボタンの文字の大きさ。最初の画面と振り返りのページ 6・8 の両方で、文字の大きさの設定 (Dynamic Type) に合わせて変える (標準のボタンと同じ)
@@ -187,5 +189,7 @@ struct RecapCapsuleButtonLabel: ViewModifier {
                 }
             }
             .contentShape(Capsule())
+            // 0.4: 押せない時の薄さ。色を明示しているため標準のボタンの薄い表示が効かず、押せる時と同じ見た目で押しても反応しないことを避ける。振り返りの読み込みと 1 年のひとことの依頼を待つ間だけ出る状態で、文字が読める濃さを残す見当
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }
