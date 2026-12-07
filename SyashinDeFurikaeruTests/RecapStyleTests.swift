@@ -54,14 +54,14 @@ struct RecapStyleTests {
     func capsuleButtonFadesOnlyWhenDisabled(isEnabled: Bool) {
         // (20, 26): 高さ 52 の黒い丸い枠の左端の中で、文字から離れた画素。押せる時は黒 (0x0B)、押せない時は白い背景が透けて明るくなる
         let red = rgbPixel(
-            image: ImageRenderer(
+            image: renderedTestImage(
                 content: Text(verbatim: "A")
                     .modifier(RecapCapsuleButtonLabel(style: .filled))
                     // 200: ボタンの丸い端と文字から離れた画素を読める幅の見当
                     .frame(width: 200)
                     .background(Color.white)
                     .disabled(!isEnabled)
-            ).cgImage,
+            ),
             x: 20,
             y: 26
         )?.red
@@ -83,23 +83,23 @@ struct RecapStyleTests {
     }
 
     /// モックの賞の名前と講評は、モックの画面 (390 × 844) と iPhone 17 (402 × 874) で縮めずに (倍率 1 で) 賞の札に収まる
-    @Test func mockAwardTextFitsWithoutShrinking() throws {
+    @Test func mockAwardTextFitsWithoutShrinking() {
         registerRecapFonts()
         for size in [CGSize(width: 390, height: 844), CGSize(width: 402, height: 874)] {
             #expect(
-                try monthlyAwardTextHeight(awardTitle: "今年いちばんの寄り道で賞", comment: "目的地より手前の屋台で 3 時間。計画性はゼロなのに全員の顔がいちばんいい。", size: size, scale: 1)
+                monthlyAwardTextHeight(awardTitle: "今年いちばんの寄り道で賞", comment: "目的地より手前の屋台で 3 時間。計画性はゼロなのに全員の顔がいちばんいい。", size: size, scale: 1)
                     <= MonthlyHighlightPage.awardTextArea(size: size).height
             )
         }
     }
 
     /// モックより長い賞の名前と講評は、倍率 1 では賞の札に収まらず、いちばん小さい倍率なら iPhone 17 (402 × 874) と、札がいちばん低い共有の画像 (1080 × 1920) で収まる
-    @Test func longAwardTextFitsAtMinimumScale() throws {
+    @Test func longAwardTextFitsAtMinimumScale() {
         registerRecapFonts()
         for size in [CGSize(width: 402, height: 874), CGSize(width: RecapTuning.standard.exportPixelWidth, height: RecapTuning.standard.exportPixelHeight)] {
-            #expect(try monthlyAwardTextHeight(awardTitle: longAwardTitleSample, comment: longAwardCommentSample, size: size, scale: 1) > MonthlyHighlightPage.awardTextArea(size: size).height)
+            #expect(monthlyAwardTextHeight(awardTitle: longAwardTitleSample, comment: longAwardCommentSample, size: size, scale: 1) > MonthlyHighlightPage.awardTextArea(size: size).height)
             #expect(
-                try monthlyAwardTextHeight(awardTitle: longAwardTitleSample, comment: longAwardCommentSample, size: size, scale: recapAwardTextMinimumScale)
+                monthlyAwardTextHeight(awardTitle: longAwardTitleSample, comment: longAwardCommentSample, size: size, scale: recapAwardTextMinimumScale)
                     <= MonthlyHighlightPage.awardTextArea(size: size).height
             )
         }
@@ -319,12 +319,37 @@ let longAwardTitleSample = "今年いちばんの寄り道と夜更かしと食�
 let longAwardCommentSample = "目的地より手前の屋台で 3 時間も粘った結果、計画性はゼロなのに全員の顔が今年いちばんいい 1 枚になりました。来年もこの寄り道の才能をどうか大事にしてください。"
 
 /// 月ごとのハイライトの賞の名前と講評を、モックの文字の大きさに scale を掛けて描いた時の高さ (size の座標)。
-/// 幅は渡さず、monthlyAwardText が札の内側の幅に固定することに任せる (固定が消えると 1 行の高さになり、長い文が倍率 1 で収まらないことを確かめるテストが落ちる見込み)
-@MainActor func monthlyAwardTextHeight(awardTitle: String, comment: String, size: CGSize, scale: CGFloat) throws -> CGFloat {
-    let renderer = ImageRenderer(content: monthlyAwardText(awardTitle: awardTitle, comment: comment, size: size, scale: scale, isTruncatable: false))
-    // 1: 書き出した画像の画素の数を size の座標の長さとそのまま比べるため
-    renderer.scale = 1
-    return CGFloat(try #require(renderer.cgImage).height)
+/// 幅は渡さず、monthlyAwardText が札の内側の幅に固定することに任せる (固定が消えると 1 行の高さになり、長い文が倍率 1 で収まらないことを確かめるテストが落ちる。固定を外した版で CI が落ちることを確かめた)
+@MainActor func monthlyAwardTextHeight(awardTitle: String, comment: String, size: CGSize, scale: CGFloat) -> CGFloat {
+    var height: CGFloat = 0
+    // 画素は読まず、ImageRenderer が中身を並べた大きさだけを使う (描き終わるのを待たないため、issue #35 の時間切れに当たらない)
+    ImageRenderer(content: monthlyAwardText(awardTitle: awardTitle, comment: comment, size: size, scale: scale, isTruncatable: false)).render { renderedSize, _ in
+        height = renderedSize.height
+    }
+    return height
+}
+
+/// content を 1 ポイント 1 ピクセルで描いた画像。描けない時は nil。
+/// ImageRenderer.cgImage は描き終わるのを待つ時間に上限があり、超えると黒い画像を返すため (issue #35)、renderRecapPageImage と同じく用意した CGContext に描く
+@MainActor func renderedTestImage(content: some View) -> CGImage? {
+    var image: CGImage?
+    // 1: 画素の位置をポイントの座標のまま読むため
+    ImageRenderer(content: content).render(rasterizationScale: 1) { renderedSize, draw in
+        guard
+            let context = CGContext(
+                data: nil,
+                width: Int(renderedSize.width.rounded(.up)),
+                height: Int(renderedSize.height.rounded(.up)),
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        else { return }
+        draw(context)
+        image = context.makeImage()
+    }
+    return image
 }
 
 /// 見本の振り返りの流れで作る評価: photos (見本の写真ライブラリの写真) から候補を選び、候補の順に見本の評価 (sampleRecapEvaluationContent) を付けたもの。
