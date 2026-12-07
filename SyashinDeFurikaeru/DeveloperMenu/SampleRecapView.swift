@@ -13,6 +13,8 @@ struct SampleRecapView: View {
     @AppStorage("debug_sample_recap_generation") private var generation = 0
     /// 見本の写真ライブラリの 1 年の写真の枚数。既定は sampleRecapDefaultPhotoCount。この画面を離れて戻っても同じ枚数で開くよう UserDefaults に置く
     @AppStorage("debug_sample_recap_photo_count") private var photoCount = sampleRecapDefaultPhotoCount
+    /// 見本の写真に付ける位置の組。既定はモックの 6 か所。この画面を離れて戻っても同じ組で開くよう UserDefaults に置く
+    @AppStorage("debug_sample_recap_place_set") private var placeSet = SampleRecapPlaceSet.mock
 
     /// 見本の写真の枚数の選択 (変えると見本の評価を消す)・PCC を使えない理由の選択・見本の評価を消すボタンと、振り返りを始める画面
     var body: some View {
@@ -33,6 +35,16 @@ struct SampleRecapView: View {
                     .onChange(of: photoCount) {
                         generation = resetSampleRecapStores(generation: generation)
                     }
+                    // ja: 見本の行った場所
+                    Picker("Sample places", selection: $placeSet) {
+                        // ja: モックの 6 か所
+                        Text("6 places (mock)").tag(SampleRecapPlaceSet.mock)
+                        // ja: 24 か所 (いちばん多い時)
+                        Text("24 places (maximum)").tag(SampleRecapPlaceSet.maximum)
+                        // ja: 位置情報なし
+                        Text("No location").tag(SampleRecapPlaceSet.noLocation)
+                    }
+                    .accessibilityIdentifier("debug_sample_recap_place_set")
                     // ja: PCC を使えない理由
                     Picker("PCC unavailable reason", selection: $unavailableReason) {
                         // ja: なし (使える)
@@ -54,9 +66,9 @@ struct SampleRecapView: View {
                     .accessibilityIdentifier("debug_delete_sample_evaluations")
                 }
             }
-            // 300: 枚数・理由の選択・消すボタンの 3 行が収まる高さの見当
-            .frame(maxHeight: 300)
-            RecapHomeView(sources: sampleRecapSources(photoCount: photoCount, unavailableReason: unavailableReason, generation: generation), year: recapCalendar.component(.year, from: .now), tuning: tuning)
+            // 360: 枚数・場所・理由の選択・消すボタンの 4 行が収まる高さの見当
+            .frame(maxHeight: 360)
+            RecapHomeView(sources: sampleRecapSources(photoCount: photoCount, placeSet: placeSet, unavailableReason: unavailableReason, generation: generation), year: recapCalendar.component(.year, from: .now), tuning: tuning)
                 .padding()
                 .id(generation)
             Spacer()

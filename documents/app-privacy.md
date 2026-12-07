@@ -4,7 +4,7 @@
 
 ## 回答: データを収集しない (`DATA_NOT_COLLECTED`)
 
-アプリが端末の外へ送るのは 2 つ。評価のために Apple の Private Cloud Compute (PCC) へ送る、候補の写真を縮小した画像と指示の文・賞の名前と講評の文。場所のページのために Apple の地図のサービスへ送る、約 1 km に丸めた座標 (場所のページを持つ版だけ。`documents/adr/0003-wrapped-story-with-on-device-face-grouping-and-apple-geocoding.md`)。顔の検出は端末内だけで行い、送らない。提供者のサーバーは無く、計測・広告・クラッシュ収集の SDK も入れていない (`documents/adr/0002-evaluate-photos-only-with-private-cloud-compute-and-keep-no-backend.md`)。
+アプリが端末の外へ送るのは 2 つ。評価のために Apple の Private Cloud Compute (PCC) へ送る、候補の写真を縮小した画像と指示の文・賞の名前と講評の文。場所のページのために Apple の地図のサービスへ送る、約 1 km に丸めた座標 (`documents/adr/0003-wrapped-story-with-on-device-face-grouping-and-apple-geocoding.md`)。顔の検出は端末内だけで行い、送らない。提供者のサーバーは無く、計測・広告・クラッシュ収集の SDK も入れていない (`documents/adr/0002-evaluate-photos-only-with-private-cloud-compute-and-keep-no-backend.md`)。
 
 PCC への送信を「収集」に数えない根拠 (どちらも 2026-12-05 に確認):
 
@@ -14,7 +14,7 @@ PCC への送信を「収集」に数えない根拠 (どちらも 2026-12-05 �
 
 未確認のこと:
 
-- 場所のページで丸めた座標を Apple の地図のサービス (`CLGeocoder`) へ送ることの扱い。Apple の App Privacy のページ ( https://developer.apple.com/app-store/app-privacy-details/ 。2026-12-06 に確認) は、Apple の framework やサービスを使う場合について「If you collect data about your app from Apple frameworks or services, you should indicate what data you collect and how you use it. You are not responsible for disclosing data collected by Apple.」と書いている。提供者と提供者の委託先は座標を受け取らないため、提供者が開示する収集には当たらないと読んでいる。ただし同じページが例に挙げるのは MapKit・CloudKit・App Analytics で、`CLGeocoder` を名指しした文は見つけていない。場所のページを入れる版を審査へ出す前に読み直す
+- 場所のページで丸めた座標を Apple の地図のサービス (MapKit の `MKReverseGeocodingRequest`。iOS 26 の SDK で `CLGeocoder` の逆ジオコーディングは「Use MKReverseGeocodingRequest」として非推奨になったため、MapKit を使う) へ送ることの扱い。Apple の App Privacy のページ ( https://developer.apple.com/app-store/app-privacy-details/ 。2026-12-06 に確認) は、Apple の framework やサービスを使う場合について「If you collect data about your app from Apple frameworks or services, you should indicate what data you collect and how you use it. You are not responsible for disclosing data collected by Apple.」と書いている。提供者と提供者の委託先は座標を受け取らないため、提供者が開示する収集には当たらないと読んでいる。同じページが例に挙げる Apple の framework に MapKit が入っている。ただし、地名の変換 (`MKReverseGeocodingRequest`) を名指しした文と、Apple の側での座標の保存期間を書いた文は見つけていない。審査へ出す前に読み直す
 
 - 上の App Privacy のページは、PCC や Apple が運用するサービスへの送信を名指しして扱っていない。「収集しない」は上の 2 つの文からの提供者の読みで、Apple が開発者のアプリの PCC の利用をこう数えると明記した文は見つけていない
 - PCC の説明は Apple Intelligence の要求についてのもので、開発者のアプリからの要求に限った説明は確認できていない

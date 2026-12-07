@@ -25,11 +25,11 @@ bannzai（以下「提供者」といいます。）は、提供者の提供す�
 
 ### 写真の位置情報
 
-行った場所の表示を持つ版では、本アプリは、写真に記録された位置情報（緯度と経度）を使います。
+本アプリは、行った場所を表示するために、写真に記録された位置情報（緯度と経度）を使います。
 
 - 位置情報は端末内で近いもの同士にまとめ、月ごとに代表の数か所を選びます
 - 選んだ場所の地名を表示するために、緯度と経度を約 1 km の細かさに丸めた座標を、Apple Inc. の地図のサービスへ送信し、市区町村などの地名を受け取ります。丸める前の座標、写真、およびユーザーを識別する情報を、この目的で送信することはありません
-- 地名へ変換する Apple Inc. の機能は、通信を伴います。Apple Inc. は開発者向け文書で「A geocoder object is a single-shot object that works with a network-based service to look up placemark information for its specified coordinate value.」と説明しています（出典: https://developer.apple.com/documentation/corelocation/clgeocoder 。2026 年 12 月 6 日に確認）。Apple Inc. の側での座標の保存期間は、提供者が確認した範囲の文書では確認できていません
+- 地名への変換には、Apple Inc. の MapKit の機能（MKReverseGeocodingRequest）を使います。この機能は Apple Inc. の地図のサーバーと通信します。Apple Inc. は開発者向け文書で、MapKit の失敗の種類として「The map server was unable to return the desired information.」（出典: https://developer.apple.com/documentation/mapkit/mkerror/serverfailure ）を、地名の変換について「Geocoding requests are rate-limited for each app.」（出典: https://developer.apple.com/documentation/mapkit/converting-a-user-s-location-to-a-descriptive-placemark ）と説明しています（いずれも 2026 年 12 月 7 日に確認）。Apple Inc. の側での座標の保存期間は、提供者が確認した範囲の文書では確認できていません
 
 ### 提供者が収集する情報
 
@@ -52,7 +52,7 @@ bannzai（以下「提供者」といいます。）は、提供者の提供す�
 
 ## 第三者提供および外国にある第三者への提供
 
-本サービスは、評価のために、候補に選んだ写真を縮小した画像と指示の文を、Apple Inc.（米国）が運用する PCC へ送信します。また、行った場所の表示を持つ版では、地名を表示するために、約 1 km の細かさに丸めた座標を Apple Inc.（米国）の地図のサービスへ送信します。送信は、ユーザーが本アプリで振り返りを始める操作を行った場合にのみ行い、本アプリは始める操作の前に、写真が PCC へ送信されること、および丸めた座標が Apple Inc. の地図のサービスへ送信されること（行った場所の表示を持つ版）を画面に表示します。
+本サービスは、評価のために、候補に選んだ写真を縮小した画像と指示の文を、Apple Inc.（米国）が運用する PCC へ送信します。また、地名を表示するために、約 1 km の細かさに丸めた座標を Apple Inc.（米国）の地図のサービスへ送信します。送信は、ユーザーが本アプリで振り返りを始める操作を行った場合にのみ行い、本アプリは始める操作の前に、写真が PCC へ送信されること、および丸めた座標が Apple Inc. の地図のサービスへ送信されることを画面に表示します。
 
 提供者は、上記のほか、利用者情報のうち個人情報については、あらかじめユーザーの同意を得ないで、第三者（日本国外にある者を含みます。）に提供しません。ただし、次に掲げる場合はこの限りではありません。
 

@@ -43,7 +43,8 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
                 localIdentifier: asset.localIdentifier,
                 creationDate: creationDate,
                 isFavorite: asset.isFavorite,
-                isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot)
+                isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot),
+                location: asset.location.map { PhotoCoordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
             )
         }
     }

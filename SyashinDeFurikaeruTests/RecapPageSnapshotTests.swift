@@ -34,6 +34,7 @@ struct RecapPageSnapshotTests {
             photoImages: Dictionary(
                 uniqueKeysWithValues: try evaluations.map { ($0.assetLocalIdentifier, try sampleRecapPhotoImage(assetLocalIdentifier: $0.assetLocalIdentifier, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: 600)) }
             ),
+            places: await loadRecapPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { sampleRecapPlaceName(coordinate: $0, placeSet: .mock) },
             tuning: .standard
         )
         var tuning = RecapTuning.standard
@@ -42,12 +43,38 @@ struct RecapPageSnapshotTests {
         tuning.exportPixelHeight = 2622
         let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        // 2 (ページ 1・2) + 写真のある月の数 (月ごとのハイライト) + 3 (12 選・まとめ・共有)。1 枚の時は 1 か月、ほかは 12 か月
-        #expect(pages.count == (photoCount == 1 ? 6 : 17))
+        // 3 (ページ 1・2・行った場所) + 写真のある月の数 (月ごとのハイライト) + 3 (12 選・まとめ・共有)。
+        // 1 枚の時は 1 か月 (8 月。行った場所は台北市の 1 つ)、ほかは 12 か月
+        #expect(pages.count == (photoCount == 1 ? 7 : 18))
         for (index, page) in pages.enumerated() {
             #expect(
                 FileManager.default.fileExists(
                     atPath: try writeRecapPageImage(page: page, tuning: tuning, directory: directory, fileName: String(format: "recap-page-%06d-%02d.png", photoCount, index + 1)).path()
+                )
+            )
+        }
+    }
+
+    /// 行った場所のページに、いちばん多い 24 か所 (月ごとに 2 か所。長い地名を含む) を並べた画像を、
+    /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。どの行も画面からはみ出していないかを artifact で見る
+    @Test func writesPlacesPageWithMaximumPlaces() async throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let places = await loadRecapPlaces(
+            photos: await SampleRecapPhotoLibrary(placeSet: .maximum).photos(year: 2026, calendar: tokyoCalendar),
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: .standard
+        ) { sampleRecapPlaceName(coordinate: $0, placeSet: .maximum) }
+        #expect(places.count == 24)
+        for (pixelWidth, pixelHeight) in [(1206, 2622), (RecapTuning.standard.exportPixelWidth, RecapTuning.standard.exportPixelHeight)] {
+            var tuning = RecapTuning.standard
+            tuning.exportPixelWidth = pixelWidth
+            tuning.exportPixelHeight = pixelHeight
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: try writeRecapPageImage(page: PlacesPage(places: places), tuning: tuning, directory: directory, fileName: "recap-page-places-24-\(pixelWidth)x\(pixelHeight).png").path()
                 )
             )
         }

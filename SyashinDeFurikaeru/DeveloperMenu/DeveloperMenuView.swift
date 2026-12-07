@@ -61,6 +61,12 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Count-up (s)", value: $tuning.countUpSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_count_up_seconds", minimum: 0)
                 // ja: 音楽の音量 (0〜1)
                 numberField(titleKey: "Music volume (0-1)", value: $tuning.musicVolume, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_music_volume", minimum: 0)
+                // ja: 月ごとに出す場所の数
+                numberField(titleKey: "Places per month", value: $tuning.placesPerMonth, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_places_per_month", minimum: 1)
+                // ja: 座標を丸める桁 (小数点以下)
+                numberField(titleKey: "Coordinate decimal digits", value: $tuning.coordinateDecimalDigits, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_coordinate_decimal_digits", minimum: 0)
+                // ja: 同じ場所とみなす距離 (km)
+                numberField(titleKey: "Same place distance (km)", value: $tuning.samePlaceDistanceKilometers, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_same_place_distance_kilometers", minimum: 0)
                 // ja: 書き出す幅 (px)
                 numberField(titleKey: "Export width (px)", value: $tuning.exportPixelWidth, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_export_pixel_width", minimum: 1)
                 // ja: 書き出す高さ (px)

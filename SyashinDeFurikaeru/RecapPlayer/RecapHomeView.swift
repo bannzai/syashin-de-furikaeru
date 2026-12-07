@@ -19,6 +19,8 @@ nonisolated struct RecapSources: Sendable {
     let generateYearComment: @Sendable (String, String) async throws -> String
     /// PCC を今使えない理由。使える時は nil
     let unavailableReason: @Sendable () -> RecapUnavailableReason?
+    /// 丸めた座標から地名 (市区町村) を求める。求められない時は nil
+    let placeName: @Sendable (RoundedCoordinate) async -> String?
 
     /// アプリが使う本物
     static let live = RecapSources(
@@ -28,7 +30,8 @@ nonisolated struct RecapSources: Sendable {
         loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
         generate: { try await generatePhotoEvaluationWithPrivateCloudCompute(image: $0, instructions: $1) },
         generateYearComment: { try await generateYearCommentWithPrivateCloudCompute(prompt: $0, instructions: $1) },
-        unavailableReason: { privateCloudComputeUnavailableReason() }
+        unavailableReason: { privateCloudComputeUnavailableReason() },
+        placeName: { await cityNameWithAppleMaps(coordinate: $0) }
     )
 }
 
@@ -46,6 +49,8 @@ struct OpenedRecap {
     let unavailableReason: RecapUnavailableReason?
     /// 写真ライブラリの識別子ごとの、ページに描く写真
     var photoImages: [String: CGImage]
+    /// 行った場所のページに並べる地名。振り返りを開く時に 1 回だけ求め、開いている間は使い回す (端末には保存しない)
+    let places: [RecapPlace]
 }
 
 /// 振り返りを始める画面の中身。「振り返りを見る」で、評価が保存されていない年は候補を PCC で評価してから、保存されている年はすぐに振り返りを開く。
@@ -160,6 +165,7 @@ struct RecapHomeView: View {
                         yearEvaluations: openedRecap.yearEvaluations,
                         unavailableReason: openedRecap.unavailableReason,
                         photoImages: openedRecap.photoImages,
+                        places: openedRecap.places,
                         tuning: tuning
                     ),
                     year: year,
@@ -241,10 +247,11 @@ struct RecapHomeView: View {
             excluding: [],
             loadImage: sources.loadImage
         )
+        let places = await loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
         hasRemainingCandidates = hasRemainingRecapCandidates(photos: photos, yearEvaluations: yearEvaluations, year: year, calendar: recapCalendar, tuning: tuning)
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
         guard isOnScreen else { return }
-        openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages)
+        openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages, places: places)
         // PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、ひとことを書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
         guard unavailableReason == nil else { return }
         // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)

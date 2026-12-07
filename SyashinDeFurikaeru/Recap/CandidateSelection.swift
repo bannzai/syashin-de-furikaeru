@@ -10,6 +10,9 @@ nonisolated struct LibraryPhoto: Equatable, Sendable {
     let isFavorite: Bool
     /// スクリーンショットか
     let isScreenshot: Bool
+    /// 写真に記録された位置。位置情報の無い写真は nil。
+    /// 位置を使うのは行った場所のページだけのため、ほかの処理のテストと見本で書かずに済むよう var にして memberwise initializer の既定を nil にしている
+    var location: PhotoCoordinate?
 }
 
 /// photos から、PCC に渡す候補の識別子を撮影日時の順に返す。写真の中身は読まず、撮影日時・お気に入りの印・スクリーンショットかどうかだけで選ぶ。

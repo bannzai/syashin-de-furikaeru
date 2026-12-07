@@ -12,11 +12,12 @@ nonisolated let sampleRecapYearComment = "寄り道と夜更かしで出来た 1
 
 /// 開発者メニューで振り返りを見本で開く時の RecapSources。写真ライブラリは photoCount 枚の写真がある SampleRecapPhotoLibrary、写真はアプリに同梱した見本の写真 (sampleRecapPhotoImage)、
 /// PCC の代わりに決まった評価と 1 年のひとことを返し、評価は sampleRecapStore(generation:) に保存する (本物の評価と混ぜないため)。
-/// unavailableReason を渡すと、PCC をその理由で使えないものとして扱う (使えるかの判定がその理由を返し、1 年のひとことを頼むと失敗する)
-nonisolated func sampleRecapSources(photoCount: Int, unavailableReason: RecapUnavailableReason?, generation: Int) -> RecapSources {
+/// unavailableReason を渡すと、PCC をその理由で使えないものとして扱う (使えるかの判定がその理由を返し、1 年のひとことを頼むと失敗する)。
+/// 写真には placeSet の位置を付け、地名は Apple の地図のサービスの代わりに placeSet の見本の地名を返す (通信しない)
+nonisolated func sampleRecapSources(photoCount: Int, placeSet: SampleRecapPlaceSet, unavailableReason: RecapUnavailableReason?, generation: Int) -> RecapSources {
     let counter = SampleEvaluationCounter()
     return RecapSources(
-        library: SampleRecapPhotoLibrary(photoCount: photoCount),
+        library: SampleRecapPhotoLibrary(photoCount: photoCount, placeSet: placeSet),
         store: sampleRecapStore(generation: generation),
         requestPhotoAccess: {},
         loadImage: { try sampleRecapPhotoImage(assetLocalIdentifier: $0, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: $1) },
@@ -32,7 +33,8 @@ nonisolated func sampleRecapSources(photoCount: Int, unavailableReason: RecapUna
             }
             return sampleRecapYearComment
         },
-        unavailableReason: { unavailableReason }
+        unavailableReason: { unavailableReason },
+        placeName: { sampleRecapPlaceName(coordinate: $0, placeSet: placeSet) }
     )
 }
 
