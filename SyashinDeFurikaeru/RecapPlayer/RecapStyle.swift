@@ -75,6 +75,13 @@ func recapTextWidth(text: String, font: RecapFont, size: CGFloat, kerning: CGFlo
     return (text as NSString).size(withAttributes: [.font: uiFont, .kern: kerning]).width
 }
 
+/// font の書体の size ポイントの文字を、行の高さが文字の大きさの lineHeightRatio 倍 (CSS の line-height) になるように描く時の、SwiftUI の lineSpacing (行の間に足す高さ)。
+/// SwiftUI の行の高さは書体の行の高さ (UIFont.lineHeight) に lineSpacing を足したもののため、書体の行の高さを引く
+func recapLineSpacing(font: RecapFont, size: CGFloat, lineHeightRatio: CGFloat) -> CGFloat {
+    guard let uiFont = UIFont(name: font.rawValue, size: size) else { return 0 }
+    return max(size * lineHeightRatio - uiFont.lineHeight, 0)
+}
+
 /// text を font の書体で、字間を大きさの kerningRatio 倍にして 1 行に描く時に、幅 width に収まる大きさ (ポイント)。
 /// maximumSize で収まる時は maximumSize を返し、収まらない時は幅に収まるところまで小さくする (大きな数字を折り返さず、左右も切らないため)
 func recapFittingFontSize(text: String, font: RecapFont, maximumSize: CGFloat, kerningRatio: CGFloat, width: CGFloat) -> CGFloat {

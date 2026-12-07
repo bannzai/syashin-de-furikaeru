@@ -107,15 +107,18 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
                             // 20: モックの賞の名前の大きさ
                             .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 20, size: size)))
                             .lineLimit(2)
+                            // 賞の名前は縮めずに先に高さを取り、講評に残りの高さを渡す
+                            .fixedSize(horizontal: false, vertical: true)
+                            .layoutPriority(1)
                         Text(verbatim: best.comment)
                             // 14: モックの講評の大きさ
                             .font(RecapFont.zenKakuGothicNewMedium.font(size: recapScaled(mockPoints: 14, size: size)))
-                            // 0.6: モックの講評の行の高さ (1.6) のうち、文字の大きさを超える分
-                            .lineSpacing(recapScaled(mockPoints: 14 * 0.6, size: size))
-                            // 3: モックの札の講評は 2 行。長い講評の 3 行目までを札の高さに収める
-                            .lineLimit(3)
-                            // 0.7: 長い講評でも札からあふれないよう縮められる見当
-                            .minimumScaleFactor(0.7)
+                            // 1.6: モックの講評の行の高さ (文字の大きさに対する倍率)
+                            .lineSpacing(recapLineSpacing(font: .zenKakuGothicNewMedium, size: recapScaled(mockPoints: 14, size: size), lineHeightRatio: 1.6))
+                            // 6: 札の高さはモックの講評 2 行の高さ。PCC が書く 2 文が長い時は、末尾を切らずに文字を縮めて札の中に全文を収める。6 行はその上限の見当
+                            .lineLimit(6)
+                            // 0.5: モックの 2 行の 2 倍ほどの長さの講評でも札に収まるまで縮められる見当 (縮めると 1 行の字数も増えるため、高さは倍率の 2 乗で減る)
+                            .minimumScaleFactor(0.5)
                     }
                     .foregroundStyle(RecapColor.ink.color)
                     // 16・18: モックの札の内側の上下・左右の余白

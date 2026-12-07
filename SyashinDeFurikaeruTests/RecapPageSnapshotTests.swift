@@ -52,4 +52,41 @@ struct RecapPageSnapshotTests {
             )
         }
     }
+
+    /// 月ごとのハイライトのページの賞の札に、モックより長い賞の名前 (2 行) と講評 (2 文で約 80 字) を載せた画像を、
+    /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。講評の末尾が切れず札の中に収まるかを artifact で見る
+    @Test func writesMonthlyHighlightWithLongComment() throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for (pixelWidth, pixelHeight) in [(1206, 2622), (RecapTuning.standard.exportPixelWidth, RecapTuning.standard.exportPixelHeight)] {
+            var tuning = RecapTuning.standard
+            tuning.exportPixelWidth = pixelWidth
+            tuning.exportPixelHeight = pixelHeight
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: try writeRecapPageImage(
+                        page: MonthlyHighlightPage(
+                            year: 2026,
+                            month: 8,
+                            highlights: [
+                                PhotoEvaluation(
+                                    assetLocalIdentifier: "long-comment",
+                                    score: 90,
+                                    awardTitle: "今年いちばんの寄り道と夜更かしと食べ過ぎで賞",
+                                    comment: "目的地より手前の屋台で 3 時間も粘った結果、計画性はゼロなのに全員の顔が今年いちばんいい 1 枚になりました。来年もこの寄り道の才能をどうか大事にしてください。",
+                                    evaluatedAt: .now,
+                                    capturedAt: .now
+                                )
+                            ],
+                            photoImages: [:]
+                        ),
+                        tuning: tuning,
+                        directory: directory,
+                        fileName: "recap-page-long-comment-\(pixelWidth)x\(pixelHeight).png"
+                    ).path()
+                )
+            )
+        }
+    }
 }
