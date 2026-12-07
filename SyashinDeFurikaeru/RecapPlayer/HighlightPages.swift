@@ -642,11 +642,13 @@ nonisolated func monthlyHighlightPhotoFrames(count: Int) -> [CGRect] {
 
 /// count 枚の正方形の写真を columnCount 列で並べた時の、index 番目 (0 から) の写真の位置と大きさ (画面の幅と高さを 1 とした割合)。
 /// 格子は画面の (originX, originY) から幅 width・高さ height (画面の幅・高さを 1 とした割合) の範囲に並べ、写真の間はモックの幅 390 の画面での gap ポイント空ける。size は画面の大きさ。
-/// 写真の 1 辺は、幅いっぱいに並べた大きさにし、段の数が多くて高さに収まらない時だけ高さに収まる大きさまで小さくする (開発者メニューで 12 選の枚数を増やした時にページからはみ出さないため)
+/// 写真の 1 辺は、幅いっぱいに並べた大きさにし、段の数が多くて高さに収まらない時だけ高さに収まる大きさまで小さくする (開発者メニューで 12 選の枚数を増やした時にページからはみ出さないため)。
+/// 段が多い時は、段の間の合計が高さの 20% を超えないよう写真の間を狭める (写真の 1 辺が 0 になっても間だけで高さを超えないようにするため)
 nonisolated func recapSquareGridCellFrame(index: Int, count: Int, columnCount: Int, originX: Double, originY: Double, width: Double, height: Double, gap: Double, size: CGSize) -> CGRect {
     let columns = max(columnCount, 1)
     let rows = max((count + columns - 1) / columns, 1)
-    let gapPoints = recapScaled(mockPoints: gap, size: size)
+    // 0.2: 段の間の合計の上限 (高さに対する割合)。recapGridCellFrame の段の間の上限と同じ値にし、2 つの格子で段が多い時の詰め方をそろえる
+    let gapPoints = min(recapScaled(mockPoints: gap, size: size), height * size.height * 0.2 / Double(max(rows - 1, 1)))
     let side = max(
         min(
             (width * size.width - gapPoints * Double(columns - 1)) / Double(columns),

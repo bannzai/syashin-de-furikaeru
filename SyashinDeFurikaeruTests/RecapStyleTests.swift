@@ -122,6 +122,15 @@ struct RecapPageLayoutTests {
         #expect(abs(recapSquareGridCellFrame(index: 0, count: 2, columnCount: 2, originX: 0, originY: 0, width: 1, height: 0.5, gap: 0, size: size).width * 390 - 195) < 0.001)
     }
 
+    /// 段が多くて写真の間だけで高さを超える時 (開発者メニューで 12 選を 180 枚にした時) も、全部の写真が高さに収まる
+    @Test(arguments: [(columnCount: 3, height: 0.575, gap: 8.0), (columnCount: 4, height: 0.3, gap: 6.0)])
+    func squareGridFitsHeightWithManyRows(columnCount: Int, height: Double, gap: Double) {
+        // 180: 間 8 ポイントで 3 列なら 60 段、間の合計 472 ポイントが高さ 0.575 (448.5 ポイント) を超える枚数
+        let frames = (0..<180).map { recapSquareGridCellFrame(index: $0, count: 180, columnCount: columnCount, originX: 0, originY: 0.1, width: 1, height: height, gap: gap, size: CGSize(width: 390, height: 780)) }
+        #expect(frames.allSatisfy { $0.maxY <= 0.1 + height + 0.000_001 })
+        #expect(frames.allSatisfy { $0.width > 0 })
+    }
+
     /// 数え上がりの途中の数字 (最後の数字より細い数字だけでできた 111,111 に対する 88,888 等) も、最後の数字の桁から決めた大きさで幅に収まる
     @Test func intermediateCountUpValuesFitReservedWidth() {
         registerRecapFonts()
