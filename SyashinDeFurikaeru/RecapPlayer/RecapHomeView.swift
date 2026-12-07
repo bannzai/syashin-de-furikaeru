@@ -84,6 +84,8 @@ struct RecapHomeView: View {
     @State private var yearCommentRequester = YearCommentRequester()
     /// 写真へのアクセスが許可されず振り返りを作れないことを知らせているか
     @State private var isShowingPhotoAccessDenied = false
+    /// 評価を保存できず評価を止めた時の、保存先が投げたエラーの説明。止めたことを知らせていない時は nil
+    @State private var evaluationSaveErrorDescription: String?
 
     /// 評価の間は進み具合と「やめる」を、それ以外は「振り返りを見る」と「続きを評価する」を出す
     var body: some View {
@@ -158,6 +160,14 @@ struct RecapHomeView: View {
             evaluationTask?.cancel()
         }
         .photoAccessDeniedAlert(isPresented: $isShowingPhotoAccessDenied)
+        // ja: 評価を保存できませんでした
+        .alert("Couldn't save evaluations", isPresented: Binding(get: { evaluationSaveErrorDescription != nil }, set: { if !$0 { evaluationSaveErrorDescription = nil } })) {
+            // ja: OK
+            Button("OK", role: .cancel) {}
+                .accessibilityIdentifier("recap_save_failed_ok")
+        } message: {
+            Text(verbatim: evaluationSaveErrorDescription ?? "")
+        }
         .fullScreenCover(isPresented: Binding(get: { openedRecap != nil }, set: { if !$0 { openedRecap = nil } })) {
             if let openedRecap {
                 RecapPlayerView(
@@ -183,7 +193,8 @@ struct RecapHomeView: View {
     }
 
     /// 写真へのアクセスの許可を求め、許可されたら振り返りを開く。許可されない時は理由を知らせる。
-    /// continuesEvaluation が false で評価が保存されている年は、評価せずに開く。そうでない時は、PCC を使えれば評価していない候補を評価してから開き、使えなければ理由を添えて開く
+    /// continuesEvaluation が false で評価が保存されている年は、評価せずに開く。そうでない時は、PCC を使えれば評価していない候補を評価してから開き、使えなければ理由を添えて開く。
+    /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせ、「続きを評価する」を出すかを決め直す
     private func openRecap(continuesEvaluation: Bool) async {
         isLoadingRecap = true
         defer { isLoadingRecap = false }
@@ -207,12 +218,18 @@ struct RecapHomeView: View {
         }
         // 写真の許可と読み出しを待つ間に画面を離れた時は評価を始めない (始めた評価は、画面の外では進み具合も「やめる」も見えず止められないため)
         guard isOnScreen else { return }
-        await open(photos: photos, unavailableReason: await evaluate(photos: photos)?.unavailableReason)
+        do throws(RecapEvaluationSaveError) {
+            try await open(photos: photos, unavailableReason: await evaluate(photos: photos)?.unavailableReason)
+        } catch {
+            evaluationSaveErrorDescription = error.underlying.localizedDescription
+            await refreshRemainingCandidates()
+        }
     }
 
     /// photos から選んだ候補のうち評価していないものを PCC で評価し、終わり方を返す。評価の間は進み具合を出す。
-    /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す
-    private func evaluate(photos: [LibraryPhoto]) async -> RecapEvaluationResult? {
+    /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す。
+    /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる
+    private func evaluate(photos: [LibraryPhoto]) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
         evaluationProgress = (0, 0)
         defer { evaluationProgress = nil }
         let task = Task { [sources, year, tuning] in
@@ -233,7 +250,13 @@ struct RecapHomeView: View {
         }
         evaluationTask = task
         defer { evaluationTask = nil }
-        return try? await task.value
+        do {
+            return try await task.value
+        } catch let error as RecapEvaluationSaveError {
+            throw error
+        } catch {
+            return nil
+        }
     }
 
     /// 保存してある評価を読み、ページに描く写真を読んで、振り返りを開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。

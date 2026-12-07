@@ -13,12 +13,13 @@ nonisolated let sampleRecapYearComment = "寄り道と夜更かしで出来た 1
 /// 開発者メニューで振り返りを見本で開く時の RecapSources。写真ライブラリは photoCount 枚の写真がある SampleRecapPhotoLibrary、写真はアプリに同梱した見本の写真 (sampleRecapPhotoImage)、
 /// PCC の代わりに決まった評価と 1 年のひとことを返し、評価は sampleRecapStore(generation:) に保存する (本物の評価と混ぜないため)。
 /// unavailableReason を渡すと、PCC をその理由で使えないものとして扱う (使えるかの判定がその理由を返し、1 年のひとことを頼むと失敗する)。
-/// 写真には placeSet の位置を付け、地名は Apple の地図のサービスの代わりに placeSet の見本の地名を返す (通信しない)
-nonisolated func sampleRecapSources(photoCount: Int, placeSet: SampleRecapPlaceSet, unavailableReason: RecapUnavailableReason?, generation: Int) -> RecapSources {
+/// 写真には placeSet の位置を付け、地名は Apple の地図のサービスの代わりに placeSet の見本の地名を返す (通信しない)。
+/// rejectsSaving が true の時は、評価を書き込めない保存先 (sampleRecapUnwritableStore()) を使う (評価を保存できなかった時の流れを確かめるため)
+nonisolated func sampleRecapSources(photoCount: Int, placeSet: SampleRecapPlaceSet, unavailableReason: RecapUnavailableReason?, generation: Int, rejectsSaving: Bool) -> RecapSources {
     let counter = SampleEvaluationCounter()
     return RecapSources(
         library: SampleRecapPhotoLibrary(photoCount: photoCount, placeSet: placeSet),
-        store: sampleRecapStore(generation: generation),
+        store: rejectsSaving ? sampleRecapUnwritableStore() : sampleRecapStore(generation: generation),
         requestPhotoAccess: {},
         loadImage: { try sampleRecapPhotoImage(assetLocalIdentifier: $0, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: $1) },
         generate: { _, _ in
@@ -45,6 +46,17 @@ nonisolated let sampleRecapStoresDirectory = URL.temporaryDirectory.appending(pa
 /// 「見本の評価を消す」のたびに番号を変える (消す前に始めた評価がまだ書き込んでいても、消した後の見本に混ざらないようにするため)
 nonisolated func sampleRecapStore(generation: Int) -> YearEvaluationsStore {
     YearEvaluationsStore(directory: sampleRecapStoresDirectory.appending(path: String(generation), directoryHint: .isDirectory))
+}
+
+/// 開発者メニューの見本で、評価を書き込めない保存先。sampleRecapStoresDirectory の下の unwritable ディレクトリを作って書き込みの許可を外す
+/// (読み出しはできるまま。空き容量が足りない時と同じく、書き込みだけが失敗する)。何度呼んでも同じディレクトリを同じ許可にする
+nonisolated func sampleRecapUnwritableStore() -> YearEvaluationsStore {
+    let directory = sampleRecapStoresDirectory.appending(path: "unwritable", directoryHint: .isDirectory)
+    // 作れない・許可を変えられない時は、書き込める保存先のまま流れを通す (開発者メニューの確認の用意で、失敗しても本物の評価には触れないため)
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    // 0o555: 持ち主も含めて読み出しと中を見ることだけを許し、書き込みを許さない
+    try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path(percentEncoded: false))
+    return YearEvaluationsStore(directory: directory)
 }
 
 /// 「見本の評価を消す」: generation より前の番号も含めて見本の評価をすべて消し、次に使う番号 (generation + 1) を返す。

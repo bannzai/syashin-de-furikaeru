@@ -321,6 +321,16 @@
         }
       }
     },
+    "Couldn't save evaluations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評価を保存できませんでした"
+          }
+        }
+      }
+    },
     "Count" : {
       "localizations" : {
         "ja" : {
@@ -467,6 +477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "書き出す幅 (px)"
+          }
+        }
+      }
+    },
+    "Fail to save evaluations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評価の保存に失敗させる"
           }
         }
       }

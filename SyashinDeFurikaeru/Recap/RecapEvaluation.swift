@@ -46,7 +46,9 @@ nonisolated func privateCloudComputeUnavailableReason() -> RecapUnavailableReaso
 /// 評価を写真ごとに呼ぶ処理は measurePCC と同じ (同時に呼ぶ数・上限で止める・やめた時に進行中の結果を捨てる)。
 /// 候補を渡し終えた時 (end が finished) は、続けて requestYearComment で 1 年のひとことを書かせて保存する (今のひとことが今の 12 選のものなら書かせない。PCC を使えなかった回も書かせない)。
 /// loadImage・generate・generateYearComment は、本物は loadPhotoImage・generatePhotoEvaluationWithPrivateCloudCompute・generateYearCommentWithPrivateCloudCompute、
-/// テストと開発者メニューの見本では決まった値を返す処理を渡す。保存してある評価を読めない時はエラーを投げ、評価を始めない
+/// テストと開発者メニューの見本では決まった値を返す処理を渡す。保存してある評価を読めない時はエラーを投げ、評価を始めない。
+/// 返った評価を保存できなかった時は、残りの候補の写真を読まず PCC にも渡さずに止め、ひとことを書かせずに RecapEvaluationSaveError を投げる
+/// (保存できないまま PCC の利用の上限を使わないため。それまでに保存できた評価は残る)
 nonisolated func evaluateRecap(
     photos: [LibraryPhoto],
     year: Int,
@@ -65,33 +67,52 @@ nonisolated func evaluateRecap(
     let remaining = candidateIdentifiers.filter { !evaluatedIdentifiers.contains($0) }.compactMap { photosByIdentifier[$0] }
     await onProgress(candidateIdentifiers.count - remaining.count, candidateIdentifiers.count)
     let lastFailure = LastFailureBox()
+    let saveFailure = SaveFailureBox()
     let end = await measurePCC(
         photoIdentifiers: remaining.map(\.localIdentifier),
         tuning: tuning,
-        loadImage: loadImage,
-        generate: generate
-    ) { result in
-        guard let content = result.evaluation else {
-            lastFailure.record(errorKind: result.errorKind)
-            return
+        // 保存に失敗した後は CancellationError を投げ、写真を読まず PCC も呼ばない (measurePCC はその写真を結果に入れず、次の候補も渡さない)
+        loadImage: { photoIdentifier, longEdgePixels in
+            try saveFailure.throwCancellationIfFailed()
+            return try await loadImage(photoIdentifier, longEdgePixels)
+        },
+        generate: { image, instructions in
+            try saveFailure.throwCancellationIfFailed()
+            return try await generate(image, instructions)
+        },
+        onResult: { result in
+            // 保存に失敗する前から PCC に頼んでいた写真の評価は保存しない (最初の保存のエラーを残すため)
+            guard saveFailure.error == nil else { return }
+            guard let content = result.evaluation else {
+                lastFailure.record(errorKind: result.errorKind)
+                return
+            }
+            lastFailure.recordSaved()
+            // order は photoIdentifiers の中での 1 からの順番
+            let photo = remaining[result.order - 1]
+            do {
+                try await onProgress(
+                    store.add(
+                        evaluation: PhotoEvaluation(
+                            assetLocalIdentifier: photo.localIdentifier,
+                            score: content.score,
+                            awardTitle: content.awardTitle,
+                            comment: content.comment,
+                            evaluatedAt: now(),
+                            capturedAt: photo.creationDate
+                        ),
+                        year: year
+                    )
+                    .evaluations.filter { candidateIdentifiers.contains($0.assetLocalIdentifier) }.count,
+                    candidateIdentifiers.count
+                )
+            } catch {
+                saveFailure.record(error: error)
+            }
         }
-        lastFailure.recordSaved()
-        // order は photoIdentifiers の中での 1 からの順番
-        let photo = remaining[result.order - 1]
-        guard
-            let saved = try? await store.add(
-                evaluation: PhotoEvaluation(
-                    assetLocalIdentifier: photo.localIdentifier,
-                    score: content.score,
-                    awardTitle: content.awardTitle,
-                    comment: content.comment,
-                    evaluatedAt: now(),
-                    capturedAt: photo.creationDate
-                ),
-                year: year
-            )
-        else { return }
-        await onProgress(saved.evaluations.filter { candidateIdentifiers.contains($0.assetLocalIdentifier) }.count, candidateIdentifiers.count)
+    )
+    if let error = saveFailure.error {
+        throw RecapEvaluationSaveError(underlying: error)
     }
     // PCC を使えなかった回 (この回で 1 枚も評価できず通信できなかった・受け付けられなかった) は理由のページだけを出すため、ひとことを書かせない
     if end == .finished, lastFailure.reasonWithoutSaved == nil, let yearEvaluations = try? await store.load(year: year) {
@@ -132,6 +153,35 @@ private nonisolated final class LastFailureBox: Sendable {
             state.withLock { $0 = .serviceUnavailable }
         case .imageLoadFailed, .quotaLimitReached, .timedOut, .other, nil:
             break
+        }
+    }
+}
+
+/// 振り返りを作る流れ (evaluateRecap) で、PCC が返した評価を保存できずに止めたことを表すエラー
+nonisolated struct RecapEvaluationSaveError: Error {
+    /// 保存先 (YearEvaluationsStore) が投げたエラー
+    let underlying: any Error
+}
+
+/// 振り返りを作る流れで、評価を保存できなかった最初のエラーを持つ。measurePCC の onResult と、loadImage・generate を呼ぶ子のタスクが別のスレッドから読むため、Mutex で守る
+private nonisolated final class SaveFailureBox: Sendable {
+    /// 最初に保存できなかった時のエラー。保存できている間は nil
+    private let state = Mutex<(any Error)?>(nil)
+
+    /// 最初に保存できなかった時のエラー。保存できている間は nil
+    var error: (any Error)? {
+        state.withLock { $0 }
+    }
+
+    /// 保存できなかったエラーを記録する。既に記録してあれば最初のエラーを残す
+    func record(error: any Error) {
+        state.withLock { $0 = $0 ?? error }
+    }
+
+    /// 保存に失敗した後なら CancellationError を投げる
+    func throwCancellationIfFailed() throws {
+        if error != nil {
+            throw CancellationError()
         }
     }
 }

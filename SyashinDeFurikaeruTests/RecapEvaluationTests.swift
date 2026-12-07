@@ -13,6 +13,13 @@ private actor RecapEvaluationRecorder {
     private(set) var progress: [(evaluatedCount: Int, candidateCount: Int)] = []
     /// 1 年のひとことの依頼で渡された文
     private(set) var yearCommentPrompts: [String] = []
+    /// PCC (の偽物) に写真の評価を頼んだ回数
+    private(set) var generateCount = 0
+
+    /// PCC に写真の評価を頼んだ回数を 1 増やす
+    func recordGenerate() {
+        generateCount += 1
+    }
 
     /// 写真を読んだ識別子を足す
     func recordLoad(identifier: String) {
@@ -131,6 +138,27 @@ struct RecapEvaluationTests {
         let saved = try await store.load(year: 2026)
         #expect(saved.yearComment == nil)
         #expect(saved.evaluations.count == 4)
+    }
+
+    /// 評価を保存できなくなったら、残りの候補を PCC に渡さずに止め、ひとことを書かせずに保存のエラーを投げる。保存できていた評価は残る
+    @Test func stopsAndThrowsWhenSavingFails() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let recorder = RecapEvaluationRecorder()
+
+        await #expect(throws: RecapEvaluationSaveError.self) {
+            try await evaluate(store: store, recorder: recorder) { [directory] image, _ in
+                await recorder.recordGenerate()
+                if image.width == 20 {
+                    // 2 枚目の評価を返す前に、保存先のディレクトリを書き込めなくする (読み出しはできるまま。空き容量が足りない時と同じく、書き込みだけが失敗する)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path(percentEncoded: false))
+                }
+                return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+            }
+        }
+        #expect(await recorder.generateCount == 2)
+        #expect(await recorder.yearCommentPrompts.isEmpty)
+        #expect(await recorder.progress.map(\.evaluatedCount) == [0, 1])
+        #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-1"])
     }
 
     /// 途中でやめると、そこまでの評価が残り、ひとことは書かせない
