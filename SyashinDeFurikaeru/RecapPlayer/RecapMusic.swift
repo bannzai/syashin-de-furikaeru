@@ -20,37 +20,39 @@ protocol RecapMusicPlaying: AnyObject {
     func stop()
 }
 
-/// 振り返りの曲 music を、振り返りの今の状態に合わせて鳴らす・止める。何度呼んでも、同じ状態なら同じ結果になる。
+/// 振り返りの曲を musicPlayer で、振り返りの今の状態に合わせて鳴らす・止める。何度呼んでも、同じ状態なら同じ結果になる。
 /// isMusicEnabled は設定の「音楽」、isRecapShowing は振り返りの画面が出ているか、isPaused は振り返りのページの進み方の時計 (RecapPlaybackClock) が止まっているか、volume は調整する値の音楽の音量。
 /// 音楽を切っている時と画面が消えた時は頭に戻して止め、時計が止まっている間は今の所で止め、それ以外は volume を 0〜1 に収めて鳴らす
-func updateRecapMusic(music: any RecapMusicPlaying, isMusicEnabled: Bool, isRecapShowing: Bool, isPaused: Bool, volume: Double) {
+func updateRecapMusic(musicPlayer: any RecapMusicPlaying, isMusicEnabled: Bool, isRecapShowing: Bool, isPaused: Bool, volume: Double) {
     guard isMusicEnabled && isRecapShowing else {
-        music.stop()
+        musicPlayer.stop()
         return
     }
     guard !isPaused else {
-        music.pause()
+        musicPlayer.pause()
         return
     }
-    // 0〜1: AVAudioPlayer の volume が受け付ける範囲 (開発者メニューの入力欄は上限を持たないため、ここで収める)
-    music.play(volume: min(max(volume, 0), 1))
+    // 0〜1: AVAudioPlayer の volume が受け付ける範囲 (開発者メニューの入力欄は上限を持たないため、ここで収める)。
+    // 出典: 「This property supports values ranging from 0.0 for silence to 1.0 for full volume.」 https://developer.apple.com/documentation/avfaudio/avaudioplayer/volume
+    musicPlayer.play(volume: min(max(volume, 0), 1))
 }
 
 /// 同梱の曲 (recapMusicResourceName) を AVAudioPlayer で鳴らす、振り返りの曲の本物。曲は終わると頭から繰り返す。
 /// 作っただけではファイルを読まず、最初の play(volume:) で読む (振り返りの画面は作り直されるたびにこの値を作るが、使うのは最初の 1 つだけのため)
 final class BundledRecapMusicPlayer: RecapMusicPlaying {
-    /// 曲を鳴らしているもの。最初の play(volume:) で作る。曲を読めなかった時は nil のまま
-    private var audioPlayer: AVAudioPlayer?
+    /// 曲を鳴らしているもの。最初の play(volume:) で作る。曲を読めなかった時は nil のまま。テストが再生の位置・繰り返し・大きさを読むため、書き換えはこの型の中だけにする
+    private(set) var audioPlayer: AVAudioPlayer?
 
     /// 曲を読んでいなければ読み、volume の大きさで鳴らす。曲を読めない時と音を出す準備ができない時は鳴らさない (振り返りは曲が無くても見られるため、画面を止めない)
     func play(volume: Double) {
         if audioPlayer == nil {
             guard let url = Bundle.main.url(forResource: recapMusicResourceName, withExtension: "m4a") else { return }
-            // .ambient: 消音スイッチが入っている時は鳴らさず、ほかのアプリの音楽を止めない種類 (issue #41 の指定)
+            // .ambient: 消音スイッチが入っている時は鳴らさず、ほかのアプリの音楽を止めない種類 (issue #41 の指定)。
+            // 出典: 「When you use this category, audio from other apps mixes with your audio. Screen locking and the Silent switch (on iPhone, the Ring/Silent switch) silence your audio.」 https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/ambient
             try? AVAudioSession.sharedInstance().setCategory(.ambient)
             try? AVAudioSession.sharedInstance().setActive(true)
             audioPlayer = try? AVAudioPlayer(contentsOf: url)
-            // -1: 止めるまで繰り返す (AVAudioPlayer の numberOfLoops の負の値の意味)
+            // -1: 止めるまで繰り返す。出典: 「Set a negative integer value to loop the sound continuously until you call the stop() method.」 https://developer.apple.com/documentation/avfaudio/avaudioplayer/numberofloops
             audioPlayer?.numberOfLoops = -1
         }
         audioPlayer?.volume = Float(volume)
@@ -62,7 +64,8 @@ final class BundledRecapMusicPlayer: RecapMusicPlaying {
         audioPlayer?.pause()
     }
 
-    /// 止めて頭に戻す (AVAudioPlayer の stop は頭に戻さないため、再生の位置を 0 にする)。曲を読んでいない時は何もしない
+    /// 止めて頭に戻す。曲を読んでいない時は何もしない。
+    /// AVAudioPlayer の stop は頭に戻さないため、再生の位置を 0 にする (出典: 「It doesn’t reset the player’s currentTime value to 0, so playback resumes from where it stops.」 https://developer.apple.com/documentation/avfaudio/avaudioplayer/stop() )
     func stop() {
         audioPlayer?.stop()
         audioPlayer?.currentTime = 0
