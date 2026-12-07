@@ -97,6 +97,35 @@ struct RecapPlacesTests {
         #expect(monthlyPlaces(photos: photos.reversed(), year: 2026, calendar: tokyoCalendar, placesPerMonth: 2, samePlaceDistanceKilometers: 20) == places)
     }
 
+    /// 撮った日時が同じ写真は識別子の順に見るため、渡す順を入れ替えても、写真の数が同じ場所の並び (先に始まった場所が先) は変わらない
+    @Test func photosTakenAtSameTimeAreOrderedByIdentifier() {
+        let photos = [
+            photo(identifier: "a", month: 8, day: 1, location: kyoto),
+            photo(identifier: "b", month: 8, day: 1, location: taipei),
+        ]
+        #expect(monthlyPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, placesPerMonth: 2, samePlaceDistanceKilometers: 20).map(\.coordinate) == [kyoto, taipei])
+        #expect(monthlyPlaces(photos: photos.reversed(), year: 2026, calendar: tokyoCalendar, placesPerMonth: 2, samePlaceDistanceKilometers: 20).map(\.coordinate) == [kyoto, taipei])
+    }
+
+    /// 同じ場所とみなす距離が 0 (開発者メニューで入れられる下限) の時は、座標がまったく同じ写真だけが 1 つの場所にまとまる
+    @Test func zeroDistanceMergesOnlySameCoordinates() {
+        #expect(
+            monthlyPlaces(
+                photos: [
+                    photo(identifier: "a", month: 1, day: 1, location: kamakura),
+                    photo(identifier: "b", month: 1, day: 2, location: kamakura),
+                    photo(identifier: "c", month: 1, day: 3, location: PhotoCoordinate(latitude: kamakura.latitude + 0.001, longitude: kamakura.longitude)),
+                ],
+                year: 2026,
+                calendar: tokyoCalendar,
+                placesPerMonth: 5,
+                samePlaceDistanceKilometers: 0
+            ) == [
+                MonthlyPlace(month: 1, coordinate: kamakura, photoCount: 2),
+                MonthlyPlace(month: 1, coordinate: PhotoCoordinate(latitude: kamakura.latitude + 0.001, longitude: kamakura.longitude), photoCount: 1),
+            ])
+    }
+
     /// 位置情報の無い写真・スクリーンショット・ほかの年の写真は数えない
     @Test func photosWithoutLocationScreenshotsAndOtherYearsAreNotCounted() {
         #expect(
@@ -227,6 +256,14 @@ struct RecapPlacesTests {
         #expect(PlacesPage.rowHeight(placeCount: 24, size: size) < mockRowHeight)
         #expect(PlacesPage.rowHeight(placeCount: 24, size: size) * 24 <= PlacesPage.rowsBottom(size: size) - PlacesPage.rowsTop(size: size) + 0.001)
         #expect(PlacesPage.rowsTop(size: size) < PlacesPage.rowsBottom(size: size))
+        // 右下の四角を傾けた時のいちばん上の端 (frame の中心から、傾けた四角の外接する四角の高さの半分だけ上) より、行の下の端が上にある
+        let panel = PlacesPage(places: []).heroElements(elapsedSeconds: 0, tuning: .standard)[0]
+        let radians = abs(panel.rotationDegrees) * .pi / 180
+        #expect(
+            PlacesPage.rowsBottom(size: size)
+                <= panel.frame.midY * size.height
+                - (panel.frame.width * size.width * sin(radians) + panel.frame.height * size.height * cos(radians)) / 2
+        )
     }
 
     /// 地名が返らない場所 (nil・空) は出さず、得られた地名だけを返す

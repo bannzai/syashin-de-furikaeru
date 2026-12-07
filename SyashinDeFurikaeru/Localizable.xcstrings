@@ -531,6 +531,16 @@
         }
       }
     },
+    "Look up place names with Apple Maps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple の地図のサービスで地名を求める"
+          }
+        }
+      }
+    },
     "Max response" : {
       "localizations" : {
         "ja" : {
@@ -547,6 +557,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "応答時間の中央値"
+          }
+        }
+      }
+    },
+    "Month %lld: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 月 %@"
           }
         }
       }
@@ -657,6 +677,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 年の写真はありません"
+          }
+        }
+      }
+    },
+    "No place names were returned" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地名が 1 つも返らなかった"
           }
         }
       }
@@ -861,6 +891,16 @@
         }
       }
     },
+    "Place name measurement" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地名の取得の実測"
+          }
+        }
+      }
+    },
     "Places" : {
       "localizations" : {
         "ja" : {
@@ -987,6 +1027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打ち切りの秒数"
+          }
+        }
+      }
+    },
+    "Requested coordinates: %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問い合わせた座標の数: %lld"
           }
         }
       }

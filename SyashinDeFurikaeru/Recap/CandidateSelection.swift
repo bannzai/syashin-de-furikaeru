@@ -1,6 +1,6 @@
 import Foundation
 
-/// 写真ライブラリが返す、写真 1 枚の情報。候補を選ぶ時に使う情報だけを持ち、画像そのものは持たない
+/// 写真ライブラリが返す、写真 1 枚の情報。候補を選ぶ時と行った場所を選ぶ時に使う情報だけを持ち、画像そのものは持たない
 nonisolated struct LibraryPhoto: Equatable, Sendable {
     /// 写真ライブラリがその写真に付けている識別子 (PHAsset.localIdentifier)
     let localIdentifier: String

@@ -234,6 +234,7 @@ struct RecapHomeView: View {
     }
 
     /// 保存してある評価を読み、ページに描く写真を読んで、振り返りを開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
+    /// 行った場所は unavailableReason によらず開くたびに 1 度求め、その時に丸めた座標を sources.placeName (アプリでは Apple の地図のサービス) へ送る。求めた地名は保存しない。
     /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる。「続きを評価する」を出すかも決め直す。
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「続きを評価する」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
     private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?) async {

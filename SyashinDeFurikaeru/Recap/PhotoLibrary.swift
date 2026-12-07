@@ -13,7 +13,7 @@ nonisolated enum PhotoLibraryAccess: Equatable, Sendable {
     case notDetermined
 }
 
-/// 写真ライブラリから候補を選ぶための情報を読み出す相手。アプリは PhotoKitLibrary を、テストと開発者メニューは見本の一覧を返す実装を渡す
+/// 写真ライブラリから、候補と行った場所を選ぶための情報を読み出す相手。アプリは PhotoKitLibrary を、テストと開発者メニューは見本の一覧を返す実装を渡す
 nonisolated protocol PhotoLibrary: Sendable {
     /// 写真へのアクセスの許可の今の状態を返す。許可を求めるダイアログは出さない
     func access() -> PhotoLibraryAccess

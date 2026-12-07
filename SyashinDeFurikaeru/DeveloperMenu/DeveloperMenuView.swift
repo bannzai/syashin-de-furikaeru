@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りと、使えない時の表示を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
+/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りと、地名の取得の実測の画面と、使えない時の表示を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
 struct DeveloperMenuView: View {
     /// 編集中の調整する値。変えるたびに端末に保存する (既定と同じ値になった時は保存した値を消す)
     @State private var tuning = currentRecapTuning()
@@ -11,7 +11,7 @@ struct DeveloperMenuView: View {
     /// 「使えない時の表示」で、写真へのアクセスが許可されていないことを知らせるアラートを出しているか
     @State private var isShowingPhotoAccessDenied = false
 
-    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りへの入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
+    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
     var body: some View {
         Form {
             Section {
@@ -101,6 +101,13 @@ struct DeveloperMenuView: View {
                     Text("Open sample recap")
                 }
                 .accessibilityIdentifier("debug_open_sample_recap")
+                NavigationLink {
+                    PlaceNameMeasurementView(tuning: tuning)
+                } label: {
+                    // ja: 地名の取得の実測
+                    Text("Place name measurement")
+                }
+                .accessibilityIdentifier("debug_open_place_name_measurement")
             }
             Section {
                 // ja: 対応していない端末
