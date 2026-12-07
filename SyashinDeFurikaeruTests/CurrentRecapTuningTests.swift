@@ -25,6 +25,7 @@ struct CurrentRecapTuningTests {
         pageDurationSeconds: 2,
         pageTransitionSeconds: 0.1,
         countUpSeconds: 0.5,
+        musicVolume: 0.3,
         exportPixelWidth: 540,
         exportPixelHeight: 960
     )
@@ -45,6 +46,7 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.pageDurationSeconds != RecapTuning.standard.pageDurationSeconds)
         #expect(changedTuning.pageTransitionSeconds != RecapTuning.standard.pageTransitionSeconds)
         #expect(changedTuning.countUpSeconds != RecapTuning.standard.countUpSeconds)
+        #expect(changedTuning.musicVolume != RecapTuning.standard.musicVolume)
         #expect(changedTuning.exportPixelWidth != RecapTuning.standard.exportPixelWidth)
         #expect(changedTuning.exportPixelHeight != RecapTuning.standard.exportPixelHeight)
     }

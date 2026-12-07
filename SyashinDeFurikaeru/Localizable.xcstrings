@@ -541,6 +541,26 @@
         }
       }
     },
+    "Music" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽"
+          }
+        }
+      }
+    },
+    "Music volume (0-1)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽の音量 (0〜1)"
+          }
+        }
+      }
+    },
     "My %@" : {
       "localizations" : {
         "ja" : {
@@ -797,6 +817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "月のハイライト"
+          }
+        }
+      }
+    },
+    "Plays an upbeat song during your recap. It stays silent when your iPhone is in Silent Mode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "振り返りでアップビートの曲を流します。消音モードの時は鳴りません"
           }
         }
       }

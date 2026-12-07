@@ -33,6 +33,8 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var pageTransitionSeconds: Double
     /// ページの数字が 0 から本当の値まで数え上がる秒数 (棒が伸び切るまでの秒数も同じ)
     var countUpSeconds: Double
+    /// 振り返りで流す曲の大きさ (0〜1。1 が曲のファイルのままの大きさ)
+    var musicVolume: Double
     /// 書き出す画像と動画の幅 (ピクセル)
     var exportPixelWidth: Int
     /// 書き出す画像と動画の高さ (ピクセル)
@@ -82,6 +84,8 @@ extension RecapTuning {
         pageTransitionSeconds: 0.6,
         // 1.2: 数え上がるのが分かり、ページを見せる秒数の 5 分の 1 で止まる見当。根拠になる実測は無い
         countUpSeconds: 1.2,
+        // 0.8: documents/DIRECTION.md「作りながら調整する値」の仮の値。ほかのアプリの音と重なった時に大きすぎない見当で、実機で聴いて決め直す
+        musicVolume: 0.8,
         // 1080 × 1920: 縦長の画面 (9:16) をそのまま共有でき、SNS の縦長の動画と画像でよく使われる大きさ
         exportPixelWidth: 1080,
         exportPixelHeight: 1920

@@ -1,6 +1,6 @@
 # 同梱した素材の出どころとライセンス
 
-アプリに同梱した書体と、開発者メニューの見本の振り返りに使う写真の一覧。
+アプリに同梱した書体と、振り返りで流す曲と、開発者メニューの見本の振り返りに使う写真の一覧。
 
 ## 書体
 
@@ -11,6 +11,14 @@ SIL Open Font License 1.1。ライセンスの全文は書体と同じフォル�
 | `SyashinDeFurikaeru/Fonts/Unbounded-Black.ttf` | Unbounded Black | The Unbounded Project Authors | https://github.com/googlefonts/unbounded/blob/f3ec43228a864a72487e41552e2140efab9884ea/fonts/ttf/Unbounded-Black.ttf |
 | `SyashinDeFurikaeru/Fonts/ZenKakuGothicNew-Black.ttf` | Zen Kaku Gothic New Black | The Zen Kaku Gothic Project Authors | https://github.com/google/fonts/blob/ba225958c40ae6268a256861d80355a84b26e535/ofl/zenkakugothicnew/ZenKakuGothicNew-Black.ttf |
 | `SyashinDeFurikaeru/Fonts/ZenKakuGothicNew-Medium.ttf` | Zen Kaku Gothic New Medium | The Zen Kaku Gothic Project Authors | https://github.com/google/fonts/blob/ba225958c40ae6268a256861d80355a84b26e535/ofl/zenkakugothicnew/ZenKakuGothicNew-Medium.ttf |
+
+## 振り返りの曲
+
+OpenGameArt で CC0 1.0 (Creative Commons Zero) と示されている曲。配布元の FLAC (44.1 kHz・ステレオ・133 秒) を、afconvert で AAC (96 kbps) の `.m4a` に再エンコードし、ファイル名を変えた (曲の長さと中身は切り貼りしていない)。どこで鳴らすかは `SyashinDeFurikaeru/RecapPlayer/RecapMusic.swift` が正。クレジット表記の要否: 不要 (CC0 は表記を求めない。下の作者は出どころの記録として書く)。
+
+| ファイル | 曲名 | 作者 | ライセンス | 出どころ |
+| --- | --- | --- | --- | --- |
+| `SyashinDeFurikaeru/Music/recap-music.m4a` | Funky Disco Beats to Boogie/Woogie to | Fupi | CC0 | https://opengameart.org/content/funky-disco-beats-to-boogiewoogie-to (ファイル: https://opengameart.org/sites/default/files/funkydiscobeatstoboogieslashwoogieto.flac ) |
 
 ## 見本の写真
 
