@@ -318,10 +318,10 @@ let longAwardTitleSample = "今年いちばんの寄り道と夜更かしと食�
 /// モックより長い講評 (2 文で約 80 字)。賞の札の文字を縮める確認に使う
 let longAwardCommentSample = "目的地より手前の屋台で 3 時間も粘った結果、計画性はゼロなのに全員の顔が今年いちばんいい 1 枚になりました。来年もこの寄り道の才能をどうか大事にしてください。"
 
-/// 月ごとのハイライトの賞の名前と講評を、モックの文字の大きさに scale を掛けて、size の画面の賞の札の幅で折り返した時の高さ (size の座標)
+/// 月ごとのハイライトの賞の名前と講評を、モックの文字の大きさに scale を掛けて描いた時の高さ (size の座標)。
+/// 幅は渡さず、monthlyAwardText が札の内側の幅に固定することに任せる (固定が消えると 1 行の高さになり、長い文が倍率 1 で収まらないことを確かめるテストが落ちる見込み)
 @MainActor func monthlyAwardTextHeight(awardTitle: String, comment: String, size: CGSize, scale: CGFloat) throws -> CGFloat {
     let renderer = ImageRenderer(content: monthlyAwardText(awardTitle: awardTitle, comment: comment, size: size, scale: scale, isTruncatable: false))
-    renderer.proposedSize = ProposedViewSize(width: MonthlyHighlightPage.awardTextArea(size: size).width, height: nil)
     // 1: 書き出した画像の画素の数を size の座標の長さとそのまま比べるため
     renderer.scale = 1
     return CGFloat(try #require(renderer.cgImage).height)

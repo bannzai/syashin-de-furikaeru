@@ -137,11 +137,11 @@ nonisolated let recapAwardTextScales: [CGFloat] = [1, 0.9, 0.8, 0.7, 0.6, 0.5, r
 
 /// 賞の札の中の文字のいちばん小さい倍率。
 /// 0.4: PCC の指示文は賞の名前と講評の字数を決めていないため、モックより長い賞の名前 (22 字) と講評 (2 文で約 80 字) を
-/// 札がいちばん低くなる共有の画像 (1080 × 1920) でも収められる倍率 (テスト longAwardTextFitsAtMinimumScale で確かめる) に、それより少し長い文のための余りを足した下限。
-/// これでも収まらない時は末尾を … で切る
+/// 札がいちばん低くなる共有の画像 (1080 × 1920) でも収められる倍率に、それより少し長い文のための余りを足した下限。
+/// これでも収まらない時は末尾を … で切る (0.4 倍で収まることはテスト longAwardTextFitsAtMinimumScale で確かめる)
 nonisolated let recapAwardTextMinimumScale: CGFloat = 0.4
 
-/// 月ごとのハイライトの賞の札の中の、賞の名前と講評。文字の大きさと間はモックの値に scale を掛けたもの。
+/// 月ごとのハイライトの賞の札の中の、賞の名前と講評。文字の大きさと間はモックの値に scale を掛けたもの。幅は size の画面の賞の札の内側の幅に固定する。
 /// isTruncatable が false の時は折り返した全文の高さを取り (ViewThatFits が札に収まるかを測るため)、true の時は渡された高さで末尾を … で切る
 @MainActor func monthlyAwardText(awardTitle: String, comment: String, size: CGSize, scale: CGFloat, isTruncatable: Bool) -> some View {
     // 6: モックの賞の名前と講評の間
