@@ -32,7 +32,7 @@ nonisolated struct PlacesPage: RecapPage {
         size.height * (panelFrame.minY - 0.015)
     }
 
-    /// size の画面に placeCount 行を並べる時の 1 行の高さ (ポイント)。モックの大きさ (52 ポイントの地名) の行を上限にし、
+    /// size の画面に rowCount 行を並べる時の 1 行の高さ (ポイント)。モックの大きさ (52 ポイントの地名) の行を上限にし、
     /// それでは rowsTop から rowsBottom の間に収まらない時は、全部の行が収まる高さにする
     static func rowHeight(rowCount: Int, size: CGSize) -> CGFloat {
         min(
