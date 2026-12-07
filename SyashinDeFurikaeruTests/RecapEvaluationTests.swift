@@ -195,22 +195,8 @@ struct RecapEvaluationTests {
         #expect(try await store.load(year: 2026).evaluations.isEmpty)
     }
 
-    /// 写真を読んでいる間に別の写真の保存が失敗したら、読んだ画像を返さず CancellationError を投げる (その写真を PCC に渡さない)
-    @Test func loadImageUnlessSaveFailedThrowsWhenSaveFailsWhileLoading() async throws {
-        /// 保存先が投げたことにする偽物のエラー
-        struct SaveFailed: Error {}
-        let saveFailure = SaveFailureBox()
-
-        await #expect(throws: CancellationError.self) {
-            try await loadImageUnlessSaveFailed(saveFailure: saveFailure) {
-                saveFailure.record(error: SaveFailed())
-                return try sampleImage(sampleIdentifier: "photo-1", longEdgePixels: 10)
-            }
-        }
-    }
-
-    /// 保存の失敗が先に記録されていれば、写真を読まずに CancellationError を投げる
-    @Test func loadImageUnlessSaveFailedDoesNotLoadAfterSaveFailed() async throws {
+    /// 保存の失敗が記録されていれば、渡した処理 (写真を読む・PCC を呼ぶ) を実行せずに CancellationError を投げる
+    @Test func runUnlessSaveFailedSkipsOperationAfterSaveFailed() async throws {
         /// 保存先が投げたことにする偽物のエラー
         struct SaveFailed: Error {}
         let saveFailure = SaveFailureBox()
@@ -218,20 +204,22 @@ struct RecapEvaluationTests {
         let recorder = RecapEvaluationRecorder()
 
         await #expect(throws: CancellationError.self) {
-            try await loadImageUnlessSaveFailed(saveFailure: saveFailure) {
-                await recorder.recordLoad(identifier: "photo-1")
-                return try sampleImage(sampleIdentifier: "photo-1", longEdgePixels: 10)
+            try await runUnlessSaveFailed(saveFailure: saveFailure) {
+                await recorder.recordGenerate()
             }
         }
-        #expect(await recorder.loadedIdentifiers.isEmpty)
+        #expect(await recorder.generateCount == 0)
     }
 
-    /// 保存の失敗が無ければ、読んだ画像をそのまま返す
-    @Test func loadImageUnlessSaveFailedReturnsImageWithoutSaveFailure() async throws {
+    /// 保存の失敗が記録されていなければ、渡した処理を実行して結果を返す
+    @Test func runUnlessSaveFailedRunsOperationWithoutSaveFailure() async throws {
+        let recorder = RecapEvaluationRecorder()
+
         #expect(
-            try await loadImageUnlessSaveFailed(saveFailure: SaveFailureBox()) {
-                try sampleImage(sampleIdentifier: "photo-1", longEdgePixels: 10)
-            }.width == 10
+            try await runUnlessSaveFailed(saveFailure: SaveFailureBox()) {
+                await recorder.recordGenerate()
+                return await recorder.generateCount
+            } == 1
         )
     }
 

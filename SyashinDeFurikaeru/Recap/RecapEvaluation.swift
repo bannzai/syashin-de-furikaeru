@@ -71,14 +71,18 @@ nonisolated func evaluateRecap(
     let end = await measurePCC(
         photoIdentifiers: remaining.map(\.localIdentifier),
         tuning: tuning,
-        // 保存に失敗した後は CancellationError を投げて PCC を呼ばない (measurePCC はその写真を結果に入れず、次の候補も渡さない)。
+        // 保存に失敗した後は、写真を読む前と PCC を呼ぶ直前に CancellationError を投げる (measurePCC はその写真を結果に入れず、次の候補も渡さない)。
         // 失敗した時に既に PCC に渡していた写真 (同時に呼ぶ数が 2 以上の時) の評価は保存を試みる (PCC の利用の上限を使った評価を捨てないため)
         loadImage: { photoIdentifier, longEdgePixels in
-            try await loadImageUnlessSaveFailed(saveFailure: saveFailure) {
+            try await runUnlessSaveFailed(saveFailure: saveFailure) {
                 try await loadImage(photoIdentifier, longEdgePixels)
             }
         },
-        generate: generate,
+        generate: { image, instructions in
+            try await runUnlessSaveFailed(saveFailure: saveFailure) {
+                try await generate(image, instructions)
+            }
+        },
         onResult: { result in
             guard let content = result.evaluation else {
                 lastFailure.record(errorKind: result.errorKind)
@@ -183,17 +187,13 @@ nonisolated final class SaveFailureBox: Sendable {
     }
 }
 
-/// saveFailure に保存の失敗が無い時だけ loadImage で写真を読み、読んだ画像を返す。読む前と読み終えた後のどちらかで失敗が記録されていれば CancellationError を投げ、
-/// 画像を返さない (返さなければ measurePCC は PCC を呼ばない)。読んでいる間に別の写真の保存が失敗した時も、その写真を PCC に渡さないため
-nonisolated func loadImageUnlessSaveFailed(
+/// saveFailure に保存の失敗が記録されていなければ operation を実行して結果を返す。記録されていれば operation を実行せずに CancellationError を投げる
+nonisolated func runUnlessSaveFailed<Value>(
     saveFailure: SaveFailureBox,
-    loadImage: () async throws -> CGImage
-) async throws -> CGImage {
+    operation: () async throws -> Value
+) async throws -> Value {
     try saveFailure.throwCancellationIfFailed()
-    // 読み終えた後にもう一度失敗を見るため、返す前に変数に受ける
-    let image = try await loadImage()
-    try saveFailure.throwCancellationIfFailed()
-    return image
+    return try await operation()
 }
 
 /// highlights (今の 12 選) の賞の名前と講評から、PCC に渡す 1 年のひとことの依頼の文を作る。写真そのものと写真ライブラリの識別子は入れない
