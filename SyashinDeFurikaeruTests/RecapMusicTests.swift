@@ -41,12 +41,15 @@ private final class RecordingRecapMusicPlayer: RecapMusicPlaying {
 private let startDate = Date(timeIntervalSinceReferenceDate: 1_000_000)
 
 /// 振り返りの曲を、画面の開閉・設定の「音楽」・ページの進み方の時計 (RecapPlaybackClock) の一時停止に合わせて鳴らす処理 (updateRecapMusic) のテスト。
-/// 振り返りの画面 (RecapPlayerView) が呼ぶのと同じ順に、本物の時計を止めた・動かし直した状態を渡す
+/// 振り返りの画面 (RecapPlayerView) が呼ぶのと同じ順に、本物の時計を止めた・動かし直した状態を渡す。
+/// 順に流す: 画面を出すテストが、設定の「音楽」を保存する同じ UserDefaults のキーを書き換えるため
+@Suite(.serialized)
 struct RecapMusicTests {
     /// 曲を鳴らす見本
     private let musicPlayer = RecordingRecapMusicPlayer()
 
-    /// 振り返りの画面が開いた時・時計が止まった時と動き出した時・閉じた時に呼ぶのと同じ形で updateRecapMusic を呼ぶ
+    /// 振り返りの画面が開いた時・時計が止まった時と動き出した時・閉じた時に呼ぶのと同じ形で updateRecapMusic を呼ぶ。
+    /// isMusicEnabled の既定 true は設定の「音楽」を一度も変えていない時の値 (recapMusicEnabledByDefault)、volume の既定は調整する値の標準の音量で、どちらも利用者が何も変えていない時に合わせる
     private func update(clock: RecapPlaybackClock, isRecapShowing: Bool, isMusicEnabled: Bool = true, volume: Double = RecapTuning.standard.musicVolume) {
         updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: isRecapShowing, isPaused: clock.isPaused, volume: volume)
     }
@@ -116,6 +119,27 @@ struct RecapMusicTests {
     @Test func recapPlayerViewPlaysWhileShownAndStopsWhenRemoved() async throws {
         // 設定の「音楽」を一度も変えていない状態にする (同じテストを何度流しても同じ状態から始める)
         UserDefaults.standard.removeObject(forKey: recapMusicEnabledUserDefaultsKey)
+        let window = try showRecapPlayerView()
+        try await waitUntil { musicPlayer.operations.contains(.play(volume: RecapTuning.standard.musicVolume)) }
+        window.rootViewController = nil
+        window.isHidden = true
+        try await waitUntil { musicPlayer.operations.last == .stop }
+    }
+
+    /// 設定の「音楽」を切って保存してある時は、振り返りの画面を出しても鳴らさない (画面が保存した設定を読んで updateRecapMusic に渡す配線の確認)
+    @Test func recapPlayerViewStaysSilentWhenMusicIsTurnedOff() async throws {
+        UserDefaults.standard.set(false, forKey: recapMusicEnabledUserDefaultsKey)
+        defer { UserDefaults.standard.removeObject(forKey: recapMusicEnabledUserDefaultsKey) }
+        let window = try showRecapPlayerView()
+        // 画面が出た時の updateRecapMusic は、音楽を切っているため stop を呼ぶ
+        try await waitUntil { musicPlayer.operations.contains(.stop) }
+        window.rootViewController = nil
+        window.isHidden = true
+        #expect(!musicPlayer.operations.contains { if case .play = $0 { true } else { false } })
+    }
+
+    /// 曲を鳴らす見本を渡した振り返りの画面を window に出し、その window を返す
+    private func showRecapPlayerView() throws -> UIWindow {
         let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
         window.rootViewController = UIHostingController(
             rootView: RecapPlayerView(
@@ -128,14 +152,11 @@ struct RecapMusicTests {
             )
         )
         window.makeKeyAndVisible()
-        try await waitUntil { musicPlayer.operations.contains(.play(volume: RecapTuning.standard.musicVolume)) }
-        window.rootViewController = nil
-        window.isHidden = true
-        try await waitUntil { musicPlayer.operations.last == .stop }
+        return window
     }
 
     /// condition が true になるまで 50 ミリ秒ごとに確かめて待つ。5 秒たっても true にならなければ失敗にする
-    private func waitUntil(_ condition: () -> Bool) async throws {
+    private func waitUntil(condition: () -> Bool) async throws {
         // 5 秒: 画面の出し入れが CI の simulator で反映されるのを待つ上限の見当 (反映はふつう 1 秒かからない)
         let deadline = Date.now.addingTimeInterval(5)
         while !condition() {
