@@ -256,7 +256,7 @@ struct RecapPlacesTests {
     @Test func sampleSourcesUseSelectedPlaceSet() async {
         /// placeSet で作った見本の RecapSources の写真ライブラリと地名で求めた行った場所
         func places(placeSet: SampleRecapPlaceSet) async -> [RecapPlace] {
-            let sources = sampleRecapSources(photoCount: sampleRecapDefaultPhotoCount, placeSet: placeSet, unavailableReason: nil, generation: 0)
+            let sources = sampleRecapSources(photoCount: sampleRecapDefaultPhotoCount, placeSet: placeSet, unavailableReason: nil, generation: 0, rejectsSaving: false)
             return await loadRecapPlaces(
                 photos: await sources.library.photos(year: 2026, calendar: tokyoCalendar),
                 year: 2026,

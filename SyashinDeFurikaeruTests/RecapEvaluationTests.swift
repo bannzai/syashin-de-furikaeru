@@ -13,6 +13,13 @@ private actor RecapEvaluationRecorder {
     private(set) var progress: [(evaluatedCount: Int, candidateCount: Int)] = []
     /// 1 年のひとことの依頼で渡された文
     private(set) var yearCommentPrompts: [String] = []
+    /// PCC (の偽物) に写真の評価を頼んだ回数
+    private(set) var generateCount = 0
+
+    /// PCC に写真の評価を頼んだ回数を 1 増やす
+    func recordGenerate() {
+        generateCount += 1
+    }
 
     /// 写真を読んだ識別子を足す
     func recordLoad(identifier: String) {
@@ -73,13 +80,15 @@ struct RecapEvaluationTests {
         // nil: ほとんどのテストは既定の偽物で足り、差し替えるテストだけが渡すため
         generate: (@Sendable (CGImage, String) async throws -> PhotoEvaluationContent)? = nil,
         // nil: ひとことの失敗を確かめるテストだけが渡すため
-        generateYearComment: (@Sendable (String, String) async throws -> String)? = nil
+        generateYearComment: (@Sendable (String, String) async throws -> String)? = nil,
+        // nil: 同時に呼ぶ数を変えるテストだけが渡すため
+        tuning: RecapTuning? = nil
     ) async throws -> RecapEvaluationResult {
         try await evaluateRecap(
             photos: photos,
             year: 2026,
             calendar: tokyoCalendar,
-            tuning: tuning,
+            tuning: tuning ?? self.tuning,
             store: store,
             loadImage: loadImage(recorder: recorder),
             generate: generate ?? self.generate,
@@ -131,6 +140,87 @@ struct RecapEvaluationTests {
         let saved = try await store.load(year: 2026)
         #expect(saved.yearComment == nil)
         #expect(saved.evaluations.count == 4)
+    }
+
+    /// 評価を保存できなくなったら、残りの候補を PCC に渡さずに止め、ひとことを書かせずに保存のエラーを投げる。保存できていた評価は残る
+    @Test func stopsAndThrowsWhenSavingFails() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let recorder = RecapEvaluationRecorder()
+
+        await #expect(throws: RecapEvaluationSaveError.self) {
+            try await evaluate(store: store, recorder: recorder) { [directory] image, _ in
+                await recorder.recordGenerate()
+                if image.width == 20 {
+                    // 2 枚目の評価を返す前に、保存先のディレクトリを書き込めなくする (読み出しはできるまま。空き容量が足りない時と同じく、書き込みだけが失敗する)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path(percentEncoded: false))
+                }
+                return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+            }
+        }
+        #expect(await recorder.generateCount == 2)
+        #expect(await recorder.yearCommentPrompts.isEmpty)
+        #expect(await recorder.progress.map(\.evaluatedCount) == [0, 1])
+        #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-1"])
+    }
+
+    /// 同時に 2 枚ずつ頼んでいて 1 枚目から保存できない時は、既に PCC に渡していた 2 枚の後で止め、残りの写真は読まない。評価は 1 枚も残らない
+    @Test func stopsBeforeReadingRemainingPhotosWhenFirstSaveFails() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let recorder = RecapEvaluationRecorder()
+        // 評価を始める前から保存先のディレクトリを書き込めなくする (読み出しはできるので、保存してある評価の読み出しは通る)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path(percentEncoded: false))
+        var concurrentTuning = tuning
+        concurrentTuning.concurrentRequestCount = 2
+
+        await #expect(throws: RecapEvaluationSaveError.self) {
+            try await evaluate(
+                store: store,
+                recorder: recorder,
+                generate: { image, _ in
+                    await recorder.recordGenerate()
+                    // 2 枚とも PCC に渡されてから評価を返す (1 枚目の保存の失敗より前に 2 枚目が PCC に渡っている状態を、タスクの始まる順に依らず作るため)
+                    while await recorder.generateCount < 2 {
+                        await Task.yield()
+                    }
+                    return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+                },
+                tuning: concurrentTuning
+            )
+        }
+        #expect(await recorder.generateCount == 2)
+        #expect(await Set(recorder.loadedIdentifiers) == ["photo-1", "photo-2"])
+        #expect(await recorder.yearCommentPrompts.isEmpty)
+        #expect(await recorder.progress.map(\.evaluatedCount) == [0])
+        #expect(try await store.load(year: 2026).evaluations.isEmpty)
+    }
+
+    /// 保存の失敗が記録されていれば、渡した処理 (写真を読む・PCC を呼ぶ) を実行せずに CancellationError を投げる
+    @Test func runUnlessSaveFailedSkipsOperationAfterSaveFailed() async throws {
+        /// 保存先が投げたことにする偽物のエラー
+        struct SaveFailed: Error {}
+        let saveFailure = SaveFailureBox()
+        saveFailure.record(error: SaveFailed())
+        let recorder = RecapEvaluationRecorder()
+
+        await #expect(throws: CancellationError.self) {
+            try await runUnlessSaveFailed(saveFailure: saveFailure) {
+                await recorder.recordGenerate()
+            }
+        }
+        #expect(await recorder.generateCount == 0)
+    }
+
+    /// 保存の失敗が記録されていなければ、渡した処理を実行して結果を返す
+    @Test func runUnlessSaveFailedRunsOperationWithoutSaveFailure() async throws {
+        let recorder = RecapEvaluationRecorder()
+
+        #expect(
+            try await runUnlessSaveFailed(saveFailure: SaveFailureBox()) {
+                await recorder.recordGenerate()
+                return await recorder.generateCount
+            } == 1
+        )
     }
 
     /// 途中でやめると、そこまでの評価が残り、ひとことは書かせない
