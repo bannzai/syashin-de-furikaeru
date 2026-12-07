@@ -90,6 +90,7 @@ struct RecapPlayerView: View {
                 .padding(.top, 8)
                 if pages.indices.contains(position.pageIndex), let action = pages[position.pageIndex].action {
                     pageActionButton(action: action, pageIndex: position.pageIndex)
+                        .opacity(recapPageActionOpacity(pages: pages, position: position, tuning: tuning))
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         // 16: 上のボタンの列と同じ左右の余白
                         .padding(.horizontal, 16)
@@ -295,6 +296,12 @@ nonisolated func recapPageProgress(pageIndex: Int, position: RecapPlaybackPositi
         return 0
     }
     return min(position.elapsedSeconds / max(pageDurationSeconds, minimumRecapPageDurationSeconds), 1)
+}
+
+/// pages の position の時点の、今のページのボタン (RecapPage.action) の濃さ (0〜1)。
+/// ページが切り替わる間は、今のページだけの要素 (RecapFrameAppearance.contentOpacity) と同じ進み具合で現れ、前のページの絵の上にボタンだけが先に出ないようにする
+nonisolated func recapPageActionOpacity(pages: [any RecapPage], position: RecapPlaybackPosition, tuning: RecapTuning) -> Double {
+    recapFrameAppearance(pages: pages, position: position, tuning: tuning).contentOpacity
 }
 
 #Preview {
