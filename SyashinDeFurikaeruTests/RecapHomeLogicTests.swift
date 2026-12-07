@@ -261,9 +261,22 @@ struct YearCommentRequesterTests {
     }
 }
 
-/// 開発者メニューの「見本の評価を消す」(resetSampleRecapStores) のテスト。どれも同じ一時ディレクトリを消すため、順に実行する
+/// 開発者メニューの見本の保存先 (resetSampleRecapStores・sampleRecapUnwritableStore) のテスト。どれも同じ一時ディレクトリを使うため、順に実行する
 @Suite(.serialized)
 struct ResetSampleRecapStoresTests {
+    /// 開発者メニューの見本の書き込めない保存先は、読み出しはできて評価の保存だけが失敗する
+    @Test func sampleUnwritableStoreRejectsOnlyWriting() async throws {
+        let store = sampleRecapUnwritableStore()
+
+        #expect(try await store.load(year: 2026).evaluations.isEmpty)
+        await #expect(throws: (any Error).self) {
+            try await store.add(
+                evaluation: PhotoEvaluation(assetLocalIdentifier: "photo-1", score: 10, awardTitle: "賞", comment: "講評", evaluatedAt: .now, capturedAt: .now),
+                year: 2026
+            )
+        }
+    }
+
     /// 前の番号の保存先の評価を消し、次の番号を返す。次の番号の保存先は空
     @Test func deletesPreviousGenerationsAndReturnsNextGeneration() async throws {
         try await sampleRecapStore(generation: 0).add(evaluation: homeEvaluation(index: 0, score: 50), year: 2026)

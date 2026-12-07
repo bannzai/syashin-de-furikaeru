@@ -195,19 +195,6 @@ struct RecapEvaluationTests {
         #expect(try await store.load(year: 2026).evaluations.isEmpty)
     }
 
-    /// 開発者メニューの見本の書き込めない保存先は、読み出しはできて評価の保存だけが失敗する
-    @Test func sampleUnwritableStoreRejectsOnlyWriting() async throws {
-        let store = sampleRecapUnwritableStore()
-
-        #expect(try await store.load(year: 2026).evaluations.isEmpty)
-        await #expect(throws: (any Error).self) {
-            try await store.add(
-                evaluation: PhotoEvaluation(assetLocalIdentifier: "photo-1", score: 10, awardTitle: "賞", comment: "講評", evaluatedAt: now, capturedAt: now),
-                year: 2026
-            )
-        }
-    }
-
     /// 途中でやめると、そこまでの評価が残り、ひとことは書かせない
     @Test func cancellingKeepsEvaluationsSoFar() async throws {
         let store = YearEvaluationsStore(directory: directory)
