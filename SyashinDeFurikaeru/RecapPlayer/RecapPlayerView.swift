@@ -187,31 +187,33 @@ struct RecapPlayerView: View {
     }
 
     /// pageIndex のページが求める操作 action のボタン。ページの絵の上に重ね、共有する画像には入れない
-    @ViewBuilder private func pageActionButton(action: RecapPageAction, pageIndex: Int) -> some View {
-        switch action {
-        case .swapYearHighlight:
-            Button {
-                guard let page = pages[pageIndex] as? YearHighlightsPage else { return }
-                clock.pause(now: .now)
-                swappingYearHighlightsPage = page
-            } label: {
-                // ja: 写真を入れ替える
-                Text("Swap a photo")
-                    .modifier(RecapCapsuleButtonLabel(style: .outlined))
+    private func pageActionButton(action: RecapPageAction, pageIndex: Int) -> some View {
+        Group {
+            switch action {
+            case .swapYearHighlight:
+                Button {
+                    guard let page = pages[pageIndex] as? YearHighlightsPage else { return }
+                    clock.pause(now: .now)
+                    swappingYearHighlightsPage = page
+                } label: {
+                    // ja: 写真を入れ替える
+                    Text("Swap a photo")
+                        .modifier(RecapCapsuleButtonLabel(style: .outlined))
+                }
+                .accessibilityIdentifier("recap_swap_year_highlight")
+            case .shareSummaryImage:
+                Button {
+                    shareCurrentPage(pageIndex: pageIndex)
+                } label: {
+                    // ja: まとめの画像を共有
+                    Label("Share your recap image", systemImage: "square.and.arrow.up")
+                        .modifier(RecapCapsuleButtonLabel(style: .filled))
+                }
+                // 16: モックの共有のページの白い台の内側の余白。22: 台の角の丸み
+                .padding(16)
+                .background(RecapColor.white.color, in: RoundedRectangle(cornerRadius: 22))
+                .accessibilityIdentifier("recap_share_summary_image")
             }
-            .accessibilityIdentifier("recap_swap_year_highlight")
-        case .shareSummaryImage:
-            Button {
-                shareCurrentPage(pageIndex: pageIndex)
-            } label: {
-                // ja: まとめの画像を共有
-                Label("Share your recap image", systemImage: "square.and.arrow.up")
-                    .modifier(RecapCapsuleButtonLabel(style: .filled))
-            }
-            // 16: モックの共有のページの白い台の内側の余白。22: 台の角の丸み
-            .padding(16)
-            .background(RecapColor.white.color, in: RoundedRectangle(cornerRadius: 22))
-            .accessibilityIdentifier("recap_share_summary_image")
         }
         // xxxLarge: ボタンが 1 行・52 ポイントの高さに収まる上限。これより大きい設定ではボタンが 2 行になり、ページ 6 の写真の格子に重なるため
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
