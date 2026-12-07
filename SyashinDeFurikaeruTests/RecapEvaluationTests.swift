@@ -163,7 +163,7 @@ struct RecapEvaluationTests {
         #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-1"])
     }
 
-    /// 同時に 2 枚ずつ頼んでいて 1 枚目から保存できない時は、既に読み始めていた 2 枚だけを PCC に渡して止め、残りの写真は読まない。評価は 1 枚も残らない
+    /// 同時に 2 枚ずつ頼んでいて 1 枚目から保存できない時は、既に PCC に渡していた 2 枚の後で止め、残りの写真は読まない。評価は 1 枚も残らない
     @Test func stopsBeforeReadingRemainingPhotosWhenFirstSaveFails() async throws {
         let store = YearEvaluationsStore(directory: directory)
         let recorder = RecapEvaluationRecorder()
@@ -179,7 +179,7 @@ struct RecapEvaluationTests {
                 recorder: recorder,
                 generate: { image, _ in
                     await recorder.recordGenerate()
-                    // 2 枚とも PCC に渡されてから評価を返す (1 枚目の保存の失敗より前に 2 枚目が読み始めている状態を、タスクの始まる順に依らず作るため)
+                    // 2 枚とも PCC に渡されてから評価を返す (1 枚目の保存の失敗より前に 2 枚目が PCC に渡っている状態を、タスクの始まる順に依らず作るため)
                     while await recorder.generateCount < 2 {
                         await Task.yield()
                     }
@@ -193,6 +193,46 @@ struct RecapEvaluationTests {
         #expect(await recorder.yearCommentPrompts.isEmpty)
         #expect(await recorder.progress.map(\.evaluatedCount) == [0])
         #expect(try await store.load(year: 2026).evaluations.isEmpty)
+    }
+
+    /// 写真を読んでいる間に別の写真の保存が失敗したら、読んだ画像を返さず CancellationError を投げる (その写真を PCC に渡さない)
+    @Test func loadImageUnlessSaveFailedThrowsWhenSaveFailsWhileLoading() async throws {
+        /// 保存先が投げたことにする偽物のエラー
+        struct SaveFailed: Error {}
+        let saveFailure = SaveFailureBox()
+
+        await #expect(throws: CancellationError.self) {
+            try await loadImageUnlessSaveFailed(saveFailure: saveFailure) {
+                saveFailure.record(error: SaveFailed())
+                return try sampleImage(sampleIdentifier: "photo-1", longEdgePixels: 10)
+            }
+        }
+    }
+
+    /// 保存の失敗が先に記録されていれば、写真を読まずに CancellationError を投げる
+    @Test func loadImageUnlessSaveFailedDoesNotLoadAfterSaveFailed() async throws {
+        /// 保存先が投げたことにする偽物のエラー
+        struct SaveFailed: Error {}
+        let saveFailure = SaveFailureBox()
+        saveFailure.record(error: SaveFailed())
+        let recorder = RecapEvaluationRecorder()
+
+        await #expect(throws: CancellationError.self) {
+            try await loadImageUnlessSaveFailed(saveFailure: saveFailure) {
+                await recorder.recordLoad(identifier: "photo-1")
+                return try sampleImage(sampleIdentifier: "photo-1", longEdgePixels: 10)
+            }
+        }
+        #expect(await recorder.loadedIdentifiers.isEmpty)
+    }
+
+    /// 保存の失敗が無ければ、読んだ画像をそのまま返す
+    @Test func loadImageUnlessSaveFailedReturnsImageWithoutSaveFailure() async throws {
+        #expect(
+            try await loadImageUnlessSaveFailed(saveFailure: SaveFailureBox()) {
+                try sampleImage(sampleIdentifier: "photo-1", longEdgePixels: 10)
+            }.width == 10
+        )
     }
 
     /// 途中でやめると、そこまでの評価が残り、ひとことは書かせない

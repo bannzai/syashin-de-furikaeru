@@ -71,11 +71,12 @@ nonisolated func evaluateRecap(
     let end = await measurePCC(
         photoIdentifiers: remaining.map(\.localIdentifier),
         tuning: tuning,
-        // 保存に失敗した後は CancellationError を投げ、写真を読まず PCC も呼ばない (measurePCC はその写真を結果に入れず、次の候補も渡さない)。
-        // 失敗した時に既に読み始めていた写真 (同時に呼ぶ数が 2 以上の時) は PCC に渡し、返った評価は保存を試みる (PCC の利用の上限を使った評価を捨てないため)
+        // 保存に失敗した後は CancellationError を投げて PCC を呼ばない (measurePCC はその写真を結果に入れず、次の候補も渡さない)。
+        // 失敗した時に既に PCC に渡していた写真 (同時に呼ぶ数が 2 以上の時) の評価は保存を試みる (PCC の利用の上限を使った評価を捨てないため)
         loadImage: { photoIdentifier, longEdgePixels in
-            try saveFailure.throwCancellationIfFailed()
-            return try await loadImage(photoIdentifier, longEdgePixels)
+            try await loadImageUnlessSaveFailed(saveFailure: saveFailure) {
+                try await loadImage(photoIdentifier, longEdgePixels)
+            }
         },
         generate: generate,
         onResult: { result in
@@ -160,7 +161,7 @@ nonisolated struct RecapEvaluationSaveError: Error {
 }
 
 /// 振り返りを作る流れで、評価を保存できなかった最初のエラーを持つ。measurePCC の onResult と、loadImage・generate を呼ぶ子のタスクが別のスレッドから読むため、Mutex で守る
-private nonisolated final class SaveFailureBox: Sendable {
+nonisolated final class SaveFailureBox: Sendable {
     /// 最初に保存できなかった時のエラー。保存できている間は nil
     private let state = Mutex<(any Error)?>(nil)
 
@@ -180,6 +181,19 @@ private nonisolated final class SaveFailureBox: Sendable {
             throw CancellationError()
         }
     }
+}
+
+/// saveFailure に保存の失敗が無い時だけ loadImage で写真を読み、読んだ画像を返す。読む前と読み終えた後のどちらかで失敗が記録されていれば CancellationError を投げ、
+/// 画像を返さない (返さなければ measurePCC は PCC を呼ばない)。読んでいる間に別の写真の保存が失敗した時も、その写真を PCC に渡さないため
+nonisolated func loadImageUnlessSaveFailed(
+    saveFailure: SaveFailureBox,
+    loadImage: () async throws -> CGImage
+) async throws -> CGImage {
+    try saveFailure.throwCancellationIfFailed()
+    // 読み終えた後にもう一度失敗を見るため、返す前に変数に受ける
+    let image = try await loadImage()
+    try saveFailure.throwCancellationIfFailed()
+    return image
 }
 
 /// highlights (今の 12 選) の賞の名前と講評から、PCC に渡す 1 年のひとことの依頼の文を作る。写真そのものと写真ライブラリの識別子は入れない
