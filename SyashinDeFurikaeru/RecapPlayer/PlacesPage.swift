@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// モックの地名の文字の大きさ (モックのポイント)。52: モックの「03 行った場所」の地名の font-size
+private let placeNameMockPoints: CGFloat = 52
+
 /// 振り返りのページ 3。今年行った場所 (places) を月の順に地名で縦に並べ、いくつの場所で撮ったかの数を数え上げる。見た目はモックの「03 行った場所」。
 /// モックの下の行「いちばん遠くは」は出さない (どこから遠いかの基準になる自宅の場所を、アプリは持たないため)
 nonisolated struct PlacesPage: RecapPage {
@@ -12,7 +15,7 @@ nonisolated struct PlacesPage: RecapPage {
     private static let headingHeight = 0.09
     /// 右下の四角の位置と大きさ。モックの右下の 72 ポイントの四角 (右の余白 22。下の端はページ 1 の四角と同じ)。幅 402・高さ 874 の画面 (iPhone 17) に対する割合
     private static let panelFrame = CGRect(x: 0.759, y: 0.876, width: 0.185, height: 0.085)
-    /// 地名の 1 行の高さに対する、地名の文字の大きさの比。1.08: モックの地名の行の高さ (line-height 1.08)
+    /// 地名の文字の大きさに対する、地名の 1 行の高さの比。1.08: モックの地名の行の高さ (line-height 1.08)
     private static let placeLineHeightRatio = 1.08
     /// 月の印の幅 (モックのポイント)。40: モックの月の印の幅
     private static let monthLabelMockWidth: CGFloat = 40
@@ -33,8 +36,7 @@ nonisolated struct PlacesPage: RecapPage {
     /// それでは rowsTop から rowsBottom の間に収まらない時は、全部の行が収まる高さにする
     static func rowHeight(placeCount: Int, size: CGSize) -> CGFloat {
         min(
-            // 52: モックの地名の大きさ
-            recapScaled(mockPoints: 52, size: size) * placeLineHeightRatio,
+            recapScaled(mockPoints: placeNameMockPoints, size: size) * placeLineHeightRatio,
             (rowsBottom(size: size) - rowsTop(size: size)) / Double(max(placeCount, 1))
         )
     }
@@ -145,8 +147,8 @@ struct RecapPlaceName: View {
 
     /// 地名の文字。縁取りの時は、縁の文字を重ねた上に内側の文字を描く
     var body: some View {
-        // 2 / 52: モックの縁の太さ (2px) を、モックの地名の大きさ (52px) に対する比にしたもの。行が多くて文字を小さくした時は縁も細くする
-        let outlineWidth = fontSize * 2 / 52
+        // 2: モックの縁の太さ (2px)。モックの地名の大きさに対する比にし、行が多くて文字を小さくした時は縁も細くする
+        let outlineWidth = fontSize * 2 / placeNameMockPoints
         ZStack {
             if isOutlined {
                 ForEach(0..<Self.outlineDirectionCount, id: \.self) { direction in

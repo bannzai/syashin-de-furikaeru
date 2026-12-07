@@ -55,10 +55,10 @@ struct PlaceNameMeasurementView: View {
     private func measure() async {
         isLoading = true
         let counter = PlaceNameRequestCounter()
-        let library = SampleRecapPhotoLibrary(photoCount: sampleRecapDefaultPhotoCount, placeSet: .maximum)
         let year = recapCalendar.component(.year, from: .now)
         places = await loadRecapPlaces(
-            photos: await library.photos(year: year, calendar: recapCalendar),
+            photos: await SampleRecapPhotoLibrary(photoCount: sampleRecapDefaultPhotoCount, placeSet: .maximum)
+                .photos(year: year, calendar: recapCalendar),
             year: year,
             calendar: recapCalendar,
             tuning: tuning,
