@@ -227,12 +227,20 @@ struct RecapHomeView: View {
         return try? await task.value
     }
 
-    /// 保存してある評価を読み、ページに描く写真を読んで、振り返りを開く。unavailableReason は PCC を使えなかった理由。
+    /// 保存してある評価を読み、ページに描く写真を読んで、振り返りを開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
     /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる。「続きを評価する」を出すかも決め直す。
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「続きを評価する」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
     private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?) async {
         let yearEvaluations = await loadOrResetYearEvaluations()
-        let photoImages = await loadRecapPhotoImages(photos: photos, yearEvaluations: yearEvaluations, excluding: [])
+        let photoImages = await loadRecapPhotoImages(
+            photos: photos,
+            calendar: recapCalendar,
+            yearEvaluations: yearEvaluations,
+            unavailableReason: unavailableReason,
+            tuning: tuning,
+            excluding: [],
+            loadImage: sources.loadImage
+        )
         hasRemainingCandidates = hasRemainingRecapCandidates(photos: photos, yearEvaluations: yearEvaluations, year: year, calendar: recapCalendar, tuning: tuning)
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
         guard isOnScreen else { return }
@@ -257,7 +265,15 @@ struct RecapHomeView: View {
         reloadCount += 1
         let reload = reloadCount
         let yearEvaluations = await loadOrResetYearEvaluations()
-        let missingImages = await loadRecapPhotoImages(photos: photos, yearEvaluations: yearEvaluations, excluding: Set(openedRecap?.photoImages.keys.map { $0 } ?? []))
+        let missingImages = await loadRecapPhotoImages(
+            photos: photos,
+            calendar: recapCalendar,
+            yearEvaluations: yearEvaluations,
+            unavailableReason: openedRecap?.unavailableReason,
+            tuning: tuning,
+            excluding: Set(openedRecap?.photoImages.keys.map { $0 } ?? []),
+            loadImage: sources.loadImage
+        )
         guard reload == reloadCount else { return }
         openedRecap?.yearEvaluations = yearEvaluations
         openedRecap?.photoImages.merge(missingImages) { current, _ in current }
@@ -306,14 +322,5 @@ struct RecapHomeView: View {
     /// year の保存してある評価を返す。読めないファイルは消して作り直す (loadYearEvaluationsResettingUnreadable)
     private func loadOrResetYearEvaluations() async -> YearEvaluations {
         await loadYearEvaluationsResettingUnreadable(store: sources.store, year: year)
-    }
-
-    /// ページに描く写真 (recapPhotoAssetLocalIdentifiers) のうち excluding に無いものを読み、識別子ごとに返す。読めなかった写真は入れない
-    private func loadRecapPhotoImages(photos: [LibraryPhoto], yearEvaluations: YearEvaluations, excluding: Set<String>) async -> [String: CGImage] {
-        var photoImages: [String: CGImage] = [:]
-        for assetLocalIdentifier in recapPhotoAssetLocalIdentifiers(photos: photos, calendar: recapCalendar, yearEvaluations: yearEvaluations, tuning: tuning).subtracting(excluding) {
-            photoImages[assetLocalIdentifier] = try? await sources.loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)
-        }
-        return photoImages
     }
 }
