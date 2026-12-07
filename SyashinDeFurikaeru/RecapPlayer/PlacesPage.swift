@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// モックの地名の文字の大きさ (モックのポイント)。52: モックの「03 行った場所」の地名の font-size
-private let placeNameMockPoints: CGFloat = 52
+nonisolated private let placeNameMockPoints: CGFloat = 52
 
 /// 振り返りのページ 3。今年行った場所 (places) を月の順に地名で縦に並べ、いくつの場所で撮ったかの数を数え上げる。見た目はモックの「03 行った場所」。
 /// モックの下の行「いちばん遠くは」は出さない (どこから遠いかの基準になる自宅の場所を、アプリは持たないため)
