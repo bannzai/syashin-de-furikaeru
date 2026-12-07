@@ -80,9 +80,8 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
         )
         let monthText = month.formatted()
         // 大きさは動く要素の月の番号 (RecapBigNumberText) と同じ決め方にする。横の文の位置は、数え上がらないため月の番号そのものの幅で決める
-        let monthFontSize = recapFittingFontSize(text: recapReservedNumberText(finalText: monthText, font: .unboundedBlack), font: .unboundedBlack, maximumSize: monthFrame.height, kerningRatio: recapBigNumberKerningRatio, width: monthFrame.width)
         // 10: モックの月の番号と「月の 5 枚」の間
-        let labelX = monthFrame.minX + recapTextWidth(text: monthText, font: .unboundedBlack, size: monthFontSize, kerning: monthFontSize * recapBigNumberKerningRatio) + recapScaled(value: 10, size: size)
+        let labelX = monthFrame.minX + recapBigNumberWidth(text: monthText, fontSize: recapBigNumberFontSize(finalText: monthText, maximumSize: monthFrame.height, width: monthFrame.width)) + recapScaled(value: 10, size: size)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: 月の %lld 枚
@@ -111,6 +110,7 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
                             .font(RecapFont.zenKakuGothicNewMedium.font(size: recapScaled(value: 14, size: size)))
                             // 0.6: モックの講評の行の高さ (1.6) のうち、文字の大きさを超える分
                             .lineSpacing(recapScaled(value: 14 * 0.6, size: size))
+                            // 3: モックの札の講評は 2 行。長い講評の 3 行目までを札の高さに収める
                             .lineLimit(3)
                             // 0.7: 長い講評でも札からあふれないよう縮められる見当
                             .minimumScaleFactor(0.7)
@@ -188,11 +188,10 @@ nonisolated struct YearHighlightsPage: RecapPage {
             width: Self.countFrame.width * size.width,
             height: Self.countFrame.height * size.height
         )
-        // 数え上がりの途中の数字も入る幅 (recapReservedNumberText) で、数字の大きさと「選」の位置を決める。途中の数字が単位に重ならないため
-        let countText = recapReservedNumberText(finalText: highlights.count.formatted(), font: .unboundedBlack)
-        let countFontSize = recapFittingFontSize(text: countText, font: .unboundedBlack, maximumSize: countFrame.height, kerningRatio: recapBigNumberKerningRatio, width: countFrame.width)
-        // 10: モックの数字と「選」の間
-        let unitX = countFrame.minX + recapTextWidth(text: countText, font: .unboundedBlack, size: countFontSize, kerning: countFontSize * recapBigNumberKerningRatio) + recapScaled(value: 10, size: size)
+        // 「選」の位置は、数え上がりの途中の数字も入る幅 (recapReservedNumberText) で決める。途中の数字が単位に重ならないため。10: モックの数字と「選」の間
+        let unitX =
+            countFrame.minX + recapBigNumberWidth(text: recapReservedNumberText(finalText: highlights.count.formatted(), font: .unboundedBlack), fontSize: recapBigNumberFontSize(finalText: highlights.count.formatted(), maximumSize: countFrame.height, width: countFrame.width))
+            + recapScaled(value: 10, size: size)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: 選
@@ -357,6 +356,7 @@ nonisolated struct YearSummaryPage: RecapPage {
                         Text(verbatim: yearComment)
                             // 15: モックのひとことの大きさ
                             .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 15, size: size)))
+                            // 6: 2 文のひとことが 15 ポイントで 4〜5 行になる見当に 1 行の余りを足した数。台の下の端まで届かない
                             .lineLimit(6)
                             // 0.7: 長いひとことでも札からあふれないよう縮められる見当
                             .minimumScaleFactor(0.7)
@@ -408,6 +408,21 @@ nonisolated struct ShareSummaryPage: RecapPage {
 
     /// まん中の白い板 (中にまとめの画像の縮図を描く) の位置と大きさ。モックの 118 × 210 の板を、見出しの下と入れ物のボタンの上の間のまん中に置く
     private static let centerPlateFrame = CGRect(x: 0.349, y: 0.455, width: 0.303, height: 0.249)
+    /// まん中の板の角の丸み (モックの幅 390 の画面でのポイント)。16: モックのまん中の板の border-radius
+    private static let centerPlateCornerRadius: CGFloat = 16
+    /// 左右の傾いた板の大きさ (画面の幅と高さを 1 とした割合)。モックの 96 × 170 の板 (96 / 390・170 / 844)
+    private static let sidePlateSize = CGSize(width: 0.246, height: 0.201)
+    /// まん中の板と左右の板の間 (画面の幅を 1 とした割合)。14 / 390: モックの板の間
+    private static let sidePlateGap = 14 / 390.0
+    /// 左右の板の位置と大きさ。isLeft なら左の板。上下はまん中の板の中ほどに揃える
+    private static func sidePlateFrame(isLeft: Bool) -> CGRect {
+        CGRect(
+            x: isLeft ? centerPlateFrame.minX - sidePlateGap - sidePlateSize.width : centerPlateFrame.maxX + sidePlateGap,
+            y: centerPlateFrame.midY - sidePlateSize.height / 2,
+            width: sidePlateSize.width,
+            height: sidePlateSize.height
+        )
+    }
 
     /// 橙
     var backgroundColor: RecapColor {
@@ -437,13 +452,12 @@ nonisolated struct ShareSummaryPage: RecapPage {
 
     /// 共有する画像に見立てた 3 枚の板。まん中の白い板と、その左右の傾いた黒い板と青い板
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
-        // 0.036: モックの左右の板の角の丸み (14 / 390)。0.201: モックの 96 × 170 の板の高さ (170 / 844)。0.246: 幅 (96 / 390)
-        // 0.036 (横の間): モックの板の間 (14 / 390)。上下はまん中の板の中ほどに揃える
+        // 0.036: モックの左右の板の角の丸み (14 / 390)
         [
             RecapHeroElement(
                 id: recapShareLeftPlateHeroElementID,
                 kind: .roundedRectangle(cornerRadius: 0.036),
-                frame: CGRect(x: Self.centerPlateFrame.minX - 0.036 - 0.246, y: Self.centerPlateFrame.midY - 0.1005, width: 0.246, height: 0.201),
+                frame: Self.sidePlateFrame(isLeft: true),
                 color: .ink,
                 // -8: モックの左の板の傾き (rotate(-8deg))
                 rotationDegrees: -8
@@ -451,15 +465,14 @@ nonisolated struct ShareSummaryPage: RecapPage {
             RecapHeroElement(
                 id: recapShareRightPlateHeroElementID,
                 kind: .roundedRectangle(cornerRadius: 0.036),
-                frame: CGRect(x: Self.centerPlateFrame.maxX + 0.036, y: Self.centerPlateFrame.midY - 0.1005, width: 0.246, height: 0.201),
+                frame: Self.sidePlateFrame(isLeft: false),
                 color: .blue,
                 // 8: モックの右の板の傾き (rotate(8deg))
                 rotationDegrees: 8
             ),
             RecapHeroElement(
                 id: recapPanelHeroElementID,
-                // 0.041: モックのまん中の板の角の丸み (16 / 390)
-                kind: .roundedRectangle(cornerRadius: 0.041),
+                kind: .roundedRectangle(cornerRadius: Self.centerPlateCornerRadius / recapMockScreenWidth),
                 frame: Self.centerPlateFrame,
                 color: .white
             ),
@@ -504,8 +517,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
                 // 10: 板の角の丸みより少し小さい丸み
                 .clipShape(RoundedRectangle(cornerRadius: recapScaled(value: 10, size: size)))
                 .offset(x: thumbnail.minX, y: thumbnail.minY)
-                // 16: モックのまん中の板の角の丸み
-                RoundedRectangle(cornerRadius: recapScaled(value: 16, size: size))
+                RoundedRectangle(cornerRadius: recapScaled(value: Self.centerPlateCornerRadius, size: size))
                     .strokeBorder(RecapColor.ink.color, lineWidth: borderWidth)
                     .frame(width: plate.width, height: plate.height)
                     .offset(x: plate.minX, y: plate.minY)

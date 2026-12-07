@@ -101,16 +101,14 @@ struct RecapPlayerView: View {
                         // 44 ポイントのボタンで行が高くなる分を、線との間に入れない
                         .frame(height: 20)
                     }
-                    // 22: モックの左右の余白
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, recapMockSideMargin)
                     // 8: 安全な領域の上の端 (状態表示の下) に線が付きすぎない最小の見当
                     .padding(.top, 8)
                 }
                 if pages.indices.contains(position.pageIndex), let action = pages[position.pageIndex].action {
                     pageActionButton(action: action, pageIndex: position.pageIndex)
                         .frame(maxHeight: .infinity, alignment: .bottom)
-                        // 22: モックの左右の余白
-                        .padding(.horizontal, 22)
+                        .padding(.horizontal, recapMockSideMargin)
                         // 16: 安全な領域の下の端 (ホームインジケータの上) からボタンを離す見当
                         .padding(.bottom, 16)
                 }

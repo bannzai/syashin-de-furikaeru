@@ -61,9 +61,9 @@ nonisolated enum RecapFont: String, CaseIterable, Sendable {
 /// アプリに同梱した書体 (RecapFont) を、このプロセスの中で名前で引けるように登録する。
 /// 登録済みの書体をもう一度登録しようとした時のエラーは無視する (起動のたびと、テストから何度呼んでも同じ状態になるようにするため)。
 /// Info.plist の UIAppFonts で登録しないのは、このプロジェクトは Info.plist を build setting から作っていて、配列の値を書けないため
-func registerRecapFonts(bundle: Bundle = .main) {
+func registerRecapFonts() {
     for recapFont in RecapFont.allCases {
-        guard let url = bundle.url(forResource: recapFont.rawValue, withExtension: "ttf") else { continue }
+        guard let url = Bundle.main.url(forResource: recapFont.rawValue, withExtension: "ttf") else { continue }
         CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
     }
 }
@@ -106,8 +106,6 @@ struct RecapBigNumberText: View {
     let finalText: String
     /// 収まる時の大きさ (ポイント)。モックの数字の大きさ
     let maximumSize: CGFloat
-    /// 字間を大きさの何倍にするか。モックの letter-spacing (em) と同じ値
-    let kerningRatio: CGFloat
     /// 数字を収める幅 (ポイント)
     let width: CGFloat
     /// 文字の色
@@ -115,10 +113,10 @@ struct RecapBigNumberText: View {
 
     /// finalText の桁の、いちばん幅の広い数字の並びが width に収まる大きさで、text を 1 行に描く
     var body: some View {
-        let size = recapFittingFontSize(text: recapReservedNumberText(finalText: finalText, font: .unboundedBlack), font: .unboundedBlack, maximumSize: maximumSize, kerningRatio: kerningRatio, width: width)
+        let size = recapBigNumberFontSize(finalText: finalText, maximumSize: maximumSize, width: width)
         Text(verbatim: text)
             .font(RecapFont.unboundedBlack.font(size: size))
-            .kerning(size * kerningRatio)
+            .kerning(size * recapBigNumberKerningRatio)
             .foregroundStyle(color)
             .lineLimit(1)
             .fixedSize()
@@ -128,11 +126,25 @@ struct RecapBigNumberText: View {
 /// 大きな数字の字間を、文字の大きさの何倍にするか。-0.04: モックのページ 1 の枚数の letter-spacing (-0.04em)
 nonisolated let recapBigNumberKerningRatio: CGFloat = -0.04
 
+/// 大きな数字 (RecapBigNumberText) の文字の大きさ (ポイント)。数え上がりの最後に見せる finalText の桁でいちばん幅の広い数字を並べた文字列 (recapReservedNumberText) が、
+/// 幅 width に収まる大きさで、maximumSize を超えない。数字の横に文を置くページも、この大きさで数字の幅を計る
+func recapBigNumberFontSize(finalText: String, maximumSize: CGFloat, width: CGFloat) -> CGFloat {
+    recapFittingFontSize(text: recapReservedNumberText(finalText: finalText, font: .unboundedBlack), font: .unboundedBlack, maximumSize: maximumSize, kerningRatio: recapBigNumberKerningRatio, width: width)
+}
+
+/// text を大きな数字 (RecapBigNumberText) と同じ書体・字間で、fontSize ポイントで描いた時の幅 (ポイント)。数字の横に置く文の位置を決めるのに使う
+func recapBigNumberWidth(text: String, fontSize: CGFloat) -> CGFloat {
+    recapTextWidth(text: text, font: .unboundedBlack, size: fontSize, kerning: fontSize * recapBigNumberKerningRatio)
+}
+
 /// モックの画面の幅 (ポイント)。モックの文字の大きさ・余白は幅 390 の画面での値のため、画面の幅をこの値で割った倍率を掛けて使う
 nonisolated let recapMockScreenWidth: CGFloat = 390
 
-/// ページの左右の余白 (画面の幅を 1 とした割合)。22 / 390: モックの画面の左右の余白
-nonisolated let recapPageSideInset: Double = 22 / 390
+/// モックの画面の左右の余白 (幅 390 の画面でのポイント)
+nonisolated let recapMockSideMargin: CGFloat = 22
+
+/// ページの左右の余白 (画面の幅を 1 とした割合)
+nonisolated let recapPageSideInset: Double = recapMockSideMargin / recapMockScreenWidth
 
 /// ページの左右の余白の内側の幅 (画面の幅を 1 とした割合)
 nonisolated let recapPageContentWidth: Double = 1 - recapPageSideInset * 2

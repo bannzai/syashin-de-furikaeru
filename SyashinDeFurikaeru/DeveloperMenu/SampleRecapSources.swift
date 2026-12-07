@@ -83,8 +83,8 @@ nonisolated struct SampleRecapUnavailableError: Error {
 }
 
 /// アプリに同梱した見本の写真 (SamplePhotos の sample-photo-*.jpg。出どころとライセンスは assets/CREDITS.md) の URL を、ファイル名の順に返す
-nonisolated func samplePhotoURLs(bundle: Bundle = .main) -> [URL] {
-    (bundle.urls(forResourcesWithExtension: "jpg", subdirectory: nil) ?? [])
+nonisolated func samplePhotoURLs() -> [URL] {
+    (Bundle.main.urls(forResourcesWithExtension: "jpg", subdirectory: nil) ?? [])
         .filter { $0.lastPathComponent.hasPrefix("sample-photo-") }
         .sorted { $0.lastPathComponent < $1.lastPathComponent }
 }

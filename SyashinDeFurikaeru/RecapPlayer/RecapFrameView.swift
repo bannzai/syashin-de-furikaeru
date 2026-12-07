@@ -49,7 +49,6 @@ struct RecapFrameView: View {
                     text: value.formatted(),
                     finalText: finalValue.formatted(),
                     maximumSize: frame.height,
-                    kerningRatio: recapBigNumberKerningRatio,
                     width: frame.width,
                     color: element.color.color
                 )

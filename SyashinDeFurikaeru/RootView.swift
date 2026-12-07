@@ -28,8 +28,7 @@ struct RootView: View {
                     RecapHomeView(sources: .live, year: year, tuning: currentRecapTuning())
                         .frame(maxWidth: .infinity)
                 }
-                // 22: モックの左右の余白
-                .padding(22)
+                .padding(recapMockSideMargin)
             }
             .foregroundStyle(RecapColor.ink.color)
             .background(RecapColor.lime.color.ignoresSafeArea())

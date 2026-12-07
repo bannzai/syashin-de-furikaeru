@@ -30,6 +30,7 @@ struct RecapPageSnapshotTests {
                 )
             ),
             unavailableReason: nil,
+            // 600: 書き出す 1206 × 2622 の画像で、写真の場所 (いちばん大きいもので長辺 約 830 ピクセル) が粗く見えすぎない見当で、テストの時間を抑える大きさ
             photoImages: Dictionary(
                 uniqueKeysWithValues: try evaluations.map { ($0.assetLocalIdentifier, try sampleRecapPhotoImage(assetLocalIdentifier: $0.assetLocalIdentifier, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: 600)) }
             ),
