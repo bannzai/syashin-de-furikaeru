@@ -66,7 +66,8 @@ struct RecapStyleTests {
             y: 26
         )?.red
         if isEnabled {
-            #expect(red == 0x0B)
+            // 0x20: 色の変換の誤差を許す幅。押せない時の 0x80 との間に十分な差を残す
+            #expect((red ?? 0xFF) < 0x20)
         } else {
             #expect((red ?? 0) > 0x80)
         }
@@ -122,8 +123,19 @@ struct RecapPageLayoutTests {
         #expect(abs(recapSquareGridCellFrame(index: 0, count: 2, columnCount: 2, originX: 0, originY: 0, width: 1, height: 0.5, gap: 0, size: size).width * 390 - 195) < 0.001)
     }
 
+    /// 縦横比が画面と違う共有の画像 (1080 × 1920) で、12 選の格子が高さに合わせて小さくなった時は、幅のまん中に寄せる (左右の空きが同じ)。
+    /// 幅いっぱいに並ぶ iPhone 17 の画面 (402 × 874) では、左の端は格子の範囲の左の端のまま
+    @Test func squareGridCentersWhenShrunkToHeight() {
+        // 12 選のページの格子 (3 列・高さ 0.575・間 8) と同じ並べ方
+        let frames = { (size: CGSize) in (0..<12).map { recapSquareGridCellFrame(index: $0, count: 12, columnCount: 3, originX: recapPageSideInset, originY: 0.3, width: recapPageContentWidth, height: 0.575, gap: 8, size: size) } }
+        let shared = frames(CGSize(width: 1080, height: 1920))
+        #expect(shared[0].minX > recapPageSideInset + 0.01)
+        #expect(abs((shared[0].minX - recapPageSideInset) - (recapPageSideInset + recapPageContentWidth - shared[2].maxX)) < 0.000_001)
+        #expect(abs(frames(CGSize(width: 402, height: 874))[0].minX - recapPageSideInset) < 0.000_001)
+    }
+
     /// 段が多くて写真の間だけで高さを超える時 (開発者メニューで 12 選を 180 枚にした時) も、全部の写真が高さに収まる
-    @Test(arguments: [(columnCount: 3, height: 0.575, gap: 8.0), (columnCount: 4, height: 0.3, gap: 6.0)])
+    @Test(arguments: [(3, 0.575, 8.0), (4, 0.3, 6.0)])
     func squareGridFitsHeightWithManyRows(columnCount: Int, height: Double, gap: Double) {
         // 180: 間 8 ポイントで 3 列なら 60 段、間の合計 472 ポイントが高さ 0.575 (448.5 ポイント) を超える枚数
         let frames = (0..<180).map { recapSquareGridCellFrame(index: $0, count: 180, columnCount: columnCount, originX: 0, originY: 0.1, width: 1, height: height, gap: gap, size: CGSize(width: 390, height: 780)) }

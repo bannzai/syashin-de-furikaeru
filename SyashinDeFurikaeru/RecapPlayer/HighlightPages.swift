@@ -643,12 +643,12 @@ nonisolated func monthlyHighlightPhotoFrames(count: Int) -> [CGRect] {
 /// count 枚の正方形の写真を columnCount 列で並べた時の、index 番目 (0 から) の写真の位置と大きさ (画面の幅と高さを 1 とした割合)。
 /// 格子は画面の (originX, originY) から幅 width・高さ height (画面の幅・高さを 1 とした割合) の範囲に並べ、写真の間はモックの幅 390 の画面での gap ポイント空ける。size は画面の大きさ。
 /// 写真の 1 辺は、幅いっぱいに並べた大きさにし、段の数が多くて高さに収まらない時だけ高さに収まる大きさまで小さくする (開発者メニューで 12 選の枚数を増やした時にページからはみ出さないため)。
-/// 段が多い時は、段の間の合計が高さの 20% を超えないよう写真の間を狭める (写真の 1 辺が 0 になっても間だけで高さを超えないようにするため)
+/// 段が多い時は、段の間の合計が高さの 20% を超えないよう写真の間を狭める (写真の 1 辺が 0 になっても間だけで高さを超えないようにするため)。
+/// 高さに合わせて小さくした時は、格子を幅のまん中に寄せる (縦横比が画面と違う共有の画像 (1080 × 1920) で、右にだけ空きができないようにするため)
 nonisolated func recapSquareGridCellFrame(index: Int, count: Int, columnCount: Int, originX: Double, originY: Double, width: Double, height: Double, gap: Double, size: CGSize) -> CGRect {
     let columns = max(columnCount, 1)
     let rows = max((count + columns - 1) / columns, 1)
-    // 0.2: 段の間の合計の上限 (高さに対する割合)。recapGridCellFrame の段の間の上限と同じ値にし、2 つの格子で段が多い時の詰め方をそろえる
-    let gapPoints = min(recapScaled(mockPoints: gap, size: size), height * size.height * 0.2 / Double(max(rows - 1, 1)))
+    let gapPoints = min(recapScaled(mockPoints: gap, size: size), height * size.height * recapGridMaxTotalRowGapRatio / Double(max(rows - 1, 1)))
     let side = max(
         min(
             (width * size.width - gapPoints * Double(columns - 1)) / Double(columns),
@@ -657,12 +657,16 @@ nonisolated func recapSquareGridCellFrame(index: Int, count: Int, columnCount: I
         0
     )
     return CGRect(
-        x: originX + Double(index % columns) * (side + gapPoints) / max(size.width, 1),
+        x: originX + ((width * size.width - side * Double(columns) - gapPoints * Double(columns - 1)) / 2 + Double(index % columns) * (side + gapPoints)) / max(size.width, 1),
         y: originY + Double(index / columns) * (side + gapPoints) / max(size.height, 1),
         width: side / max(size.width, 1),
         height: side / max(size.height, 1)
     )
 }
+
+/// 格子の段が多い時の、段の間の合計の上限 (格子の高さに対する割合)。recapSquareGridCellFrame と recapGridCellFrame の 2 つの格子で、段が多い時の詰め方をそろえる。
+/// 0.2: 写真に格子の高さの 8 割以上を残す見当
+nonisolated let recapGridMaxTotalRowGapRatio = 0.2
 
 /// count 枚の写真を columnCount 列の格子で area (画面の幅と高さを 1 とした割合) に並べた時の、index 番目 (0 から) の写真の位置と大きさ。
 /// 段の数は写真の枚数から決め、area の高さを段で等分する。列の間は area の幅の 3%、段の間は area の高さの 2% 空ける。
@@ -670,9 +674,9 @@ nonisolated func recapSquareGridCellFrame(index: Int, count: Int, columnCount: I
 nonisolated func recapGridCellFrame(index: Int, count: Int, columnCount: Int, area: CGRect) -> CGRect {
     let columns = max(columnCount, 1)
     let rows = max((count + columns - 1) / columns, 1)
-    // 0.03・0.02: 写真どうしが別の写真に見える最小の隙間の見当。0.2: 段の間の合計の上限 (写真に高さの 8 割以上を残す見当)
+    // 0.03・0.02: 写真どうしが別の写真に見える最小の隙間の見当
     let columnGap = area.width * 0.03
-    let rowGap = area.height * min(0.02, 0.2 / Double(rows))
+    let rowGap = area.height * min(0.02, recapGridMaxTotalRowGapRatio / Double(rows))
     let cellWidth = (area.width - columnGap * Double(columns - 1)) / Double(columns)
     let cellHeight = (area.height - rowGap * Double(rows - 1)) / Double(rows)
     return CGRect(
