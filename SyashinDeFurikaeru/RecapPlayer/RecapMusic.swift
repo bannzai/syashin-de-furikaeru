@@ -59,7 +59,8 @@ final class BundledRecapMusicPlayer: RecapMusicPlaying {
         audioPlayer?.play()
     }
 
-    /// 今の所で止める。曲を読んでいない時は何もしない
+    /// 今の所で止める。曲を読んでいない時は何もしない。
+    /// 次の play(volume:) で続きから鳴る (出典: 「It leaves the audio ready to resume playback from where it stops.」 https://developer.apple.com/documentation/avfaudio/avaudioplayer/pause() )
     func pause() {
         audioPlayer?.pause()
     }

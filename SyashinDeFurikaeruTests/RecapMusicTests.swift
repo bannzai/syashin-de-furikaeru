@@ -159,16 +159,15 @@ struct BundledRecapMusicPlayerTests {
         player.stop()
     }
 
-    /// 一時停止の後にもう一度鳴らすと、同じ曲を読み直さず、止めた所から続ける
-    @Test func pauseThenPlayContinuesFromSamePosition() throws {
+    /// 一時停止すると鳴らしていない状態になり、もう一度鳴らしても同じ曲を読み直さない (続きから鳴らすのは AVAudioPlayer の pause の挙動。出典は BundledRecapMusicPlayer.pause のコメント)
+    @Test func pauseThenPlayKeepsSameAudioPlayer() throws {
         let player = BundledRecapMusicPlayer()
         player.play(volume: 0)
         let audioPlayer = try #require(player.audioPlayer)
-        audioPlayer.currentTime = 30
         player.pause()
+        #expect(!audioPlayer.isPlaying)
         player.play(volume: 0)
         #expect(player.audioPlayer === audioPlayer)
-        #expect(audioPlayer.currentTime >= 30)
         player.stop()
     }
 
