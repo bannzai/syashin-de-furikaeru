@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import Synchronization
 
 /// 開発者メニューの見本の評価で、1 枚の評価を返すまで待つ秒数。
@@ -9,16 +10,16 @@ nonisolated let sampleRecapEvaluationSeconds = 0.5
 /// 開発者メニューの見本の 1 年のひとこと
 nonisolated let sampleRecapYearComment = "寄り道と夜更かしで出来た 1 年。予定どおりの写真は 1 枚もないのに全部ちゃんと楽しそう。"
 
-/// 開発者メニューで振り返りを見本で開く時の RecapSources。写真ライブラリは SampleRecapPhotoLibrary、写真は単色の見本の画像、
+/// 開発者メニューで振り返りを見本で開く時の RecapSources。写真ライブラリは photoCount 枚の写真がある SampleRecapPhotoLibrary、写真はアプリに同梱した見本の写真 (sampleRecapPhotoImage)、
 /// PCC の代わりに決まった評価と 1 年のひとことを返し、評価は sampleRecapStore(generation:) に保存する (本物の評価と混ぜないため)。
 /// unavailableReason を渡すと、PCC をその理由で使えないものとして扱う (使えるかの判定がその理由を返し、1 年のひとことを頼むと失敗する)
-nonisolated func sampleRecapSources(unavailableReason: RecapUnavailableReason?, generation: Int) -> RecapSources {
+nonisolated func sampleRecapSources(photoCount: Int, unavailableReason: RecapUnavailableReason?, generation: Int) -> RecapSources {
     let counter = SampleEvaluationCounter()
     return RecapSources(
-        library: SampleRecapPhotoLibrary(),
+        library: SampleRecapPhotoLibrary(photoCount: photoCount),
         store: sampleRecapStore(generation: generation),
         requestPhotoAccess: {},
-        loadImage: { try sampleImage(sampleIdentifier: $0, longEdgePixels: $1) },
+        loadImage: { try sampleRecapPhotoImage(assetLocalIdentifier: $0, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: $1) },
         generate: { _, _ in
             try await Task.sleep(for: .seconds(sampleRecapEvaluationSeconds))
             return sampleRecapEvaluationContent(order: counter.next())
@@ -79,4 +80,51 @@ private nonisolated final class SampleEvaluationCounter: Sendable {
 nonisolated struct SampleRecapUnavailableError: Error {
     /// 選んだ使えない理由
     let reason: RecapUnavailableReason
+}
+
+/// アプリに同梱した見本の写真 (SamplePhotos の sample-photo-*.jpg。出どころとライセンスは assets/CREDITS.md) の URL を、ファイル名の順に返す
+nonisolated func samplePhotoURLs() -> [URL] {
+    (Bundle.main.urls(forResourcesWithExtension: "jpg", subdirectory: nil) ?? [])
+        .filter { $0.lastPathComponent.hasPrefix("sample-photo-") }
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+}
+
+/// SampleRecapPhotoLibrary の写真 (識別子 assetLocalIdentifier は「sample-<月>-<月の中の番号>」) に割り当てる、見本の写真の番号 (0 から photoKindCount 未満)。
+/// monthlyCounts は 1 月から 12 月の順の写真の枚数。識別子の形が違う時と photoKindCount が 0 以下の時は nil。
+///
+/// 候補を選ぶ処理 (selectCandidates) は、月の写真を候補の数 (RecapTuning.standard の candidateLimitPerMonth) の区間に分けて各区間から 1 枚を選ぶ。
+/// 区間の番号と月の番号から写真を決めるため、同じ月の候補 (月ごとのハイライトの 5 枚) はいつも別の写真になる。
+/// 月ごとに 7 つずらすのは、見本の評価 (sampleRecapEvaluationContent) の点数の上位 12 枚 (12 選) も 17 枚の写真で別々の写真になる歩幅のため (総当たりで確かめた。テストで確かめている)
+nonisolated func samplePhotoIndex(assetLocalIdentifier: String, monthlyCounts: [Int], photoKindCount: Int) -> Int? {
+    let parts = assetLocalIdentifier.split(separator: "-")
+    guard photoKindCount > 0, parts.count == 3, parts[0] == "sample", let month = Int(parts[1]), let photoIndex = Int(parts[2]), monthlyCounts.indices.contains(month - 1) else {
+        return nil
+    }
+    // 7: 上の説明の、月ごとにずらす歩幅
+    return (photoIndex * RecapTuning.standard.candidateLimitPerMonth / max(monthlyCounts[month - 1], 1) + 7 * (month - 1)) % photoKindCount
+}
+
+/// 見本の写真ライブラリの写真 assetLocalIdentifier の画像として、同梱した見本の写真 (samplePhotoIndex で選ぶ) を、長辺が longEdgePixels (1 未満は 1) を超えないよう縮めて返す。
+/// monthlyCounts は見本の写真ライブラリの月ごとの枚数。同梱した写真が無い時と識別子が見本の形でない時は PhotoImageLoadingError.assetNotFound、読めない時は PhotoImageLoadingError.undecodable を投げる
+nonisolated func sampleRecapPhotoImage(assetLocalIdentifier: String, monthlyCounts: [Int], longEdgePixels: Int) throws -> CGImage {
+    let urls = samplePhotoURLs()
+    guard let index = samplePhotoIndex(assetLocalIdentifier: assetLocalIdentifier, monthlyCounts: monthlyCounts, photoKindCount: urls.count) else {
+        throw PhotoImageLoadingError.assetNotFound
+    }
+    guard
+        let image = CGImageSourceCreateWithURL(urls[index] as CFURL, nil).flatMap({
+            CGImageSourceCreateThumbnailAtIndex(
+                $0,
+                0,
+                [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: max(longEdgePixels, 1),
+                ] as CFDictionary
+            )
+        })
+    else {
+        throw PhotoImageLoadingError.undecodable
+    }
+    return image
 }

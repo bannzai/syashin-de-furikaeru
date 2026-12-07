@@ -112,23 +112,49 @@ nonisolated func loadRecapPhotoImages(
 /// 開発者メニューの見本の月ごとの写真の枚数 (1 月から 12 月の順)。いちばん多い月 (8 月) が 1 つに決まり、少ない月と多い月の差が棒で見分けられる枚数にした
 nonisolated let sampleRecapMonthlyPhotoCounts = [86, 64, 152, 210, 98, 77, 143, 265, 120, 91, 58, 134]
 
-/// 開発者メニューで振り返りを見本で開く時の PhotoLibrary。どの年を求められても、月ごとに sampleRecapMonthlyPhotoCounts の枚数の写真を返す。
-/// 写真は月の 1 日から 28 日に順に散らし、同じ日の写真は 2 分ずつずらす (候補を選ぶ処理が近い時刻の写真を 1 枚にまとめても、月ごとの候補が足りるようにするため)
+/// 開発者メニューの見本の写真ライブラリの、既定の 1 年の写真の枚数 (開発者メニューで枚数を変えていない時の見本)。月ごとの見本の枚数の合計
+nonisolated let sampleRecapDefaultPhotoCount = sampleRecapMonthlyPhotoCounts.reduce(0, +)
+
+/// 開発者メニューの見本の写真ライブラリ。year 年に photoCount 枚の写真があるものとして返す。
+/// 月ごとの枚数は sampleMonthlyPhotoCounts(photoCount:) で割り振る
 nonisolated struct SampleRecapPhotoLibrary: PhotoLibrary {
+    /// 1 年の写真の枚数。既定は sampleRecapDefaultPhotoCount (開発者メニューで枚数を変えていない時の見本)
+    var photoCount = sampleRecapDefaultPhotoCount
+
     /// 見本はいつでも読めるものとして扱う
     func access() -> PhotoLibraryAccess {
         .authorized
     }
 
-    /// year 年の月ごとに sampleRecapMonthlyPhotoCounts の枚数の写真を返す
+    /// year 年の月ごとに sampleMonthlyPhotoCounts(photoCount:) の枚数の写真を返す。識別子は「sample-<月>-<月の中の番号 (0 から)>」。
+    /// 月の写真は、月の初めから 28 日の間に等しい間隔で並べる (28: どの月にもある日の数。枚数が多くても撮影日時がその月から出ないようにするため)
     func photos(year: Int, calendar: Calendar) async -> [LibraryPhoto] {
-        sampleRecapMonthlyPhotoCounts.enumerated().flatMap { monthIndex, count in
-            (0..<count).compactMap { photoIndex in
-                // 28: どの月にもある日の数。2: 近い時刻の写真をまとめる間隔 (RecapTuning.burstMergeIntervalSeconds) の既定より長くずらす分数
-                calendar.date(from: DateComponents(year: year, month: monthIndex + 1, day: 1 + photoIndex % 28, hour: 12, minute: photoIndex / 28 * 2)).map {
-                    LibraryPhoto(localIdentifier: "sample-\(monthIndex + 1)-\(photoIndex)", creationDate: $0, isFavorite: false, isScreenshot: false)
+        sampleMonthlyPhotoCounts(photoCount: photoCount).enumerated().flatMap { monthIndex, count in
+            calendar.date(from: DateComponents(year: year, month: monthIndex + 1, day: 1)).map { monthStart in
+                (0..<count).map { photoIndex in
+                    LibraryPhoto(
+                        localIdentifier: "sample-\(monthIndex + 1)-\(photoIndex)",
+                        creationDate: monthStart.addingTimeInterval(Double(photoIndex) * 28 * 24 * 60 * 60 / Double(count)),
+                        isFavorite: false,
+                        isScreenshot: false
+                    )
                 }
-            }
+            } ?? []
         }
+    }
+}
+
+/// 1 年の写真の枚数 photoCount (0 未満は 0) を、sampleRecapMonthlyPhotoCounts の比で 12 か月に割り振った枚数 (1 月から 12 月の順。合計は photoCount)。
+/// 割り切れずに余る枚数は、割った余りの大きい月から 1 枚ずつ足す (余りが同じなら早い月から)
+nonisolated func sampleMonthlyPhotoCounts(photoCount: Int) -> [Int] {
+    let total = max(photoCount, 0)
+    let weightTotal = sampleRecapDefaultPhotoCount
+    let floors = sampleRecapMonthlyPhotoCounts.map { total * $0 / weightTotal }
+    return floors.indices.map { month in
+        floors[month]
+            + (sampleRecapMonthlyPhotoCounts.indices
+                .sorted { (-(total * sampleRecapMonthlyPhotoCounts[$0] % weightTotal), $0) < (-(total * sampleRecapMonthlyPhotoCounts[$1] % weightTotal), $1) }
+                .prefix(total - floors.reduce(0, +))
+                .contains(month) ? 1 : 0)
     }
 }

@@ -39,18 +39,20 @@ struct RecapFrameView: View {
         Group {
             switch element.kind {
             case .roundedRectangle(let cornerRadius):
+                // 傾きは rotationEffect ではなく図形の rotation で付ける。rotationEffect は画像の書き出し (ImageRenderer) で描き終わるのを待ちきれず、真っ黒な画像になったため
+                // (CI の単体テストの run https://github.com/bannzai/syashin-de-furikaeru/actions/runs/47660111768 の「image provider timed out」)
                 RoundedRectangle(cornerRadius: cornerRadius * size.width)
+                    .rotation(.degrees(element.rotationDegrees))
                     .fill(element.color.color)
-            case .number(let value, let isCentered):
-                Text(verbatim: value.formatted())
-                    // 0.8: 数字の上下の余白を除いた高さが frame の高さに収まる見当
-                    .font(.system(size: frame.height * 0.8, weight: .heavy))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    // 0.2: 6 桁の枚数が幅に収まるまで縮められる見当
-                    .minimumScaleFactor(0.2)
-                    .foregroundStyle(element.color.color)
-                    .frame(maxWidth: .infinity, alignment: isCentered ? .center : .leading)
+            case .number(let value, let finalValue, let isCentered):
+                RecapBigNumberText(
+                    text: value.formatted(),
+                    finalText: finalValue.formatted(),
+                    maximumSize: frame.height,
+                    width: frame.width,
+                    color: element.color.color
+                )
+                .frame(width: frame.width, height: frame.height, alignment: isCentered ? .center : .leading)
             }
         }
         .frame(width: frame.width, height: frame.height)

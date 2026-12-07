@@ -129,6 +129,7 @@ struct DeveloperMenuView: View {
                 // 本物の振り返りと同じ画面とページを、理由のページだけで開く
                 RecapPlayerView(
                     pages: [RecapUnavailablePage(reason: presentedUnavailableReason)],
+                    year: recapCalendar.component(.year, from: .now),
                     tuning: tuning,
                     onClose: { self.presentedUnavailableReason = nil },
                     onSelectYearHighlights: { _ in }

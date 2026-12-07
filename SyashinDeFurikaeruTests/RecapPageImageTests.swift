@@ -14,10 +14,14 @@ private func exportTuning(width: Int, height: Int) -> RecapTuning {
     return tuning
 }
 
-/// 動きが終わった秒数 (recapMotionFinishedSeconds) より前は黒、その秒数からは白い四角を画面いっぱいに描くページ。背景は朱色
+/// 動きが終わった秒数 (recapMotionFinishedSeconds) より前は黒、その秒数からは白い四角を画面いっぱいに描くページ。背景は橙
 private nonisolated struct MotionFinishedStubPage: RecapPage {
-    /// 朱色
-    var backgroundColor: RecapColor { recapVermilion }
+    /// 橙
+    var backgroundColor: RecapColor { .orange }
+    /// 黒
+    var foregroundColor: RecapColor { .ink }
+    /// 名前は使わない
+    var pageName: LocalizedStringResource { "Stub" }
 
     /// elapsedSeconds が動きの終わった秒数に届いているかで色を変えた、画面いっぱいの四角
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
@@ -35,10 +39,14 @@ private nonisolated struct MotionFinishedStubPage: RecapPage {
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView { AnyView(EmptyView()) }
 }
 
-/// 画面の上半分にだけ白い四角を描くページ。背景は朱色。書き出した画像の上下が逆になっていないかを見るためのもの
+/// 画面の上半分にだけ白い四角を描くページ。背景は橙。書き出した画像の上下が逆になっていないかを見るためのもの
 private nonisolated struct TopHalfStubPage: RecapPage {
-    /// 朱色
-    var backgroundColor: RecapColor { recapVermilion }
+    /// 橙
+    var backgroundColor: RecapColor { .orange }
+    /// 黒
+    var foregroundColor: RecapColor { .ink }
+    /// 名前は使わない
+    var pageName: LocalizedStringResource { "Stub" }
 
     /// 画面の上半分を覆う白い四角
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
@@ -72,18 +80,18 @@ struct RecapPageImageTests {
         #expect(image.height == 1)
     }
 
-    /// 画像の真ん中より上の左端 (見出しの左の余白) はページ 1 の背景色 (朱色) で描かれる
+    /// 画像の真ん中より上の左端 (見出しの左の余白) はページ 1 の背景色 (黄緑) で描かれる
     @Test func rendersPageBackgroundColor() throws {
         let pixel = try #require(rgbPixel(image: renderRecapPageImage(page: PhotoCountPage(year: 2026, photoCount: 1234), tuning: exportTuning(width: 100, height: 200)), x: 1, y: 60))
-        #expect(abs(Double(pixel.red) / 255 - recapVermilion.red) < 0.05)
-        #expect(abs(Double(pixel.green) / 255 - recapVermilion.green) < 0.05)
-        #expect(abs(Double(pixel.blue) / 255 - recapVermilion.blue) < 0.05)
+        #expect(abs(Double(pixel.red) / 255 - RecapColor.lime.red) < 0.05)
+        #expect(abs(Double(pixel.green) / 255 - RecapColor.lime.green) < 0.05)
+        #expect(abs(Double(pixel.blue) / 255 - RecapColor.lime.blue) < 0.05)
     }
 
     /// 書き出す画像は、動きが全部終わった時の絵になる
     @Test func rendersMotionFinishedFrame() throws {
         let pixel = try #require(rgbPixel(image: renderRecapPageImage(page: MotionFinishedStubPage(), tuning: exportTuning(width: 100, height: 200)), x: 50, y: 100))
-        // 250: 白 (255) の色の変換の誤差を許し、黒 (0) や朱色の青 (約 41) と見分けられる境
+        // 250: 白 (255) の色の変換の誤差を許し、黒 (0) や橙の青 (約 31) と見分けられる境
         #expect(pixel.red > 250)
         #expect(pixel.green > 250)
         #expect(pixel.blue > 250)
@@ -92,18 +100,18 @@ struct RecapPageImageTests {
     /// 画面の上に置いた要素は画像の上に描かれ、上下が逆にならない
     @Test func rendersTopOfPageAtTopOfImage() throws {
         let image = renderRecapPageImage(page: TopHalfStubPage(), tuning: exportTuning(width: 100, height: 200))
-        // 250: 白 (255) の色の変換の誤差を許し、朱色の緑 (約 84) と見分けられる境
+        // 250: 白 (255) の色の変換の誤差を許し、橙の緑 (0x6A = 106) と見分けられる境
         #expect(try #require(rgbPixel(image: image, x: 50, y: 25)).green > 250)
-        #expect(abs(Double(try #require(rgbPixel(image: image, x: 50, y: 175)).green) / 255 - recapVermilion.green) < 0.05)
+        #expect(abs(Double(try #require(rgbPixel(image: image, x: 50, y: 175)).green) / 255 - RecapColor.orange.green) < 0.05)
     }
 
-    /// 枚数の数字 (文字) が黄色い台の上に描かれる
+    /// 枚数の数字 (文字) が黄緑の地の上に描かれる
     @Test func rendersNumberText() throws {
         let image = renderRecapPageImage(page: PhotoCountPage(year: 2026, photoCount: 8), tuning: exportTuning(width: 100, height: 200))
-        // y = 94: 100 × 200 の画像で、数字の枠 (高さの 38% から 18%) の真ん中の行。x = 10..<90: 数字の枠の左右の範囲
+        // y = 94: 100 × 200 の画像で、数字の枠 (高さの 40% から 12.4%) の中の行。x = 10..<90: 数字の枠の左右の範囲
         let row = (10..<90).compactMap { x in rgbPixel(image: image, x: x, y: 94) }
         #expect(row.count == 80)
-        // 60: 黒い数字 (約 20) と黄色い台 (青が約 51 で赤と緑は 200 以上) を、赤の値で見分けられる境
+        // 60: 黒い数字 (0x0B = 11) と黄緑の地 (赤が 0xC6 = 198) を、赤の値で見分けられる境
         #expect(row.contains { $0.red < 60 })
     }
 
@@ -123,7 +131,7 @@ struct RecapPageImageTests {
 }
 
 /// image の (x, y) (左上が原点) の画素の赤・緑・青 (0〜255)。image が nil の時と画素を読めない時は nil
-private func rgbPixel(image: CGImage?, x: Int, y: Int) -> (red: UInt8, green: UInt8, blue: UInt8)? {
+func rgbPixel(image: CGImage?, x: Int, y: Int) -> (red: UInt8, green: UInt8, blue: UInt8)? {
     guard let image else { return nil }
     var bytes = [UInt8](repeating: 0, count: 4)
     return bytes.withUnsafeMutableBytes { buffer in

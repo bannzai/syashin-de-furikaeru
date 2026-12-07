@@ -1,0 +1,92 @@
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import SyashinDeFurikaeru
+
+/// 見本の振り返り (見本の写真ライブラリ・見本の評価・同梱した見本の写真) の全部のページを、iPhone 17 の画面の大きさ (402 × 874 ポイントの 3 倍) の PNG に書き出すテスト。
+/// 書き出した画像は CI (ci-test.yml) が artifact に上げ、見た目をモックと見比べるのに使う。
+/// simtunnel の simulator では、振り返りの画面が動き続けるため WebDriverAgent のスクリーンショットが待ちきれず撮れなかった (issue #34 の検証の記録)
+@MainActor
+struct RecapPageSnapshotTests {
+    /// 1 枚・3,482 枚・123,456 枚の見本で、どのページも書き出せる。書き出し先は一時フォルダの recap-page-snapshots
+    @Test(arguments: [1, 3_482, 123_456])
+    func writesEverySamplePage(photoCount: Int) async throws {
+        registerRecapFonts()
+        let photos = await SampleRecapPhotoLibrary(photoCount: photoCount).photos(year: 2026, calendar: tokyoCalendar)
+        let evaluations = try sampleRecapEvaluations(photos: photos)
+        let pages = recapPages(
+            year: 2026,
+            photos: photos,
+            calendar: tokyoCalendar,
+            yearEvaluations: YearEvaluations(
+                year: 2026,
+                evaluations: evaluations,
+                selectedHighlightAssetLocalIdentifiers: nil,
+                yearComment: YearComment(
+                    text: sampleRecapYearComment,
+                    highlightAssetLocalIdentifiers: yearHighlights(evaluations: evaluations, selectedAssetLocalIdentifiers: nil, highlightCount: RecapTuning.standard.highlightCount).map(\.assetLocalIdentifier),
+                    requestedAt: .now
+                )
+            ),
+            unavailableReason: nil,
+            // 600: 書き出す 1206 × 2622 の画像で、写真の場所 (いちばん大きいもので長辺 約 830 ピクセル) が粗く見えすぎない見当で、テストの時間を抑える大きさ
+            photoImages: Dictionary(
+                uniqueKeysWithValues: try evaluations.map { ($0.assetLocalIdentifier, try sampleRecapPhotoImage(assetLocalIdentifier: $0.assetLocalIdentifier, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: 600)) }
+            ),
+            tuning: .standard
+        )
+        var tuning = RecapTuning.standard
+        // 1206 × 2622: iPhone 17 の画面 (402 × 874 ポイント) を 3 倍のピクセルにした大きさ。simtunnel の simulator と同じ機種
+        tuning.exportPixelWidth = 1206
+        tuning.exportPixelHeight = 2622
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        // 2 (ページ 1・2) + 写真のある月の数 (月ごとのハイライト) + 3 (12 選・まとめ・共有)。1 枚の時は 1 か月、ほかは 12 か月
+        #expect(pages.count == (photoCount == 1 ? 6 : 17))
+        for (index, page) in pages.enumerated() {
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: try writeRecapPageImage(page: page, tuning: tuning, directory: directory, fileName: String(format: "recap-page-%06d-%02d.png", photoCount, index + 1)).path()
+                )
+            )
+        }
+    }
+
+    /// 月ごとのハイライトのページの賞の札に、モックより長い賞の名前 (2 行) と講評 (2 文で約 80 字) を載せた画像を、
+    /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。文字を縮めて全文が札の中に収まっているかを artifact で見る
+    @Test func writesMonthlyHighlightWithLongComment() throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for (pixelWidth, pixelHeight) in [(1206, 2622), (RecapTuning.standard.exportPixelWidth, RecapTuning.standard.exportPixelHeight)] {
+            var tuning = RecapTuning.standard
+            tuning.exportPixelWidth = pixelWidth
+            tuning.exportPixelHeight = pixelHeight
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: try writeRecapPageImage(
+                        page: MonthlyHighlightPage(
+                            year: 2026,
+                            month: 8,
+                            highlights: [
+                                PhotoEvaluation(
+                                    assetLocalIdentifier: "long-comment",
+                                    score: 90,
+                                    awardTitle: longAwardTitleSample,
+                                    comment: longAwardCommentSample,
+                                    evaluatedAt: .now,
+                                    capturedAt: .now
+                                )
+                            ],
+                            photoImages: [:]
+                        ),
+                        tuning: tuning,
+                        directory: directory,
+                        fileName: "recap-page-long-comment-\(pixelWidth)x\(pixelHeight).png"
+                    ).path()
+                )
+            )
+        }
+    }
+}

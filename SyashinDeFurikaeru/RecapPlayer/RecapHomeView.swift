@@ -85,17 +85,22 @@ struct RecapHomeView: View {
                 VStack(spacing: 16) {
                     // ja: AI が写真を選んでいます
                     Text("AI is picking your photos")
-                        .font(.headline)
+                        // 18: モックの 12 選のページの一文と同じ大きさ
+                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 18, relativeTo: .headline))
                     ProgressView(value: Double(evaluationProgress.evaluatedCount), total: Double(max(evaluationProgress.candidateCount, 1)))
+                        .tint(RecapColor.ink.color)
                     // ja: %2$lld 枚中 %1$lld 枚
                     Text("\(evaluationProgress.evaluatedCount) of \(evaluationProgress.candidateCount)")
-                        .monospacedDigit()
+                        // 14: 進み具合の文より目立たない大きさ
+                        .font(RecapFont.unboundedBlack.font(size: 14, relativeTo: .subheadline))
                         .accessibilityIdentifier("recap_evaluation_progress")
-                    // ja: やめる
-                    Button("Stop", role: .cancel) {
+                    Button(role: .cancel) {
                         evaluationTask?.cancel()
+                    } label: {
+                        // ja: やめる
+                        Text("Stop")
+                            .modifier(RecapCapsuleButtonLabel(style: .outlined))
                     }
-                    .buttonStyle(.bordered)
                     .accessibilityIdentifier("recap_stop_evaluation")
                 }
                 .padding()
@@ -105,16 +110,17 @@ struct RecapHomeView: View {
                     Button {
                         Task { await openRecap(continuesEvaluation: false) }
                     } label: {
-                        if isLoadingRecap {
-                            ProgressView()
-                        } else {
-                            // ja: 振り返りを見る
-                            Text("Start recap")
+                        Group {
+                            if isLoadingRecap {
+                                ProgressView()
+                                    .tint(RecapColor.white.color)
+                            } else {
+                                // ja: 振り返りを見る
+                                Text("Start recap")
+                            }
                         }
+                        .modifier(RecapCapsuleButtonLabel(style: .filled))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.roundedRectangle)
-                    .controlSize(.large)
                     .disabled(isLoadingRecap)
                     .accessibilityIdentifier("open_recap")
                     if hasRemainingCandidates {
@@ -123,8 +129,8 @@ struct RecapHomeView: View {
                         } label: {
                             // ja: 続きを評価する
                             Text("Evaluate the rest")
+                                .modifier(RecapCapsuleButtonLabel(style: .outlined))
                         }
-                        .buttonStyle(.bordered)
                         .disabled(!isContinueEvaluationEnabled(isLoadingRecap: isLoadingRecap, isRequestingYearComment: yearCommentRequester.isRequesting))
                         .accessibilityIdentifier("recap_continue_evaluation")
                     }
@@ -156,6 +162,7 @@ struct RecapHomeView: View {
                         photoImages: openedRecap.photoImages,
                         tuning: tuning
                     ),
+                    year: year,
                     tuning: tuning,
                     onClose: { self.openedRecap = nil },
                     onSelectYearHighlights: { assetLocalIdentifiers in

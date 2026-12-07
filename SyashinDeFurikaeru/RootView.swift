@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// アプリを開いた時に出る画面。アプリの名前・何をするアプリか・写真が PCC へ送られることとプライバシーポリシーへのリンクを、振り返りを開くボタンより上に出す。
-/// 左上から設定を、開発者メニューの入ったビルド (hasDeveloperMenu) では右上から開発者メニューを開ける
+/// 左上から設定を、開発者メニューの入ったビルド (hasDeveloperMenu) では右上から開発者メニューを開ける。色と書体はモック (documents/design/mock-2026-12-06) のページ 1 に揃える
 struct RootView: View {
     /// 開発者メニューで変えて保存した調整する値 (JSON)。値は currentRecapTuning() が読む。ここに置くのは、開発者メニューで値を変えて戻った時に、この画面を描き直させて新しい値を渡すため
     @AppStorage(savedRecapTuningUserDefaultsKey) private var savedRecapTuning: Data?
@@ -17,17 +17,22 @@ struct RootView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     // ja: 写真で振り返る
                     Text("Photo Recap")
-                        .font(.largeTitle.bold())
+                        // 44: モックのページ 1 の大きな日本語 (「枚」) と同じ大きさ
+                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 44, relativeTo: .largeTitle))
                     // ja: 今年の写真を枚数・月ごとの推移・AI が選んだハイライトと講評で振り返ります
                     Text("Look back on this year's photos through the photo count, monthly trends, and highlights the AI picks with comments")
-                        .font(.title3.weight(.semibold))
+                        // 22: モックのページの見出し (26) より一段小さく、説明の数行が画面に収まる大きさ
+                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 22, relativeTo: .title3))
                         .accessibilityIdentifier("home_app_description")
                     photoHandling
                     RecapHomeView(sources: .live, year: year, tuning: currentRecapTuning())
                         .frame(maxWidth: .infinity)
                 }
-                .padding()
+                .padding(recapMockSideMargin)
             }
+            .foregroundStyle(RecapColor.ink.color)
+            .background(RecapColor.lime.color.ignoresSafeArea())
+            .tint(RecapColor.ink.color)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
@@ -60,14 +65,20 @@ struct RootView: View {
         VStack(alignment: .leading, spacing: 8) {
             // ja: 写真の扱い
             Text("About your photos")
-                .font(.headline)
+                // 16: 説明より一段小さい見出し
+                .font(RecapFont.zenKakuGothicNewBlack.font(size: 16, relativeTo: .headline))
             // ja: AI に見せるために選んだ写真だけを Apple の「%@」へ送ります
             //
             // 開発者のサーバーは無いため写真と評価が開発者に届くことはありません
             Text("Only the photos picked for the AI are sent to Apple's '\(String(localized: "Private Cloud Compute"))'\nThere's no developer server so your photos and evaluations never reach the developer")
+                // 14: モックの講評の本文と同じ大きさ
+                .font(RecapFont.zenKakuGothicNewMedium.font(size: 14, relativeTo: .body))
                 .accessibilityIdentifier("home_photo_handling")
             // ja: プライバシーポリシー
             Link("Privacy Policy", destination: privacyPolicyURL)
+                // 14: すぐ上の写真の扱いの本文と同じ大きさで、太字と下線でリンクと見分ける
+                .font(RecapFont.zenKakuGothicNewBlack.font(size: 14, relativeTo: .body))
+                .underline()
                 .accessibilityIdentifier("home_privacy_policy")
         }
     }

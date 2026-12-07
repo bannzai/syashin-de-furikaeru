@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 開発者メニューの「見本で振り返りを開く」の画面。最初の画面と同じ RecapHomeView を、見本の写真・見本の評価・見本の保存先 (sampleRecapSources) で出す。
-/// PCC を使えない理由を選ぶと、PCC をその理由で使えないものとして流れを通す。「見本の評価を消す」で、評価の前の状態に戻せる
+/// 見本の写真の枚数を変えられる (大きな数字が 1 行に収まるかを確かめるため)。PCC を使えない理由を選ぶと、PCC をその理由で使えないものとして流れを通す。「見本の評価を消す」で、評価の前の状態に戻せる
 struct SampleRecapView: View {
     /// 振り返りに使う調整する値 (開発者メニューで編集中の値)
     let tuning: RecapTuning
@@ -11,13 +11,28 @@ struct SampleRecapView: View {
     /// RecapHomeView を作り直して (前の画面が進めていた評価は取り消される)「続きを評価する」の表示を決め直させる。
     /// この画面を離れて戻っても同じ保存先を使うよう、画面の状態ではなく UserDefaults に置く (0: まだ一度も消していない時の番号)
     @AppStorage("debug_sample_recap_generation") private var generation = 0
+    /// 見本の写真ライブラリの 1 年の写真の枚数。既定は sampleRecapDefaultPhotoCount。この画面を離れて戻っても同じ枚数で開くよう UserDefaults に置く
+    @AppStorage("debug_sample_recap_photo_count") private var photoCount = sampleRecapDefaultPhotoCount
 
-    /// PCC を使えない理由の選択・見本の評価を消すボタンと、振り返りを始める画面
+    /// 見本の写真の枚数の選択 (変えると見本の評価を消す)・PCC を使えない理由の選択・見本の評価を消すボタンと、振り返りを始める画面
     var body: some View {
         // RecapHomeView は Form の行に入れない。評価の後に行の高さが変わるのと振り返りの全画面の表示が重なると、表示されないことが simtunnel で 1 回あったため (原因は未確認)
         VStack {
             Form {
                 Section {
+                    // ja: 見本の写真の枚数
+                    Picker("Sample photo count", selection: $photoCount) {
+                        // 1: いちばん少ない数字 / 既定の枚数 / 3,482: モックの数字 / 123,456: 6 桁の数字が 1 行に収まるかを確かめる枚数 (issue #34 の完了条件の 3 つの枚数)
+                        ForEach([1, sampleRecapDefaultPhotoCount, 3_482, 123_456], id: \.self) { count in
+                            Text(verbatim: count.formatted()).tag(count)
+                        }
+                    }
+                    // 選べる枚数を決めて入力の欄にしないのは、数字の入力の欄を simtunnel の操作で消して入れ直せず、桁の多すぎる枚数で写真ライブラリを作って画面が止まったため
+                    .accessibilityIdentifier("debug_sample_recap_photo_count")
+                    // 枚数を変えたら見本の評価を消す。見本の写真の割り当て (samplePhotoIndex) は月の枚数で決まり、前の枚数で評価した写真が残ると、同じ写真が何枚も並ぶため
+                    .onChange(of: photoCount) {
+                        generation = resetSampleRecapStores(generation: generation)
+                    }
                     // ja: PCC を使えない理由
                     Picker("PCC unavailable reason", selection: $unavailableReason) {
                         // ja: なし (使える)
@@ -39,9 +54,9 @@ struct SampleRecapView: View {
                     .accessibilityIdentifier("debug_delete_sample_evaluations")
                 }
             }
-            // 240: 理由の選択と消すボタンの 2 行が収まる高さの見当
-            .frame(maxHeight: 240)
-            RecapHomeView(sources: sampleRecapSources(unavailableReason: unavailableReason, generation: generation), year: recapCalendar.component(.year, from: .now), tuning: tuning)
+            // 300: 枚数・理由の選択・消すボタンの 3 行が収まる高さの見当
+            .frame(maxHeight: 300)
+            RecapHomeView(sources: sampleRecapSources(photoCount: photoCount, unavailableReason: unavailableReason, generation: generation), year: recapCalendar.component(.year, from: .now), tuning: tuning)
                 .padding()
                 .id(generation)
             Spacer()
