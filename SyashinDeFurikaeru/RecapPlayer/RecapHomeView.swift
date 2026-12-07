@@ -3,7 +3,7 @@ import Photos
 import SwiftUI
 
 /// 振り返りを作る流れが使う相手。アプリは本物 (写真ライブラリ・PCC・端末の中の保存先) を、開発者メニューは見本を渡す。
-/// 差し替えるのは写真・PCC・保存先と PCC を使えるかの判定だけで、流れ (RecapHomeView と evaluateRecap) は同じものを通す
+/// 差し替えるのは写真・PCC・保存先・PCC を使えるかの判定と地名を求める処理だけで、流れ (RecapHomeView と evaluateRecap) は同じものを通す
 nonisolated struct RecapSources: Sendable {
     /// 写真の情報を読む相手
     let library: any PhotoLibrary
@@ -19,6 +19,11 @@ nonisolated struct RecapSources: Sendable {
     let generateYearComment: @Sendable (String, String) async throws -> String
     /// PCC を今使えない理由。使える時は nil
     let unavailableReason: @Sendable () -> RecapUnavailableReason?
+    /// 丸めた座標から地名 (市区町村) を求める。求められない時は nil
+    let placeName: @Sendable (RoundedCoordinate) async -> String?
+
+    /// アプリが動いている間に Apple の地図のサービスから求めた地名 (live の placeName が使う)
+    private static let appleMapsPlaceNameMemory = PlaceNameMemory()
 
     /// アプリが使う本物
     static let live = RecapSources(
@@ -28,7 +33,8 @@ nonisolated struct RecapSources: Sendable {
         loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
         generate: { try await generatePhotoEvaluationWithPrivateCloudCompute(image: $0, instructions: $1) },
         generateYearComment: { try await generateYearCommentWithPrivateCloudCompute(prompt: $0, instructions: $1) },
-        unavailableReason: { privateCloudComputeUnavailableReason() }
+        unavailableReason: { privateCloudComputeUnavailableReason() },
+        placeName: { await RecapSources.appleMapsPlaceNameMemory.name(coordinate: $0) { await cityNameWithAppleMaps(coordinate: $0) } }
     )
 }
 
@@ -46,6 +52,8 @@ struct OpenedRecap {
     let unavailableReason: RecapUnavailableReason?
     /// 写真ライブラリの識別子ごとの、ページに描く写真
     var photoImages: [String: CGImage]
+    /// 行った場所のページに並べる地名。振り返りを開く時に 1 回だけ求め、開いている間は使い回す (端末には保存しない)
+    let places: [RecapPlace]
 }
 
 /// 振り返りを始める画面の中身。「振り返りを見る」で、評価が保存されていない年は候補を PCC で評価してから、保存されている年はすぐに振り返りを開く。
@@ -160,6 +168,7 @@ struct RecapHomeView: View {
                         yearEvaluations: openedRecap.yearEvaluations,
                         unavailableReason: openedRecap.unavailableReason,
                         photoImages: openedRecap.photoImages,
+                        places: openedRecap.places,
                         tuning: tuning
                     ),
                     year: year,
@@ -228,9 +237,12 @@ struct RecapHomeView: View {
     }
 
     /// 保存してある評価を読み、ページに描く写真を読んで、振り返りを開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
+    /// 行った場所は unavailableReason によらず開くたびに 1 度求め、写真を読むのと並べて、丸めた座標を sources.placeName (アプリでは Apple の地図のサービス。アプリが動いている間に求めた地名は PlaceNameMemory が覚えていて問い合わせない) へ送る。求めた地名は端末に保存しない。
     /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる。「続きを評価する」を出すかも決め直す。
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「続きを評価する」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
     private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?) async {
+        // 地名の問い合わせは写真を読むのを待たずに始める (両方を順に待つと、地図のサービスを待つ分だけ振り返りが開くのが遅れるため)
+        async let places = loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
         let yearEvaluations = await loadOrResetYearEvaluations()
         let photoImages = await loadRecapPhotoImages(
             photos: photos,
@@ -241,10 +253,11 @@ struct RecapHomeView: View {
             excluding: [],
             loadImage: sources.loadImage
         )
+        let openedPlaces = await places
         hasRemainingCandidates = hasRemainingRecapCandidates(photos: photos, yearEvaluations: yearEvaluations, year: year, calendar: recapCalendar, tuning: tuning)
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
         guard isOnScreen else { return }
-        openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages)
+        openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages, places: openedPlaces)
         // PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、ひとことを書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
         guard unavailableReason == nil else { return }
         // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)

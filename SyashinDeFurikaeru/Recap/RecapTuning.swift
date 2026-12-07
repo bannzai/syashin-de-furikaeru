@@ -35,6 +35,12 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var countUpSeconds: Double
     /// 振り返りで流す曲の大きさ (0〜1。1 が曲のファイルのままの大きさ)
     var musicVolume: Double
+    /// 行った場所のページの、1 か月に並べる場所 (地名) の数。Apple の地図のサービスへ送る座標は多くてこの数 × 12
+    var placesPerMonth: Int
+    /// Apple の地図のサービスへ送る座標を丸める桁 (小数点以下)
+    var coordinateDecimalDigits: Int
+    /// 同じ月の中で、この距離 (km) 以内の写真を 1 つの場所にまとめる
+    var samePlaceDistanceKilometers: Double
     /// 書き出す画像と動画の幅 (ピクセル)
     var exportPixelWidth: Int
     /// 書き出す画像と動画の高さ (ピクセル)
@@ -78,7 +84,7 @@ extension RecapTuning {
             この人の 1 年を、少しツッコミを入れながら日本語の 2 文でまとめてください。写っている人を悪く言わないでください。
             """,
         // 6: 数字が数え上がり (1.2 秒) 切り替わりが終わった (0.6 秒) 後に、見出しと数字を読み終えられる見当。
-        // 月ごとのハイライトは評価のある月ごとに 1 ページ (多くて 12 ページ) のため、ページ 1〜8 の合計は多くて 17 ページで 102 秒になる。全体の動画の長さは動画の共有を足す時に決め直す
+        // 月ごとのハイライトは評価のある月ごとに 1 ページ (多くて 12 ページ) のため、ページ 1〜8 の合計は多くて 18 ページで 108 秒になる。全体の動画の長さは動画の共有を足す時に決め直す
         pageDurationSeconds: 6,
         // 0.6: 要素が大きく動くのを目で追える速さの見当。根拠になる実測は無い
         pageTransitionSeconds: 0.6,
@@ -86,6 +92,12 @@ extension RecapTuning {
         countUpSeconds: 1.2,
         // 0.8: documents/DIRECTION.md「作りながら調整する値」の仮の値。ほかのアプリの音と重なった時に大きすぎない見当で、実機で聴いて決め直す
         musicVolume: 0.8,
+        // 2: documents/DIRECTION.md「作りながら調整する値」の仮の値。旅行の月に 2 つの街を回った時も出せる数で、24 か所 (2 × 12) が 1 画面に収まる見当
+        placesPerMonth: 2,
+        // 2: 約 1.1 km (緯度 0.01 度)。owner の決定「座標を約 1 km に丸めて送る」(documents/DIRECTION.md「決めたこと」2026-12-06)
+        coordinateDecimalDigits: 2,
+        // 20: documents/DIRECTION.md「作りながら調整する値」の仮の値。1 つの市の中を動き回った写真を 1 か所にまとめられる見当で、根拠になる実測は無い
+        samePlaceDistanceKilometers: 20,
         // 1080 × 1920: 縦長の画面 (9:16) をそのまま共有でき、SNS の縦長の動画と画像でよく使われる大きさ
         exportPixelWidth: 1080,
         exportPixelHeight: 1920

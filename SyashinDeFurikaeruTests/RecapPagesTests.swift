@@ -27,8 +27,8 @@ struct RecapPagesTests {
         )
     }
 
-    /// yearEvaluations と unavailableReason でページを作る
-    private func pages(yearEvaluations: YearEvaluations, unavailableReason: RecapUnavailableReason?) -> [any RecapPage] {
+    /// yearEvaluations・unavailableReason・places (既定は地名が 1 つも得られなかった時の空) でページを作る
+    private func pages(yearEvaluations: YearEvaluations, unavailableReason: RecapUnavailableReason?, places: [RecapPlace] = []) -> [any RecapPage] {
         recapPages(
             year: 2026,
             photos: photos,
@@ -36,8 +36,31 @@ struct RecapPagesTests {
             yearEvaluations: yearEvaluations,
             unavailableReason: unavailableReason,
             photoImages: [:],
+            places: places,
             tuning: .standard
         )
+    }
+
+    /// 地名が得られた時は、ページ 2 の次に行った場所のページが出て、得られた地名だけが並ぶ
+    @Test func placesPageFollowsMonthlyCountPage() throws {
+        let places = [RecapPlace(month: 1, name: "鎌倉市"), RecapPlace(month: 3, name: "金沢市")]
+        let result = pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]), unavailableReason: nil, places: places)
+        #expect(result[1] is MonthlyPhotoCountPage)
+        #expect(try #require(result[2] as? PlacesPage).places == places)
+        #expect(result[3] is MonthlyHighlightPage)
+    }
+
+    /// 地名が 1 つも得られなかった時は、行った場所のページを出さない
+    @Test func noPlacesPageWithoutPlaces() {
+        #expect(!pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil).contains { $0 is PlacesPage })
+    }
+
+    /// 行った場所のページは PCC を使わないため、PCC を使えなかった時も理由のページの前に出す
+    @Test func placesPageIsShownEvenWhenPCCIsUnavailable() throws {
+        let result = pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: .networkFailure, places: [RecapPlace(month: 8, name: "台北市")])
+        #expect(result.count == 4)
+        #expect(result[2] is PlacesPage)
+        #expect(result[3] is RecapUnavailablePage)
     }
 
     /// 評価があれば、ページ 1・2 の後に、評価のある月ごとのページ 5 (月の順)・ページ 6・ページ 7・ページ 8 が並ぶ。評価の無い月 (2 月) のページは無い
@@ -150,6 +173,7 @@ struct RecapPagesTests {
                 ),
                 unavailableReason: nil,
                 photoImages: [:],
+                places: [],
                 tuning: tuning
             ).first { $0 is YearHighlightsPage } as? YearHighlightsPage
         )

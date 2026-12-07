@@ -292,7 +292,7 @@ struct SamplePhotoTests {
 
     /// 開発者メニューで選んだ枚数が、見本の写真ライブラリと写真の読み込みの両方に渡る
     @Test func sampleSourcesUseSelectedPhotoCount() async throws {
-        let sources = sampleRecapSources(photoCount: 3_482, unavailableReason: nil, generation: 0)
+        let sources = sampleRecapSources(photoCount: 3_482, placeSet: .mock, unavailableReason: nil, generation: 0)
         #expect(await sources.library.photos(year: 2026, calendar: tokyoCalendar).count == 3_482)
         // 8 月の 300 枚目は、3,482 枚の割り振り (8 月 616 枚) では 1 枚目の見本の写真 (富士山。横長 1200 × 800)、
         // 既定の枚数 (8 月 265 枚) では 4 枚目 (正方形 1200 × 1200) になる。横長で読めれば、選んだ枚数で割り当てている

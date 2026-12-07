@@ -41,6 +41,26 @@
         }
       }
     },
+    "24 places (maximum)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 か所 (いちばん多い時)"
+          }
+        }
+      }
+    },
+    "6 places (mock)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モックの 6 か所"
+          }
+        }
+      }
+    },
     "AI highlights" : {
       "localizations" : {
         "ja" : {
@@ -257,6 +277,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "お問い合わせ"
+          }
+        }
+      }
+    },
+    "Coordinate decimal digits" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "座標を丸める桁 (小数点以下)"
           }
         }
       }
@@ -491,12 +521,22 @@
         }
       }
     },
-    "Look back on this year's photos through the photo count, monthly trends, and highlights the AI picks with comments" : {
+    "Look back on this year's photos through the photo count, monthly trends, places you went, and highlights the AI picks with comments" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今年の写真を枚数・月ごとの推移・AI が選んだハイライトと講評で振り返ります"
+            "value" : "今年の写真を枚数・月ごとの推移・行った場所・AI が選んだハイライトと講評で振り返ります"
+          }
+        }
+      }
+    },
+    "Look up place names with Apple Maps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple の地図のサービスで地名を求める"
           }
         }
       }
@@ -517,6 +557,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "応答時間の中央値"
+          }
+        }
+      }
+    },
+    "Month %lld: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 月 %@"
           }
         }
       }
@@ -591,6 +641,16 @@
         }
       }
     },
+    "No location" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置情報なし"
+          }
+        }
+      }
+    },
     "No other photos to swap in" : {
       "localizations" : {
         "ja" : {
@@ -621,6 +681,16 @@
         }
       }
     },
+    "No place names were returned" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地名が 1 つも返らなかった"
+          }
+        }
+      }
+    },
     "None (available)" : {
       "localizations" : {
         "ja" : {
@@ -641,12 +711,12 @@
         }
       }
     },
-    "Only the photos picked for the AI are sent to Apple's '%@'\nThere's no developer server so your photos and evaluations never reach the developer" : {
+    "Only the photos picked for the AI are sent to Apple's '%@'\nTo show place names, photo locations rounded to about 1 km are sent to Apple's map service\nThere's no developer server so your photos and evaluations never reach the developer" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI に見せるために選んだ写真だけを Apple の「%@」へ送ります\n開発者のサーバーは無いため写真と評価が開発者に届くことはありません"
+            "value" : "AI に見せるために選んだ写真だけを Apple の「%@」へ送ります\n地名を出すために約 1 km に丸めた写真の位置を Apple の地図のサービスへ送ります\n開発者のサーバーは無いため写真と評価が開発者に届くことはありません"
           }
         }
       }
@@ -821,6 +891,36 @@
         }
       }
     },
+    "Place name measurement" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地名の取得の実測"
+          }
+        }
+      }
+    },
+    "Places" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場所"
+          }
+        }
+      }
+    },
+    "Places per month" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月ごとに出す場所の数"
+          }
+        }
+      }
+    },
     "Plays an upbeat song during your recap. It stays silent when your iPhone is in Silent Mode" : {
       "localizations" : {
         "ja" : {
@@ -931,6 +1031,16 @@
         }
       }
     },
+    "Requested coordinates: %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問い合わせた座標の数: %lld"
+          }
+        }
+      }
+    },
     "Reset to defaults" : {
       "localizations" : {
         "ja" : {
@@ -961,6 +1071,16 @@
         }
       }
     },
+    "Same place distance (km)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じ場所とみなす距離 (km)"
+          }
+        }
+      }
+    },
     "Sample photo count" : {
       "localizations" : {
         "ja" : {
@@ -977,6 +1097,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "見本の写真は写真ライブラリを読まず\n見本の評価は PCC を呼びません"
+          }
+        }
+      }
+    },
+    "Sample places" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見本の行った場所"
           }
         }
       }
@@ -1277,6 +1407,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 年のひとことの指示文"
+          }
+        }
+      }
+    },
+    "You shot in %lld places this year" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今年は %lld つの街で\nシャッターを切った"
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You shot in %lld place this year"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You shot in %lld places this year"
+                }
+              }
+            }
           }
         }
       }
