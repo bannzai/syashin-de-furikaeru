@@ -38,13 +38,13 @@ struct PlaceNameMeasurementView: View {
                     ForEach(Array(places.enumerated()), id: \.offset) { _, place in
                         // ja: %lld 月 %@
                         Text("Month \(place.month): \(place.name)")
+                            .accessibilityIdentifier("debug_place_name_measurement_place")
                     }
                     if places.isEmpty {
                         // ja: 地名が 1 つも返らなかった
                         Text("No place names were returned")
                     }
                 }
-                .accessibilityIdentifier("debug_place_name_measurement_result")
             }
         }
         // ja: 地名の取得の実測
