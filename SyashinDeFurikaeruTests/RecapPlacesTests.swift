@@ -230,6 +230,28 @@ struct RecapPlacesTests {
         #expect(recorder.requestedCoordinates.count == 1)
     }
 
+    /// アプリが動いている間は、求められた地名を覚えて、振り返りを開き直しても同じ座標を問い合わせ直さない
+    @Test func placeNameMemoryDoesNotRequestKnownNameAgain() async {
+        let recorder = PlaceNameRecorder()
+        let memory = PlaceNameMemory()
+        let rounded = RoundedCoordinate(coordinate: kamakura, decimalDigits: 2)
+        let lookup = recorder.placeName(names: [rounded: "鎌倉市"])
+        #expect(await memory.name(coordinate: rounded, lookup: lookup) == "鎌倉市")
+        #expect(await memory.name(coordinate: rounded, lookup: lookup) == "鎌倉市")
+        #expect(recorder.requestedCoordinates == [rounded])
+    }
+
+    /// 求められなかった (nil か空の) 地名は覚えず、次に開いた時に問い合わせ直す (通信できなかった座標の地名を、通信できるようになった後に出すため)
+    @Test func placeNameMemoryRequestsAgainAfterMissingName() async {
+        let recorder = PlaceNameRecorder()
+        let memory = PlaceNameMemory()
+        let rounded = RoundedCoordinate(coordinate: kamakura, decimalDigits: 2)
+        #expect(await memory.name(coordinate: rounded, lookup: recorder.placeName(names: [:])) == nil)
+        #expect(await memory.name(coordinate: rounded, lookup: recorder.placeName(names: [rounded: ""])) == nil)
+        #expect(await memory.name(coordinate: rounded, lookup: recorder.placeName(names: [rounded: "鎌倉市"])) == "鎌倉市")
+        #expect(recorder.requestedCoordinates == [rounded, rounded, rounded])
+    }
+
     /// 開発者メニューの見本の RecapSources は、選んだ位置の組を写真ライブラリと地名の両方に使う
     @Test func sampleSourcesUseSelectedPlaceSet() async {
         /// placeSet で作った見本の RecapSources の写真ライブラリと地名で求めた行った場所
@@ -304,14 +326,17 @@ struct RecapPlacesTests {
             ) == [RecapPlace(month: 1, name: "鎌倉市"), RecapPlace(month: 2, name: "鎌倉市")])
     }
 
-    /// 丸めは小数点以下の桁のいちばん近い値へ (負の座標も)。桁は 0〜6 に収める
+    /// 丸めは小数点以下の桁のいちばん近い値へ (負の座標も)。桁は 0〜2 (約 1 km) に収め、それより細かい桁を求めても約 1 km に丸める
     @Test func roundedCoordinateRoundsToDigits() {
         let rounded = RoundedCoordinate(coordinate: PhotoCoordinate(latitude: 53.2216, longitude: -4.2094), decimalDigits: 2)
         #expect(rounded.latitude == 53.22)
         #expect(rounded.longitude == -4.21)
         #expect(RoundedCoordinate(coordinate: kamakura, decimalDigits: 0).latitude == 35)
         #expect(RoundedCoordinate(coordinate: kamakura, decimalDigits: -3).decimalDigits == 0)
-        #expect(RoundedCoordinate(coordinate: kamakura, decimalDigits: 20).decimalDigits == RoundedCoordinate.maximumDecimalDigits)
+        #expect(RoundedCoordinate(coordinate: kamakura, decimalDigits: 20).decimalDigits == 2)
+        let finerThanOneKilometer = RoundedCoordinate(coordinate: PhotoCoordinate(latitude: 53.2216, longitude: -4.2094), decimalDigits: 3)
+        #expect(finerThanOneKilometer.latitude == 53.22)
+        #expect(finerThanOneKilometer.longitude == -4.21)
         // 丸めて同じ値になる座標は同じものとして扱う
         #expect(
             RoundedCoordinate(coordinate: PhotoCoordinate(latitude: 35.3191, longitude: 139.5504), decimalDigits: 2)

@@ -21,8 +21,9 @@ nonisolated struct RoundedCoordinate: Hashable, Sendable {
     /// 丸めた桁 (小数点以下)
     let decimalDigits: Int
 
-    /// 座標を丸めて送れる桁の上限。6 (約 0.1 m): これより細かい桁は写真の位置の精度を超え、10 の桁数乗を掛けた値が整数に収まらなくなるのを避けるため
-    static let maximumDecimalDigits = 6
+    /// 座標を丸めて送れる桁の上限。2 (約 1 km): 写真の許可を求める文言・最初の画面・プライバシーポリシーが、Apple の地図のサービスへ送る座標を約 1 km に丸めると約束しているため。
+    /// 開発者メニューを入れた TestFlight のビルドで桁を変えても、これより細かい座標は送らない
+    static let maximumDecimalDigits = 2
 
     /// coordinate の緯度と経度を、それぞれ小数点以下 decimalDigits 桁に丸める (いちばん近い値へ。ちょうど中間は 0 から遠い側)。
     /// decimalDigits は 0 から maximumDecimalDigits の間に収める (0 未満は 0、上限を超えると上限)
@@ -163,6 +164,25 @@ nonisolated func loadRecapPlaces(
         coordinateDecimalDigits: tuning.coordinateDecimalDigits,
         placeName: placeName
     )
+}
+
+/// アプリが動いている間に求めた、丸めた座標ごとの地名。端末には保存せず、アプリを終えると消える。
+/// 振り返りを開き直すたびに同じ座標を地図のサービスへ問い合わせ直さないために置く (地図のサービスはアプリごとに問い合わせの回数を制限する。docs/PrivacyPolicy-ja.md が引く Apple の文書)。
+/// 複数の振り返りの開き方から同時に使うため actor にする
+actor PlaceNameMemory {
+    /// 求められた地名。nil (求められなかった) は覚えない
+    private var names: [RoundedCoordinate: String] = [:]
+
+    /// coordinate の地名を、覚えていればそれを返し、覚えていなければ lookup で求めて返す。
+    /// 求められた地名だけを覚え、nil か空の地名は覚えない (通信できなかった座標を、次に開く時に問い合わせ直すため)
+    func name(coordinate: RoundedCoordinate, lookup: @Sendable (RoundedCoordinate) async -> String?) async -> String? {
+        if let known = names[coordinate] {
+            return known
+        }
+        guard let name = await lookup(coordinate), !name.isEmpty else { return nil }
+        names[coordinate] = name
+        return name
+    }
 }
 
 /// 丸めた座標 coordinate の市区町村の名前を、Apple の地図のサービス (MapKit の MKReverseGeocodingRequest) に聞いて返す。
