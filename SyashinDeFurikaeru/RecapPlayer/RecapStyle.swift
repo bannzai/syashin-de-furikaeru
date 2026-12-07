@@ -46,7 +46,8 @@ nonisolated enum RecapFont: String, CaseIterable, Sendable {
     /// 日本語の本文 (講評) に使う Zen Kaku Gothic New の Medium
     case zenKakuGothicNewMedium = "ZenKakuGothicNew-Medium"
 
-    /// size ポイントの SwiftUI の書体。文字の大きさの設定 (Dynamic Type) で変わらない。振り返りのページは画面の大きさに合わせて配置を決めるため、こちらを使う
+    /// size ポイントの SwiftUI の書体。文字の大きさの設定 (Dynamic Type) で変わらない。振り返りのページは画面の大きさに合わせて配置を決めるため、こちらを使う。
+    /// 例外は入れ物がページに重ねるボタン (RecapCapsuleButtonLabel) で、設定に合わせて変わる (上限は入れ物が決める)
     func font(size: CGFloat) -> Font {
         .custom(rawValue, fixedSize: size)
     }
@@ -170,7 +171,7 @@ struct RecapCapsuleButtonLabel: ViewModifier {
     /// 文字をモックの書体にし、幅いっぱいの角の丸いボタンの形に囲む
     func body(content: Content) -> some View {
         content
-            // 16: モックのボタンの文字の大きさ。最初の画面で使うため、文字の大きさの設定 (Dynamic Type) に合わせて変える
+            // 16: モックのボタンの文字の大きさ。最初の画面と振り返りのページ 6・8 の両方で、文字の大きさの設定 (Dynamic Type) に合わせて変える (標準のボタンと同じ)
             .font(RecapFont.zenKakuGothicNewBlack.font(size: 16, relativeTo: .headline))
             .foregroundStyle((style == .filled ? RecapColor.white : RecapColor.ink).color)
             .frame(maxWidth: .infinity)

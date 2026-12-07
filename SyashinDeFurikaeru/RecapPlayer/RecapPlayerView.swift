@@ -213,6 +213,8 @@ struct RecapPlayerView: View {
             .background(RecapColor.white.color, in: RoundedRectangle(cornerRadius: 22))
             .accessibilityIdentifier("recap_share_summary_image")
         }
+        // xxxLarge: ボタンが 1 行・52 ポイントの高さに収まる上限。これより大きい設定ではボタンが 2 行になり、ページ 6 の写真の格子に重なるため
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     /// ページの数だけ区切った進み具合の線。見終えたページと、今のページの見せた秒数の分を page (今のページ) の chromeColor で描き、残りを page の文字の色を薄くして描く

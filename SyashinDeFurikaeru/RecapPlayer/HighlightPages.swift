@@ -13,8 +13,8 @@ nonisolated let recapShareRightPlateHeroElementID = "shareRightPlate"
 /// 賞の札の角の丸み (画面の幅を 1 とした割合)。18: モックの賞の札の border-radius
 nonisolated let recapAwardCardCornerRadius = 18 / recapMockScreenWidth
 
-/// 写真の角の丸み (画面の幅を 1 とした割合)。0.036: モックの写真の場所の border-radius (14 / 390)
-nonisolated let recapPhotoCornerRadius = 0.036
+/// 写真の角の丸み (画面の幅を 1 とした割合)。共有のページの左右の板も同じ丸み。14: モックの写真の場所と左右の板の border-radius
+nonisolated let recapPhotoCornerRadius = 14 / recapMockScreenWidth
 
 /// 振り返りのページ 5 の 1 か月分。month 月の月ごとのハイライト (highlights。点数の高い順) の写真と、いちばん点数の高い 1 枚の賞の名前と講評を見せる。
 /// 評価のある月ごとに 1 ページ出す (documents/DIRECTION.md「決めたこと」2026-12-06 の月ごとのハイライトのページの行)。見た目はモックの「05 月ごとのハイライト」
@@ -454,11 +454,10 @@ nonisolated struct ShareSummaryPage: RecapPage {
 
     /// 共有する画像に見立てた 3 枚の板。まん中の白い板と、その左右の傾いた黒い板と青い板
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
-        // 0.036: モックの左右の板の角の丸み (14 / 390)
         [
             RecapHeroElement(
                 id: recapShareLeftPlateHeroElementID,
-                kind: .roundedRectangle(cornerRadius: 0.036),
+                kind: .roundedRectangle(cornerRadius: recapPhotoCornerRadius),
                 frame: Self.sidePlateFrame(isLeft: true),
                 color: .ink,
                 // -8: モックの左の板の傾き (rotate(-8deg))
@@ -466,7 +465,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
             ),
             RecapHeroElement(
                 id: recapShareRightPlateHeroElementID,
-                kind: .roundedRectangle(cornerRadius: 0.036),
+                kind: .roundedRectangle(cornerRadius: recapPhotoCornerRadius),
                 frame: Self.sidePlateFrame(isLeft: false),
                 color: .blue,
                 // 8: モックの右の板の傾き (rotate(8deg))
