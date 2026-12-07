@@ -1436,7 +1436,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今年は %lld つの街で\nシャッターを切った"
+            "value" : "今年は %lld の街で\nシャッターを切った"
           }
         },
         "en" : {
