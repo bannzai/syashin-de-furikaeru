@@ -27,17 +27,17 @@ nonisolated struct PlacesPage: RecapPage {
         size.height * (headingTop + headingHeight + 0.02)
     }
 
-    /// size の画面で、地名の行を並べる間の下の端 (ポイント)。0.015: 行の下の端と右下の四角の間
+    /// size の画面で、地名の行を並べる間の下の端 (ポイント)。0.015: 右下の四角を傾けた時に上の角が四角の枠より上に出る分 (画面の高さの約 0.007) に、行と四角の間の隙間を足した値。重ならないことは placesPageRowsFitBetweenHeadingAndPanel が確かめる
     static func rowsBottom(size: CGSize) -> CGFloat {
         size.height * (panelFrame.minY - 0.015)
     }
 
     /// size の画面に placeCount 行を並べる時の 1 行の高さ (ポイント)。モックの大きさ (52 ポイントの地名) の行を上限にし、
     /// それでは rowsTop から rowsBottom の間に収まらない時は、全部の行が収まる高さにする
-    static func rowHeight(placeCount: Int, size: CGSize) -> CGFloat {
+    static func rowHeight(rowCount: Int, size: CGSize) -> CGFloat {
         min(
             recapScaled(mockPoints: placeNameMockPoints, size: size) * placeLineHeightRatio,
-            (rowsBottom(size: size) - rowsTop(size: size)) / Double(max(placeCount, 1))
+            (rowsBottom(size: size) - rowsTop(size: size)) / Double(max(rowCount, 1))
         )
     }
 
@@ -78,17 +78,17 @@ nonisolated struct PlacesPage: RecapPage {
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
         let rowsTop = Self.rowsTop(size: size)
         let rowsBottom = Self.rowsBottom(size: size)
-        let rowHeight = Self.rowHeight(placeCount: places.count, size: size)
+        let rowHeight = Self.rowHeight(rowCount: places.count, size: size)
         let nameFontSize = rowHeight / Self.placeLineHeightRatio
         let monthLabelWidth = recapScaled(mockPoints: Self.monthLabelMockWidth, size: size)
         let nameWidth = size.width * recapPageContentWidth - monthLabelWidth - recapScaled(mockPoints: Self.monthLabelMockGap, size: size)
-        let placeCount = recapCountedUpValue(target: recapPlaceCount(places: places), elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
+        let countedUpPlaceCount = recapCountedUpValue(target: recapPlaceCount(places: places), elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: 今年は %lld つの街で
                 //
                 // シャッターを切った
-                Text("You shot in \(placeCount) places this year")
+                Text("You shot in \(countedUpPlaceCount) places this year")
                     // 26: モックの見出しの大きさ
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 26, size: size)))
                     .lineLimit(2)

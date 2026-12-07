@@ -127,50 +127,85 @@ nonisolated enum SampleRecapPlaceSet: String, CaseIterable, Sendable {
     /// 位置情報の無い写真だけ (行った場所のページが出ない時を確かめるため)
     case noLocation
 
-    /// 組に入る場所 (撮った月・見本の写真に付ける座標・見本の地名)。同じ月の場所どうしは、同じ場所とみなす距離の既定 (20 km) より離してある
-    var places: [(month: Int, coordinate: PhotoCoordinate, name: String)] {
+    /// 組に入る場所 (撮った月・見本の地名)。同じ月の場所どうしは、同じ場所とみなす距離 (RecapTuning.samePlaceDistanceKilometers) の既定より離してある
+    private var monthAndNames: [(month: Int, name: String)] {
         switch self {
         case .mock:
             [
-                (1, PhotoCoordinate(latitude: 35.319, longitude: 139.547), "鎌倉市"),
-                (3, PhotoCoordinate(latitude: 36.561, longitude: 136.656), "金沢市"),
-                (5, PhotoCoordinate(latitude: 43.062, longitude: 141.354), "札幌市"),
-                (8, PhotoCoordinate(latitude: 25.033, longitude: 121.565), "台北市"),
-                (8, PhotoCoordinate(latitude: 26.212, longitude: 127.681), "那覇市"),
-                (11, PhotoCoordinate(latitude: 35.012, longitude: 135.768), "京都市"),
+                (1, "鎌倉市"),
+                (3, "金沢市"),
+                (5, "札幌市"),
+                (8, "台北市"),
+                (8, "那覇市"),
+                (11, "京都市"),
             ]
         case .maximum:
             [
-                (1, PhotoCoordinate(latitude: 35.608, longitude: 138.465), "南アルプス市"),
-                (1, PhotoCoordinate(latitude: 35.319, longitude: 139.547), "鎌倉市"),
-                (2, PhotoCoordinate(latitude: 43.062, longitude: 141.354), "札幌市"),
-                (2, PhotoCoordinate(latitude: 43.190, longitude: 140.994), "小樽市"),
-                (3, PhotoCoordinate(latitude: 36.561, longitude: 136.656), "金沢市"),
-                (3, PhotoCoordinate(latitude: 36.695, longitude: 137.211), "富山市"),
-                (4, PhotoCoordinate(latitude: 35.012, longitude: 135.768), "京都市"),
-                (4, PhotoCoordinate(latitude: 34.694, longitude: 135.502), "大阪市"),
-                (5, PhotoCoordinate(latitude: 33.590, longitude: 130.402), "福岡市"),
-                (5, PhotoCoordinate(latitude: 32.750, longitude: 129.878), "長崎市"),
-                (6, PhotoCoordinate(latitude: 38.268, longitude: 140.869), "仙台市"),
-                (6, PhotoCoordinate(latitude: 39.702, longitude: 141.154), "盛岡市"),
-                (7, PhotoCoordinate(latitude: 26.212, longitude: 127.681), "那覇市"),
-                (7, PhotoCoordinate(latitude: 24.340, longitude: 124.156), "石垣市"),
-                (8, PhotoCoordinate(latitude: 25.033, longitude: 121.565), "台北市"),
-                (8, PhotoCoordinate(latitude: 22.627, longitude: 120.301), "高雄市"),
-                (9, PhotoCoordinate(latitude: 33.744, longitude: -118.387), "Rancho Palos Verdes"),
-                (9, PhotoCoordinate(latitude: 34.052, longitude: -118.244), "Los Angeles"),
-                (10, PhotoCoordinate(latitude: 34.385, longitude: 132.455), "広島市"),
-                (10, PhotoCoordinate(latitude: 33.839, longitude: 132.766), "松山市"),
-                (11, PhotoCoordinate(latitude: 35.181, longitude: 136.906), "名古屋市"),
-                (11, PhotoCoordinate(latitude: 34.975, longitude: 138.383), "静岡市"),
-                (12, PhotoCoordinate(latitude: 41.769, longitude: 140.729), "函館市"),
-                (12, PhotoCoordinate(latitude: 53.221, longitude: -4.209), "Llanfairpwllgwyngyll"),
+                (1, "南アルプス市"),
+                (1, "鎌倉市"),
+                (2, "札幌市"),
+                (2, "小樽市"),
+                (3, "金沢市"),
+                (3, "富山市"),
+                (4, "京都市"),
+                (4, "大阪市"),
+                (5, "福岡市"),
+                (5, "長崎市"),
+                (6, "仙台市"),
+                (6, "盛岡市"),
+                (7, "那覇市"),
+                (7, "石垣市"),
+                (8, "台北市"),
+                (8, "高雄市"),
+                (9, "Rancho Palos Verdes"),
+                (9, "Los Angeles"),
+                (10, "広島市"),
+                (10, "松山市"),
+                (11, "名古屋市"),
+                (11, "静岡市"),
+                (12, "函館市"),
+                (12, "Llanfairpwllgwyngyll"),
             ]
         case .noLocation:
             []
         }
     }
+
+    /// 組に入る場所 (撮った月・見本の写真に付ける座標・見本の地名)。座標は sampleRecapPlaceCoordinates から引く
+    var places: [(month: Int, coordinate: PhotoCoordinate, name: String)] {
+        monthAndNames.compactMap { month, name in
+            sampleRecapPlaceCoordinates[name].map { (month, $0, name) }
+        }
+    }
 }
+
+/// 見本の地名ごとの、見本の写真に付ける座標 (その街の中心のあたり)
+private nonisolated let sampleRecapPlaceCoordinates: [String: PhotoCoordinate] = [
+    "鎌倉市": PhotoCoordinate(latitude: 35.319, longitude: 139.547),
+    "金沢市": PhotoCoordinate(latitude: 36.561, longitude: 136.656),
+    "札幌市": PhotoCoordinate(latitude: 43.062, longitude: 141.354),
+    "台北市": PhotoCoordinate(latitude: 25.033, longitude: 121.565),
+    "那覇市": PhotoCoordinate(latitude: 26.212, longitude: 127.681),
+    "京都市": PhotoCoordinate(latitude: 35.012, longitude: 135.768),
+    "南アルプス市": PhotoCoordinate(latitude: 35.608, longitude: 138.465),
+    "小樽市": PhotoCoordinate(latitude: 43.190, longitude: 140.994),
+    "富山市": PhotoCoordinate(latitude: 36.695, longitude: 137.211),
+    "大阪市": PhotoCoordinate(latitude: 34.694, longitude: 135.502),
+    "福岡市": PhotoCoordinate(latitude: 33.590, longitude: 130.402),
+    "長崎市": PhotoCoordinate(latitude: 32.750, longitude: 129.878),
+    "仙台市": PhotoCoordinate(latitude: 38.268, longitude: 140.869),
+    "盛岡市": PhotoCoordinate(latitude: 39.702, longitude: 141.154),
+    "石垣市": PhotoCoordinate(latitude: 24.340, longitude: 124.156),
+    "高雄市": PhotoCoordinate(latitude: 22.627, longitude: 120.301),
+    "Rancho Palos Verdes": PhotoCoordinate(latitude: 33.744, longitude: -118.387),
+    "Los Angeles": PhotoCoordinate(latitude: 34.052, longitude: -118.244),
+    "広島市": PhotoCoordinate(latitude: 34.385, longitude: 132.455),
+    "松山市": PhotoCoordinate(latitude: 33.839, longitude: 132.766),
+    "名古屋市": PhotoCoordinate(latitude: 35.181, longitude: 136.906),
+    "静岡市": PhotoCoordinate(latitude: 34.975, longitude: 138.383),
+    "函館市": PhotoCoordinate(latitude: 41.769, longitude: 140.729),
+    "Llanfairpwllgwyngyll": PhotoCoordinate(latitude: 53.221, longitude: -4.209),
+]
 
 /// placeSet の場所のうち、座標を coordinate と同じ桁に丸めると coordinate になる場所の見本の地名。当たる場所が無い時は nil (通信できない・地名が返らない時と同じ)
 nonisolated func sampleRecapPlaceName(coordinate: RoundedCoordinate, placeSet: SampleRecapPlaceSet) -> String? {

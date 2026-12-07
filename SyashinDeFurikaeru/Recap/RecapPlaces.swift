@@ -63,7 +63,7 @@ nonisolated struct RecapPlace: Equatable, Sendable {
     let name: String
 }
 
-/// 地球の半径 (km)。6371: 地球を球とみなした時の平均の半径で、同じ場所とみなす距離 (既定 20 km) を比べるには十分な細かさ
+/// 地球の半径 (km)。6371: 地球を球とみなした時の平均の半径で、同じ場所とみなす距離 (RecapTuning.samePlaceDistanceKilometers) を比べるには十分な細かさ
 nonisolated let earthRadiusKilometers = 6371.0
 
 /// origin と destination の間の、地球を球とみなした時の地表の距離 (km。haversine の式)

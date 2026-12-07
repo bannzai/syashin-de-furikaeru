@@ -252,9 +252,9 @@ struct RecapPlacesTests {
         // 402 × 874: iPhone 17 の画面 (ポイント)
         let size = CGSize(width: 402, height: 874)
         let mockRowHeight = recapScaled(mockPoints: 52, size: size) * 1.08
-        #expect(PlacesPage.rowHeight(placeCount: 6, size: size) == mockRowHeight)
-        #expect(PlacesPage.rowHeight(placeCount: 24, size: size) < mockRowHeight)
-        #expect(PlacesPage.rowHeight(placeCount: 24, size: size) * 24 <= PlacesPage.rowsBottom(size: size) - PlacesPage.rowsTop(size: size) + 0.001)
+        #expect(PlacesPage.rowHeight(rowCount: 6, size: size) == mockRowHeight)
+        #expect(PlacesPage.rowHeight(rowCount: 24, size: size) < mockRowHeight)
+        #expect(PlacesPage.rowHeight(rowCount: 24, size: size) * 24 <= PlacesPage.rowsBottom(size: size) - PlacesPage.rowsTop(size: size) + 0.001)
         #expect(PlacesPage.rowsTop(size: size) < PlacesPage.rowsBottom(size: size))
         // 右下の四角を傾けた時のいちばん上の端 (frame の中心から、傾けた四角の外接する四角の高さの半分だけ上) より、行の下の端が上にある
         let panel = PlacesPage(places: []).heroElements(elapsedSeconds: 0, tuning: .standard)[0]
