@@ -98,7 +98,7 @@ struct RecapPlayerView: View {
                         .kerning(0.96)
                         .lineLimit(1)
                         .foregroundStyle(page.chromeColor.color)
-                        // 44 ポイントのボタンで行が高くなる分を、線との間に入れない
+                        // 44 ポイントのボタンで行が高くなる分を、線との間に入れない。20: 12 ポイントの文字の 1 行 (約 17 ポイント) が切れずに入る高さ
                         .frame(height: 20)
                     }
                     .padding(.horizontal, recapMockSideMargin)

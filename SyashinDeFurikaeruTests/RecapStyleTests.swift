@@ -57,8 +57,8 @@ struct RecapStyleTests {
         // 108: iPhone 17 の高さ 874 での、ページ 1 の数字の枠の高さ (12.4%)
         let maximumSize: CGFloat = 108
         let text = photoCount.formatted()
-        let size = recapFittingFontSize(text: text, font: .unboundedBlack, maximumSize: maximumSize, kerningRatio: recapBigNumberKerningRatio, width: width)
-        let measured = recapTextWidth(text: text, font: .unboundedBlack, size: size, kerning: size * recapBigNumberKerningRatio)
+        let size = recapBigNumberFontSize(finalText: text, maximumSize: maximumSize, width: width)
+        let measured = recapBigNumberWidth(text: text, fontSize: size)
         #expect(measured > 0)
         #expect(measured <= width)
         #expect(size <= maximumSize)
@@ -102,9 +102,10 @@ struct RecapPageLayoutTests {
     @Test func intermediateCountUpValuesFitReservedWidth() {
         registerRecapFonts()
         let width = 402 * 0.888
-        let size = recapFittingFontSize(text: recapReservedNumberText(finalText: 111_111.formatted(), font: .unboundedBlack), font: .unboundedBlack, maximumSize: 108, kerningRatio: recapBigNumberKerningRatio, width: width)
+        // 108: iPhone 17 の高さ 874 での、ページ 1 の数字の枠の高さ (12.4%)
+        let size = recapBigNumberFontSize(finalText: 111_111.formatted(), maximumSize: 108, width: width)
         for value in [88_888, 99_999, 100_000, 111_111] {
-            #expect(recapTextWidth(text: value.formatted(), font: .unboundedBlack, size: size, kerning: size * recapBigNumberKerningRatio) <= width)
+            #expect(recapBigNumberWidth(text: value.formatted(), fontSize: size) <= width)
         }
         // 区切りの記号は残し、数字だけを置き換える
         #expect(recapReservedNumberText(finalText: "1,234", font: .unboundedBlack).filter { $0 == "," }.count == 1)
@@ -147,7 +148,7 @@ struct SamplePhotoTests {
             #expect(counts.count == 12)
             #expect(counts.reduce(0, +) == photoCount)
         }
-        #expect(sampleMonthlyPhotoCounts(photoCount: sampleRecapMonthlyPhotoCounts.reduce(0, +)) == sampleRecapMonthlyPhotoCounts)
+        #expect(sampleMonthlyPhotoCounts(photoCount: sampleRecapDefaultPhotoCount) == sampleRecapMonthlyPhotoCounts)
         #expect(sampleMonthlyPhotoCounts(photoCount: 0) == Array(repeating: 0, count: 12))
         #expect(sampleMonthlyPhotoCounts(photoCount: -3) == Array(repeating: 0, count: 12))
         // 1 枚は、割った余りがいちばん大きい月 (いちばん多い 8 月) に入る
@@ -206,6 +207,17 @@ struct SamplePhotoTests {
     @Test func loadsOnePixelPhotoForNonPositiveLongEdge() throws {
         let image = try sampleRecapPhotoImage(assetLocalIdentifier: "sample-8-0", monthlyCounts: sampleRecapMonthlyPhotoCounts, longEdgePixels: 0)
         #expect(max(image.width, image.height) == 1)
+    }
+
+    /// 開発者メニューで選んだ枚数が、見本の写真ライブラリと写真の読み込みの両方に渡る
+    @Test func sampleSourcesUseSelectedPhotoCount() async throws {
+        let sources = sampleRecapSources(photoCount: 3_482, unavailableReason: nil, generation: 0)
+        #expect(await sources.library.photos(year: 2026, calendar: tokyoCalendar).count == 3_482)
+        // 8 月の 300 枚目は、3,482 枚の割り振り (8 月 616 枚) では 1 枚目の見本の写真 (富士山。横長 1200 × 800)、
+        // 既定の枚数 (8 月 265 枚) では 4 枚目 (正方形 1200 × 1200) になる。横長で読めれば、選んだ枚数で割り当てている
+        let image = try await sources.loadImage("sample-8-300", 120)
+        #expect(image.width == 120)
+        #expect(image.height == 80)
     }
 
     /// 見本の写真は、求めた長辺を超えない大きさで読める。見本の形でない識別子は写真が無いエラーになる

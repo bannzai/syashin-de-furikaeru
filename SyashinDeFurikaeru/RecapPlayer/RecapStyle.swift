@@ -149,9 +149,9 @@ nonisolated let recapPageSideInset: Double = recapMockSideMargin / recapMockScre
 /// ページの左右の余白の内側の幅 (画面の幅を 1 とした割合)
 nonisolated let recapPageContentWidth: Double = 1 - recapPageSideInset * 2
 
-/// size の画面で、モックの幅 390 の画面の value ポイントにあたる大きさ (ポイント)
-nonisolated func recapScaled(value: CGFloat, size: CGSize) -> CGFloat {
-    value * size.width / recapMockScreenWidth
+/// size の画面で、モックの幅 390 の画面の mockPoints ポイントにあたる大きさ (ポイント)
+nonisolated func recapScaled(mockPoints: CGFloat, size: CGSize) -> CGFloat {
+    mockPoints * size.width / recapMockScreenWidth
 }
 
 /// 振り返りのボタンの文字を、モックの角の丸いボタンの形にする飾り。style で黒く塗るか、黒い縁取りにするかを選ぶ
@@ -170,12 +170,12 @@ struct RecapCapsuleButtonLabel: ViewModifier {
     /// 文字をモックの書体にし、幅いっぱいの角の丸いボタンの形に囲む
     func body(content: Content) -> some View {
         content
-            // 16: モックのボタンの文字の大きさ
-            .font(RecapFont.zenKakuGothicNewBlack.font(size: 16))
+            // 16: モックのボタンの文字の大きさ。最初の画面で使うため、文字の大きさの設定 (Dynamic Type) に合わせて変える
+            .font(RecapFont.zenKakuGothicNewBlack.font(size: 16, relativeTo: .headline))
             .foregroundStyle((style == .filled ? RecapColor.white : RecapColor.ink).color)
             .frame(maxWidth: .infinity)
-            // 52: モックのボタンの高さ
-            .frame(height: 52)
+            // 52: モックのボタンの高さ。文字が大きくなった時はボタンも高くする
+            .frame(minHeight: 52)
             .background {
                 switch style {
                 case .filled:

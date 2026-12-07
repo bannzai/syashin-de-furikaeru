@@ -10,6 +10,9 @@ nonisolated let recapShareLeftPlateHeroElementID = "shareLeftPlate"
 /// 振り返りの動く要素の id: ページ 8 の右の傾いた青い板
 nonisolated let recapShareRightPlateHeroElementID = "shareRightPlate"
 
+/// 賞の札の角の丸み (画面の幅を 1 とした割合)。18: モックの賞の札の border-radius
+nonisolated let recapAwardCardCornerRadius = 18 / recapMockScreenWidth
+
 /// 写真の角の丸み (画面の幅を 1 とした割合)。0.036: モックの写真の場所の border-radius (14 / 390)
 nonisolated let recapPhotoCornerRadius = 0.036
 
@@ -56,8 +59,7 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
         [
             RecapHeroElement(
                 id: recapPanelHeroElementID,
-                // 0.046: モックの賞の札の角の丸み (18 / 390)
-                kind: .roundedRectangle(cornerRadius: 0.046),
+                kind: .roundedRectangle(cornerRadius: recapAwardCardCornerRadius),
                 frame: Self.awardFrame,
                 color: .lime
             ),
@@ -81,13 +83,13 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
         let monthText = month.formatted()
         // 大きさは動く要素の月の番号 (RecapBigNumberText) と同じ決め方にする。横の文の位置は、数え上がらないため月の番号そのものの幅で決める
         // 10: モックの月の番号と「月の 5 枚」の間
-        let labelX = monthFrame.minX + recapBigNumberWidth(text: monthText, fontSize: recapBigNumberFontSize(finalText: monthText, maximumSize: monthFrame.height, width: monthFrame.width)) + recapScaled(value: 10, size: size)
+        let labelX = monthFrame.minX + recapBigNumberWidth(text: monthText, fontSize: recapBigNumberFontSize(finalText: monthText, maximumSize: monthFrame.height, width: monthFrame.width)) + recapScaled(mockPoints: 10, size: size)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: 月の %lld 枚
                 Text("\(highlights.count) picks of the month")
                     // 40: モックの「月の 5 枚」の大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 40, size: size)))
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 40, size: size)))
                     .foregroundStyle(foregroundColor.color)
                     .lineLimit(1)
                     // 0.4: 長い言語でも月の番号の横の 1 行に収まるまで縮められる見当
@@ -100,16 +102,16 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
                 }
                 if let best = highlights.first {
                     // 6: モックの賞の名前と講評の間
-                    VStack(alignment: .leading, spacing: recapScaled(value: 6, size: size)) {
+                    VStack(alignment: .leading, spacing: recapScaled(mockPoints: 6, size: size)) {
                         Text(verbatim: best.awardTitle)
                             // 20: モックの賞の名前の大きさ
-                            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 20, size: size)))
+                            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 20, size: size)))
                             .lineLimit(2)
                         Text(verbatim: best.comment)
                             // 14: モックの講評の大きさ
-                            .font(RecapFont.zenKakuGothicNewMedium.font(size: recapScaled(value: 14, size: size)))
+                            .font(RecapFont.zenKakuGothicNewMedium.font(size: recapScaled(mockPoints: 14, size: size)))
                             // 0.6: モックの講評の行の高さ (1.6) のうち、文字の大きさを超える分
-                            .lineSpacing(recapScaled(value: 14 * 0.6, size: size))
+                            .lineSpacing(recapScaled(mockPoints: 14 * 0.6, size: size))
                             // 3: モックの札の講評は 2 行。長い講評の 3 行目までを札の高さに収める
                             .lineLimit(3)
                             // 0.7: 長い講評でも札からあふれないよう縮められる見当
@@ -117,8 +119,8 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
                     }
                     .foregroundStyle(RecapColor.ink.color)
                     // 16・18: モックの札の内側の上下・左右の余白
-                    .padding(.vertical, recapScaled(value: 16, size: size))
-                    .padding(.horizontal, recapScaled(value: 18, size: size))
+                    .padding(.vertical, recapScaled(mockPoints: 16, size: size))
+                    .padding(.horizontal, recapScaled(mockPoints: 18, size: size))
                     .frame(width: Self.awardFrame.width * size.width, height: Self.awardFrame.height * size.height, alignment: .topLeading)
                     .offset(x: Self.awardFrame.minX * size.width, y: Self.awardFrame.minY * size.height)
                 }
@@ -191,13 +193,13 @@ nonisolated struct YearHighlightsPage: RecapPage {
         // 「選」の位置は、数え上がりの途中の数字も入る幅 (recapReservedNumberText) で決める。途中の数字が単位に重ならないため。10: モックの数字と「選」の間
         let unitX =
             countFrame.minX + recapBigNumberWidth(text: recapReservedNumberText(finalText: highlights.count.formatted(), font: .unboundedBlack), fontSize: recapBigNumberFontSize(finalText: highlights.count.formatted(), maximumSize: countFrame.height, width: countFrame.width))
-            + recapScaled(value: 10, size: size)
+            + recapScaled(mockPoints: 10, size: size)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: 選
                 Text("picks")
                     // 40: 数字の単位に見える、モックの「選」の大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 40, size: size)))
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 40, size: size)))
                     .lineLimit(1)
                     // 0.5: 長い言語でも数字の横の 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.5)
@@ -206,7 +208,7 @@ nonisolated struct YearHighlightsPage: RecapPage {
                 // ja: AI が選んだ %2$@ 年の %1$lld 枚
                 Text("AI picked your \(highlights.count) best photos of \(String(year))")
                     // 18: モックの数字の下の一文の大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 18, size: size)))
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 18, size: size)))
                     .lineLimit(1)
                     // 0.6: 長い言語でも 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.6)
@@ -287,14 +289,14 @@ nonisolated struct YearSummaryPage: RecapPage {
     /// 台の上の見出し、写真の格子、いちばん撮った月と写真の枚数の札、1 年のひとことの札
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
         // 16: モックの台の内側の余白
-        let cardPadding = recapScaled(value: 16, size: size)
+        let cardPadding = recapScaled(mockPoints: 16, size: size)
         let innerX = Self.cardFrame.minX * size.width + cardPadding
         let innerWidth = Self.cardFrame.width * size.width - cardPadding * 2
         // 12: モックの台の中の段の間
-        let rowGap = recapScaled(value: 12, size: size)
+        let rowGap = recapScaled(mockPoints: 12, size: size)
         let titleY = Self.cardFrame.minY * size.height + cardPadding
         // 30: モックの見出しの大きさ。1.3: 見出しの 1 行の高さ
-        let titleHeight = recapScaled(value: 30 * 1.3, size: size)
+        let titleHeight = recapScaled(mockPoints: 30 * 1.3, size: size)
         let gridY = titleY + titleHeight + rowGap
         // 4: モックの 4 列。6: モックの写真の間。枚数を変えても列の数は変えない。0.3: 12 枚の 3 段が幅いっぱいの大きさで収まり、下の札とひとことの場所を残す高さ
         let gridFrames = highlights.indices.map {
@@ -302,12 +304,12 @@ nonisolated struct YearSummaryPage: RecapPage {
         }
         let tilesY = (gridFrames.map(\.maxY).max().map { $0 * size.height } ?? gridY) + rowGap
         // 64: モックの札の高さ (名前 11 と値 24 の 2 段と、上下の余白 10)
-        let tilesHeight = recapScaled(value: 64, size: size)
+        let tilesHeight = recapScaled(mockPoints: 64, size: size)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: わたしの %@
                 Text("My \(String(year))")
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 30, size: size)))
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 30, size: size)))
                     .foregroundStyle(foregroundColor.color)
                     .lineLimit(1)
                     // 0.6: 長い言語でも 1 行に収まるまで縮められる見当
@@ -321,11 +323,11 @@ nonisolated struct YearSummaryPage: RecapPage {
                         unitFrame: gridFrames[index],
                         size: size,
                         // 8: モックのまとめの写真の角の丸み
-                        cornerRadius: recapScaled(value: 8, size: size)
+                        cornerRadius: recapScaled(mockPoints: 8, size: size)
                     )
                 }
                 // 8: モックの 2 つの札の間
-                HStack(spacing: recapScaled(value: 8, size: size)) {
+                HStack(spacing: recapScaled(mockPoints: 8, size: size)) {
                     summaryTile(
                         // ja: いちばん撮った月
                         title: Text("Top month"),
@@ -348,14 +350,14 @@ nonisolated struct YearSummaryPage: RecapPage {
                 .offset(x: innerX, y: tilesY)
                 if let yearComment {
                     // 4: 札の名前とひとことの間
-                    VStack(alignment: .leading, spacing: recapScaled(value: 4, size: size)) {
+                    VStack(alignment: .leading, spacing: recapScaled(mockPoints: 4, size: size)) {
                         // ja: AI のひとこと
                         Text("AI's take")
                             // 11: モックの札の名前の大きさ
-                            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 11, size: size)))
+                            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 11, size: size)))
                         Text(verbatim: yearComment)
                             // 15: モックのひとことの大きさ
-                            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 15, size: size)))
+                            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 15, size: size)))
                             // 6: 2 文のひとことが 15 ポイントで 4〜5 行になる見当に 1 行の余りを足した数。台の下の端まで届かない
                             .lineLimit(6)
                             // 0.7: 長いひとことでも札からあふれないよう縮められる見当
@@ -363,13 +365,13 @@ nonisolated struct YearSummaryPage: RecapPage {
                     }
                     .foregroundStyle(RecapColor.ink.color)
                     // 12・14: モックの札の内側の上下・左右の余白
-                    .padding(.vertical, recapScaled(value: 12, size: size))
-                    .padding(.horizontal, recapScaled(value: 14, size: size))
+                    .padding(.vertical, recapScaled(mockPoints: 12, size: size))
+                    .padding(.horizontal, recapScaled(mockPoints: 14, size: size))
                     .frame(width: innerWidth, alignment: .topLeading)
                     // 札の高さはひとことの行の数に合わせる (モックの札は文の高さだけで、台の下まで伸ばさない)
                     .fixedSize(horizontal: false, vertical: true)
                     // 12: モックの札の角の丸み
-                    .background(RecapColor.pink.color, in: RoundedRectangle(cornerRadius: recapScaled(value: 12, size: size)))
+                    .background(RecapColor.pink.color, in: RoundedRectangle(cornerRadius: recapScaled(mockPoints: 12, size: size)))
                     .offset(x: innerX, y: tilesY + tilesHeight + rowGap)
                 }
             }
@@ -380,23 +382,23 @@ nonisolated struct YearSummaryPage: RecapPage {
     /// 札の名前 (title) と値 (value。valueFont の書体) を color の札に載せた絵。size は画面の大きさ
     @MainActor private func summaryTile(title: Text, value: Text, valueFont: RecapFont, color: RecapColor, size: CGSize) -> some View {
         // 2: 札の名前と値の間
-        VStack(alignment: .leading, spacing: recapScaled(value: 2, size: size)) {
+        VStack(alignment: .leading, spacing: recapScaled(mockPoints: 2, size: size)) {
             title
                 // 11: モックの札の名前の大きさ
-                .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 11, size: size)))
+                .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 11, size: size)))
             value
                 // 22: 札の値として目立つ大きさ
-                .font(valueFont.font(size: recapScaled(value: 22, size: size)))
+                .font(valueFont.font(size: recapScaled(mockPoints: 22, size: size)))
                 .lineLimit(1)
                 // 0.4: 長い月の名前・6 桁の枚数でも 1 行に収まるまで縮められる見当
                 .minimumScaleFactor(0.4)
         }
         .foregroundStyle(RecapColor.ink.color)
         // 10: モックの札の内側の余白
-        .padding(recapScaled(value: 10, size: size))
+        .padding(recapScaled(mockPoints: 10, size: size))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // 12: モックの札の角の丸み
-        .background(color.color, in: RoundedRectangle(cornerRadius: recapScaled(value: 12, size: size)))
+        .background(color.color, in: RoundedRectangle(cornerRadius: recapScaled(mockPoints: 12, size: size)))
     }
 }
 
@@ -413,7 +415,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
     /// 左右の傾いた板の大きさ (画面の幅と高さを 1 とした割合)。モックの 96 × 170 の板 (96 / 390・170 / 844)
     private static let sidePlateSize = CGSize(width: 0.246, height: 0.201)
     /// まん中の板と左右の板の間 (画面の幅を 1 とした割合)。14 / 390: モックの板の間
-    private static let sidePlateGap = 14 / 390.0
+    private static let sidePlateGap = 14 / recapMockScreenWidth
     /// 左右の板の位置と大きさ。isLeft なら左の板。上下はまん中の板の中ほどに揃える
     private static func sidePlateFrame(isLeft: Bool) -> CGRect {
         CGRect(
@@ -488,7 +490,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
             height: Self.centerPlateFrame.height * size.height
         )
         // 3: モックのまん中の板の縁の太さ
-        let borderWidth = recapScaled(value: 3, size: size)
+        let borderWidth = recapScaled(mockPoints: 3, size: size)
         let thumbnail = plate.insetBy(dx: borderWidth * 2, dy: borderWidth * 2)
         return AnyView(
             ZStack(alignment: .topLeading) {
@@ -497,7 +499,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
                 // 見せびらかす
                 Text("Show off your year")
                     // 56: モックの見出しの大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 56, size: size)))
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 56, size: size)))
                     .foregroundStyle(foregroundColor.color)
                     .lineLimit(2)
                     // 0.6: 長い言語でも 2 行に収まるまで縮められる見当
@@ -515,9 +517,9 @@ nonisolated struct ShareSummaryPage: RecapPage {
                 .scaleEffect(x: thumbnail.width / max(size.width, 1), y: thumbnail.height / max(size.height, 1), anchor: .topLeading)
                 .frame(width: thumbnail.width, height: thumbnail.height, alignment: .topLeading)
                 // 10: 板の角の丸みより少し小さい丸み
-                .clipShape(RoundedRectangle(cornerRadius: recapScaled(value: 10, size: size)))
+                .clipShape(RoundedRectangle(cornerRadius: recapScaled(mockPoints: 10, size: size)))
                 .offset(x: thumbnail.minX, y: thumbnail.minY)
-                RoundedRectangle(cornerRadius: recapScaled(value: Self.centerPlateCornerRadius, size: size))
+                RoundedRectangle(cornerRadius: recapScaled(mockPoints: Self.centerPlateCornerRadius, size: size))
                     .strokeBorder(RecapColor.ink.color, lineWidth: borderWidth)
                     .frame(width: plate.width, height: plate.height)
                     .offset(x: plate.minX, y: plate.minY)
@@ -557,8 +559,8 @@ nonisolated struct RecapUnavailablePage: RecapPage {
         [
             RecapHeroElement(
                 id: recapPanelHeroElementID,
-                // 0.046: ページ 5 の賞の札と同じ丸み
-                kind: .roundedRectangle(cornerRadius: 0.046),
+                // ページ 5 の賞の札と同じ丸み
+                kind: .roundedRectangle(cornerRadius: recapAwardCardCornerRadius),
                 frame: Self.panelFrame,
                 color: .lavender
             )
@@ -573,7 +575,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
                 // ja: AI のハイライトを出せません
                 Text("AI highlights aren't available")
                     // 30: ページ 7 の見出しと同じ大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 30, size: size)))
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 30, size: size)))
                     .foregroundStyle(foregroundColor.color)
                     .lineLimit(2)
                     // 幅は左右の余白 を除いた幅。高さ 0.15: 見出しの 2 行が収まる高さ
@@ -581,19 +583,19 @@ nonisolated struct RecapUnavailablePage: RecapPage {
                     // 上の進み具合の線とページの名前の行の下 (画面の高さの 17% から)
                     .offset(x: size.width * recapPageSideInset, y: size.height * 0.17)
                 // 12: 理由の文と次にすることの文を別のまとまりに見せる間隔の見当
-                VStack(alignment: .leading, spacing: recapScaled(value: 12, size: size)) {
+                VStack(alignment: .leading, spacing: recapScaled(mockPoints: 12, size: size)) {
                     Text(texts.reason)
                         // 20: ページ 5 の賞の名前と同じ大きさ
-                        .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 20, size: size)))
+                        .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 20, size: size)))
                         .accessibilityIdentifier("recap_unavailable_reason")
                     Text(texts.nextStep)
                         // 16: 理由の文より一段小さくし、理由を先に読ませる大きさ
-                        .font(RecapFont.zenKakuGothicNewMedium.font(size: recapScaled(value: 16, size: size)))
+                        .font(RecapFont.zenKakuGothicNewMedium.font(size: recapScaled(mockPoints: 16, size: size)))
                         .accessibilityIdentifier("recap_unavailable_next_step")
                 }
                 .foregroundStyle(RecapColor.ink.color)
                 // 18: ページ 5 の札の左右の余白
-                .padding(recapScaled(value: 18, size: size))
+                .padding(recapScaled(mockPoints: 18, size: size))
                 .frame(width: Self.panelFrame.width * size.width, height: Self.panelFrame.height * size.height, alignment: .topLeading)
                 .offset(x: Self.panelFrame.minX * size.width, y: Self.panelFrame.minY * size.height)
             }
@@ -645,7 +647,7 @@ nonisolated func monthlyHighlightPhotoFrames(count: Int) -> [CGRect] {
 nonisolated func recapSquareGridCellFrame(index: Int, count: Int, columnCount: Int, originX: Double, originY: Double, width: Double, height: Double, gap: Double, size: CGSize) -> CGRect {
     let columns = max(columnCount, 1)
     let rows = max((count + columns - 1) / columns, 1)
-    let gapPoints = recapScaled(value: gap, size: size)
+    let gapPoints = recapScaled(mockPoints: gap, size: size)
     let side = max(
         min(
             (width * size.width - gapPoints * Double(columns - 1)) / Double(columns),

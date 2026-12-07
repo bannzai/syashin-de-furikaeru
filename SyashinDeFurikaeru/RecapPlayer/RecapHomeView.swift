@@ -86,13 +86,13 @@ struct RecapHomeView: View {
                     // ja: AI が写真を選んでいます
                     Text("AI is picking your photos")
                         // 18: モックの 12 選のページの一文と同じ大きさ
-                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 18))
+                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 18, relativeTo: .headline))
                     ProgressView(value: Double(evaluationProgress.evaluatedCount), total: Double(max(evaluationProgress.candidateCount, 1)))
                         .tint(RecapColor.ink.color)
                     // ja: %2$lld 枚中 %1$lld 枚
                     Text("\(evaluationProgress.evaluatedCount) of \(evaluationProgress.candidateCount)")
                         // 14: 進み具合の文より目立たない大きさ
-                        .font(RecapFont.unboundedBlack.font(size: 14))
+                        .font(RecapFont.unboundedBlack.font(size: 14, relativeTo: .subheadline))
                         .accessibilityIdentifier("recap_evaluation_progress")
                     Button(role: .cancel) {
                         evaluationTask?.cancel()

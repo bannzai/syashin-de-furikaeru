@@ -11,8 +11,8 @@ struct SampleRecapView: View {
     /// RecapHomeView を作り直して (前の画面が進めていた評価は取り消される)「続きを評価する」の表示を決め直させる。
     /// この画面を離れて戻っても同じ保存先を使うよう、画面の状態ではなく UserDefaults に置く (0: まだ一度も消していない時の番号)
     @AppStorage("debug_sample_recap_generation") private var generation = 0
-    /// 見本の写真ライブラリの 1 年の写真の枚数。既定は月ごとの見本の枚数の合計。この画面を離れて戻っても同じ枚数で開くよう UserDefaults に置く
-    @AppStorage("debug_sample_recap_photo_count") private var photoCount = sampleRecapMonthlyPhotoCounts.reduce(0, +)
+    /// 見本の写真ライブラリの 1 年の写真の枚数。既定は sampleRecapDefaultPhotoCount。この画面を離れて戻っても同じ枚数で開くよう UserDefaults に置く
+    @AppStorage("debug_sample_recap_photo_count") private var photoCount = sampleRecapDefaultPhotoCount
 
     /// 見本の写真の枚数の選択 (変えると見本の評価を消す)・PCC を使えない理由の選択・見本の評価を消すボタンと、振り返りを始める画面
     var body: some View {
@@ -23,7 +23,7 @@ struct SampleRecapView: View {
                     // ja: 見本の写真の枚数
                     Picker("Sample photo count", selection: $photoCount) {
                         // 1: いちばん少ない数字 / 既定の枚数 / 3,482: モックの数字 / 123,456: 6 桁の数字が 1 行に収まるかを確かめる枚数 (issue #34 の完了条件の 3 つの枚数)
-                        ForEach([1, sampleRecapMonthlyPhotoCounts.reduce(0, +), 3_482, 123_456], id: \.self) { count in
+                        ForEach([1, sampleRecapDefaultPhotoCount, 3_482, 123_456], id: \.self) { count in
                             Text(verbatim: count.formatted()).tag(count)
                         }
                     }

@@ -64,7 +64,7 @@ nonisolated struct PhotoCountPage: RecapPage {
                 // ja: %@ 年に撮った写真
                 Text("Photos you took in \(String(year))")
                     // 26: モックの見出しの大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 26, size: size)))
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 26, size: size)))
                     .lineLimit(2)
                     // 幅は左右の余白を除いた幅。高さは見出しの 2 行が入る高さで、下の端を数字の上 (モックの間 6) に揃える
                     .frame(width: size.width * recapPageContentWidth, height: size.height * 0.09, alignment: .bottomLeading)
@@ -72,7 +72,7 @@ nonisolated struct PhotoCountPage: RecapPage {
                 // ja: 枚
                 Text("photos")
                     // 44: モックの単位の大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 44, size: size)))
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 44, size: size)))
                     // 数字の下の端から、モックの間 (6) だけ下
                     .offset(x: size.width * recapPageSideInset, y: size.height * (Self.numberFrame.maxY + 0.007))
             }

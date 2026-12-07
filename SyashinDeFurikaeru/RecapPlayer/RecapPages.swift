@@ -80,11 +80,14 @@ nonisolated func recapPhotoAssetLocalIdentifiers(photos: [LibraryPhoto], calenda
 /// 開発者メニューの見本の月ごとの写真の枚数 (1 月から 12 月の順)。いちばん多い月 (8 月) が 1 つに決まり、少ない月と多い月の差が棒で見分けられる枚数にした
 nonisolated let sampleRecapMonthlyPhotoCounts = [86, 64, 152, 210, 98, 77, 143, 265, 120, 91, 58, 134]
 
+/// 開発者メニューの見本の写真ライブラリの、既定の 1 年の写真の枚数 (開発者メニューで枚数を変えていない時の見本)。月ごとの見本の枚数の合計
+nonisolated let sampleRecapDefaultPhotoCount = sampleRecapMonthlyPhotoCounts.reduce(0, +)
+
 /// 開発者メニューの見本の写真ライブラリ。year 年に photoCount 枚の写真があるものとして返す。
 /// 月ごとの枚数は sampleMonthlyPhotoCounts(photoCount:) で割り振る
 nonisolated struct SampleRecapPhotoLibrary: PhotoLibrary {
-    /// 1 年の写真の枚数。既定は sampleRecapMonthlyPhotoCounts の合計 (開発者メニューで枚数を変えていない時の見本)
-    var photoCount = sampleRecapMonthlyPhotoCounts.reduce(0, +)
+    /// 1 年の写真の枚数。既定は sampleRecapDefaultPhotoCount (開発者メニューで枚数を変えていない時の見本)
+    var photoCount = sampleRecapDefaultPhotoCount
 
     /// 見本はいつでも読めるものとして扱う
     func access() -> PhotoLibraryAccess {
@@ -113,7 +116,7 @@ nonisolated struct SampleRecapPhotoLibrary: PhotoLibrary {
 /// 割り切れずに余る枚数は、割った余りの大きい月から 1 枚ずつ足す (余りが同じなら早い月から)
 nonisolated func sampleMonthlyPhotoCounts(photoCount: Int) -> [Int] {
     let total = max(photoCount, 0)
-    let weightTotal = sampleRecapMonthlyPhotoCounts.reduce(0, +)
+    let weightTotal = sampleRecapDefaultPhotoCount
     let floors = sampleRecapMonthlyPhotoCounts.map { total * $0 / weightTotal }
     return floors.indices.map { month in
         floors[month]
