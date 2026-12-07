@@ -73,6 +73,38 @@ struct RecapStyleTests {
         }
     }
 
+    /// 講評の行の間は、書体の行の高さに足すとモックの講評の行の高さ (14 × 1.6 = 22.4) になる
+    @Test func lineSpacingMakesMockCommentLineHeight() throws {
+        registerRecapFonts()
+        let spacing = recapLineSpacing(font: .zenKakuGothicNewMedium, size: 14, lineHeightRatio: 1.6)
+        #expect(spacing > 0)
+        // 0.001: 浮動小数の誤差を許す幅
+        #expect(abs(try #require(UIFont(name: RecapFont.zenKakuGothicNewMedium.rawValue, size: 14)).lineHeight + spacing - 22.4) < 0.001)
+    }
+
+    /// モックの賞の名前と講評は、モックの画面 (390 × 844) と iPhone 17 (402 × 874) で縮めずに (倍率 1 で) 賞の札に収まる
+    @Test func mockAwardTextFitsWithoutShrinking() throws {
+        registerRecapFonts()
+        for size in [CGSize(width: 390, height: 844), CGSize(width: 402, height: 874)] {
+            #expect(
+                try monthlyAwardTextHeight(awardTitle: "今年いちばんの寄り道で賞", comment: "目的地より手前の屋台で 3 時間。計画性はゼロなのに全員の顔がいちばんいい。", size: size, scale: 1)
+                    <= MonthlyHighlightPage.awardTextArea(size: size).height
+            )
+        }
+    }
+
+    /// モックより長い賞の名前と講評は、倍率 1 では賞の札に収まらず、いちばん小さい倍率なら iPhone 17 (402 × 874) と、札がいちばん低い共有の画像 (1080 × 1920) で収まる
+    @Test func longAwardTextFitsAtMinimumScale() throws {
+        registerRecapFonts()
+        for size in [CGSize(width: 402, height: 874), CGSize(width: RecapTuning.standard.exportPixelWidth, height: RecapTuning.standard.exportPixelHeight)] {
+            #expect(try monthlyAwardTextHeight(awardTitle: longAwardTitleSample, comment: longAwardCommentSample, size: size, scale: 1) > MonthlyHighlightPage.awardTextArea(size: size).height)
+            #expect(
+                try monthlyAwardTextHeight(awardTitle: longAwardTitleSample, comment: longAwardCommentSample, size: size, scale: recapAwardTextMinimumScale)
+                    <= MonthlyHighlightPage.awardTextArea(size: size).height
+            )
+        }
+    }
+
     /// 1 枚・3,482 枚・123,456 枚のどれでも、ページ 1 の数字の幅 (iPhone 17 の画面の幅 402 の 88.8%) に収まる大きさになる。
     /// 収まる時 (1 枚) は最大の大きさのまま、収まらない時は小さくする
     @Test(arguments: [1, 3_482, 123_456])
@@ -278,6 +310,21 @@ struct SamplePhotoTests {
             try sampleRecapPhotoImage(assetLocalIdentifier: "photo-1", monthlyCounts: sampleRecapMonthlyPhotoCounts, longEdgePixels: 300)
         }
     }
+}
+
+/// モックより長い賞の名前 (22 字で、iPhone 17 の札では 2 行になる)。賞の札の文字を縮める確認に使う
+let longAwardTitleSample = "今年いちばんの寄り道と夜更かしと食べ過ぎで賞"
+
+/// モックより長い講評 (2 文で約 80 字)。賞の札の文字を縮める確認に使う
+let longAwardCommentSample = "目的地より手前の屋台で 3 時間も粘った結果、計画性はゼロなのに全員の顔が今年いちばんいい 1 枚になりました。来年もこの寄り道の才能をどうか大事にしてください。"
+
+/// 月ごとのハイライトの賞の名前と講評を、モックの文字の大きさに scale を掛けて、size の画面の賞の札の幅で折り返した時の高さ (size の座標)
+@MainActor func monthlyAwardTextHeight(awardTitle: String, comment: String, size: CGSize, scale: CGFloat) throws -> CGFloat {
+    let renderer = ImageRenderer(content: monthlyAwardText(awardTitle: awardTitle, comment: comment, size: size, scale: scale, isTruncatable: false))
+    renderer.proposedSize = ProposedViewSize(width: MonthlyHighlightPage.awardTextArea(size: size).width, height: nil)
+    // 1: 書き出した画像の画素の数を size の座標の長さとそのまま比べるため
+    renderer.scale = 1
+    return CGFloat(try #require(renderer.cgImage).height)
 }
 
 /// 見本の振り返りの流れで作る評価: photos (見本の写真ライブラリの写真) から候補を選び、候補の順に見本の評価 (sampleRecapEvaluationContent) を付けたもの。

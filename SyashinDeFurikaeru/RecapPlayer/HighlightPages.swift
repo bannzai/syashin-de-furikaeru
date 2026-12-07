@@ -30,6 +30,17 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
 
     /// 賞の名前と講評を載せる札の位置と大きさ。写真の下から、画面の下の端 (ホームインジケータ) の手前まで。高さはモックの札 (賞の名前 1 行と講評 2 行) の高さ
     private static let awardFrame = CGRect(x: recapPageSideInset, y: 0.826, width: recapPageContentWidth, height: 0.135)
+    /// 賞の札の中で賞の名前と講評を描ける範囲 (size の座標)。札から、モックの札の内側の余白を除いたもの
+    static func awardTextArea(size: CGSize) -> CGRect {
+        // 18・16: モックの札の内側の左右・上下の余白
+        CGRect(
+            x: awardFrame.minX * size.width,
+            y: awardFrame.minY * size.height,
+            width: awardFrame.width * size.width,
+            height: awardFrame.height * size.height
+        )
+        .insetBy(dx: recapScaled(mockPoints: 18, size: size), dy: recapScaled(mockPoints: 16, size: size))
+    }
     /// 月の番号の位置と大きさ。上の進み具合の線とページの名前の行の下に、モックの数字の高さ (104 × 0.9) で置く。幅は 2 桁の月が収まる見当
     private static let monthFrame = CGRect(x: recapPageSideInset, y: 0.137, width: 0.36, height: 0.107)
 
@@ -101,35 +112,49 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
                     recapPhotoTile(image: photoImages[pair.0.assetLocalIdentifier], placeholderIndex: index, unitFrame: pair.1, size: size)
                 }
                 if let best = highlights.first {
-                    // 6: モックの賞の名前と講評の間
-                    VStack(alignment: .leading, spacing: recapScaled(mockPoints: 6, size: size)) {
-                        Text(verbatim: best.awardTitle)
-                            // 20: モックの賞の名前の大きさ
-                            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 20, size: size)))
-                            .lineLimit(2)
-                            // 賞の名前は縮めずに先に高さを取り、講評に残りの高さを渡す
-                            .fixedSize(horizontal: false, vertical: true)
-                            .layoutPriority(1)
-                        Text(verbatim: best.comment)
-                            // 14: モックの講評の大きさ
-                            .font(RecapFont.zenKakuGothicNewMedium.font(size: recapScaled(mockPoints: 14, size: size)))
-                            // 1.6: モックの講評の行の高さ (文字の大きさに対する倍率)
-                            .lineSpacing(recapLineSpacing(font: .zenKakuGothicNewMedium, size: recapScaled(mockPoints: 14, size: size), lineHeightRatio: 1.6))
-                            // 6: 札の高さはモックの講評 2 行の高さ。PCC が書く 2 文が長い時は、末尾を切らずに文字を縮めて札の中に全文を収める。6 行はその上限の見当
-                            .lineLimit(6)
-                            // 0.5: モックの 2 行の 2 倍ほどの長さの講評でも札に収まるまで縮められる見当 (縮めると 1 行の字数も増えるため、高さは倍率の 2 乗で減る)
-                            .minimumScaleFactor(0.5)
+                    let awardTextArea = Self.awardTextArea(size: size)
+                    // 札の中に全文が収まる最初の (いちばん大きい) 倍率で描く。札の外は地と同じ黒で文字が見えなくなるため、
+                    // 最小の倍率でも収まらない時は札の高さで末尾を … で切る
+                    ViewThatFits(in: .vertical) {
+                        ForEach(recapAwardTextScales, id: \.self) { scale in
+                            monthlyAwardText(awardTitle: best.awardTitle, comment: best.comment, size: size, scale: scale, isTruncatable: false)
+                        }
+                        monthlyAwardText(awardTitle: best.awardTitle, comment: best.comment, size: size, scale: recapAwardTextMinimumScale, isTruncatable: true)
                     }
                     .foregroundStyle(RecapColor.ink.color)
-                    // 16・18: モックの札の内側の上下・左右の余白
-                    .padding(.vertical, recapScaled(mockPoints: 16, size: size))
-                    .padding(.horizontal, recapScaled(mockPoints: 18, size: size))
-                    .frame(width: Self.awardFrame.width * size.width, height: Self.awardFrame.height * size.height, alignment: .topLeading)
-                    .offset(x: Self.awardFrame.minX * size.width, y: Self.awardFrame.minY * size.height)
+                    .frame(width: awardTextArea.width, height: awardTextArea.height, alignment: .topLeading)
+                    .offset(x: awardTextArea.minX, y: awardTextArea.minY)
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         )
+    }
+}
+
+/// 賞の札の中の文字を描く倍率の候補 (モックの文字の大きさと間に掛ける)。大きい順に試し、札に全文が収まる最初の倍率で描く
+/// 0.9〜0.5: 札に収まる大きさに近い倍率を選べる刻みの見当
+nonisolated let recapAwardTextScales: [CGFloat] = [1, 0.9, 0.8, 0.7, 0.6, 0.5, recapAwardTextMinimumScale]
+
+/// 賞の札の中の文字のいちばん小さい倍率。
+/// 0.4: PCC の指示文は賞の名前と講評の字数を決めていないため、モックより長い賞の名前 (22 字) と講評 (2 文で約 80 字) を、
+/// 札がいちばん低くなる共有の画像 (1080 × 1920) でも収められる倍率にした (テスト longAwardTextFitsAtMinimumScale で確かめる)。これより長い時は末尾を … で切る
+nonisolated let recapAwardTextMinimumScale: CGFloat = 0.4
+
+/// 月ごとのハイライトの賞の札の中の、賞の名前と講評。文字の大きさと間はモックの値に scale を掛けたもの。
+/// isTruncatable が false の時は折り返した全文の高さを取り (ViewThatFits が札に収まるかを測るため)、true の時は渡された高さで末尾を … で切る
+@MainActor func monthlyAwardText(awardTitle: String, comment: String, size: CGSize, scale: CGFloat, isTruncatable: Bool) -> some View {
+    // 6: モックの賞の名前と講評の間
+    VStack(alignment: .leading, spacing: recapScaled(mockPoints: 6 * scale, size: size)) {
+        Text(verbatim: awardTitle)
+            // 20: モックの賞の名前の大きさ
+            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 20 * scale, size: size)))
+            .fixedSize(horizontal: false, vertical: !isTruncatable)
+        Text(verbatim: comment)
+            // 14: モックの講評の大きさ
+            .font(RecapFont.zenKakuGothicNewMedium.font(size: recapScaled(mockPoints: 14 * scale, size: size)))
+            // 1.6: モックの講評の行の高さ (文字の大きさに対する倍率)
+            .lineSpacing(recapLineSpacing(font: .zenKakuGothicNewMedium, size: recapScaled(mockPoints: 14 * scale, size: size), lineHeightRatio: 1.6))
+            .fixedSize(horizontal: false, vertical: !isTruncatable)
     }
 }
 
