@@ -19,6 +19,26 @@ nonisolated struct PlacesPage: RecapPage {
     /// 月の印と地名の間 (モックのポイント)。12: モックの gap
     private static let monthLabelMockGap: CGFloat = 12
 
+    /// size の画面で、地名の行を並べる間の上の端 (ポイント)。0.02: 見出しの 2 行目と 1 行目の地名がくっついて見えない間の見当
+    static func rowsTop(size: CGSize) -> CGFloat {
+        size.height * (headingTop + headingHeight + 0.02)
+    }
+
+    /// size の画面で、地名の行を並べる間の下の端 (ポイント)。0.015: 行の下の端と右下の四角の間
+    static func rowsBottom(size: CGSize) -> CGFloat {
+        size.height * (panelFrame.minY - 0.015)
+    }
+
+    /// size の画面に placeCount 行を並べる時の 1 行の高さ (ポイント)。モックの大きさ (52 ポイントの地名) の行を上限にし、
+    /// それでは rowsTop から rowsBottom の間に収まらない時は、全部の行が収まる高さにする
+    static func rowHeight(placeCount: Int, size: CGSize) -> CGFloat {
+        min(
+            // 52: モックの地名の大きさ
+            recapScaled(mockPoints: 52, size: size) * placeLineHeightRatio,
+            (rowsBottom(size: size) - rowsTop(size: size)) / Double(max(placeCount, 1))
+        )
+    }
+
     /// 薄い紫
     var backgroundColor: RecapColor {
         .lavender
@@ -54,13 +74,9 @@ nonisolated struct PlacesPage: RecapPage {
     /// 行が多くてモックの大きさ (52 ポイント) では収まらない時は、全部の行が収まるまで地名の文字を小さくする。
     /// 地名が長くて幅に収まらない時は、その行だけ幅に収まるまで小さくする
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
-        let rowsTop = size.height * (Self.headingTop + Self.headingHeight + 0.02)
-        // 0.015: 行の下の端と四角の間
-        let rowsBottom = size.height * (Self.panelFrame.minY - 0.015)
-        let rowHeight = min(
-            recapScaled(mockPoints: 52, size: size) * Self.placeLineHeightRatio,
-            (rowsBottom - rowsTop) / Double(max(places.count, 1))
-        )
+        let rowsTop = Self.rowsTop(size: size)
+        let rowsBottom = Self.rowsBottom(size: size)
+        let rowHeight = Self.rowHeight(placeCount: places.count, size: size)
         let nameFontSize = rowHeight / Self.placeLineHeightRatio
         let monthLabelWidth = recapScaled(mockPoints: Self.monthLabelMockWidth, size: size)
         let nameWidth = size.width * recapPageContentWidth - monthLabelWidth - recapScaled(mockPoints: Self.monthLabelMockGap, size: size)

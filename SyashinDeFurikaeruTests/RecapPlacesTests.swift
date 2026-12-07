@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Synchronization
 import Testing
@@ -14,9 +15,12 @@ struct RecapPlacesTests {
     private let kyoto = PhotoCoordinate(latitude: 34.98583, longitude: 135.75878)
     /// 台北駅の近く
     private let taipei = PhotoCoordinate(latitude: 25.04776, longitude: 121.51706)
+    /// 藤沢駅の近く (鎌倉駅から約 6 km。小数点以下 1 桁に丸めると鎌倉と経度が違う)
+    private let fujisawa = PhotoCoordinate(latitude: 35.33893, longitude: 139.48748)
 
-    /// 2026 年 month 月 day 日 hour 時 (東京の時刻) に撮った、location の位置の写真
-    private func photo(_ identifier: String, month: Int, day: Int, hour: Int = 12, location: PhotoCoordinate?, isScreenshot: Bool = false) -> LibraryPhoto {
+    /// 2026 年 month 月 day 日 hour 時 (東京の時刻) に撮った、location の位置の写真。
+    /// hour の既定の 12: 日付が変わる境目から離れた時刻で、どの暦でも同じ日に数えるため。isScreenshot の既定の false: 多くのテストが数える側の写真を使うため
+    private func photo(identifier: String, month: Int, day: Int, hour: Int = 12, location: PhotoCoordinate?, isScreenshot: Bool = false) -> LibraryPhoto {
         LibraryPhoto(
             localIdentifier: identifier,
             creationDate: tokyoCalendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!,
@@ -31,9 +35,9 @@ struct RecapPlacesTests {
         #expect(
             monthlyPlaces(
                 photos: [
-                    photo("a", month: 1, day: 1, location: kyoto),
-                    photo("b", month: 1, day: 2, location: kamakura),
-                    photo("c", month: 1, day: 3, location: nearKamakura),
+                    photo(identifier: "a", month: 1, day: 1, location: kyoto),
+                    photo(identifier: "b", month: 1, day: 2, location: kamakura),
+                    photo(identifier: "c", month: 1, day: 3, location: nearKamakura),
                 ],
                 year: 2026,
                 calendar: tokyoCalendar,
@@ -46,7 +50,7 @@ struct RecapPlacesTests {
     @Test func photosFartherThanDistanceAreNotMerged() {
         #expect(
             monthlyPlaces(
-                photos: [photo("b", month: 1, day: 2, location: kamakura), photo("c", month: 1, day: 3, location: nearKamakura)],
+                photos: [photo(identifier: "b", month: 1, day: 2, location: kamakura), photo(identifier: "c", month: 1, day: 3, location: nearKamakura)],
                 year: 2026,
                 calendar: tokyoCalendar,
                 placesPerMonth: 5,
@@ -58,7 +62,7 @@ struct RecapPlacesTests {
     @Test func photosInDifferentMonthsAreSeparate() {
         #expect(
             monthlyPlaces(
-                photos: [photo("b", month: 3, day: 2, location: kamakura), photo("a", month: 1, day: 2, location: kamakura)],
+                photos: [photo(identifier: "b", month: 3, day: 2, location: kamakura), photo(identifier: "a", month: 1, day: 2, location: kamakura)],
                 year: 2026,
                 calendar: tokyoCalendar,
                 placesPerMonth: 5,
@@ -69,12 +73,12 @@ struct RecapPlacesTests {
     /// 1 か月に出す場所は placesPerMonth まで (写真の多い場所が残る)。0 以下なら空
     @Test func placesPerMonthLimitsPlaces() {
         let photos = [
-            photo("a", month: 8, day: 1, location: taipei),
-            photo("b", month: 8, day: 2, location: kyoto),
-            photo("c", month: 8, day: 3, location: kyoto),
-            photo("d", month: 8, day: 4, location: kamakura),
-            photo("e", month: 8, day: 5, location: kamakura),
-            photo("f", month: 8, day: 6, location: kamakura),
+            photo(identifier: "a", month: 8, day: 1, location: taipei),
+            photo(identifier: "b", month: 8, day: 2, location: kyoto),
+            photo(identifier: "c", month: 8, day: 3, location: kyoto),
+            photo(identifier: "d", month: 8, day: 4, location: kamakura),
+            photo(identifier: "e", month: 8, day: 5, location: kamakura),
+            photo(identifier: "f", month: 8, day: 6, location: kamakura),
         ]
         #expect(
             monthlyPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, placesPerMonth: 2, samePlaceDistanceKilometers: 20).map(\.coordinate) == [kamakura, kyoto]
@@ -85,8 +89,8 @@ struct RecapPlacesTests {
     /// 写真の枚数が同じ場所は、先に撮った写真で始まった場所が先。photos の並び順によらず同じ結果になる
     @Test func tieBreakIsByFirstPhotoAndIndependentOfInputOrder() {
         let photos = [
-            photo("a", month: 8, day: 1, location: taipei),
-            photo("b", month: 8, day: 2, location: kyoto),
+            photo(identifier: "a", month: 8, day: 1, location: taipei),
+            photo(identifier: "b", month: 8, day: 2, location: kyoto),
         ]
         let places = monthlyPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, placesPerMonth: 2, samePlaceDistanceKilometers: 20)
         #expect(places.map(\.coordinate) == [taipei, kyoto])
@@ -98,9 +102,9 @@ struct RecapPlacesTests {
         #expect(
             monthlyPlaces(
                 photos: [
-                    photo("a", month: 1, day: 1, location: nil),
-                    photo("b", month: 1, day: 2, location: kyoto, isScreenshot: true),
-                    photo("c", month: 1, day: 3, location: kamakura),
+                    photo(identifier: "a", month: 1, day: 1, location: nil),
+                    photo(identifier: "b", month: 1, day: 2, location: kyoto, isScreenshot: true),
+                    photo(identifier: "c", month: 1, day: 3, location: kamakura),
                     LibraryPhoto(
                         localIdentifier: "lastYear",
                         creationDate: tokyoCalendar.date(from: DateComponents(year: 2025, month: 1, day: 3, hour: 12))!,
@@ -121,7 +125,7 @@ struct RecapPlacesTests {
         let recorder = PlaceNameRecorder()
         #expect(
             await loadRecapPlaces(
-                photos: [photo("a", month: 1, day: 1, location: nil)],
+                photos: [photo(identifier: "a", month: 1, day: 1, location: nil)],
                 year: 2026,
                 calendar: tokyoCalendar,
                 tuning: .standard,
@@ -138,9 +142,9 @@ struct RecapPlacesTests {
         #expect(
             await loadRecapPlaces(
                 photos: [
-                    photo("a", month: 1, day: 1, location: kamakura),
-                    photo("b", month: 3, day: 1, location: kamakura),
-                    photo("c", month: 3, day: 2, location: kyoto),
+                    photo(identifier: "a", month: 1, day: 1, location: kamakura),
+                    photo(identifier: "b", month: 3, day: 1, location: kamakura),
+                    photo(identifier: "c", month: 3, day: 2, location: kyoto),
                 ],
                 year: 2026,
                 calendar: tokyoCalendar,
@@ -156,6 +160,73 @@ struct RecapPlacesTests {
         // 35.31912 → 35.32、139.55045 → 139.55 (渡った値が丸めていない座標でないこと)
         #expect(requested.first?.latitude == 35.32)
         #expect(requested.first?.longitude == 139.55)
+    }
+
+    /// 調整する値の 3 つ (月ごとの場所の数・同じ場所とみなす距離・丸める桁) が、場所の選び方と地名を求める処理に渡る座標に効く。
+    /// 既定 (2 か所・20 km・2 桁) なら鎌倉の 3 枚と京都の 2 か所を 2 桁で求めるが、1 か所・1 km・1 桁なら藤沢の 2 枚の 1 か所だけを 1 桁で求める
+    @Test func tuningValuesChangePlacesAndRequestedCoordinates() async {
+        let recorder = PlaceNameRecorder()
+        var tuning = RecapTuning.standard
+        tuning.placesPerMonth = 1
+        tuning.samePlaceDistanceKilometers = 1
+        tuning.coordinateDecimalDigits = 1
+        #expect(
+            await loadRecapPlaces(
+                photos: [
+                    photo(identifier: "a", month: 1, day: 1, location: kamakura),
+                    photo(identifier: "b", month: 1, day: 2, location: fujisawa),
+                    photo(identifier: "c", month: 1, day: 3, location: fujisawa),
+                    photo(identifier: "d", month: 1, day: 4, location: kyoto),
+                ],
+                year: 2026,
+                calendar: tokyoCalendar,
+                tuning: tuning,
+                placeName: recorder.placeName(names: [RoundedCoordinate(coordinate: fujisawa, decimalDigits: 1): "藤沢市"])
+            ) == [RecapPlace(month: 1, name: "藤沢市")])
+        #expect(recorder.requestedCoordinates == [RoundedCoordinate(coordinate: fujisawa, decimalDigits: 1)])
+        // 35.33893 → 35.3、139.48748 → 139.5 (1 桁に丸めた値が渡る)
+        #expect(recorder.requestedCoordinates.first?.latitude == 35.3)
+        #expect(recorder.requestedCoordinates.first?.longitude == 139.5)
+    }
+
+    /// 地名が返らなかった (nil) 丸めた座標も、別の月で求め直さない (通信できない時に同じ座標を何度も送らないため)
+    @Test func coordinateWithoutNameIsNotRequestedAgain() async {
+        let recorder = PlaceNameRecorder()
+        #expect(
+            await namedRecapPlaces(
+                monthlyPlaces: [MonthlyPlace(month: 1, coordinate: kamakura, photoCount: 3), MonthlyPlace(month: 2, coordinate: kamakura, photoCount: 1)],
+                coordinateDecimalDigits: 2,
+                placeName: recorder.placeName(names: [:])
+            ).isEmpty)
+        #expect(recorder.requestedCoordinates.count == 1)
+    }
+
+    /// 開発者メニューの見本の RecapSources は、選んだ位置の組を写真ライブラリと地名の両方に使う
+    @Test func sampleSourcesUseSelectedPlaceSet() async {
+        /// placeSet で作った見本の RecapSources の写真ライブラリと地名で求めた行った場所
+        func places(placeSet: SampleRecapPlaceSet) async -> [RecapPlace] {
+            let sources = sampleRecapSources(photoCount: sampleRecapDefaultPhotoCount, placeSet: placeSet, unavailableReason: nil, generation: 0)
+            return await loadRecapPlaces(
+                photos: await sources.library.photos(year: 2026, calendar: tokyoCalendar),
+                year: 2026,
+                calendar: tokyoCalendar,
+                tuning: .standard,
+                placeName: sources.placeName
+            )
+        }
+        #expect(await places(placeSet: .maximum).count == 24)
+        #expect(await places(placeSet: .noLocation).isEmpty)
+    }
+
+    /// 行が少ない時はモックの大きさの行にし、多い時 (24 か所) は全部の行が見出しと右下の四角の間に収まる高さに縮める
+    @Test func placesPageRowsFitBetweenHeadingAndPanel() {
+        // 402 × 874: iPhone 17 の画面 (ポイント)
+        let size = CGSize(width: 402, height: 874)
+        let mockRowHeight = recapScaled(mockPoints: 52, size: size) * 1.08
+        #expect(PlacesPage.rowHeight(placeCount: 6, size: size) == mockRowHeight)
+        #expect(PlacesPage.rowHeight(placeCount: 24, size: size) < mockRowHeight)
+        #expect(PlacesPage.rowHeight(placeCount: 24, size: size) * 24 <= PlacesPage.rowsBottom(size: size) - PlacesPage.rowsTop(size: size) + 0.001)
+        #expect(PlacesPage.rowsTop(size: size) < PlacesPage.rowsBottom(size: size))
     }
 
     /// 地名が返らない場所 (nil・空) は出さず、得られた地名だけを返す
@@ -213,8 +284,8 @@ struct RecapPlacesTests {
 
     /// 2 点の間の距離 (鎌倉から京都まで約 340 km。同じ点は 0)
     @Test func distanceBetweenCoordinates() {
-        #expect(abs(distanceKilometers(from: kamakura, to: kyoto) - 340) < 15)
-        #expect(distanceKilometers(from: kamakura, to: kamakura) == 0)
+        #expect(abs(distanceKilometers(origin: kamakura, destination: kyoto) - 340) < 15)
+        #expect(distanceKilometers(origin: kamakura, destination: kamakura) == 0)
     }
 
     /// 見出しで数える場所の数は、月が違っても同じ地名を 1 つと数える

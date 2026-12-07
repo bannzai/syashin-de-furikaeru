@@ -66,15 +66,15 @@ nonisolated struct RecapPlace: Equatable, Sendable {
 /// 地球の半径 (km)。6371: 地球を球とみなした時の平均の半径で、同じ場所とみなす距離 (既定 20 km) を比べるには十分な細かさ
 nonisolated let earthRadiusKilometers = 6371.0
 
-/// from と to の間の、地球を球とみなした時の地表の距離 (km。haversine の式)
-nonisolated func distanceKilometers(from: PhotoCoordinate, to: PhotoCoordinate) -> Double {
+/// origin と destination の間の、地球を球とみなした時の地表の距離 (km。haversine の式)
+nonisolated func distanceKilometers(origin: PhotoCoordinate, destination: PhotoCoordinate) -> Double {
     let radiansPerDegree = Double.pi / 180
     return 2 * earthRadiusKilometers
         * asin(
             min(
                 sqrt(
-                    pow(sin((to.latitude - from.latitude) * radiansPerDegree / 2), 2)
-                        + cos(from.latitude * radiansPerDegree) * cos(to.latitude * radiansPerDegree) * pow(sin((to.longitude - from.longitude) * radiansPerDegree / 2), 2)
+                    pow(sin((destination.latitude - origin.latitude) * radiansPerDegree / 2), 2)
+                        + cos(origin.latitude * radiansPerDegree) * cos(destination.latitude * radiansPerDegree) * pow(sin((destination.longitude - origin.longitude) * radiansPerDegree / 2), 2)
                 ),
                 1
             )
@@ -103,7 +103,7 @@ nonisolated func monthlyPlaces(photos: [LibraryPhoto], year: Int, calendar: Cale
         var places: [(coordinate: PhotoCoordinate, photoCount: Int)] = []
         for photo in photosByMonth[month] ?? [] {
             guard let location = photo.location else { continue }
-            if let index = places.firstIndex(where: { distanceKilometers(from: $0.coordinate, to: location) <= samePlaceDistanceKilometers }) {
+            if let index = places.firstIndex(where: { distanceKilometers(origin: $0.coordinate, destination: location) <= samePlaceDistanceKilometers }) {
                 places[index].photoCount += 1
             } else {
                 places.append((coordinate: location, photoCount: 1))
@@ -165,7 +165,8 @@ nonisolated func loadRecapPlaces(
     )
 }
 
-/// 丸めた座標 coordinate の市区町村の名前を、Apple の地図のサービス (MapKit の MKReverseGeocodingRequest) に聞いて返す。地名は端末の言語の設定で返る。
+/// 丸めた座標 coordinate の市区町村の名前を、Apple の地図のサービス (MapKit の MKReverseGeocodingRequest) に聞いて返す。
+/// 返す地名の言語は MKReverseGeocodingRequest.preferredLocale を設定せず地図のサービスに任せている。SDK のヘッダーは、設定しない時にどの言語で返るかを書いておらず、未確認 (実機で確かめる。issue #2)。
 /// 通信できない・地名が返らない時は nil。返すのは市区町村の名前 (MKAddressRepresentations.cityName) だけで、番地や建物の名前 (MKMapItem.name) に代えない
 @MainActor func cityNameWithAppleMaps(coordinate: RoundedCoordinate) async -> String? {
     guard let request = MKReverseGeocodingRequest(location: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)) else {

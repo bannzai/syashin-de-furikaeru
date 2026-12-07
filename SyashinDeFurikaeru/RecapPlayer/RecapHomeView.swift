@@ -3,7 +3,7 @@ import Photos
 import SwiftUI
 
 /// 振り返りを作る流れが使う相手。アプリは本物 (写真ライブラリ・PCC・端末の中の保存先) を、開発者メニューは見本を渡す。
-/// 差し替えるのは写真・PCC・保存先と PCC を使えるかの判定だけで、流れ (RecapHomeView と evaluateRecap) は同じものを通す
+/// 差し替えるのは写真・PCC・保存先・PCC を使えるかの判定と地名を求める処理だけで、流れ (RecapHomeView と evaluateRecap) は同じものを通す
 nonisolated struct RecapSources: Sendable {
     /// 写真の情報を読む相手
     let library: any PhotoLibrary
