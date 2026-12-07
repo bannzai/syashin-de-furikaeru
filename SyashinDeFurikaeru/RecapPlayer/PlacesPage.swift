@@ -154,6 +154,7 @@ struct RecapPlaceName: View {
                 ForEach(0..<Self.outlineDirectionCount, id: \.self) { direction in
                     let angle = 2 * Double.pi * Double(direction) / Double(Self.outlineDirectionCount)
                     nameText.foregroundStyle(color.color).offset(x: outlineWidth * cos(angle), y: outlineWidth * sin(angle))
+                        .accessibilityHidden(true)
                 }
             }
             nameText.foregroundStyle((isOutlined ? backgroundColor : color).color)

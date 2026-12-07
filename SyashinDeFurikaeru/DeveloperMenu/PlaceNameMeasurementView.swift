@@ -2,8 +2,9 @@ import SwiftUI
 
 /// 開発者メニューの、行った場所を Apple の地図のサービスで求めて確かめる画面。
 /// 見本の写真ライブラリ (24 か所の位置の組の位置を付けた写真。日本・台湾・米国・英国の地名と長い地名を含むため) から、振り返りを開く時と同じ loadRecapPlaces で場所を選び、
-/// 地名は見本ではなく本番と同じ RecapSources.live.placeName (MKReverseGeocodingRequest) で求める。
-/// 差し替えているのは写真ライブラリだけで、場所の選び方・座標の丸め・地図のサービスへの問い合わせは本番と同じ処理を通る
+/// 地名は見本ではなく本番と同じ cityNameWithAppleMaps (MKReverseGeocodingRequest) で求める。
+/// 差し替えているのは写真ライブラリと、本番が地名を覚える PlaceNameMemory を通さないことだけで、場所の選び方・座標の丸め・地図のサービスへの問い合わせは本番と同じ処理を通る。
+/// PlaceNameMemory を通さないのは、2 回目からの実測が覚えた地名を返して地図のサービスに問い合わせず、問い合わせた数と通信できるかを確かめられなくなるため
 struct PlaceNameMeasurementView: View {
     /// 場所の選び方と丸める桁に使う調整する値
     let tuning: RecapTuning
@@ -64,7 +65,7 @@ struct PlaceNameMeasurementView: View {
             tuning: tuning,
             placeName: { coordinate in
                 await counter.increment()
-                return await RecapSources.live.placeName(coordinate)
+                return await cityNameWithAppleMaps(coordinate: coordinate)
             }
         )
         requestCount = await counter.count
