@@ -136,8 +136,9 @@ nonisolated struct MonthlyHighlightPage: RecapPage {
 nonisolated let recapAwardTextScales: [CGFloat] = [1, 0.9, 0.8, 0.7, 0.6, 0.5, recapAwardTextMinimumScale]
 
 /// 賞の札の中の文字のいちばん小さい倍率。
-/// 0.4: PCC の指示文は賞の名前と講評の字数を決めていないため、モックより長い賞の名前 (22 字) と講評 (2 文で約 80 字) を、
-/// 札がいちばん低くなる共有の画像 (1080 × 1920) でも収められる倍率にした (テスト longAwardTextFitsAtMinimumScale で確かめる)。これより長い時は末尾を … で切る
+/// 0.4: PCC の指示文は賞の名前と講評の字数を決めていないため、モックより長い賞の名前 (22 字) と講評 (2 文で約 80 字) を
+/// 札がいちばん低くなる共有の画像 (1080 × 1920) でも収められる倍率 (テスト longAwardTextFitsAtMinimumScale で確かめる) に、それより少し長い文のための余りを足した下限。
+/// これでも収まらない時は末尾を … で切る
 nonisolated let recapAwardTextMinimumScale: CGFloat = 0.4
 
 /// 月ごとのハイライトの賞の札の中の、賞の名前と講評。文字の大きさと間はモックの値に scale を掛けたもの。
@@ -156,6 +157,8 @@ nonisolated let recapAwardTextMinimumScale: CGFloat = 0.4
             .lineSpacing(recapLineSpacing(font: .zenKakuGothicNewMedium, size: recapScaled(mockPoints: 14 * scale, size: size), lineHeightRatio: 1.6))
             .fixedSize(horizontal: false, vertical: !isTruncatable)
     }
+    // ViewThatFits が候補の高さを測る時に幅を渡すかに頼らず、札の内側の幅で折り返した高さを返すため
+    .frame(width: MonthlyHighlightPage.awardTextArea(size: size).width, alignment: .leading)
 }
 
 /// 振り返りのページ 6。year 年の 1 年のハイライト (12 選。highlights の並びのまま) を正方形の格子に並べる。入れ物がページの下に「写真を入れ替える」のボタンを出す。
