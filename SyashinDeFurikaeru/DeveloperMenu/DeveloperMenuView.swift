@@ -59,6 +59,8 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Page transition (s)", value: $tuning.pageTransitionSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_page_transition_seconds", minimum: 0)
                 // ja: 数字が数え上がる秒数
                 numberField(titleKey: "Count-up (s)", value: $tuning.countUpSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_count_up_seconds", minimum: 0)
+                // ja: 音楽の音量 (0〜1)
+                numberField(titleKey: "Music volume (0-1)", value: $tuning.musicVolume, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_music_volume", minimum: 0)
                 // ja: 書き出す幅 (px)
                 numberField(titleKey: "Export width (px)", value: $tuning.exportPixelWidth, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_export_pixel_width", minimum: 1)
                 // ja: 書き出す高さ (px)

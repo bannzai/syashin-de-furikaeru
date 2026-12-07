@@ -7,7 +7,8 @@ nonisolated let recapTapMaximumSeconds = 0.3
 
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
 /// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。
-/// 今のページを画像にして共有シートに渡せる。ページが求めるボタン (RecapPage.action) を画面の下に出す。pages は 1 ページ以上を渡す
+/// 今のページを画像にして共有シートに渡せる。ページが求めるボタン (RecapPage.action) を画面の下に出す。pages は 1 ページ以上を渡す。
+/// 設定の「音楽」が入の時は、画面が出ている間に曲を流し、ページの進み方の時計が止まっている間は曲も止める
 struct RecapPlayerView: View {
     /// 振り返りのページの並び
     let pages: [any RecapPage]
@@ -27,19 +28,32 @@ struct RecapPlayerView: View {
     let onClose: () -> Void
     /// 12 選の写真を入れ替えた時に、入れ替えた後の 12 選の並び (写真ライブラリの識別子) を渡して呼ぶ。呼び出し側が並びを保存し、pages を作り直す
     let onSelectYearHighlights: ([String]) -> Void
+    /// 振り返りの曲を鳴らすもの。呼び出し側が pages を作り直して渡しても、最初に受け取ったものを使い続ける (作り直すたびに曲が頭から鳴り直さないため)
+    @State private var music: any RecapMusicPlaying
+    /// 設定の「音楽」。切っている時は曲を流さない
+    @AppStorage(recapMusicEnabledUserDefaultsKey) private var isMusicEnabled = recapMusicEnabledByDefault
     /// アプリが前に出ているか。前に出ていない間 (別のアプリ・ホーム画面・コントロールセンター) は時計を止め、見ていないページへ進まないようにする
     @Environment(\.scenePhase) private var scenePhase
 
-    /// year 年の pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼ぶ。
+    /// year 年の pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼ぶ。曲は music で鳴らす。
     /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く。
-    /// 呼び出し側が pages を作り直して渡しても (入れ替え・1 年のひとことが届いた時)、時計は最初に作ったものを使い続ける。作り直した pages はページの数を変えない
-    init(pages: [any RecapPage], year: Int, tuning: RecapTuning, onClose: @escaping () -> Void, onSelectYearHighlights: @escaping ([String]) -> Void) {
+    /// 呼び出し側が pages を作り直して渡しても (入れ替え・1 年のひとことが届いた時)、時計と music は最初に作ったものを使い続ける。作り直した pages はページの数を変えない
+    init(
+        pages: [any RecapPage],
+        year: Int,
+        tuning: RecapTuning,
+        // BundledRecapMusicPlayer(): アプリの画面は同梱の曲を鳴らす。差し替えるのはテストで音を出さない時だけのため、画面の呼び出し側に書かせない
+        music: any RecapMusicPlaying = BundledRecapMusicPlayer(),
+        onClose: @escaping () -> Void,
+        onSelectYearHighlights: @escaping ([String]) -> Void
+    ) {
         self.pages = pages
         self.year = year
         self.tuning = tuning
         self.onClose = onClose
         self.onSelectYearHighlights = onSelectYearHighlights
         _clock = State(initialValue: RecapPlaybackClock(pageCount: pages.count, startDate: .now))
+        _music = State(initialValue: music)
     }
 
     /// 毎コマの時刻から今のページと秒数を決めて描き、その上に進み具合の線・閉じるボタン・共有のボタンを重ねる
@@ -156,6 +170,16 @@ struct RecapPlayerView: View {
                     self.swappingYearHighlightsPage = nil
                 }
             }
+        }
+        // 曲は時計に合わせて止める・続ける (長押し・アプリが裏に回った時・共有と入れ替えのシートを開いている間は、どれも時計を止めるため)
+        .onAppear {
+            updateRecapMusic(music: music, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isPaused: clock.isPaused, volume: tuning.musicVolume)
+        }
+        .onChange(of: clock.isPaused) { _, isPaused in
+            updateRecapMusic(music: music, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isPaused: isPaused, volume: tuning.musicVolume)
+        }
+        .onDisappear {
+            updateRecapMusic(music: music, isMusicEnabled: isMusicEnabled, isRecapShowing: false, isPaused: clock.isPaused, volume: tuning.musicVolume)
         }
         .onChange(of: scenePhase) { _, newScenePhase in
             // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻もここで捨てる

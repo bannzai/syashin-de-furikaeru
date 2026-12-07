@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// 設定の画面。利用規約・プライバシーポリシー・問い合わせ先を開き、year の保存した評価を消し、アプリの版を見せる。
+/// 設定の画面。振り返りの音楽を切り替え、利用規約・プライバシーポリシー・問い合わせ先を開き、year の保存した評価を消し、アプリの版を見せる。
 /// 最初の画面 (RootView) から NavigationStack で開き、評価を消した後は最初の画面に戻る
 struct SettingsView: View {
     /// 評価の保存先
     let store: YearEvaluationsStore
     /// 評価を消す年 (振り返る年)
     let year: Int
+    /// 振り返りで曲を流すか。この端末に保存し、振り返りの画面 (RecapPlayerView) が読む
+    @AppStorage(recapMusicEnabledUserDefaultsKey) private var isMusicEnabled = recapMusicEnabledByDefault
     /// 評価を消す前の確かめの問いを出しているか
     @State private var isConfirmingDeletion = false
     /// 評価を消せなかった時のエラーの説明。消せなかったことを知らせていない時は nil
@@ -14,9 +16,17 @@ struct SettingsView: View {
     /// 評価を消した後に最初の画面へ戻る
     @Environment(\.dismiss) private var dismiss
 
-    /// 規約・問い合わせ・保存した評価・アプリの版の 4 つのまとまりを並べる
+    /// 音楽・規約・問い合わせ・保存した評価・アプリの版の 5 つのまとまりを並べる
     var body: some View {
         Form {
+            Section {
+                // ja: 音楽
+                Toggle("Music", isOn: $isMusicEnabled)
+                    .accessibilityIdentifier("settings_music")
+            } footer: {
+                // ja: 振り返りでアップビートの曲を流します。消音モードの時は鳴りません
+                Text("Plays an upbeat song during your recap. It stays silent when your iPhone is in Silent Mode")
+            }
             Section {
                 // ja: 利用規約
                 Link("Terms of Service", destination: termsOfServiceURL)
