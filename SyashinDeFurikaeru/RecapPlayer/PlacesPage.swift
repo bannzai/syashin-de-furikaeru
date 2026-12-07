@@ -85,7 +85,7 @@ nonisolated struct PlacesPage: RecapPage {
         let countedUpPlaceCount = recapCountedUpValue(target: recapPlaceCount(places: places), elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
         return AnyView(
             ZStack(alignment: .topLeading) {
-                // ja: 今年は %lld つの街で
+                // ja: 今年は %lld の街で
                 //
                 // シャッターを切った
                 Text("You shot in \(countedUpPlaceCount) places this year")
