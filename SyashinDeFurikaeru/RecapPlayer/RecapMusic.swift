@@ -49,8 +49,13 @@ final class BundledRecapMusicPlayer: RecapMusicPlaying {
             guard let url = Bundle.main.url(forResource: recapMusicResourceName, withExtension: "m4a") else { return }
             // .ambient: 消音スイッチが入っている時は鳴らさず、ほかのアプリの音楽を止めない種類 (issue #41 の指定)。
             // 出典: 「When you use this category, audio from other apps mixes with your audio. Screen locking and the Silent switch (on iPhone, the Ring/Silent switch) silence your audio.」 https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/ambient
-            try? AVAudioSession.sharedInstance().setCategory(.ambient)
-            try? AVAudioSession.sharedInstance().setActive(true)
+            // 種類を .ambient にできなかった時は鳴らさない (既定の種類で鳴らすと、ほかのアプリの音楽を止めるため)。次の play(volume:) でやり直す
+            do {
+                try AVAudioSession.sharedInstance().setCategory(.ambient)
+                try AVAudioSession.sharedInstance().setActive(true)
+            } catch {
+                return
+            }
             audioPlayer = try? AVAudioPlayer(contentsOf: url)
             // -1: 止めるまで繰り返す。出典: 「Set a negative integer value to loop the sound continuously until you call the stop() method.」 https://developer.apple.com/documentation/avfaudio/avaudioplayer/numberofloops
             audioPlayer?.numberOfLoops = -1
