@@ -179,6 +179,10 @@ struct RecapEvaluationTests {
                 recorder: recorder,
                 generate: { image, _ in
                     await recorder.recordGenerate()
+                    // 2 枚とも PCC に渡されてから評価を返す (1 枚目の保存の失敗より前に 2 枚目が読み始めている状態を、タスクの始まる順に依らず作るため)
+                    while await recorder.generateCount < 2 {
+                        await Task.yield()
+                    }
                     return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
                 },
                 tuning: concurrentTuning
