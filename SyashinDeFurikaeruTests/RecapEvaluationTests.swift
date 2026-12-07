@@ -80,13 +80,15 @@ struct RecapEvaluationTests {
         // nil: ほとんどのテストは既定の偽物で足り、差し替えるテストだけが渡すため
         generate: (@Sendable (CGImage, String) async throws -> PhotoEvaluationContent)? = nil,
         // nil: ひとことの失敗を確かめるテストだけが渡すため
-        generateYearComment: (@Sendable (String, String) async throws -> String)? = nil
+        generateYearComment: (@Sendable (String, String) async throws -> String)? = nil,
+        // nil: 同時に呼ぶ数を変えるテストだけが渡すため
+        tuning: RecapTuning? = nil
     ) async throws -> RecapEvaluationResult {
         try await evaluateRecap(
             photos: photos,
             year: 2026,
             calendar: tokyoCalendar,
-            tuning: tuning,
+            tuning: tuning ?? self.tuning,
             store: store,
             loadImage: loadImage(recorder: recorder),
             generate: generate ?? self.generate,
@@ -159,6 +161,47 @@ struct RecapEvaluationTests {
         #expect(await recorder.yearCommentPrompts.isEmpty)
         #expect(await recorder.progress.map(\.evaluatedCount) == [0, 1])
         #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-1"])
+    }
+
+    /// 同時に 2 枚ずつ頼んでいて 1 枚目から保存できない時は、既に読み始めていた 2 枚だけを PCC に渡して止め、残りの写真は読まない。評価は 1 枚も残らない
+    @Test func stopsBeforeReadingRemainingPhotosWhenFirstSaveFails() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let recorder = RecapEvaluationRecorder()
+        // 評価を始める前から保存先のディレクトリを書き込めなくする (読み出しはできるので、保存してある評価の読み出しは通る)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path(percentEncoded: false))
+        var concurrentTuning = tuning
+        concurrentTuning.concurrentRequestCount = 2
+
+        await #expect(throws: RecapEvaluationSaveError.self) {
+            try await evaluate(
+                store: store,
+                recorder: recorder,
+                generate: { image, _ in
+                    await recorder.recordGenerate()
+                    return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+                },
+                tuning: concurrentTuning
+            )
+        }
+        #expect(await recorder.generateCount == 2)
+        #expect(await Set(recorder.loadedIdentifiers) == ["photo-1", "photo-2"])
+        #expect(await recorder.yearCommentPrompts.isEmpty)
+        #expect(await recorder.progress.map(\.evaluatedCount) == [0])
+        #expect(try await store.load(year: 2026).evaluations.isEmpty)
+    }
+
+    /// 開発者メニューの見本の書き込めない保存先は、読み出しはできて評価の保存だけが失敗する
+    @Test func sampleUnwritableStoreRejectsOnlyWriting() async throws {
+        let store = sampleRecapUnwritableStore()
+
+        #expect(try await store.load(year: 2026).evaluations.isEmpty)
+        await #expect(throws: (any Error).self) {
+            try await store.add(
+                evaluation: PhotoEvaluation(assetLocalIdentifier: "photo-1", score: 10, awardTitle: "賞", comment: "講評", evaluatedAt: now, capturedAt: now),
+                year: 2026
+            )
+        }
     }
 
     /// 途中でやめると、そこまでの評価が残り、ひとことは書かせない

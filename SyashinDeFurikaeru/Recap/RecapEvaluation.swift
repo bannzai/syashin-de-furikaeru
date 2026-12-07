@@ -71,18 +71,14 @@ nonisolated func evaluateRecap(
     let end = await measurePCC(
         photoIdentifiers: remaining.map(\.localIdentifier),
         tuning: tuning,
-        // 保存に失敗した後は CancellationError を投げ、写真を読まず PCC も呼ばない (measurePCC はその写真を結果に入れず、次の候補も渡さない)
+        // 保存に失敗した後は CancellationError を投げ、写真を読まず PCC も呼ばない (measurePCC はその写真を結果に入れず、次の候補も渡さない)。
+        // 失敗した時に既に読み始めていた写真 (同時に呼ぶ数が 2 以上の時) は PCC に渡し、返った評価は保存を試みる (PCC の利用の上限を使った評価を捨てないため)
         loadImage: { photoIdentifier, longEdgePixels in
             try saveFailure.throwCancellationIfFailed()
             return try await loadImage(photoIdentifier, longEdgePixels)
         },
-        generate: { image, instructions in
-            try saveFailure.throwCancellationIfFailed()
-            return try await generate(image, instructions)
-        },
+        generate: generate,
         onResult: { result in
-            // 保存に失敗する前から PCC に頼んでいた写真の評価は保存しない (最初の保存のエラーを残すため)
-            guard saveFailure.error == nil else { return }
             guard let content = result.evaluation else {
                 lastFailure.record(errorKind: result.errorKind)
                 return
