@@ -76,6 +76,7 @@ struct RootView: View {
                 .accessibilityIdentifier("home_photo_handling")
             // ja: プライバシーポリシー
             Link("Privacy Policy", destination: privacyPolicyURL)
+                // 14: すぐ上の写真の扱いの本文と同じ大きさで、太字と下線でリンクと見分ける
                 .font(RecapFont.zenKakuGothicNewBlack.font(size: 14, relativeTo: .body))
                 .underline()
                 .accessibilityIdentifier("home_privacy_policy")

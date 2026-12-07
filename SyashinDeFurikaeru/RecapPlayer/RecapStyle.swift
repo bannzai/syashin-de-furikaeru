@@ -46,7 +46,8 @@ nonisolated enum RecapFont: String, CaseIterable, Sendable {
     /// 日本語の本文 (講評) に使う Zen Kaku Gothic New の Medium
     case zenKakuGothicNewMedium = "ZenKakuGothicNew-Medium"
 
-    /// size ポイントの SwiftUI の書体。文字の大きさの設定 (Dynamic Type) で変わらない。振り返りのページは画面の大きさに合わせて配置を決めるため、こちらを使う
+    /// size ポイントの SwiftUI の書体。文字の大きさの設定 (Dynamic Type) で変わらない。振り返りのページは画面の大きさに合わせて配置を決めるため、こちらを使う。
+    /// 例外は入れ物がページに重ねるボタン (RecapCapsuleButtonLabel) で、設定に合わせて変わる (上限は入れ物が決める)
     func font(size: CGFloat) -> Font {
         .custom(rawValue, fixedSize: size)
     }
@@ -72,6 +73,13 @@ func registerRecapFonts() {
 func recapTextWidth(text: String, font: RecapFont, size: CGFloat, kerning: CGFloat) -> CGFloat {
     guard let uiFont = UIFont(name: font.rawValue, size: size) else { return 0 }
     return (text as NSString).size(withAttributes: [.font: uiFont, .kern: kerning]).width
+}
+
+/// font の書体の size ポイントの文字を、行の高さが文字の大きさの lineHeightRatio 倍 (CSS の line-height) になるように描く時の、SwiftUI の lineSpacing (行の間に足す高さ)。
+/// SwiftUI の行の高さは書体の行の高さ (UIFont.lineHeight) に lineSpacing を足したもののため、書体の行の高さを引く
+func recapLineSpacing(font: RecapFont, size: CGFloat, lineHeightRatio: CGFloat) -> CGFloat {
+    guard let uiFont = UIFont(name: font.rawValue, size: size) else { return 0 }
+    return max(size * lineHeightRatio - uiFont.lineHeight, 0)
 }
 
 /// text を font の書体で、字間を大きさの kerningRatio 倍にして 1 行に描く時に、幅 width に収まる大きさ (ポイント)。
@@ -149,9 +157,9 @@ nonisolated let recapPageSideInset: Double = recapMockSideMargin / recapMockScre
 /// ページの左右の余白の内側の幅 (画面の幅を 1 とした割合)
 nonisolated let recapPageContentWidth: Double = 1 - recapPageSideInset * 2
 
-/// size の画面で、モックの幅 390 の画面の value ポイントにあたる大きさ (ポイント)
-nonisolated func recapScaled(value: CGFloat, size: CGSize) -> CGFloat {
-    value * size.width / recapMockScreenWidth
+/// size の画面で、モックの幅 390 の画面の mockPoints ポイントにあたる大きさ (ポイント)
+nonisolated func recapScaled(mockPoints: CGFloat, size: CGSize) -> CGFloat {
+    mockPoints * size.width / recapMockScreenWidth
 }
 
 /// 振り返りのボタンの文字を、モックの角の丸いボタンの形にする飾り。style で黒く塗るか、黒い縁取りにするかを選ぶ
@@ -166,16 +174,18 @@ struct RecapCapsuleButtonLabel: ViewModifier {
 
     /// ボタンの塗り方
     let style: Style
+    /// ボタンを押せるか (Button の .disabled が false にする)。押せない時は薄く描く
+    @Environment(\.isEnabled) private var isEnabled
 
-    /// 文字をモックの書体にし、幅いっぱいの角の丸いボタンの形に囲む
+    /// 文字をモックの書体にし、幅いっぱいの角の丸いボタンの形に囲む。押せない時は薄く描く
     func body(content: Content) -> some View {
         content
-            // 16: モックのボタンの文字の大きさ
-            .font(RecapFont.zenKakuGothicNewBlack.font(size: 16))
+            // 16: モックのボタンの文字の大きさ。最初の画面と振り返りのページ 6・8 の両方で、文字の大きさの設定 (Dynamic Type) に合わせて変える (標準のボタンと同じ)
+            .font(RecapFont.zenKakuGothicNewBlack.font(size: 16, relativeTo: .headline))
             .foregroundStyle((style == .filled ? RecapColor.white : RecapColor.ink).color)
             .frame(maxWidth: .infinity)
-            // 52: モックのボタンの高さ
-            .frame(height: 52)
+            // 52: モックのボタンの高さ。文字が大きくなった時はボタンも高くする
+            .frame(minHeight: 52)
             .background {
                 switch style {
                 case .filled:
@@ -186,5 +196,7 @@ struct RecapCapsuleButtonLabel: ViewModifier {
                 }
             }
             .contentShape(Capsule())
+            // 0.4: 押せない時の薄さ。色を明示しているため標準のボタンの薄い表示が効かず、押せる時と同じ見た目で押しても反応しないことを避ける。振り返りの読み込みと 1 年のひとことの依頼を待つ間だけ出る状態で、文字が読める濃さを残す見当
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }

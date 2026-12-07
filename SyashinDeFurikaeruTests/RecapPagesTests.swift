@@ -3,7 +3,7 @@ import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// 振り返りのページの並びを作る処理 (recapPages・recapPhotoAssetLocalIdentifiers) のテスト
+/// 振り返りのページの並びを作る処理と、ページに描く写真を読む処理 (recapPages・recapPhotoAssetLocalIdentifiers・loadRecapPhotoImages) のテスト
 struct RecapPagesTests {
     /// 1 月に 2 枚、3 月に 1 枚撮った写真
     private let photos = [(1, 10), (1, 20), (3, 10)].map { (month: Int, day: Int) in
@@ -177,8 +177,106 @@ struct RecapPagesTests {
                     ],
                     selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
                 ),
+                unavailableReason: nil,
                 tuning: tuning
             ) == ["photo-1-10", "photo-1-20", "photo-3-10"]
         )
+    }
+
+    /// PCC を使えなかった理由のすべての種類
+    private nonisolated static let unavailableReasons: [RecapUnavailableReason] = [
+        .networkFailure, .quotaLimitReached(resetDate: nil), .serviceUnavailable, .deviceNotEligible, .systemNotReady,
+    ]
+
+    /// 1 月と 3 月に評価が 1 枚ずつあり、1 月の写真を 12 選に選んだ年。理由が無ければ photo-1-10 と photo-3-10 をページに描く
+    private var evaluationsOfJanuaryAndMarch: YearEvaluations {
+        YearEvaluations(
+            year: 2026,
+            evaluations: [
+                evaluation(identifier: "photo-1-10", score: 50),
+                evaluation(identifier: "photo-3-10", score: 10),
+            ],
+            selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
+        )
+    }
+
+    /// PCC を使えなかった理由がある時は、評価があってもページに描く写真が無い (理由のページだけを出す recapPages と同じ)。
+    /// 理由を出す前に、出さない写真を読んで待たせないため (issue #38)
+    @Test(arguments: unavailableReasons)
+    func photoIdentifiersAreEmptyWhenUnavailable(unavailableReason: RecapUnavailableReason) {
+        #expect(
+            recapPhotoAssetLocalIdentifiers(
+                photos: photos,
+                calendar: tokyoCalendar,
+                yearEvaluations: evaluationsOfJanuaryAndMarch,
+                unavailableReason: unavailableReason,
+                tuning: .standard
+            ).isEmpty
+        )
+    }
+
+    /// PCC を使えなかった理由がある時は、写真を 1 枚も読まない (理由のページを出す前に、出さない写真を iCloud から読んで待たせないため。issue #38)
+    @Test(arguments: unavailableReasons)
+    func loadsNoPhotoImageWhenUnavailable(unavailableReason: RecapUnavailableReason) async {
+        let loadImageCalls = LoadImageCalls()
+        #expect(
+            (await loadRecapPhotoImages(
+                photos: photos,
+                calendar: tokyoCalendar,
+                yearEvaluations: evaluationsOfJanuaryAndMarch,
+                unavailableReason: unavailableReason,
+                tuning: .standard,
+                excluding: [],
+                loadImage: { assetLocalIdentifier, longEdgePixels in
+                    await loadImageCalls.append(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels)
+                    return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: 1)
+                }
+            )).isEmpty
+        )
+        #expect(await loadImageCalls.calls.isEmpty)
+    }
+
+    /// 理由が無い時は、ページに描く写真のうち excluding に無いものだけを、ページに描く大きさで 1 回ずつ読む。読めなかった写真は返さない
+    @Test func loadsPhotoImagesNotExcludedWhenAvailable() async {
+        let loadImageCalls = LoadImageCalls()
+        #expect(
+            Set(
+                (await loadRecapPhotoImages(
+                    photos: photos,
+                    calendar: tokyoCalendar,
+                    yearEvaluations: YearEvaluations(
+                        year: 2026,
+                        evaluations: [
+                            evaluation(identifier: "photo-1-10", score: 50),
+                            evaluation(identifier: "photo-1-20", score: 70),
+                            evaluation(identifier: "photo-3-10", score: 10),
+                        ],
+                        selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
+                    ),
+                    unavailableReason: nil,
+                    tuning: .standard,
+                    excluding: ["photo-1-20"],
+                    loadImage: { assetLocalIdentifier, longEdgePixels in
+                        await loadImageCalls.append(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels)
+                        guard assetLocalIdentifier != "photo-3-10" else { throw CancellationError() }
+                        return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: 1)
+                    }
+                )).keys
+            ) == ["photo-1-10"]
+        )
+        let calls = await loadImageCalls.calls
+        #expect(calls.map(\.assetLocalIdentifier).sorted() == ["photo-1-10", "photo-3-10"])
+        #expect(calls.allSatisfy { $0.longEdgePixels == recapPagePhotoLongEdgePixels })
+    }
+}
+
+/// loadRecapPhotoImages が loadImage に渡した識別子と長辺のピクセル数を、呼ばれた順に覚える
+private actor LoadImageCalls {
+    /// 呼ばれた順の (識別子, 長辺のピクセル数)
+    private(set) var calls: [(assetLocalIdentifier: String, longEdgePixels: Int)] = []
+
+    /// 1 回の呼び出しを覚える
+    func append(assetLocalIdentifier: String, longEdgePixels: Int) {
+        calls.append((assetLocalIdentifier, longEdgePixels))
     }
 }

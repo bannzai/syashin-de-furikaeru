@@ -64,8 +64,16 @@ nonisolated func recapPages(
 }
 
 /// recapPages がページに描く写真 (月ごとのハイライトと 12 選) の、写真ライブラリの識別子を返す。
-/// yearEvaluations の評価のうち photos にある写真の評価だけから作る (recapPages と同じ)
-nonisolated func recapPhotoAssetLocalIdentifiers(photos: [LibraryPhoto], calendar: Calendar, yearEvaluations: YearEvaluations, tuning: RecapTuning) -> Set<String> {
+/// yearEvaluations の評価のうち photos にある写真の評価だけから作る (recapPages と同じ)。
+/// unavailableReason (PCC を使えなかった理由) がある時は、recapPages が写真を描くページを出さないため空を返す
+nonisolated func recapPhotoAssetLocalIdentifiers(
+    photos: [LibraryPhoto],
+    calendar: Calendar,
+    yearEvaluations: YearEvaluations,
+    unavailableReason: RecapUnavailableReason?,
+    tuning: RecapTuning
+) -> Set<String> {
+    guard unavailableReason == nil else { return [] }
     let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
     return Set(
         (monthlyHighlights(
@@ -77,14 +85,41 @@ nonisolated func recapPhotoAssetLocalIdentifiers(photos: [LibraryPhoto], calenda
     )
 }
 
+/// ページに描く写真 (recapPhotoAssetLocalIdentifiers) のうち excluding に無いものを loadImage で長辺 recapPagePhotoLongEdgePixels ピクセルに読み、識別子ごとに返す。読めなかった写真は入れない。
+/// unavailableReason (PCC を使えなかった理由) がある時は、ページに描く写真が無いため loadImage を呼ばない (理由のページを出す前に、出さない写真を読んで待たせないため)
+nonisolated func loadRecapPhotoImages(
+    photos: [LibraryPhoto],
+    calendar: Calendar,
+    yearEvaluations: YearEvaluations,
+    unavailableReason: RecapUnavailableReason?,
+    tuning: RecapTuning,
+    excluding: Set<String>,
+    loadImage: @Sendable (String, Int) async throws -> CGImage
+) async -> [String: CGImage] {
+    var photoImages: [String: CGImage] = [:]
+    for assetLocalIdentifier in recapPhotoAssetLocalIdentifiers(
+        photos: photos,
+        calendar: calendar,
+        yearEvaluations: yearEvaluations,
+        unavailableReason: unavailableReason,
+        tuning: tuning
+    ).subtracting(excluding) {
+        photoImages[assetLocalIdentifier] = try? await loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)
+    }
+    return photoImages
+}
+
 /// 開発者メニューの見本の月ごとの写真の枚数 (1 月から 12 月の順)。いちばん多い月 (8 月) が 1 つに決まり、少ない月と多い月の差が棒で見分けられる枚数にした
 nonisolated let sampleRecapMonthlyPhotoCounts = [86, 64, 152, 210, 98, 77, 143, 265, 120, 91, 58, 134]
+
+/// 開発者メニューの見本の写真ライブラリの、既定の 1 年の写真の枚数 (開発者メニューで枚数を変えていない時の見本)。月ごとの見本の枚数の合計
+nonisolated let sampleRecapDefaultPhotoCount = sampleRecapMonthlyPhotoCounts.reduce(0, +)
 
 /// 開発者メニューの見本の写真ライブラリ。year 年に photoCount 枚の写真があるものとして返す。
 /// 月ごとの枚数は sampleMonthlyPhotoCounts(photoCount:) で割り振る
 nonisolated struct SampleRecapPhotoLibrary: PhotoLibrary {
-    /// 1 年の写真の枚数。既定は sampleRecapMonthlyPhotoCounts の合計 (開発者メニューで枚数を変えていない時の見本)
-    var photoCount = sampleRecapMonthlyPhotoCounts.reduce(0, +)
+    /// 1 年の写真の枚数。既定は sampleRecapDefaultPhotoCount (開発者メニューで枚数を変えていない時の見本)
+    var photoCount = sampleRecapDefaultPhotoCount
 
     /// 見本はいつでも読めるものとして扱う
     func access() -> PhotoLibraryAccess {
@@ -113,7 +148,7 @@ nonisolated struct SampleRecapPhotoLibrary: PhotoLibrary {
 /// 割り切れずに余る枚数は、割った余りの大きい月から 1 枚ずつ足す (余りが同じなら早い月から)
 nonisolated func sampleMonthlyPhotoCounts(photoCount: Int) -> [Int] {
     let total = max(photoCount, 0)
-    let weightTotal = sampleRecapMonthlyPhotoCounts.reduce(0, +)
+    let weightTotal = sampleRecapDefaultPhotoCount
     let floors = sampleRecapMonthlyPhotoCounts.map { total * $0 / weightTotal }
     return floors.indices.map { month in
         floors[month]

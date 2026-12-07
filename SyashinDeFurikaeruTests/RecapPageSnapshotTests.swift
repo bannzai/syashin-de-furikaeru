@@ -52,4 +52,41 @@ struct RecapPageSnapshotTests {
             )
         }
     }
+
+    /// 月ごとのハイライトのページの賞の札に、モックより長い賞の名前 (2 行) と講評 (2 文で約 80 字) を載せた画像を、
+    /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。文字を縮めて全文が札の中に収まっているかを artifact で見る
+    @Test func writesMonthlyHighlightWithLongComment() throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for (pixelWidth, pixelHeight) in [(1206, 2622), (RecapTuning.standard.exportPixelWidth, RecapTuning.standard.exportPixelHeight)] {
+            var tuning = RecapTuning.standard
+            tuning.exportPixelWidth = pixelWidth
+            tuning.exportPixelHeight = pixelHeight
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: try writeRecapPageImage(
+                        page: MonthlyHighlightPage(
+                            year: 2026,
+                            month: 8,
+                            highlights: [
+                                PhotoEvaluation(
+                                    assetLocalIdentifier: "long-comment",
+                                    score: 90,
+                                    awardTitle: longAwardTitleSample,
+                                    comment: longAwardCommentSample,
+                                    evaluatedAt: .now,
+                                    capturedAt: .now
+                                )
+                            ],
+                            photoImages: [:]
+                        ),
+                        tuning: tuning,
+                        directory: directory,
+                        fileName: "recap-page-long-comment-\(pixelWidth)x\(pixelHeight).png"
+                    ).path()
+                )
+            )
+        }
+    }
 }

@@ -50,15 +50,15 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
         let busiest = busiestMonth(monthlyCounts: monthlyCounts)
         // モックの棒の範囲: 左右の余白 の内側で、棒の間は 6 ポイント
         let barsX = size.width * recapPageSideInset
-        let barGap = recapScaled(value: 6, size: size)
+        let barGap = recapScaled(mockPoints: 6, size: size)
         let barWidth = (size.width * recapPageContentWidth - barGap * 11) / 12
         // 10: モックの月の番号の大きさ。6: 棒と月の番号の間
-        let labelSize = recapScaled(value: 10, size: size)
+        let labelSize = recapScaled(mockPoints: 10, size: size)
         // 1.4: 月の番号の 1 行が上下に切れずに収まる高さの見当 (文字の大きさの 1.4 倍)
         let labelHeight = labelSize * 1.4
         // 下の余白 (28 / 844) の上に月の番号を置き、その上に棒の下の端を揃える
         let labelY = size.height * (1 - 0.033) - labelHeight
-        let barBottom = labelY - recapScaled(value: 6, size: size)
+        let barBottom = labelY - recapScaled(mockPoints: 6, size: size)
         // 0.355: モックのいちばん高い棒 (300 / 844)
         let maxBarHeight = size.height * 0.355
         let progress = recapCountUpProgress(elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
@@ -67,7 +67,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                 // ja: %@ 年の月ごとの写真
                 Text("Photos by month in \(String(year))")
                     // 26: モックの見出しの大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 26, size: size)))
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 26, size: size)))
                     .lineLimit(1)
                     // 0.6: 長い言語でも 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.6)
@@ -75,7 +75,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                     // 0.13: 上の進み具合の線とページの名前の行 (状態表示の下から 46 ポイント。iPhone 17 では画面の高さの 11.4% まで) の下
                     .offset(x: size.width * recapPageSideInset, y: size.height * 0.13)
                 // 6: 2 つの一文の間
-                VStack(alignment: .leading, spacing: recapScaled(value: 6, size: size)) {
+                VStack(alignment: .leading, spacing: recapScaled(mockPoints: 6, size: size)) {
                     // ja: 枚 (1 年の合計)
                     Text("photos in total")
                     Group {
@@ -89,7 +89,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                     }
                 }
                 // 20: モックの数字の下の一文の大きさ
-                .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(value: 20, size: size)))
+                .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 20, size: size)))
                 .frame(width: size.width * recapPageContentWidth, alignment: .leading)
                 // 合計の数字の枠の下の端のすぐ下
                 .offset(x: size.width * recapPageSideInset, y: size.height * (Self.totalFrame.maxY + 0.01))
@@ -99,7 +99,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                         maxBarHeight * Double(monthlyCounts.indices.contains(monthIndex) ? monthlyCounts[monthIndex] : 0) / Double(max(monthlyCounts.max() ?? 0, 1)) * progress
                     let barX = barsX + Double(monthIndex) * (barWidth + barGap)
                     // 6: モックの棒の角の丸み。棒が丸みより低い時は棒の高さの半分まで
-                    RoundedRectangle(cornerRadius: min(recapScaled(value: 6, size: size), barHeight / 2))
+                    RoundedRectangle(cornerRadius: min(recapScaled(mockPoints: 6, size: size), barHeight / 2))
                         // いちばん多い月だけ桃色、ほかの月は白 (モックの棒の色)
                         .fill((busiest == monthIndex + 1 ? RecapColor.pink : RecapColor.white).color)
                         .frame(width: barWidth, height: barHeight)
