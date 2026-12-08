@@ -72,9 +72,9 @@ struct RecapMusicTests {
     @Test func followsClockPauseAndResume() {
         var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
         update(clock: clock, isRecapShowing: true)
-        clock.pause(now: startDate.addingTimeInterval(2))
+        clock.pause(reason: .touching, now: startDate.addingTimeInterval(2))
         update(clock: clock, isRecapShowing: true)
-        clock.resume(now: startDate.addingTimeInterval(5))
+        clock.resume(reason: .touching, now: startDate.addingTimeInterval(5))
         update(clock: clock, isRecapShowing: true)
         #expect(musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .pause, .play(volume: RecapTuning.standard.musicVolume)])
     }
@@ -82,7 +82,7 @@ struct RecapMusicTests {
     /// 止めたまま閉じた時は、続きからではなく頭に戻して止める
     @Test func closingWhilePausedStopsMusic() {
         var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
-        clock.pause(now: startDate)
+        clock.pause(reason: .touching, now: startDate)
         update(clock: clock, isRecapShowing: false)
         #expect(musicPlayer.operations == [.stop])
     }
@@ -91,9 +91,9 @@ struct RecapMusicTests {
     @Test func musicDisabledNeverPlays() {
         var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
         update(clock: clock, isRecapShowing: true, isMusicEnabled: false)
-        clock.pause(now: startDate.addingTimeInterval(1))
+        clock.pause(reason: .touching, now: startDate.addingTimeInterval(1))
         update(clock: clock, isRecapShowing: true, isMusicEnabled: false)
-        clock.resume(now: startDate.addingTimeInterval(2))
+        clock.resume(reason: .touching, now: startDate.addingTimeInterval(2))
         update(clock: clock, isRecapShowing: true, isMusicEnabled: false)
         #expect(!musicPlayer.operations.contains { if case .play = $0 { true } else { false } })
     }

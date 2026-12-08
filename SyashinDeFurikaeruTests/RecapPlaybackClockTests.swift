@@ -69,28 +69,98 @@ struct RecapPlaybackClockTests {
 
     @Test func pauseStopsSecondsAndResumeContinuesFromPausedPosition() {
         var clock = clock
-        clock.pause(now: date(seconds: 4))
+        clock.pause(reason: .touching, now: date(seconds: 4))
         #expect(clock.isPaused)
         #expect(clock.position(now: date(seconds: 30), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: 4))
-        clock.resume(now: date(seconds: 30))
+        clock.resume(reason: .touching, now: date(seconds: 30))
         #expect(!clock.isPaused)
         #expect(clock.position(now: date(seconds: 31), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: 5))
         #expect(clock.position(now: date(seconds: 32), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 1, fromPageIndex: 0, elapsedSeconds: 0))
     }
 
-    /// 止めている間にもう一度止めても、最初に止めた時刻のまま
+    /// 止めている間にもう一度同じ理由で止めても、最初に止めた時刻のまま
     @Test func pauseTwiceKeepsFirstPausedDate() {
         var clock = clock
-        clock.pause(now: date(seconds: 1))
-        clock.pause(now: date(seconds: 3))
-        clock.resume(now: date(seconds: 10))
+        clock.pause(reason: .touching, now: date(seconds: 1))
+        clock.pause(reason: .touching, now: date(seconds: 3))
+        clock.resume(reason: .touching, now: date(seconds: 10))
         #expect(clock.position(now: date(seconds: 10), pageDurationSeconds: 6).elapsedSeconds == 1)
     }
 
     @Test func resumeWithoutPauseDoesNothing() {
         var clock = clock
-        clock.resume(now: date(seconds: 10))
+        clock.resume(reason: .touching, now: date(seconds: 10))
         #expect(clock == self.clock)
+    }
+
+    /// 止めていない理由を外しても、ほかの理由で止めたまま
+    @Test func resumeWithOtherReasonKeepsPaused() {
+        var clock = clock
+        clock.pause(reason: .sharing, now: date(seconds: 2))
+        clock.resume(reason: .touching, now: date(seconds: 4))
+        #expect(clock.isPaused)
+        #expect(clock.position(now: date(seconds: 30), pageDurationSeconds: 6).elapsedSeconds == 2)
+    }
+
+    /// 2 つの理由で止めた時は、1 つ目の理由を外しても止めたままで、両方を外した時に最初に止めた位置から動き出す (issue #51)
+    @Test func staysPausedUntilAllReasonsAreRemoved() {
+        var clock = clock
+        clock.pause(reason: .touching, now: date(seconds: 1))
+        clock.pause(reason: .sharing, now: date(seconds: 2))
+        clock.resume(reason: .touching, now: date(seconds: 3))
+        #expect(clock.isPaused)
+        #expect(clock.position(now: date(seconds: 20), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: 1))
+        clock.resume(reason: .sharing, now: date(seconds: 20))
+        #expect(!clock.isPaused)
+        #expect(clock.position(now: date(seconds: 22), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: 3))
+    }
+
+    /// シートを閉じても、アプリが前に出ていない間は止めたまま (issue #51 の onDismiss の経路)
+    @Test func closingSheetWhileSceneInactiveKeepsPaused() {
+        var clock = clock
+        clock.pause(reason: .sharing, now: date(seconds: 1))
+        clock.pause(reason: .sceneInactive, now: date(seconds: 2))
+        clock.resume(reason: .sharing, now: date(seconds: 3))
+        #expect(clock.isPaused)
+        clock.resume(reason: .sceneInactive, now: date(seconds: 10))
+        #expect(clock.position(now: date(seconds: 10), pageDurationSeconds: 6).elapsedSeconds == 1)
+    }
+
+    /// 指を離した時、ほかの理由で止めていなければ、タップの操作のとおりにページを変えて動き出す
+    @Test func endTouchWithoutOtherReasonChangesPage() {
+        var clock = clock
+        clock.pause(reason: .touching, now: date(seconds: 2))
+        clock.endTouch(action: .showNextPage, now: date(seconds: 2.1), pageDurationSeconds: 6)
+        #expect(!clock.isPaused)
+        #expect(clock.position(now: date(seconds: 3.1), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 1, fromPageIndex: 0, elapsedSeconds: 1))
+    }
+
+    /// 長押しの後に指を離すと、ページを変えずに止めた位置から動き出す
+    @Test func endTouchWithNoActionOnlyResumes() {
+        var clock = clock
+        clock.pause(reason: .touching, now: date(seconds: 2))
+        clock.endTouch(action: .none, now: date(seconds: 5), pageDurationSeconds: 6)
+        #expect(clock.position(now: date(seconds: 6), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: 3))
+    }
+
+    /// 指を置いたまま共有シートを開いて指を離しても、時計は止めたままでページも変えない (issue #51 の 2 本指の経路)
+    @Test func endTouchWhileSharingKeepsPausedAndPage() {
+        var clock = clock
+        clock.pause(reason: .touching, now: date(seconds: 2))
+        clock.pause(reason: .sharing, now: date(seconds: 2.05))
+        clock.endTouch(action: .showNextPage, now: date(seconds: 2.1), pageDurationSeconds: 6)
+        #expect(clock.isPaused)
+        #expect(clock.position(now: date(seconds: 30), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: 2))
+    }
+
+    /// 止めている間にページを変えると、変えた時刻で止めたまま新しいページを始めから見せる
+    @Test func changingPageWhilePausedStaysPausedAtNewPageStart() {
+        var clock = clock
+        clock.pause(reason: .touching, now: date(seconds: 2))
+        clock.showNextPage(now: date(seconds: 4), pageDurationSeconds: 6)
+        #expect(clock.position(now: date(seconds: 30), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 1, fromPageIndex: 0, elapsedSeconds: 0))
+        clock.resume(reason: .touching, now: date(seconds: 30))
+        #expect(clock.position(now: date(seconds: 31), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 1, fromPageIndex: 0, elapsedSeconds: 1))
     }
 
     /// 進み具合の線の区切りの埋まり具合: 前のページは 1、後のページは 0、今のページは見せた秒数の割合
