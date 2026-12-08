@@ -140,7 +140,7 @@ struct RecapPlayerView: View {
                 }
             ),
             onDismiss: {
-                clock.resume(now: .now)
+                clock.resume(reason: .sharing, now: .now)
             }
         ) {
             if let sharedPageImageURL {
@@ -160,7 +160,7 @@ struct RecapPlayerView: View {
                 }
             ),
             onDismiss: {
-                clock.resume(now: .now)
+                clock.resume(reason: .swappingYearHighlights, now: .now)
             }
         ) {
             if let swappingYearHighlightsPage {
@@ -183,18 +183,13 @@ struct RecapPlayerView: View {
             updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: false, isPaused: clock.isPaused, volume: tuning.musicVolume)
         }
         .onChange(of: scenePhase) { _, newScenePhase in
-            // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻もここで捨てる
+            // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻もここで捨てる (指の理由は changeScene が外す)
             touchStartDate = nil
-            // 共有シート・入れ替えのシートを開いている間は、前に戻っても止めたままにし、閉じた時に動かし直す
-            if newScenePhase == .active && sharedPageImageURL == nil && swappingYearHighlightsPage == nil {
-                clock.resume(now: .now)
-            } else {
-                clock.pause(now: .now)
-            }
+            clock.changeScene(isActive: newScenePhase == .active, now: .now)
         }
     }
 
-    /// pageIndex のページの絵を画像に書き出し、時計を止めて共有シートを開く。共有シートを閉じると時計を動かし直す (sheet の onDismiss)。
+    /// pageIndex のページの絵を画像に書き出し、時計を止めて共有シートを開く。共有シートを閉じると共有の理由を外す (sheet の onDismiss)。
     /// 押した時に書き出すのは、共有シートに渡す画像を押した時のページに固定し、開いている間に裏でページが進んで別のページの画像に変わらないようにするため。書き出せない時は何もしない
     /// 共有する絵はそのページの sharedImagePage (ページ 8 ではまとめの画像のページ 7)
     private func shareCurrentPage(pageIndex: Int) {
@@ -207,7 +202,7 @@ struct RecapPlayerView: View {
                 fileName: "photo-recap-page-\(pageIndex + 1).png"
             )
         else { return }
-        clock.pause(now: .now)
+        clock.pause(reason: .sharing, now: .now)
         sharedPageImageURL = fileURL
     }
 
@@ -218,7 +213,7 @@ struct RecapPlayerView: View {
             case .swapYearHighlight:
                 Button {
                     guard let page = pages[pageIndex] as? YearHighlightsPage else { return }
-                    clock.pause(now: .now)
+                    clock.pause(reason: .swappingYearHighlights, now: .now)
                     swappingYearHighlightsPage = page
                 } label: {
                     // ja: 写真を入れ替える
@@ -263,28 +258,24 @@ struct RecapPlayerView: View {
         }
     }
 
-    /// 指を置いた時に止め、離した時に動かし直す。置いてから離すまでが短い時は、画面の幅 width の右半分なら次へ、左半分なら前へ進む
+    /// 指を置いた時に止め、離した時に指の理由を外す。置いてから離すまでが短い時は、画面の幅 width の右半分なら次へ、左半分なら前へ進む (RecapPlaybackClock.endTouch)。
+    /// 指を置いたままアプリが後ろへ回った時は onChange(of: scenePhase) が置いた時刻を捨てていて、その後に届く離した通知では何もしない
     private func pageGesture(width: Double) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { _ in
                 guard touchStartDate == nil else { return }
                 touchStartDate = .now
-                clock.pause(now: .now)
+                clock.pause(reason: .touching, now: .now)
             }
             .onEnded { value in
                 let now = Date.now
-                clock.resume(now: now)
-                if let touchStartDate {
-                    switch recapTouchAction(touchX: value.location.x, width: width, pressedSeconds: now.timeIntervalSince(touchStartDate)) {
-                    case .showNextPage:
-                        clock.showNextPage(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
-                    case .showPreviousPage:
-                        clock.showPreviousPage(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
-                    case .none:
-                        break
-                    }
-                }
-                touchStartDate = nil
+                guard let touchStartDate else { return }
+                clock.endTouch(
+                    action: recapTouchAction(touchX: value.location.x, width: width, pressedSeconds: now.timeIntervalSince(touchStartDate)),
+                    now: now,
+                    pageDurationSeconds: tuning.pageDurationSeconds
+                )
+                self.touchStartDate = nil
             }
     }
 }
