@@ -153,6 +153,37 @@ struct RecapPlaybackClockTests {
         #expect(clock.position(now: date(seconds: 30), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: 2))
     }
 
+    /// 指を離した時、ほかの理由で止めていなければ、前へ戻す操作で前のページを始めから見せる
+    @Test func endTouchWithPreviousActionShowsPreviousPage() {
+        var clock = clock
+        clock.showNextPage(now: date(seconds: 1), pageDurationSeconds: 6)
+        clock.pause(reason: .touching, now: date(seconds: 2))
+        clock.endTouch(action: .showPreviousPage, now: date(seconds: 2.1), pageDurationSeconds: 6)
+        #expect(clock.position(now: date(seconds: 3.1), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: 1, elapsedSeconds: 1))
+    }
+
+    /// アプリが後ろへ回った間に指の理由が外れ、前に戻ると止めた位置から動き出す (指を離した通知が来なくても止まったままにならない)
+    @Test func changeSceneRemovesTouchingAndResumesWhenActive() {
+        var clock = clock
+        clock.pause(reason: .touching, now: date(seconds: 2))
+        clock.changeScene(isActive: false, now: date(seconds: 3))
+        #expect(clock.isPaused)
+        clock.changeScene(isActive: true, now: date(seconds: 20))
+        #expect(!clock.isPaused)
+        #expect(clock.position(now: date(seconds: 21), pageDurationSeconds: 6).elapsedSeconds == 3)
+    }
+
+    /// 共有シートを開いたままアプリが前に戻っても、シートを閉じるまで止めたまま
+    @Test func changeSceneToActiveWhileSharingKeepsPaused() {
+        var clock = clock
+        clock.pause(reason: .sharing, now: date(seconds: 2))
+        clock.changeScene(isActive: false, now: date(seconds: 3))
+        clock.changeScene(isActive: true, now: date(seconds: 10))
+        #expect(clock.isPaused)
+        clock.resume(reason: .sharing, now: date(seconds: 12))
+        #expect(clock.position(now: date(seconds: 12), pageDurationSeconds: 6).elapsedSeconds == 2)
+    }
+
     /// 止めている間にページを変えると、変えた時刻で止めたまま新しいページを始めから見せる
     @Test func changingPageWhilePausedStaysPausedAtNewPageStart() {
         var clock = clock

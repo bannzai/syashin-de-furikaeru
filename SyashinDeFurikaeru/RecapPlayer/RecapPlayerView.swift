@@ -183,15 +183,9 @@ struct RecapPlayerView: View {
             updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: false, isPaused: clock.isPaused, volume: tuning.musicVolume)
         }
         .onChange(of: scenePhase) { _, newScenePhase in
-            // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻と指の理由もここで捨てる
+            // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻もここで捨てる (指の理由は changeScene が外す)
             touchStartDate = nil
-            clock.resume(reason: .touching, now: .now)
-            // 共有シート・入れ替えのシートを開いている間は、前に戻ってもシートの理由で止めたままになり、閉じた時に動き出す
-            if newScenePhase == .active {
-                clock.resume(reason: .sceneInactive, now: .now)
-            } else {
-                clock.pause(reason: .sceneInactive, now: .now)
-            }
+            clock.changeScene(isActive: newScenePhase == .active, now: .now)
         }
     }
 

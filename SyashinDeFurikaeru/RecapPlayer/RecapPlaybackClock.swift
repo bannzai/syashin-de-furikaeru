@@ -129,6 +129,18 @@ nonisolated struct RecapPlaybackClock: Equatable, Sendable {
         }
     }
 
+    /// now の時点でアプリが前に出た (isActive が true) か、前から外れた (false)。
+    /// 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、指の理由はどちらの時も外す。
+    /// 前に出た時も、シートの理由が残っていれば止めたままにする
+    mutating func changeScene(isActive: Bool, now: Date) {
+        resume(reason: .touching, now: now)
+        if isActive {
+            resume(reason: .sceneInactive, now: now)
+        } else {
+            pause(reason: .sceneInactive, now: now)
+        }
+    }
+
     /// 起点を、now に pageIndex のページ (前のページは fromPageIndex) が出た時点にする。止めている時は止めたまま、その時点で止める
     private mutating func restart(pageIndex: Int, fromPageIndex: Int?, now: Date) {
         anchorPageIndex = pageIndex
