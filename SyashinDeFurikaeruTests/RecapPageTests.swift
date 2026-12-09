@@ -179,6 +179,37 @@ struct RecapPageTests {
         #expect(appearance.previousContentOpacity == 0)
     }
 
+    /// 前のページの番号がページの範囲の外 (ページの数と同じ番号) の時は、切り替わりの途中の秒数でも、切り替わりを見せずにそのページの絵を出す
+    @Test func outOfRangePreviousPageHasNoTransition() {
+        let appearance = recapFrameAppearance(pages: [toPage], position: RecapPlaybackPosition(pageIndex: 0, fromPageIndex: 1, elapsedSeconds: 0.5), tuning: oneSecondTransitionTuning)
+        #expect(appearance.backgroundColor == white)
+        #expect(appearance.heroElements.map(\.opacity) == [1, 1])
+        #expect(appearance.contentOpacity == 1)
+        #expect(appearance.previousContentOpacity == 0)
+    }
+
+    /// 棒の高さは、いちばん多い月を 1 とした割合
+    @Test func monthlyBarHeightRatioIsRelativeToBusiestMonth() {
+        let monthlyCounts = [2, 8, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        #expect(monthlyBarHeightRatio(monthlyCounts: monthlyCounts, monthIndex: 1) == 1)
+        #expect(monthlyBarHeightRatio(monthlyCounts: monthlyCounts, monthIndex: 0) == 0.25)
+        #expect(monthlyBarHeightRatio(monthlyCounts: monthlyCounts, monthIndex: 3) == 0)
+    }
+
+    /// 12 個に足りない一覧の、足りない月 (一覧の数と同じ番号と最後の月) は 0
+    @Test func monthlyBarHeightRatioIsZeroForMissingMonths() {
+        let monthlyCounts = [3, 6]
+        #expect(monthlyBarHeightRatio(monthlyCounts: monthlyCounts, monthIndex: 1) == 1)
+        #expect(monthlyBarHeightRatio(monthlyCounts: monthlyCounts, monthIndex: 2) == 0)
+        #expect(monthlyBarHeightRatio(monthlyCounts: monthlyCounts, monthIndex: 11) == 0)
+    }
+
+    /// 空の一覧と、どの月も 0 枚の一覧は、0 で割らずに 0
+    @Test func monthlyBarHeightRatioIsZeroWithoutPhotos() {
+        #expect(monthlyBarHeightRatio(monthlyCounts: [], monthIndex: 0) == 0)
+        #expect(monthlyBarHeightRatio(monthlyCounts: Array(repeating: 0, count: 12), monthIndex: 5) == 0)
+    }
+
     /// ページ 1 の数字は、ページ 2 の同じ id の数字へ動く。ページ 1 の傾いた四角はページ 2 に無い (モックのページ 2 に四角が無いため、切り替わりで消えていく)
     @Test func photoCountPagesShareNumberHeroElement() {
         #expect(PhotoCountPage(year: 2026, photoCount: 10).heroElements(elapsedSeconds: 0, tuning: .standard).map(\.id).sorted() == [recapPanelHeroElementID, recapPhotoCountHeroElementID].sorted())

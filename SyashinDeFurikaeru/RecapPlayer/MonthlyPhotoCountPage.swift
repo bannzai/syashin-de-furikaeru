@@ -94,9 +94,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                 // 合計の数字の枠の下の端のすぐ下
                 .offset(x: size.width * recapPageSideInset, y: size.height * (Self.totalFrame.maxY + 0.01))
                 ForEach(0..<12, id: \.self) { monthIndex in
-                    // 12 個に足りない月ごとの枚数を渡された時は、足りない月を 0 枚として描く
-                    let barHeight =
-                        maxBarHeight * Double(monthlyCounts.indices.contains(monthIndex) ? monthlyCounts[monthIndex] : 0) / Double(max(monthlyCounts.max() ?? 0, 1)) * progress
+                    let barHeight = maxBarHeight * monthlyBarHeightRatio(monthlyCounts: monthlyCounts, monthIndex: monthIndex) * progress
                     let barX = barsX + Double(monthIndex) * (barWidth + barGap)
                     // 6: モックの棒の角の丸み。棒が丸みより低い時は棒の高さの半分まで
                     RoundedRectangle(cornerRadius: min(recapScaled(mockPoints: 6, size: size), barHeight / 2))
@@ -117,4 +115,10 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         )
     }
+}
+
+/// monthlyCounts (1 月から 12 月の順の枚数) のうち monthIndex 番目 (0 から) の月の棒の高さを、いちばん多い月の棒を 1 とした割合 (0〜1) で返す。
+/// 12 個に足りない月ごとの枚数を渡された時は、足りない月を 0 枚として 0 を返す。どの月も 0 枚の時と空の一覧の時は、割る数を 1 にして 0 を返す
+nonisolated func monthlyBarHeightRatio(monthlyCounts: [Int], monthIndex: Int) -> Double {
+    Double(monthlyCounts.indices.contains(monthIndex) ? monthlyCounts[monthIndex] : 0) / Double(max(monthlyCounts.max() ?? 0, 1))
 }
