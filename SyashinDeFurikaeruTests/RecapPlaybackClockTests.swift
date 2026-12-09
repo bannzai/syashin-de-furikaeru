@@ -189,9 +189,33 @@ struct RecapPlaybackClockTests {
         var clock = clock
         clock.pause(reason: .touching, now: date(seconds: 2))
         clock.showNextPage(now: date(seconds: 4), pageDurationSeconds: 6)
+        #expect(clock.isPaused)
         #expect(clock.position(now: date(seconds: 30), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 1, fromPageIndex: 0, elapsedSeconds: 0))
         clock.resume(reason: .touching, now: date(seconds: 30))
         #expect(clock.position(now: date(seconds: 31), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 1, fromPageIndex: 0, elapsedSeconds: 1))
+    }
+
+    /// 止めている間に前のページへ戻すと、戻した時刻で止めたまま前のページを始めから見せる
+    @Test func previousPageWhilePausedStaysPausedAtPreviousPageStart() {
+        var clock = clock
+        clock.showNextPage(now: date(seconds: 1), pageDurationSeconds: 6)
+        clock.pause(reason: .touching, now: date(seconds: 2))
+        clock.showPreviousPage(now: date(seconds: 4), pageDurationSeconds: 6)
+        #expect(clock.isPaused)
+        #expect(clock.position(now: date(seconds: 30), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: 1, elapsedSeconds: 0))
+        clock.resume(reason: .touching, now: date(seconds: 30))
+        #expect(clock.position(now: date(seconds: 31), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: 1, elapsedSeconds: 1))
+    }
+
+    /// 最初のページで止めている間に前のページへ戻すと、戻した時刻で止めたまま最初のページを始めから見せる
+    @Test func previousPageOnFirstPageWhilePausedStaysPausedAtFirstPageStart() {
+        var clock = clock
+        clock.pause(reason: .touching, now: date(seconds: 2))
+        clock.showPreviousPage(now: date(seconds: 4), pageDurationSeconds: 6)
+        #expect(clock.isPaused)
+        #expect(clock.position(now: date(seconds: 30), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: 0))
+        clock.resume(reason: .touching, now: date(seconds: 30))
+        #expect(clock.position(now: date(seconds: 31), pageDurationSeconds: 6) == RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: 1))
     }
 
     /// 進み具合の線の区切りの埋まり具合: 前のページは 1、後のページは 0、今のページは見せた秒数の割合
