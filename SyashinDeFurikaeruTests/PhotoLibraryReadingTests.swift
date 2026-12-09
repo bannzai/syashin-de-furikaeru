@@ -1,13 +1,15 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Photos
 import Synchronization
 import Testing
 import UniformTypeIdentifiers
 
 @testable import SyashinDeFurikaeru
 
-/// 写真の画像を PCC に渡す大きさに縮める処理 (downsampledImage(imageData:longEdgePixels:)) と、今年の写真の識別子を取る処理のテスト
+/// 写真の画像を PCC に渡す大きさに縮める処理 (downsampledImage(imageData:longEdgePixels:)・decodedPhotoImage(imageData:longEdgePixels:))、
+/// 写真のデータの取得の結果を分ける処理 (photoImageDataResult(imageData:info:)) と、今年の写真の識別子を取る処理のテスト
 struct PhotoLibraryReadingTests {
     /// width × height の PNG のデータ
     private func pngData(width: Int, height: Int) throws -> Data {
@@ -51,6 +53,41 @@ struct PhotoLibraryReadingTests {
     @Test func returnsNilForNonPositiveLongEdgeAndUnreadableData() throws {
         #expect(downsampledImage(imageData: try pngData(width: 400, height: 300), longEdgePixels: 0) == nil)
         #expect(downsampledImage(imageData: Data("not an image".utf8), longEdgePixels: 1024) == nil)
+    }
+
+    @Test func photoImageDataResultReturnsDataWhenProvided() throws {
+        let data = Data([1, 2, 3])
+        #expect(try photoImageDataResult(imageData: data, info: nil).get() == data)
+    }
+
+    @Test func photoImageDataResultReportsErrorDomainAndCodeWhenDataIsMissing() {
+        #expect(throws: PhotoImageLoadingError.dataUnavailable(errorDomain: "CloudPhotoLibraryErrorDomain", errorCode: 81)) {
+            try photoImageDataResult(
+                imageData: nil,
+                info: [PHImageErrorKey: NSError(domain: "CloudPhotoLibraryErrorDomain", code: 81)]
+            )
+            .get()
+        }
+    }
+
+    @Test func photoImageDataResultReportsNilDomainAndCodeWithoutError() {
+        #expect(throws: PhotoImageLoadingError.dataUnavailable(errorDomain: nil, errorCode: nil)) {
+            try photoImageDataResult(imageData: nil, info: nil).get()
+        }
+        #expect(throws: PhotoImageLoadingError.dataUnavailable(errorDomain: nil, errorCode: nil)) {
+            try photoImageDataResult(imageData: nil, info: [PHImageCancelledKey: true]).get()
+        }
+    }
+
+    @Test func decodedPhotoImageShrinksReadableData() throws {
+        let image = try decodedPhotoImage(imageData: try pngData(width: 2000, height: 1000), longEdgePixels: 1024)
+        #expect((image.width, image.height) == (1024, 512))
+    }
+
+    @Test func decodedPhotoImageThrowsUndecodableForUnreadableData() {
+        #expect(throws: PhotoImageLoadingError.undecodable) {
+            try decodedPhotoImage(imageData: Data("not an image".utf8), longEdgePixels: 1024)
+        }
     }
 
     @Test func returnsNoIdentifiersForNonPositiveLimit() {

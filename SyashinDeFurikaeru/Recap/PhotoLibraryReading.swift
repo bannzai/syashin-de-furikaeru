@@ -37,22 +37,30 @@ nonisolated func loadPhotoImage(localIdentifier: String, longEdgePixels: Int) as
     let options = PHImageRequestOptions()
     options.isNetworkAccessAllowed = true
     options.deliveryMode = .highQualityFormat
-    guard
-        let image = downsampledImage(
-            imageData: try await cancellableCallbackResult { finish in
-                let requestID = PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { imageData, _, _, info in
-                    if let imageData {
-                        finish(.success(imageData))
-                    } else {
-                        let error = info?[PHImageErrorKey] as? NSError
-                        finish(.failure(PhotoImageLoadingError.dataUnavailable(errorDomain: error?.domain, errorCode: error?.code)))
-                    }
-                }
-                return { PHImageManager.default().cancelImageRequest(requestID) }
-            },
-            longEdgePixels: longEdgePixels
-        )
-    else {
+    return try decodedPhotoImage(
+        imageData: try await cancellableCallbackResult { finish in
+            let requestID = PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { imageData, _, _, info in
+                finish(photoImageDataResult(imageData: imageData, info: info))
+            }
+            return { PHImageManager.default().cancelImageRequest(requestID) }
+        },
+        longEdgePixels: longEdgePixels
+    )
+}
+
+/// 写真ライブラリが写真のデータの取得の callback に渡した imageData と info を、取れたデータか、取れなかった理由 (PhotoImageLoadingError.dataUnavailable) にする。
+/// 理由には info の PHImageErrorKey のエラーの domain と code (無い時は nil) だけを入れる
+nonisolated func photoImageDataResult(imageData: Data?, info: [AnyHashable: Any]?) -> Result<Data, any Error> {
+    if let imageData {
+        return .success(imageData)
+    }
+    let error = info?[PHImageErrorKey] as? NSError
+    return .failure(PhotoImageLoadingError.dataUnavailable(errorDomain: error?.domain, errorCode: error?.code))
+}
+
+/// imageData を downsampledImage(imageData:longEdgePixels:) で縮めた画像にして返す。画像として読めない時は PhotoImageLoadingError.undecodable を投げる
+nonisolated func decodedPhotoImage(imageData: Data, longEdgePixels: Int) throws -> CGImage {
+    guard let image = downsampledImage(imageData: imageData, longEdgePixels: longEdgePixels) else {
         throw PhotoImageLoadingError.undecodable
     }
     return image

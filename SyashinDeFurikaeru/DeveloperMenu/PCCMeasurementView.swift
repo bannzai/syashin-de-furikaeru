@@ -311,14 +311,22 @@ nonisolated func isPhotoLibraryEmptyThisYear(usesSamplePhotos: Bool, candidateCo
 }
 
 /// PCC に渡す候補の写真の識別子を返す。usesSamplePhotos の時は見本の識別子を candidateCount 個、
-/// そうでない時は写真へのアクセスの許可を求め、今年撮った写真の識別子を新しい順に candidateCount 枚まで返す。許可されなかった時は nil
-func candidatePhotoIdentifiers(usesSamplePhotos: Bool, candidateCount: Int) async -> [String]? {
+/// そうでない時は写真へのアクセスの許可を求め、今年撮った写真の識別子を新しい順に candidateCount 枚まで返す。許可されなかった時は nil。
+/// requestAuthorization は許可を求めて許可の状態を返す処理 (本物は PHPhotoLibrary.requestAuthorization(for: .readWrite))、
+/// loadThisYearPhotoIdentifiers は枚数の上限から今年の写真の識別子を返す処理 (本物は thisYearPhotoIdentifiers(now:calendar:limit:))。
+/// テストで許可の状態と写真ライブラリの代わりを渡すため、引数にしている
+func candidatePhotoIdentifiers(
+    usesSamplePhotos: Bool,
+    candidateCount: Int,
+    requestAuthorization: () async -> PHAuthorizationStatus = { await PHPhotoLibrary.requestAuthorization(for: .readWrite) },
+    loadThisYearPhotoIdentifiers: (Int) -> [String] = { thisYearPhotoIdentifiers(now: Date(), calendar: .current, limit: $0) }
+) async -> [String]? {
     guard !usesSamplePhotos else {
         return samplePhotoIdentifiers(count: candidateCount)
     }
-    switch await PHPhotoLibrary.requestAuthorization(for: .readWrite) {
+    switch await requestAuthorization() {
     case .authorized, .limited:
-        return thisYearPhotoIdentifiers(now: Date(), calendar: .current, limit: candidateCount)
+        return loadThisYearPhotoIdentifiers(candidateCount)
     default:
         return nil
     }

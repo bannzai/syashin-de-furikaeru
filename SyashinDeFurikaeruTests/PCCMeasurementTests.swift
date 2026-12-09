@@ -304,6 +304,29 @@ struct PCCMeasurementTests {
         #expect(await collector.results.isEmpty)
     }
 
+    @Test func returnsQuotaLimitWhenCallerCancelsAfterQuotaLimit() async {
+        let photoIdentifiers = ["a"]
+        let resetDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let task = Task {
+            await measurePCC(
+                photoIdentifiers: photoIdentifiers,
+                tuning: tuning(concurrentRequestCount: 1),
+                loadImage: loadImage(photoIdentifiers: photoIdentifiers),
+                generate: { _, _ in
+                    throw PrivateCloudComputeLanguageModel.Error.quotaLimitReached(.init(resetDate: resetDate, debugDescription: "limit"))
+                },
+                onResult: { result in
+                    // 上限の結果を受け取った後に、呼び出した側がやめる (onResult は measurePCC を進めるタスクの上で呼ばれる)
+                    if result.errorKind == .quotaLimitReached {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                }
+            )
+        }
+        #expect(await task.value == .quotaLimitReached(resetDate: resetDate))
+        #expect(task.isCancelled)
+    }
+
     @Test func exportedJSONContainsNoPhotoLibraryIdentifiers() async throws {
         // 写真ライブラリの識別子の形 (<UUID>/L0/001) に、見つけやすい印を入れたもの
         let photoIdentifiers = ["IDENTIFIER-MARK-SUCCEEDED/L0/001", "IDENTIFIER-MARK-LOAD-FAILED/L0/001", "IDENTIFIER-MARK-PCC-FAILED/L0/001"]
