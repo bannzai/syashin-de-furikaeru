@@ -304,6 +304,7 @@ struct PCCMeasurementTests {
         #expect(await collector.results.isEmpty)
     }
 
+    /// 上限に達した後に呼び出した側がやめた時は、やめられたこと (cancelled) ではなく上限に達したこと (quotaLimitReached) を返す
     @Test func returnsQuotaLimitWhenCallerCancelsAfterQuotaLimit() async {
         let photoIdentifiers = ["a"]
         let resetDate = Date(timeIntervalSince1970: 1_800_000_000)

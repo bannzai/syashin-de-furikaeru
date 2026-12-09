@@ -77,6 +77,8 @@ struct ThisYearPhotoIdentifiersTests {
     private let startOfNextYear = tokyoCalendar.date(from: DateComponents(year: 2022, month: 1, day: 1, hour: 0, minute: 0, second: 0))!
     /// 2021 年の中の、写真を取る時に渡す今の時刻
     private let now = tokyoCalendar.date(from: DateComponents(year: 2021, month: 3, day: 3, hour: 3))!
+    /// 打ち切らずに全部を取る時の枚数の上限。テストを実行するたびに写真ライブラリの写真が増えても届かない大きさにしている
+    private let unlimitedCount = 10_000
 
     /// 年の境目の前後と年の途中に撮った写真を、写真ライブラリに足す
     private func addPhotosAroundYear() async throws {
@@ -100,7 +102,7 @@ struct ThisYearPhotoIdentifiersTests {
     @Test func returnsPhotosOfThisYearNewestFirst() async throws {
         try await addPhotosAroundYear()
 
-        let dates = creationDates(identifiers: thisYearPhotoIdentifiers(now: now, calendar: tokyoCalendar, limit: 10_000))
+        let dates = creationDates(identifiers: thisYearPhotoIdentifiers(now: now, calendar: tokyoCalendar, limit: unlimitedCount))
 
         #expect(dates.contains(startOfYear))
         #expect(dates.contains(middleOfYear))
@@ -115,7 +117,7 @@ struct ThisYearPhotoIdentifiersTests {
     /// limit 枚で打ち切り、撮影日時の新しいものから残す
     @Test func keepsNewestPhotosUpToLimit() async throws {
         try await addPhotosAroundYear()
-        let allDates = creationDates(identifiers: thisYearPhotoIdentifiers(now: now, calendar: tokyoCalendar, limit: 10_000))
+        let allDates = creationDates(identifiers: thisYearPhotoIdentifiers(now: now, calendar: tokyoCalendar, limit: unlimitedCount))
         try #require(allDates.count >= 2)
 
         #expect(creationDates(identifiers: thisYearPhotoIdentifiers(now: now, calendar: tokyoCalendar, limit: 1)) == Array(allDates.prefix(1)))
