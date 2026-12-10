@@ -99,8 +99,9 @@ nonisolated func faceArea(face: DetectedFace) -> Double {
 /// photos から year 年の顔を調べる写真 (facePhotoAssetLocalIdentifiers。上限は tuning.facePhotoLimit) を選んで detectFaces で顔を見つけ (同時に調べるのは tuning.concurrentScanCount 枚まで。見つけた顔は写真の順に並べる)、
 /// groupFaces で人ごとに束ね (近さは tuning.sameFaceSimilarity、最少の枚数は tuning.minimumPersonPhotoCount、人数は tuning.peopleCount)、
 /// 人ごとにいちばん大きく写った顔を loadFaceImage で切り抜いて返す。顔の数値と切り抜きは返り値にだけ置き、端末に保存せず端末の外へ送らない。
-/// 途中で取り消された時は、そこまでに見つけた顔で束ねる
-nonisolated func loadRecapPeople(
+/// 途中で取り消された時は、そこまでに見つけた顔で束ねる。
+/// @concurrent: 顔の検出・束ね・切り抜きは重い同期の処理で、呼んだ側 (振り返りを開く画面、MainActor) で動くと読み込みの表示と操作が止まるため、呼んだ側の外で動かす
+@concurrent nonisolated func loadRecapPeople(
     photos: [LibraryPhoto],
     year: Int,
     calendar: Calendar,
