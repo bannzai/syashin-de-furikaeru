@@ -92,7 +92,8 @@ nonisolated func recapPhotoAssetLocalIdentifiers(
 /// ページに描く写真 (recapPhotoAssetLocalIdentifiers) のうち excluding に無いものを loadImage で長辺 recapPagePhotoLongEdgePixels ピクセルに読み、識別子ごとに返す。読めなかった写真は入れない。
 /// 同時に読むのは tuning.concurrentScanCount 枚まで。
 /// unavailableReason (PCC を使えなかった理由) がある時は、ページに描く写真が無いため loadImage を呼ばない (理由のページを出す前に、出さない写真を読んで待たせないため)
-nonisolated func loadRecapPhotoImages(
+/// @concurrent: 写真の縮小は重い同期の処理で、呼んだ側 (振り返りを開く画面、MainActor) で動くと待つ間の画面の動きが止まるため、呼んだ側の外で動かす (issue #67)
+@concurrent nonisolated func loadRecapPhotoImages(
     photos: [LibraryPhoto],
     calendar: Calendar,
     yearEvaluations: YearEvaluations,
