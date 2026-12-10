@@ -151,26 +151,35 @@ struct RecapPeopleTests {
     }
 
     /// 途中で取り消された時は、まだ調べ始めていない写真を調べず、そこまでに見つけた顔で束ねる。
-    /// 同時に調べる数を 1 にして、1 枚目を調べている間に取り消された時に 2 枚目以降を始めないことを見る (同時に調べる数が 2 以上なら、取り消す前に始めた写真は調べ終える)
+    /// 同時に調べる数を 1 にして、1 枚目を調べている間に loadRecapPeople を呼んだ処理が取り消された時に、2 枚目以降を始めないことを見る
+    /// (同時に調べる数が 2 以上なら、取り消す前に始めた写真は調べ終える)
     @Test func loadRecapPeopleStopsWhenCancelled() async {
         let detected = Mutex<[String]>([])
+        let caller = Mutex<Task<[RecapPerson], Never>?>(nil)
         var tuning = RecapTuning.standard
         tuning.minimumPersonPhotoCount = 1
         tuning.concurrentScanCount = 1
-        let people = await loadRecapPeople(
-            photos: (1...3).map { photo(identifier: "p\($0)", month: 1, day: $0) },
-            year: 2026,
-            calendar: tokyoCalendar,
-            tuning: tuning,
-            detectFaces: { identifier in
-                detected.withLock { $0.append(identifier) }
-                withUnsafeCurrentTask { $0?.cancel() }
-                return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
-            },
-            loadFaceImage: { _ in nil }
-        )
+        let (callerStored, callerStoredContinuation) = AsyncStream<Void>.makeStream()
+        let task = Task {
+            // 呼んだ処理 (この Task) を detectFaces から取り消せるよう、caller に入れ終えるまで待ってから呼ぶ
+            for await _ in callerStored { break }
+            return await loadRecapPeople(
+                photos: (1...3).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+                year: 2026,
+                calendar: tokyoCalendar,
+                tuning: tuning,
+                detectFaces: { identifier in
+                    detected.withLock { $0.append(identifier) }
+                    caller.withLock { $0?.cancel() }
+                    return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
+                },
+                loadFaceImage: { _ in nil }
+            )
+        }
+        caller.withLock { $0 = task }
+        callerStoredContinuation.yield()
+        #expect(await task.value == [RecapPerson(photoCount: 1, faceImage: nil)])
         #expect(detected.withLock { $0 } == ["p1"])
-        #expect(people == [RecapPerson(photoCount: 1, faceImage: nil)])
     }
 
     /// 選んだ写真だけで顔を探し、人ごとにいちばん大きく写った顔を切り抜きに渡す
@@ -194,7 +203,8 @@ struct RecapPeopleTests {
                 return nil
             }
         )
-        #expect(detected.withLock { $0 } == ["p1", "p2", "p4"])
+        // 同時に調べるため、detectFaces を呼ぶ順は決まらない
+        #expect(detected.withLock { $0 }.sorted() == ["p1", "p2", "p4"])
         #expect(people == [RecapPerson(photoCount: 3, faceImage: nil)])
         #expect(cropped.withLock { $0.map(\.assetLocalIdentifier) } == ["p4"])
     }
