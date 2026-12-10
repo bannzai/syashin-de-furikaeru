@@ -121,6 +121,22 @@ struct RecapHomeSnapshotTests {
         }
     }
 
+    /// 小さい画面 (iPhone SE の幅 375) でいちばん大きな文字の時の最初の画面を、スクロールした先まで含めた全体の高さで書き出す (最後までスクロールした時にボタンが出て文が重ならないことを画像で見るため)
+    @Test func writesWholeHomeScreenForLargestTextOnSmallScreen() throws {
+        registerRecapFonts()
+        let content = HomeScreenSnapshot(topInset: 64, showsContinue: true).environment(\.dynamicTypeSize, .accessibility5)
+        #expect(
+            FileManager.default.fileExists(
+                atPath: try writeHomeSnapshot(
+                    content: content,
+                    width: 375,
+                    height: UIHostingController(rootView: content).sizeThatFits(in: CGSize(width: 375, height: CGFloat.greatestFiniteMagnitude)).height,
+                    fileName: "home-375-accessibility5-whole.png"
+                ).path()
+            )
+        )
+    }
+
     /// 最初の画面の中身 (年と束・札・ボタン 2 つ) の高さを、iPhone 17 と iPhone SE の幅で文字の大きさごとに計る。
     /// iPhone 17 の標準の文字の大きさでは、スクロールせずに画面に収まる (札とボタンが最初から見える)
     @Test func homeFitsIPhone17WithoutScrolling() {
