@@ -67,9 +67,10 @@ nonisolated func loadPhotoContentAnalyses(
 }
 
 /// photos から year 年の候補を選んで返す。撮影日時の情報で中身を見る写真を絞り (contentScanPhotoAssetLocalIdentifiers)、analyze で中身を見て、selectCandidates で選ぶ。
-/// 中身を見る大きさ・枚数・同時に見る数は tuning の値。analyze は本物は analyzeLibraryPhotoContent、見本とテストでは決まった結果を返す処理を渡す。
-/// recorder があれば、中身を見る段 (contentScan) と選ぶ段 (candidateSelection) の時刻を記録する
-nonisolated func loadRecapCandidates(
+/// 中身を見る大きさ・枚数・同時に見る数は tuning の値。analyze は本物は RecapSources.live の analyzePhoto (写真を読んで analyzePhotoContent で見る)、見本とテストでは決まった結果を返す処理を渡す。
+/// recorder があれば、中身を見る段 (contentScan) と選ぶ段 (candidateSelection) の時刻を記録する。
+/// @concurrent: 似た写真の距離の計算は重い同期の処理で、呼んだ側 (振り返りを開く画面、MainActor) で動くと読み込みの表示と操作が止まるため、呼んだ側の外で動かす
+@concurrent nonisolated func loadRecapCandidates(
     photos: [LibraryPhoto],
     year: Int,
     calendar: Calendar,
