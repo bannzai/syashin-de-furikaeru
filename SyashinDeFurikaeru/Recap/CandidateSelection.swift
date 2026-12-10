@@ -67,10 +67,11 @@ nonisolated func contentScanPhotoAssetLocalIdentifiers(photos: [LibraryPhoto], t
 /// - calendar で数えて year 年に撮った写真だけを含む。tuning.excludesScreenshots が true ならスクリーンショットを含まない
 /// - tuning.burstMergeIntervalSeconds 秒未満に続けて撮った写真は 1 枚だけを含む (どれを残すかは mergeBursts)
 /// - 1 か月から tuning.candidateLimitPerMonth 枚を超えて含まない
-/// - 中身を見た写真が 1 枚以上ある月は、中身を見た写真だけから選ぶ。tuning.excludesUtilityPhotos が true なら書類のような写真 (isUtility) を含まず、
+/// - 月の中では、まず中身を見た写真から取る。tuning.excludesUtilityPhotos が true なら書類のような写真 (isUtility) を含まず、
 ///   tuning.prefersFavorites が true ならお気に入りを先に、その中では写りの点 (overallScore) の高い順に取る。ただし、取った写真との特徴の近さ (featurePrintDistance) が
 ///   tuning.similarPhotoDistance 未満の写真は似た写真として取らない (似た写真のまとまりからは、先に取る 1 枚だけが残る)
-/// - 中身を見た写真が無い月 (中身を見られなかった月) は、写真の中身によらず撮影日時が偏らないよう等間隔に選び、tuning.prefersFavorites が true ならお気に入りを先に含める
+/// - 中身を見た写真で月の上限に届かない時は (中身を見られなかった写真が多い月・中身を見た写真が無い月)、中身を見ていない写真から、写真の中身によらず撮影日時が偏らないよう等間隔に足し、
+///   tuning.prefersFavorites が true ならお気に入りを先に足す。似た写真・書類のような写真として外した写真では足さない
 /// - 全体で tuning.candidateCount 枚を超えない。超える分は、各月の 1 枚目、各月の 2 枚目、… の順に残し (prefersFavorites が true ならお気に入りを先に残す)、順位が同じなら早い月を残す
 ///
 /// 写真が少ない月の空きはほかの月に回さない。1 か月から選ぶのは必ず candidateLimitPerMonth 枚までで、その結果 candidateCount 枚に届かないことがある
@@ -91,15 +92,19 @@ nonisolated func selectCandidates(photos: [LibraryPhoto], analyses: [String: Pho
     var picked: [(photo: LibraryPhoto, month: Int, rank: Int)] = []
     for month in photosByMonth.keys.sorted() {
         let monthPhotos = photosByMonth[month] ?? []
-        let analyzedPhotos = monthPhotos.compactMap { photo in analyses[photo.localIdentifier].map { (photo: photo, analysis: $0) } }
+        let distinctPhotos = distinctBestPhotos(
+            analyzedPhotos: monthPhotos.compactMap { photo in analyses[photo.localIdentifier].map { (photo: photo, analysis: $0) } }
+                .filter { !(tuning.excludesUtilityPhotos && $0.analysis.isUtility) },
+            count: limitPerMonth,
+            similarPhotoDistance: tuning.similarPhotoDistance,
+            favoriteOrder: favoriteOrder
+        )
         picked +=
-            (analyzedPhotos.isEmpty
-            ? favoritesFirstEvenlySpaced(photos: monthPhotos, count: limitPerMonth, prefersFavorites: tuning.prefersFavorites)
-            : distinctBestPhotos(
-                analyzedPhotos: analyzedPhotos.filter { !(tuning.excludesUtilityPhotos && $0.analysis.isUtility) },
-                count: limitPerMonth,
-                similarPhotoDistance: tuning.similarPhotoDistance,
-                favoriteOrder: favoriteOrder
+            (distinctPhotos
+            + favoritesFirstEvenlySpaced(
+                photos: monthPhotos.filter { analyses[$0.localIdentifier] == nil },
+                count: limitPerMonth - distinctPhotos.count,
+                prefersFavorites: tuning.prefersFavorites
             ))
             .enumerated().map { (photo: $0.element, month: month, rank: $0.offset) }
     }

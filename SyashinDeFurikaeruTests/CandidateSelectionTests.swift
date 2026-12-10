@@ -285,6 +285,28 @@ struct ContentBasedCandidateSelectionTests {
         )
     }
 
+    /// 中身を見た写真で月の上限に届かない時は、中身を見ていない写真から等間隔に足して上限まで埋める。似た写真・書類のような写真として外した写真では埋めない
+    @Test func fillsMonthWithUnanalyzedPhotosButNotWithExcludedOnes() {
+        #expect(
+            select(
+                photos: (0..<6).map { photo(identifier: "p\($0)", date: date(month: 5, day: $0 + 1)) },
+                analyses: [
+                    "p0": analysis(overallScore: 0.9, group: 0),
+                    "p1": analysis(overallScore: 0.8, group: 0),
+                    "p2": analysis(overallScore: 0.7, group: 1, isUtility: true),
+                ],
+                tuning: tuning(candidateLimitPerMonth: 3, burstMergeIntervalSeconds: 0, excludesUtilityPhotos: true)
+            ) == ["p0", "p3", "p5"]
+        )
+        #expect(
+            select(
+                photos: (0..<6).map { photo(identifier: "p\($0)", date: date(month: 5, day: $0 + 1)) },
+                analyses: ["p0": analysis(overallScore: 0.9, group: 0)],
+                tuning: tuning(candidateLimitPerMonth: 1, burstMergeIntervalSeconds: 0)
+            ) == ["p0"]
+        )
+    }
+
     /// 近さがちょうど似た写真とみなす近さの写真は、似ていない写真として取る (未満だけが似た写真)
     @Test func distanceEqualToThresholdIsNotSimilar() {
         let photos = (0..<2).map { photo(identifier: "p\($0)", date: date(month: 5, day: $0 + 1)) }
