@@ -83,12 +83,12 @@ struct RecapHomeSnapshotTests {
     @Test(arguments: [0.0, 0.5, 1.0])
     func writesWaitingScreen(progress: Double) throws {
         registerRecapFonts()
-        for (reducesMotion, elapsedSeconds) in [(false, recapWaitingFlipSeconds * 0.3), (true, 0), (true, 10)] {
+        for (reducesMotion, elapsedSeconds) in [(false, RecapTuning.standard.waitingFlipSeconds * 0.3), (true, 0), (true, 10)] {
             // 402 × 874: iPhone 17 の画面。上の 60 と下の 80: 状態の表示と、下の「やめる」の分の見当
             #expect(
                 FileManager.default.fileExists(
                     atPath: try writeHomeSnapshot(
-                        content: RecapWaitingContent(elapsedSeconds: elapsedSeconds, progress: progress, slotCount: 12, reducesMotion: reducesMotion)
+                        content: RecapWaitingContent(elapsedSeconds: elapsedSeconds, flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, progress: progress, slotCount: 12, reducesMotion: reducesMotion)
                             .padding(recapMockSideMargin)
                             .padding(.top, 60)
                             .padding(.bottom, 80)

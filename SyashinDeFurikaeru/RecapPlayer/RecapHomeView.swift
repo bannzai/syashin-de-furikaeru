@@ -120,6 +120,8 @@ struct RecapHomeView: View {
                 RecapWaitingView(
                     progress: recapWaitingProgress(evaluatedCount: evaluationProgress.evaluatedCount, candidateCount: evaluationProgress.candidateCount),
                     slotCount: tuning.highlightCount,
+                    flipSeconds: tuning.waitingFlipSeconds,
+                    messageSeconds: tuning.waitingMessageSeconds,
                     canStop: evaluationTask != nil,
                     onStop: { evaluationTask?.cancel() }
                 )

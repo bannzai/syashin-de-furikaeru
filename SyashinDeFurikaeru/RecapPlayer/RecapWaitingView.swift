@@ -22,15 +22,8 @@ private nonisolated let recapWaitingRestingPoses: [(offsetX: Double, offsetY: Do
     (0.12, 0.1, 14),
 ]
 
-/// 束のいちばん上の四角を 1 枚めくってから次をめくるまでの秒数。
-/// 1.4: 見本の評価 (1 枚 0.5 秒) より遅く、めくれて飛んでいく四角を目で追える見当
-nonisolated let recapWaitingFlipSeconds = 1.4
-
 /// めくる間隔のうち、四角が動いている割合。0.6: 残りの間は止まって見せ、1 枚ずつめくっていることが分かる見当
 private nonisolated let recapWaitingFlipMotionRatio = 0.6
-
-/// 待つ間の文を 1 つ出しておく秒数。3: 短い文を 1 回読み切れる見当
-nonisolated let recapWaitingMessageSeconds = 3.0
 
 /// 待つ間の画面と最初の画面の写真の束と枠に塗る色。写真の色のうち、地の黄緑と同じ色を除く (地に溶けて見えなくなるため)
 nonisolated let recapWaitingPalette = RecapColor.photoPlaceholders.filter { $0 != .lime }
@@ -47,9 +40,9 @@ nonisolated func recapWaitingFilledSlotCount(progress: Double, slotCount: Int) -
 }
 
 /// 待つ間の画面の写真の束を、下に描く四角から順に返す。いちばん上の四角が右上へめくれて飛んでいき、下の四角が 1 つずつ上の位置へ寄り、いちばん下に次の四角が現れる。
-/// めくった回数は、動きを控える設定 (reducesMotion) の時は埋めた枠の数 filledSlotCount にし、四角を動かさず色だけを進み具合に合わせて替える。そうでない時は経過の秒数 elapsedSeconds から決める
-nonisolated func recapWaitingCards(elapsedSeconds: Double, filledSlotCount: Int, reducesMotion: Bool) -> [RecapWaitingCard] {
-    let flipCount = reducesMotion ? Double(max(filledSlotCount, 0)) : max(elapsedSeconds, 0) / recapWaitingFlipSeconds
+/// めくった回数は、動きを控える設定 (reducesMotion) の時は埋めた枠の数 filledSlotCount にし、四角を動かさず色だけを進み具合に合わせて替える。そうでない時は経過の秒数 elapsedSeconds を 1 枚めくる秒数 flipSeconds で割って決める (flipSeconds が 0 以下の時はめくらない)
+nonisolated func recapWaitingCards(elapsedSeconds: Double, flipSeconds: Double, filledSlotCount: Int, reducesMotion: Bool) -> [RecapWaitingCard] {
+    let flipCount = reducesMotion ? Double(max(filledSlotCount, 0)) : flipSeconds > 0 ? max(elapsedSeconds, 0) / flipSeconds : 0
     let flippedCount = Int(flipCount.rounded(.down))
     let motion = reducesMotion ? 0 : recapTransitionProgress(elapsedSeconds: flipCount - Double(flippedCount), transitionSeconds: recapWaitingFlipMotionRatio)
     // depth 0 がいちばん上 (めくれる四角)、depth が restingPoses.count の四角はいちばん下に現れる四角
@@ -78,10 +71,11 @@ nonisolated func recapWaitingCards(elapsedSeconds: Double, filledSlotCount: Int,
     }
 }
 
-/// 待つ間の画面に出す文のうち、経過の秒数 elapsedSeconds の時に出す文の番号 (messageCount 個を recapWaitingMessageSeconds 秒ごとに順に替え、最後の次は最初に戻る)
-nonisolated func recapWaitingMessageIndex(elapsedSeconds: Double, messageCount: Int) -> Int {
+/// 待つ間の画面に出す文のうち、経過の秒数 elapsedSeconds の時に出す文の番号 (messageCount 個を messageSeconds 秒ごとに順に替え、最後の次は最初に戻る。messageSeconds が 0 以下の時は最初の文のまま)
+nonisolated func recapWaitingMessageIndex(elapsedSeconds: Double, messageSeconds: Double, messageCount: Int) -> Int {
     guard messageCount > 0 else { return 0 }
-    return Int((max(elapsedSeconds, 0) / recapWaitingMessageSeconds).rounded(.down)) % messageCount
+    guard messageSeconds > 0 else { return 0 }
+    return Int((max(elapsedSeconds, 0) / messageSeconds).rounded(.down)) % messageCount
 }
 
 /// 待つ間の画面に順に出す文。今何をしているかを伝える
@@ -101,6 +95,10 @@ nonisolated let recapWaitingMessages: [LocalizedStringResource] = [
 struct RecapWaitingContent: View {
     /// 待ち始めてからの秒数
     let elapsedSeconds: Double
+    /// 束のいちばん上の四角を 1 枚めくってから次をめくるまでの秒数 (RecapTuning.waitingFlipSeconds)
+    let flipSeconds: Double
+    /// 文を 1 つ出しておく秒数 (RecapTuning.waitingMessageSeconds)
+    let messageSeconds: Double
     /// 評価の進み具合 (0〜1)
     let progress: Double
     /// 進み具合を見せる枠の数
@@ -122,7 +120,7 @@ struct RecapWaitingContent: View {
                 // 0.62: 束が右上へ飛んでいく分と、傾いた四角の角がはみ出す分を残した大きさの見当
                 let side = min(geometry.size.width, geometry.size.height) * 0.62
                 ZStack {
-                    ForEach(Array(recapWaitingCards(elapsedSeconds: elapsedSeconds, filledSlotCount: filledSlotCount, reducesMotion: reducesMotion).enumerated()), id: \.offset) { _, card in
+                    ForEach(Array(recapWaitingCards(elapsedSeconds: elapsedSeconds, flipSeconds: flipSeconds, filledSlotCount: filledSlotCount, reducesMotion: reducesMotion).enumerated()), id: \.offset) { _, card in
                         // 0.24: モックの写真の四角の角の丸み (22 / 92) に近い割合
                         RoundedRectangle(cornerRadius: side * 0.24)
                             .fill(card.color.color)
@@ -142,7 +140,7 @@ struct RecapWaitingContent: View {
             .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
             .accessibilityIdentifier("recap_evaluation_progress")
             slots(filledSlotCount: filledSlotCount)
-            Text(recapWaitingMessages[recapWaitingMessageIndex(elapsedSeconds: elapsedSeconds, messageCount: recapWaitingMessages.count)])
+            Text(recapWaitingMessages[recapWaitingMessageIndex(elapsedSeconds: elapsedSeconds, messageSeconds: messageSeconds, messageCount: recapWaitingMessages.count)])
                 // 18: モックの 12 選のページの一文と同じ大きさ
                 .font(RecapFont.zenKakuGothicNewBlack.font(size: 18, relativeTo: .headline))
                 .fixedSize(horizontal: false, vertical: true)
@@ -183,6 +181,10 @@ struct RecapWaitingView: View {
     let progress: Double
     /// 進み具合を見せる枠の数
     let slotCount: Int
+    /// 束のいちばん上の四角を 1 枚めくってから次をめくるまでの秒数 (RecapTuning.waitingFlipSeconds)
+    let flipSeconds: Double
+    /// 文を 1 つ出しておく秒数 (RecapTuning.waitingMessageSeconds)
+    let messageSeconds: Double
     /// 「やめる」を出すか。評価が終わって振り返りを開く準備をしている間は出さない
     let canStop: Bool
     /// 「やめる」を押した時の処理
@@ -199,6 +201,8 @@ struct RecapWaitingView: View {
             TimelineView(.animation) { context in
                 RecapWaitingContent(
                     elapsedSeconds: context.date.timeIntervalSince(startDate),
+                    flipSeconds: flipSeconds,
+                    messageSeconds: messageSeconds,
                     progress: progress,
                     slotCount: slotCount,
                     reducesMotion: reducesMotion

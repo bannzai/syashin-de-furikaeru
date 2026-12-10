@@ -89,7 +89,7 @@ struct RecapHomeHero: View {
                 Spacer(minLength: 12)
                 ZStack {
                     // めくり始める前の束 (待つ間の画面の最初の絵と同じ形にし、押した後に束がめくられ始めるように見せる)
-                    ForEach(Array(recapWaitingCards(elapsedSeconds: 0, filledSlotCount: 0, reducesMotion: true).enumerated()), id: \.offset) { _, card in
+                    ForEach(Array(recapWaitingCards(elapsedSeconds: 0, flipSeconds: RecapTuning.standard.waitingFlipSeconds, filledSlotCount: 0, reducesMotion: true).enumerated()), id: \.offset) { _, card in
                         // 0.24: モックの四角の角の丸み (22 / 92)
                         RoundedRectangle(cornerRadius: recapHomeHeroCardSide * 0.24)
                             .fill(card.color.color)

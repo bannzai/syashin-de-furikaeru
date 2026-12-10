@@ -1579,6 +1579,26 @@
         }
       }
     },
+    "Waiting flip (s)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待つ間に写真を 1 枚めくる秒数"
+          }
+        }
+      }
+    },
+    "Waiting message (s)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待つ間の文を出しておく秒数"
+          }
+        }
+      }
+    },
     "With these people" : {
       "localizations" : {
         "ja" : {
