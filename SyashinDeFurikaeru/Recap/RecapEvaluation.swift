@@ -229,7 +229,7 @@ nonisolated func requestYearComment(
 }
 
 /// prompt (12 選の賞の名前と講評) と instructions (指示文) を PCC (PrivateCloudComputeLanguageModel) に渡し、1 年のひとことを書かせて返す。
-/// 写真は渡さない。ひとことを書かせる呼び出し先は PCC だけにする (.claude/rules/pcc-only-photo-evaluation.md)。PCC のエラーはそのまま投げる
+/// 写真は渡さない。ひとことを書かせる呼び出し先は PCC だけにする (端末の外で写真から得た情報を読ませる先は PCC だけ。.claude/rules/keep-photo-data-within-apple.md)。PCC のエラーはそのまま投げる
 nonisolated func generateYearCommentWithPrivateCloudCompute(prompt: String, instructions: String) async throws -> String {
     try await LanguageModelSession(model: PrivateCloudComputeLanguageModel(), instructions: instructions)
         .respond(to: prompt)
