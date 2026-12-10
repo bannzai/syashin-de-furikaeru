@@ -10,7 +10,7 @@ import Testing
 /// 実在の人の写真をリポジトリに入れないため、顔は数値と枠だけで作る
 struct RecapPeopleTests {
     /// 2026 年 month 月 day 日 12 時 (東京の時刻) に撮った写真。12 時: 日付が変わる境目から離れた時刻で、どの暦でも同じ日に数えるため
-    private func photo(identifier: String, year: Int = 2026, month: Int, day: Int, isScreenshot: Bool = false) -> LibraryPhoto {
+    private nonisolated func photo(identifier: String, year: Int = 2026, month: Int, day: Int, isScreenshot: Bool = false) -> LibraryPhoto {
         LibraryPhoto(
             localIdentifier: identifier,
             creationDate: tokyoCalendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!,
@@ -20,12 +20,12 @@ struct RecapPeopleTests {
     }
 
     /// 写真 assetLocalIdentifier に写った、feature の向きの顔。枠は一辺 side の正方形
-    private func face(_ assetLocalIdentifier: String, feature: [Float], side: Double = 0.2) -> DetectedFace {
+    private nonisolated func face(_ assetLocalIdentifier: String, feature: [Float], side: Double = 0.2) -> DetectedFace {
         DetectedFace(assetLocalIdentifier: assetLocalIdentifier, feature: feature, boundingBox: CGRect(x: 0.1, y: 0.1, width: side, height: side))
     }
 
     /// 平面の上で角度 degrees の向きの、長さ 1 の顔の数値 (2 つの顔の類似度は角度の差の cos になる)
-    private func feature(degrees: Double) -> [Float] {
+    private nonisolated func feature(degrees: Double) -> [Float] {
         [Float(cos(degrees * .pi / 180)), Float(sin(degrees * .pi / 180))]
     }
 
