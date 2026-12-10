@@ -170,7 +170,10 @@ struct RecapHomeView: View {
                 }
             }
         }
-        .task {
+        // 振り返りを開く間は決め直さず、開き始めた時に途中の決め直しを取り消す (写真の中身を見る処理が、開く処理と写真の読み出し・Vision を取り合わないため)。
+        // 開き終えた時 (開けなかった時・画面を離れた時を含む) に、開く処理が覚えた中身の結果で決め直す
+        .task(id: isLoadingRecap) {
+            guard !isLoadingRecap else { return }
             await refreshRemainingCandidates()
         }
         .onChange(of: evaluationProgress == nil) { _, isNotEvaluating in
@@ -223,7 +226,7 @@ struct RecapHomeView: View {
 
     /// 写真へのアクセスの許可を求め、許可されたら振り返りを開く。許可されない時は理由を知らせる。
     /// continuesEvaluation が false で評価が保存されている年は、評価せずに開く。そうでない時は、PCC を使えれば評価していない候補を評価してから開き、使えなければ理由を添えて開く。
-    /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせ、「残りの写真からも選ぶ」を出すかを決め直す。
+    /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせる。
     /// 行った場所と一緒に写った人は、写真を読み出したらすぐ (評価を待たずに) 求め始め、開かずに終わる時は取り消す。
     /// 評価で PCC に渡すために読んだ画像は imageMemory に覚え、同じ大きさで描くページの写真に使い回す
     private func openRecap(continuesEvaluation: Bool) async {
@@ -288,7 +291,6 @@ struct RecapHomeView: View {
             try await open(photos: photos, unavailableReason: await evaluate(photos: photos, imageMemory: imageMemory)?.unavailableReason, places: places, people: people, imageMemory: imageMemory)
         } catch {
             evaluationSaveErrorDescription = error.underlying.localizedDescription
-            await refreshRemainingCandidates()
         }
     }
 
@@ -343,8 +345,8 @@ struct RecapHomeView: View {
     /// 保存してある評価を読み、ページに描く写真を読んで、places (行った場所) と people (一緒に写った人) を待ち、振り返りを開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
     /// 行った場所は unavailableReason によらず開くたびに 1 度求め、丸めた座標を sources.placeName (アプリでは Apple の地図のサービス。アプリが動いている間に求めた地名は PlaceNameMemory が覚えていて問い合わせない) へ送る。求めた地名は端末に保存しない。
     /// 一緒に写った人も unavailableReason によらず開くたびに 1 度、sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
-    /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせ、「残りの写真からも選ぶ」を出すかを決め直す (どちらも開くのを待たせない)。
-    /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「残りの写真からも選ぶ」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
+    /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる (開くのを待たせない)。
+    /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かない (画面に出ていない所から全画面の振り返りを出さないため)
     /// ページに描く写真は、評価で同じ大きさに読んだ画像が imageMemory にあればそれを使い、無ければ読む
     private func open(
         photos: [LibraryPhoto],
@@ -370,13 +372,9 @@ struct RecapHomeView: View {
         let openedPlaces = await places.value
         let openedPeople = await people.value
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
-        guard isOnScreen else {
-            await refreshRemainingCandidates()
-            return
-        }
+        guard isOnScreen else { return }
         openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages, places: openedPlaces, people: openedPeople)
         timingRecorder?.markOpened()
-        Task { await refreshRemainingCandidates() }
         // PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、ひとことを書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
         guard unavailableReason == nil else { return }
         // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)
