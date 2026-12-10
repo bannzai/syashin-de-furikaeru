@@ -14,7 +14,7 @@ nonisolated func analyzePhotoContent(image: CGImage) async throws -> PhotoConten
     )
 }
 
-/// Vision の FeaturePrintObservation の data (要素の型は elementType) を、Float の並びにして返す。data の長さが要素の大きさで割り切れない時は、割り切れる所までを返す
+/// Vision の FeaturePrintObservation の data (要素の型は elementType) を、Float の並びにして返す。data の長さが要素の大きさで割り切れない時は、割り切れる所までを返す。知らない要素の型は空の並びを返す
 nonisolated func featurePrintValues(data: Data, elementType: ElementType) -> [Float] {
     switch elementType {
     case .float:
@@ -23,6 +23,9 @@ nonisolated func featurePrintValues(data: Data, elementType: ElementType) -> [Fl
         data.withUnsafeBytes { bytes in
             (0..<bytes.count / MemoryLayout<Double>.size).map { Float(bytes.loadUnaligned(fromByteOffset: $0 * MemoryLayout<Double>.size, as: Double.self)) }
         }
+    // 今後 Vision に足される要素の型は読み方が分からないため、空の並びにする (featurePrintDistance がほかの写真と似ていないとみなし、似た写真としてまとめない)
+    @unknown default:
+        []
     }
 }
 
