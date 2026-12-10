@@ -52,14 +52,10 @@ private struct HomeScreenSnapshot: View {
     /// 「残りの写真からも選ぶ」を出すか
     let showsContinue: Bool
 
-    /// RootView と同じ並びで、年と束・写真の扱いの札・ボタンを描く
+    /// RootView と同じ並び (RecapHomeScreenLayout) に、RecapHomeView のボタンの見た目の見本を入れて描く
     var body: some View {
-        VStack(spacing: 0) {
-            RecapHomeHero(year: 2026)
-                .padding(.horizontal, recapMockSideMargin)
-            Spacer(minLength: 12)
-            RecapPhotoHandlingCard()
-                .padding(.horizontal, recapMockSideMargin)
+        RecapHomeScreenLayout(year: 2026, isShowingWaiting: false, waitingMinHeight: 0) {
+            // 12: RecapHomeView のボタンの間隔
             VStack(spacing: 12) {
                 Text("Start recap")
                     .modifier(RecapCapsuleButtonLabel(style: .filled))
@@ -68,7 +64,6 @@ private struct HomeScreenSnapshot: View {
                         .modifier(RecapCapsuleButtonLabel(style: .outlined))
                 }
             }
-            .padding(recapMockSideMargin)
         }
         .padding(.top, topInset)
         .foregroundStyle(RecapColor.ink.color)
@@ -79,11 +74,11 @@ private struct HomeScreenSnapshot: View {
 /// 最初の画面と、AI が写真を選ぶのを待つ間の画面を画像に書き出すテスト。書き出した画像は CI の artifact で見る
 @MainActor
 struct RecapHomeSnapshotTests {
-    /// 待つ間の画面を、進み具合 0%・50%・100% と、動きを控えた時 (同じ進み具合で時間だけ違う 2 枚が同じ絵になる) で書き出す
+    /// 待つ間の画面を、進み具合 0%・50%・100% と、動きを控えた時 (同じ進み具合で、文が入れ替わる前の時間だけ違う 2 枚) で書き出す
     @Test(arguments: [0.0, 0.5, 1.0])
     func writesWaitingScreen(progress: Double) throws {
         registerRecapFonts()
-        for (reducesMotion, elapsedSeconds) in [(false, RecapTuning.standard.waitingFlipSeconds * 0.3), (true, 0), (true, 10)] {
+        for (reducesMotion, elapsedSeconds) in [(false, RecapTuning.standard.waitingFlipSeconds * 0.3), (true, 0), (true, 1)] {
             // 402 × 874: iPhone 17 の画面。上の 60 と下の 80: 状態の表示と、下の「やめる」の分の見当
             #expect(
                 FileManager.default.fileExists(
@@ -100,6 +95,59 @@ struct RecapHomeSnapshotTests {
                 )
             )
         }
+    }
+
+    /// 待つ間の画面の絵は、動きを控えた時は時間がたっても変わらず (0 秒と 1 秒の画像が同じ。1 秒は文が入れ替わる前)、進み具合 0%・50%・100% で変わる。動かす時は 0 秒と 1 秒で変わる
+    @Test func waitingScreenImageFollowsProgressAndReducedMotion() throws {
+        registerRecapFonts()
+        /// 進み具合 progress・経過の秒数 elapsedSeconds・動きを控えるか reducesMotion の待つ間の画面を PNG に書き出し、その中身を返す
+        func image(progress: Double, elapsedSeconds: Double, reducesMotion: Bool) throws -> Data {
+            try Data(
+                contentsOf: writeHomeSnapshot(
+                    content: RecapWaitingContent(elapsedSeconds: elapsedSeconds, flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, progress: progress, slotCount: 12, reducesMotion: reducesMotion)
+                        .padding(recapMockSideMargin)
+                        .background(RecapColor.lime.color),
+                    width: 402,
+                    height: 700,
+                    fileName: "home-waiting-compare-\(Int(progress * 100))-\(Int(elapsedSeconds))-\(reducesMotion).png"
+                )
+            )
+        }
+        #expect(try image(progress: 0.5, elapsedSeconds: 0, reducesMotion: true) == image(progress: 0.5, elapsedSeconds: 1, reducesMotion: true))
+        #expect(try image(progress: 0.5, elapsedSeconds: 0, reducesMotion: false) != image(progress: 0.5, elapsedSeconds: 1, reducesMotion: false))
+        #expect(try Set([0.0, 0.5, 1.0].map { try image(progress: $0, elapsedSeconds: 0, reducesMotion: true) }).count == 3)
+    }
+
+    /// 待つ間の画面の高さは、収まる時 (iPhone 17 で標準の文字) は見える高さちょうどで、収まらない時 (iPhone SE で いちばん大きな文字) は見える高さより高くなり、スクロールで「やめる」まで届く (画面の高さに押し込めて「やめる」を画面の外に出さない)
+    @Test func waitingScreenGrowsBeyondVisibleHeightWhenTextIsLargest() {
+        registerRecapFonts()
+        /// 幅 width・見える高さ visibleHeight・文字の大きさ dynamicTypeSize の時に、待つ間の画面を出した最初の画面の中身が要る高さ
+        func height(width: CGFloat, visibleHeight: CGFloat, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+            UIHostingController(
+                rootView: RecapHomeScreenLayout(year: 2026, isShowingWaiting: true, waitingMinHeight: visibleHeight) {
+                    RecapWaitingView(progress: 0.5, slotCount: 12, flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, canStop: true, onStop: {})
+                }
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
+            )
+            .sizeThatFits(in: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)).height
+        }
+        // 874 - 59 - 34: iPhone 17 の画面から状態の表示と下の余白を除いた高さ (待つ間はナビゲーションバーを隠す)
+        #expect(height(width: 402, visibleHeight: 874 - 59 - 34, dynamicTypeSize: .large) == 874 - 59 - 34)
+        // 667 - 20: iPhone SE の画面から状態の表示を除いた高さ
+        #expect(height(width: 375, visibleHeight: 667 - 20, dynamicTypeSize: .accessibility5) > 667 - 20)
+    }
+
+    /// RecapAtLeastHeightLayout は、中身が縮められる時と中身が低い時は minHeight にし、中身が minHeight より高さを要る時は中身の高さにする。minHeight が nil の時は中身の高さのまま
+    @Test func atLeastHeightLayoutTakesLargerOfMinHeightAndContent() {
+        /// 幅 375 で、minHeight の RecapAtLeastHeightLayout に content を入れた時の高さ
+        func height(minHeight: CGFloat?, content: some View) -> CGFloat {
+            UIHostingController(rootView: RecapAtLeastHeightLayout(minHeight: minHeight) { content })
+                .sizeThatFits(in: CGSize(width: 375, height: CGFloat.greatestFiniteMagnitude)).height
+        }
+        #expect(height(minHeight: 100, content: Color.clear) == 100)
+        #expect(height(minHeight: 100, content: Color.clear.frame(height: 50)) == 100)
+        #expect(height(minHeight: 100, content: Color.clear.frame(height: 300)) == 300)
+        #expect(height(minHeight: nil, content: Color.clear.frame(height: 50)) == 50)
     }
 
     /// 最初の画面を、iPhone 17 の大きさと小さい画面 (iPhone SE の 375 × 667) で、標準と大きい文字の大きさで書き出す

@@ -90,6 +90,29 @@ nonisolated let recapWaitingMessages: [LocalizedStringResource] = [
     "Choosing which photos win an award",
 ]
 
+/// 写真の束 cards (下に描く四角から順) を、1 辺 side ポイントの角の丸い四角で重ねて描く。待つ間の画面と最初の画面 (RecapHomeHero) の束に使う
+struct RecapWaitingCardStack: View {
+    /// 下に描く四角から順の束
+    let cards: [RecapWaitingCard]
+    /// 四角の 1 辺 (ポイント)
+    let side: CGFloat
+
+    /// cards の順に四角を重ね、ずれを side 倍して置く
+    var body: some View {
+        ZStack {
+            ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
+                // 0.24: モックの写真の四角の角の丸み (22 / 92) に近い割合
+                RoundedRectangle(cornerRadius: side * 0.24)
+                    .fill(card.color.color)
+                    .frame(width: side, height: side)
+                    .rotationEffect(.degrees(card.rotationDegrees))
+                    .offset(x: card.offsetX * side, y: card.offsetY * side)
+                    .opacity(card.opacity)
+            }
+        }
+    }
+}
+
 /// AI が写真を選ぶのを待つ間の画面の絵。経過の秒数 elapsedSeconds・進み具合 progress (0〜1)・動きを控えるか reducesMotion だけで決まり、同じ値を渡せば同じ絵になる (単体テストと画像の書き出しで確かめるため)。
 /// 上から、見出し・めくられていく写真の束・進み具合に合わせて色で埋まる slotCount 個の枠 (1 年の 12 選の数)・入れ替わる文を描く。枚数の数字は出さない。「やめる」は呼び出し側が下に置く
 struct RecapWaitingContent: View {
@@ -119,18 +142,8 @@ struct RecapWaitingContent: View {
             GeometryReader { geometry in
                 // 0.62: 束が右上へ飛んでいく分と、傾いた四角の角がはみ出す分を残した大きさの見当
                 let side = min(geometry.size.width, geometry.size.height) * 0.62
-                ZStack {
-                    ForEach(Array(recapWaitingCards(elapsedSeconds: elapsedSeconds, flipSeconds: flipSeconds, filledSlotCount: filledSlotCount, reducesMotion: reducesMotion).enumerated()), id: \.offset) { _, card in
-                        // 0.24: モックの写真の四角の角の丸み (22 / 92) に近い割合
-                        RoundedRectangle(cornerRadius: side * 0.24)
-                            .fill(card.color.color)
-                            .frame(width: side, height: side)
-                            .rotationEffect(.degrees(card.rotationDegrees))
-                            .offset(x: card.offsetX * side, y: card.offsetY * side)
-                            .opacity(card.opacity)
-                    }
-                }
-                .frame(width: geometry.size.width, height: geometry.size.height)
+                RecapWaitingCardStack(cards: recapWaitingCards(elapsedSeconds: elapsedSeconds, flipSeconds: flipSeconds, filledSlotCount: filledSlotCount, reducesMotion: reducesMotion), side: side)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
             }
             // 160: 小さい画面で大きな文字の時も束が見える最小の高さの見当
             .frame(minHeight: 160)
