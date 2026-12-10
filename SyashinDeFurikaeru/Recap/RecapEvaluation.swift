@@ -265,6 +265,26 @@ nonisolated func isContinueEvaluationEnabled(isLoadingRecap: Bool, isRequestingY
     !isLoadingRecap && !isRequestingYearComment
 }
 
+/// 振り返りを開くための値を読み終えた後に、振り返りを開くか (opens) と、開いた後に 1 年のひとことを書かせるか (requestsYearComment) を返す。
+/// isOnScreen は最初の画面が出ているか、unavailableReason はこの回に PCC を使えなかった理由。
+/// 画面を離れていた時はどちらも false (画面に出ていない所から全画面の振り返りを出さないため)。
+/// PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、開いてもひとことは書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
+nonisolated func recapOpeningAfterLoading(isOnScreen: Bool, unavailableReason: RecapUnavailableReason?) -> (opens: Bool, requestsYearComment: Bool) {
+    (isOnScreen, isOnScreen && unavailableReason == nil)
+}
+
+/// 開いている振り返りの 1 年のひとことを書かせに行くかを、今 PCC を使えない理由 (currentUnavailableReason。使える時は nil) から返す。
+/// 端末が PCC に対応していない・準備ができていない時は false (保存してある評価で開いた時に、失敗する呼び出しをしないため)。
+/// 上限・通信の失敗・受け付けられなかった時は true (開く前に PCC を呼ばないと分からず、本物の判定 privateCloudComputeUnavailableReason もこれらは返さないため)
+nonisolated func requestsYearComment(currentUnavailableReason: RecapUnavailableReason?) -> Bool {
+    switch currentUnavailableReason {
+    case .deviceNotEligible, .systemNotReady:
+        false
+    case .quotaLimitReached, .networkFailure, .serviceUnavailable, nil:
+        true
+    }
+}
+
 /// store の year の評価を返す。読めないファイル (評価に撮った日時を足す前の形で保存したファイルを含む) は消して、評価が 0 件の一覧を返す
 /// (公開の前で、読めないファイルは作り直してよいため。issue #28 の「やること」1)
 nonisolated func loadYearEvaluationsResettingUnreadable(store: YearEvaluationsStore, year: Int) async -> YearEvaluations {
