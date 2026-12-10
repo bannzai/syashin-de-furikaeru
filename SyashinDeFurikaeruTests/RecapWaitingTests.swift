@@ -62,6 +62,15 @@ struct RecapWaitingTests {
         #expect(recapWaitingCards(elapsedSeconds: 0, filledSlotCount: 4, reducesMotion: true).map(\.offsetX) == start.map(\.offsetX))
     }
 
+    /// 束と枠の色は、地の黄緑を除いた写真の色で、何回めくっても黄緑の四角は出ない
+    @Test func cardsNeverUseBackgroundLime() {
+        #expect(!recapWaitingPalette.contains(.lime))
+        #expect(recapWaitingPalette.count == RecapColor.photoPlaceholders.count - 1)
+        for filledSlotCount in 0...12 {
+            #expect(!recapWaitingCards(elapsedSeconds: 0, filledSlotCount: filledSlotCount, reducesMotion: true).contains { $0.color == .lime })
+        }
+    }
+
     /// 文は recapWaitingMessageSeconds 秒ごとに次の文へ替わり、最後の次は最初に戻る
     @Test func messagesRotate() {
         #expect(recapWaitingMessageIndex(elapsedSeconds: 0, messageCount: 4) == 0)

@@ -32,6 +32,9 @@ private nonisolated let recapWaitingFlipMotionRatio = 0.6
 /// 待つ間の文を 1 つ出しておく秒数。3: 短い文を 1 回読み切れる見当
 nonisolated let recapWaitingMessageSeconds = 3.0
 
+/// 待つ間の画面と最初の画面の写真の束と枠に塗る色。写真の色のうち、地の黄緑と同じ色を除く (地に溶けて見えなくなるため)
+nonisolated let recapWaitingPalette = RecapColor.photoPlaceholders.filter { $0 != .lime }
+
 /// 評価した枚数 evaluatedCount と候補の枚数 candidateCount から、待つ間の画面に描く進み具合 (0〜1)。候補の枚数がまだ決まっていない (0 以下) 時は 0
 nonisolated func recapWaitingProgress(evaluatedCount: Int, candidateCount: Int) -> Double {
     guard candidateCount > 0 else { return 0 }
@@ -49,10 +52,9 @@ nonisolated func recapWaitingCards(elapsedSeconds: Double, filledSlotCount: Int,
     let flipCount = reducesMotion ? Double(max(filledSlotCount, 0)) : max(elapsedSeconds, 0) / recapWaitingFlipSeconds
     let flippedCount = Int(flipCount.rounded(.down))
     let motion = reducesMotion ? 0 : recapTransitionProgress(elapsedSeconds: flipCount - Double(flippedCount), transitionSeconds: recapWaitingFlipMotionRatio)
-    let palette = RecapColor.photoPlaceholders
     // depth 0 がいちばん上 (めくれる四角)、depth が restingPoses.count の四角はいちばん下に現れる四角
     return (0...recapWaitingRestingPoses.count).reversed().map { depth in
-        let color = palette[(flippedCount + depth) % palette.count]
+        let color = recapWaitingPalette[(flippedCount + depth) % recapWaitingPalette.count]
         guard depth > 0 else {
             let top = recapWaitingRestingPoses[0]
             // 1.4・-0.35・40: 束の右上の外まで傾きながら飛んでいく見当
@@ -161,7 +163,7 @@ struct RecapWaitingContent: View {
                         let index = row * columnCount + column
                         // 8: 幅 40 ポイントほどの枠で、束の四角と同じく角の丸い四角に見える丸み
                         RoundedRectangle(cornerRadius: 8)
-                            .fill(index < filledSlotCount ? RecapColor.photoPlaceholders[index % RecapColor.photoPlaceholders.count].color : .clear)
+                            .fill(index < filledSlotCount ? recapWaitingPalette[index % recapWaitingPalette.count].color : .clear)
                             // 2: モックのボタンの縁の太さ
                             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(RecapColor.ink.color, lineWidth: index < filledSlotCount ? 0 : 2))
                             .aspectRatio(1, contentMode: .fit)

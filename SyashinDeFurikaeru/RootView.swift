@@ -134,6 +134,7 @@ struct RecapPhotoHandlingCard: View {
                 // 16: モックの 1 年のまとめのカードの見出しより一段小さく、札の項目より目立つ大きさ
                 .font(RecapFont.zenKakuGothicNewBlack.font(size: 16, relativeTo: .headline))
                 .foregroundStyle(RecapColor.lime.color)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             // ja: AI に見せる写真は Apple の「%@」へ
             item(systemImage: "sparkles", color: .pink, text: Text("Photos shown to the AI go to Apple's '\(String(localized: "Private Cloud Compute"))'"))
