@@ -97,13 +97,15 @@ nonisolated final class RecapTimingRecorder: Sendable {
     }
 
     /// operation を実行し、始めと終わりの時刻を stage の処理 1 回として記録して、operation の結果を返す。押した時刻が無い時は記録しない。
+    /// operation の途中で start を呼び直した時 (前の回の処理が次の回を始めた後に終わった時) も記録しない (前の回の処理を次の回の記録に混ぜないため)。
     /// operation がエラーを投げた時も、終わりの時刻を記録してから投げ直す
     func measure<Value>(stage: RecapStage, operation: () async throws -> Value) async rethrows -> Value {
+        let startedAtWhenBegan = state.withLock { $0.startedAt }
         let start = clock.now
         defer {
             let end = clock.now
             state.withLock { state in
-                guard let startedAt = state.startedAt else { return }
+                guard let startedAt = state.startedAt, startedAt == startedAtWhenBegan else { return }
                 state.intervals.append(
                     RecapStageInterval(stage: stage, startSeconds: (start - startedAt) / .seconds(1), endSeconds: (end - startedAt) / .seconds(1))
                 )

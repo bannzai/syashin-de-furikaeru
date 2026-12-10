@@ -79,4 +79,13 @@ struct RecapTimingTests {
     @Test func measuredWithoutRecorderReturnsValue() async {
         #expect(await measured(recorder: nil, stage: .photoList) { "value" } == "value")
     }
+
+    /// 処理の途中で押し直した (start を呼び直した) 時、前の回の処理は次の回の記録に入らない。押し直した後に始めた処理は入る
+    @Test func dropsIntervalOfOperationStartedBeforeRestart() async {
+        let recorder = RecapTimingRecorder()
+        recorder.start()
+        await recorder.measure(stage: .people) { recorder.start() }
+        await recorder.measure(stage: .places) {}
+        #expect(recorder.snapshot.intervals.map(\.stage) == [.places])
+    }
 }

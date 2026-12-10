@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Synchronization
 import Testing
 
 @testable import SyashinDeFurikaeru
@@ -81,5 +82,20 @@ struct RecapOpeningMeasurementTests {
                 == recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true).directory
         )
         #expect(sources.store.directory != YearEvaluationsStore.applicationSupport().directory)
+    }
+
+    /// 中身を見た結果の置き場は、同じ番号では同じものを使い回し、「測った評価を消す」で番号が変わったら新しくする (前の測定で見た結果を使わず、中身を見る段から測り直すため)
+    @Test func analysisMemoryIsRenewedWhenGenerationChanges() async throws {
+        let memory = recapOpeningMeasurementAnalysisMemory(generation: generation)
+        _ = try await memory.value(assetLocalIdentifier: "p0", longEdgePixels: 512) { _, _ in PhotoContentAnalysis(overallScore: 1, isUtility: false, featurePrint: [1]) }
+        #expect(recapOpeningMeasurementAnalysisMemory(generation: generation) === memory)
+        let renewed = recapOpeningMeasurementAnalysisMemory(generation: generation + 1)
+        #expect(renewed !== memory)
+        let loads = Mutex(0)
+        _ = try await renewed.value(assetLocalIdentifier: "p0", longEdgePixels: 512) { _, _ in
+            loads.withLock { $0 += 1 }
+            return PhotoContentAnalysis(overallScore: 2, isUtility: false, featurePrint: [2])
+        }
+        #expect(loads.withLock { $0 } == 1)
     }
 }

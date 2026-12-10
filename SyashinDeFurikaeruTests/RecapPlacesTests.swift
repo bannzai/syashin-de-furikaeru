@@ -230,6 +230,25 @@ struct RecapPlacesTests {
         #expect(recorder.requestedCoordinates.count == 1)
     }
 
+    /// 呼んだタスクが取り消された後は、まだ問い合わせていない座標を問い合わせず、それまでに付けた行だけを返す
+    @Test func stopsRequestingPlaceNamesAfterCancellation() async {
+        let recorder = PlaceNameRecorder()
+        let lookup = recorder.placeName(names: [RoundedCoordinate(coordinate: kamakura, decimalDigits: 2): "鎌倉市", RoundedCoordinate(coordinate: kyoto, decimalDigits: 2): "京都市"])
+        #expect(
+            (await Task {
+                await namedRecapPlaces(
+                    monthlyPlaces: [MonthlyPlace(month: 1, coordinate: kamakura, photoCount: 3), MonthlyPlace(month: 2, coordinate: kyoto, photoCount: 1)],
+                    coordinateDecimalDigits: 2,
+                    placeName: { coordinate in
+                        withUnsafeCurrentTask { $0?.cancel() }
+                        return await lookup(coordinate)
+                    }
+                )
+            }.value).map(\.month) == [1]
+        )
+        #expect(recorder.requestedCoordinates == [RoundedCoordinate(coordinate: kamakura, decimalDigits: 2)])
+    }
+
     /// アプリが動いている間は、求められた地名を覚えて、振り返りを開き直しても同じ座標を問い合わせ直さない
     @Test func placeNameMemoryDoesNotRequestKnownNameAgain() async {
         let recorder = PlaceNameRecorder()
