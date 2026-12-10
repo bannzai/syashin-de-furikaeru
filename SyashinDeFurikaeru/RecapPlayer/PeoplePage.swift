@@ -179,8 +179,9 @@ nonisolated struct PeoplePage: RecapPage {
                 .lineLimit(1)
                 // 0.5: 枚数の桁が多くても隣の人の枚数と重ならないように縮める下限の見当
                 .minimumScaleFactor(0.5)
-                // 丸の直径に丸どうしの横の間を足した幅: 隣の人の枚数と重ならない広さ
-                .frame(width: diameter + recapScaled(mockPoints: Self.columnMockSpacing * scale, size: size))
+                // 丸の直径に丸どうしの横の間の半分を足した幅: 両隣の枚数との間に、丸どうしの間の半分のすき間が残る
+                // (間をまるごと足すと、小さい丸が並ぶ行で隣の枚数と字が接した。CI のスナップショットで確認)
+                .frame(width: diameter + recapScaled(mockPoints: Self.columnMockSpacing * scale, size: size) / 2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
