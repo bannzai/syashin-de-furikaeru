@@ -133,7 +133,8 @@ struct RecapHomeSnapshotTests {
             .sizeThatFits(in: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)).height
         }
         // 874 - 59 - 34: iPhone 17 の画面から状態の表示と下の余白を除いた高さ (待つ間はナビゲーションバーを隠す)
-        #expect(height(width: 402, visibleHeight: 874 - 59 - 34, dynamicTypeSize: .large) == 874 - 59 - 34)
+        // 1: 中身の高さを画面の画素 (1 / 3 ポイント) に合わせた丸めの分 (CI の実測は 781.33)
+        #expect(abs(height(width: 402, visibleHeight: 874 - 59 - 34, dynamicTypeSize: .large) - (874 - 59 - 34)) < 1)
         // 667 - 20: iPhone SE の画面から状態の表示を除いた高さ
         #expect(height(width: 375, visibleHeight: 667 - 20, dynamicTypeSize: .accessibility5) > 667 - 20)
     }
