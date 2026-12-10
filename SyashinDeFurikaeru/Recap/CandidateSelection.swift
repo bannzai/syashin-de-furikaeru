@@ -25,9 +25,9 @@ nonisolated struct PhotoContentAnalysis: Equatable, Sendable {
     let featurePrint: [Float]
 }
 
-/// 2 つの画像の特徴の数値 first と second の近さ (ユークリッド距離。0 は同じ画像)。要素の数が違う時は、比べられないため無限大を返す
+/// 2 つの画像の特徴の数値 first と second の近さ (ユークリッド距離。0 は同じ画像)。要素の数が違う時と、どちらかが空 (数値を読めなかった) の時は、比べられないため無限大を返す
 nonisolated func featurePrintDistance(first: [Float], second: [Float]) -> Double {
-    guard first.count == second.count else { return .infinity }
+    guard first.count == second.count, !first.isEmpty else { return .infinity }
     return zip(first, second).reduce(0) { $0 + Double($1.0 - $1.1) * Double($1.0 - $1.1) }.squareRoot()
 }
 

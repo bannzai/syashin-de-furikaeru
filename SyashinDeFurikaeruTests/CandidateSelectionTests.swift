@@ -390,11 +390,14 @@ struct ContentScanPhotoSelectionTests {
 
 /// 画像の特徴の数値の近さ (featurePrintDistance) と、Vision の数値の読み出し (featurePrintValues) のテスト
 struct FeaturePrintTests {
-    /// 同じ数値は 0、違う数値はユークリッド距離、要素の数が違えば無限大
+    /// 同じ数値は 0、違う数値はユークリッド距離、要素の数が違う時と空 (Vision の数値を読めなかった) の時は無限大 (似た写真としてまとめない)
     @Test func distanceIsEuclidean() {
         #expect(featurePrintDistance(first: [1, 2], second: [1, 2]) == 0)
         #expect(featurePrintDistance(first: [0, 0], second: [3, 4]) == 5)
         #expect(featurePrintDistance(first: [0], second: [0, 0]) == .infinity)
+        #expect(featurePrintDistance(first: [], second: []) == .infinity)
+        #expect(featurePrintDistance(first: [], second: [0]) == .infinity)
+        #expect(featurePrintDistance(first: [0], second: [0]) == 0)
     }
 
     /// Float と Double の並びを読み、要素の大きさで割り切れない余りは読まない
