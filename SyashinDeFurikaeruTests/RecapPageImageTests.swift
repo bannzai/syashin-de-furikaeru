@@ -128,6 +128,17 @@ struct RecapPageImageTests {
         #expect(image.width == 60)
         #expect(image.height == 80)
     }
+
+    /// 起動した時に、共有シートに渡したページの画像だけを消し、ほかのファイルは残す
+    @Test func removeLeftoverSharedRecapPageImagesRemovesOnlyPageImages() throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for name in ["\(sharedRecapPageImagePrefix)4.png", "\(sharedRecapPageImagePrefix)8.png", "other.png", "\(sharedRecapPageImagePrefix)4.txt"] {
+            try Data().write(to: directory.appending(path: name))
+        }
+        removeLeftoverSharedRecapPageImages(directory: directory)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).sorted() == ["other.png", "\(sharedRecapPageImagePrefix)4.txt"])
+    }
 }
 
 /// image の (x, y) (左上が原点) の画素の赤・緑・青 (0〜255)。image が nil の時と画素を読めない時は nil

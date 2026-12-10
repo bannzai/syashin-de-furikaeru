@@ -31,7 +31,7 @@ iPhone で 1 年分の写真を撮りためた人は、忘年会で 1 年を振�
 - [x] ページ 1: 今年撮った写真の枚数
 - [x] ページ 2: 月ごとの写真の枚数
 - [x] ページ 3: 今年行った場所の推移 (写真の位置情報から、月ごとに代表の数か所。地名は、座標を約 1 km に丸めて Apple の地図のサービスで変える)
-- [ ] ページ 4: 一緒に写った人たち (端末内で顔を検出して似た顔を束ね、写真の多い順に顔の切り抜きを並べる。名前は出ない)
+- [x] ページ 4: 一緒に写った人たち (端末内で顔を検出して似た顔を束ね、写真の多い順に顔の切り抜きを並べる。名前は出ない)
 - [ ] ページ 5: 月ごとのハイライト (月ごとに 5 枚ほど。PCC の評価の点数が高い順)
 - [ ] ページ 6: 1 年のハイライト 12 選 (自動で選び、利用者が月ごとのハイライトの中から入れ替えられる)
 - [ ] ページ 7: 12 選を 1 枚の画像にまとめ、PCC による 1 年のひとことを添える
@@ -91,6 +91,7 @@ iPhone で 1 年分の写真を撮りためた人は、忘年会で 1 年を振�
 | 人のページに出す人数 | 8 | ページ 4 に並ぶ顔の数 |
 | 人として数える最少の写真の枚数 | 3 | 通りすがりの人がページ 4 に出る度合い |
 | 顔を調べる写真の上限 | 300 | ページ 4 を作る時間 |
+| 同じ顔とみなす類似度 | 0.40 | 同じ人が 2 人に分かれる度合いと、別の人が 1 人になる度合い (下げると束が大きくなる) |
 | 音楽の音量 | 0.8 | 音楽の大きさ |
 | 動画の 1 秒あたりのコマ数 | 30 | 動画の滑らかさと書き出しの時間 |
 | 書き出す画像と動画の大きさ (ピクセル) | 1080 × 1920 | 共有する画像と動画の細かさと書き出しの時間 |
@@ -116,7 +117,7 @@ owner がモックで決めた見た目 (2026-12-06。https://github.com/bannzai
 | 2026-12-05 | 起票元の対話 (https://github.com/bannzai/IdeaMemo/issues/418#issuecomment-7437400733 。発言: 「作る。無料でよい。AppStore。AIはPCCオンリー。実装を開始しちゃおうか。」) | 作る | bannzai |
 | 2026-12-05 | 同じ発言 | 無料で出す (課金・広告を入れない) | bannzai |
 | 2026-12-05 | 同じ発言 | 配信先は App Store | bannzai |
-| 2026-12-05 | 同じ発言 | 写真の中身を評価する AI は PCC だけにする。端末内のモデルと Apple 以外の外部のサービスには評価させない | bannzai |
+| 2026-12-05 | 同じ発言 | 写真の中身を評価する AI は PCC だけにする。端末内のモデルと Apple 以外の外部のサービスには評価させない (2026-12-10 の原則「写真と写真から得た情報を Apple より外に出さない」に置き換えた) | bannzai |
 | 2026-12-05 | 起票元の対話 (https://github.com/bannzai/IdeaMemo/issues/418 本文) | 作る目的はポートフォリオ。2026-12-10 までに App Store の審査へ提出する (「12月10日には申請したい」という発言の agent の読み) | bannzai |
 | 2026-12-05 | 立ち上げ情報 (https://github.com/bannzai/IdeaMemo/issues/418#issuecomment-7437401868 、 https://github.com/bannzai/IdeaMemo/issues/418#issuecomment-7437404439 ) | アプリの名前は「写真で振り返る」、リポジトリ名は syashin-de-furikaeru、公開設定は public、iOS (SwiftUI) | bannzai |
 | 2026-12-05 | 立ち上げの依頼 | ビルド・simulator・ブラウザの動作確認は外部のマシン (public のため simtunnel と GitHub Actions) で行い、開発マシンの負荷を避ける | bannzai |
@@ -128,10 +129,10 @@ owner がモックで決めた見た目 (2026-12-06。https://github.com/bannzai
 | 2026-12-05 | 立ち上げ | bundle ID は `com.bannzai.syashin-de-furikaeru` (App Store Connect API で登録済み) | agent |
 | 2026-12-05 | 立ち上げ | 保存するのは写真ごとの評価 (`PhotoEvaluation`) の一覧だけで、ハイライトは保存せず、評価の高い順に「ハイライトの枚数」だけ取って作る。写真そのものは保存せず、写真ライブラリの識別子で指す。保存先は端末内のファイル (年ごとに 1 つ。置き場は下の「評価の保存」の行) で、サーバーと DB は持たない (documents/design/data-structure/2026-12-05.html) | agent (変えにくい面) |
 | 2026-12-05 | 評価の保存 (https://github.com/bannzai/syashin-de-furikaeru/issues/6) | 評価の保存先は Application Support の下の `YearEvaluations` ディレクトリで、年ごとに `<年>.json` を置き、ディレクトリを端末のバックアップ (iCloud・コンピュータ) から外す (`isExcludedFromBackup`。保存のたびに付け直す)。理由: 評価は写真を写真ライブラリの識別子 (`PHAsset.localIdentifier`) で指していて、Apple の文書に「A local identifier is valid for referring to objects only in the context of a local device」とある (https://developer.apple.com/documentation/photos/phcloudidentifier )。別の端末に戻した評価は別の写真を指すか何も指さず、評価があるため PCC を呼び直さないまま、ずれたハイライトを出す。外せば戻した端末では評価が 0 件になり、評価し直す導線に乗る。評価は PCC を呼べば作り直せる値で、Apple の文書が外してよいとする「作り直せる、バックアップに要らないデータ」に当たる (https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup 、 https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup )。同じ端末へ戻した時に識別子が保たれるかは未確認。外す指定は system への手がかりで、バックアップに入らないことの保証ではない (同じ文書) | agent (変えにくい面) |
-| 2026-12-05 | 立ち上げ | Firebase・計測の SDK・クラッシュ収集の SDK は入れない。写真を扱うアプリで端末の外へ出るものを PCC だけにするため。ダウンロード数は App Store Connect の値で見る | agent |
+| 2026-12-05 | 立ち上げ | Firebase・計測の SDK・クラッシュ収集の SDK は入れない。写真を扱うアプリで Apple 以外へ何も送らないため (2026-12-10 の原則)。ダウンロード数は App Store Connect の値で見る | agent |
 | 2026-12-05 | 候補を選ぶ処理 (https://github.com/bannzai/syashin-de-furikaeru/issues/5) | 写真が少ない月の空きはほかの月に回さない。1 か月から選ぶのは必ず「1 か月から選ぶ候補の上限」までで、その結果「PCC に渡す候補の枚数」に届かないことがある。特定の月 (旅行の月など) に候補が偏らないことを、枚数を埋めることより優先した。全体の枚数で切る時は、各月の 1 枚目、各月の 2 枚目、… の順に取る (お気に入りを優先する時はお気に入りを先に取る) | agent |
 | 2026-12-06 | 機能の一覧と作る順の確認への返答 (https://github.com/bannzai/syashin-de-furikaeru/issues/1#issuecomment-7450530560 ) | 振り返りを 8 つの要素 (写真の枚数・月ごとの枚数・場所の推移・一緒に写った人・月ごとのハイライト・1 年の 12 選と入れ替え・12 選を 1 枚にまとめた画像と AI のひとこと・各ページと全体の動画の共有) で見せる。git-wrapped.com のように、数字が動き、ページごとに画面全体が大きく変わり、アップビートの音楽を付ける | bannzai |
-| 2026-12-06 | 選択肢つきの質問への答え (https://github.com/bannzai/syashin-de-furikaeru/issues/1#issuecomment-7450580684 ) | 人のページは、端末内の顔の検出 (Apple の Vision。写真は端末の外に出ない) で似た顔を束ねて作る。「AI は PCC だけ」は、写真の評価と講評を書く AI に限る決定として残す | bannzai |
+| 2026-12-06 | 選択肢つきの質問への答え (https://github.com/bannzai/syashin-de-furikaeru/issues/1#issuecomment-7450580684 ) | 人のページは、端末内の顔の検出 (Apple の Vision。写真は端末の外に出ない) で似た顔を束ねて作る。「AI は PCC だけ」は、写真の評価と講評を書く AI に限る決定として残す (2026-12-10 の原則に置き換えた) | bannzai |
 | 2026-12-06 | 同じ答え | 場所のページの地名は、座標を約 1 km に丸め、月ごとに代表の数か所だけを Apple の地図のサービスで変える。端末の外へ出る先が PCC のほかに 1 つ増える | bannzai |
 | 2026-12-06 | owner の返答の反映 | 2026-12-05 の「最初の版に入れないもの」にあった共有用の画像の書き出しを取り消し、各ページの画像と全体の動画の共有を入れる | agent (owner の指定の反映) |
 | 2026-12-06 | owner の返答の反映 | 評価は 1 回の通し (月ごとに 5 枚 × 12 か月 = 60 枚) で行い、月ごとのハイライトも 1 年の 12 選も同じ評価から作る。1 年のひとことは、12 選の賞の名前と講評の文を PCC に渡して書かせる (PCC の呼び出しは 61 回) | agent |
@@ -179,6 +180,9 @@ owner がモックで決めた見た目 (2026-12-06。https://github.com/bannzai
 | 2026-12-08 | 振り返りの土台の仕様の穴の記録 (https://github.com/bannzai/syashin-de-furikaeru/issues/52 、 https://github.com/bannzai/syashin-de-furikaeru/issues/51) | 振り返りのページの進み方は、指を置いている間・共有シートを開いている間・12 選の入れ替えのシートを開いている間・アプリが前に出ていない間 (別のアプリ・ホーム画面) に止め、すべてが終わった時だけ止めた位置から動き出す。ほかの理由で止めている間に指を離しても、ページを変えない。見ていない間にページが進むと、利用者が読まないまま次のページへ移るため | agent |
 | 2026-12-08 | 同上 | 振り返りの年と月 (ページ 1・2 の枚数、行った場所の月) は、端末の暦の設定によらずグレゴリオ暦で数える。ページ 2 は 12 本の棒で、13 番目の月を持つ暦 (ヘブライ暦など) では棒と数え方が合わなくなるため。時間帯と月の名前の言語は端末に合わせる | agent |
 | 2026-12-08 | 同上 | 最初のページで前へ戻すタップをすると、最初のページを始めから見せ直す (数字の数え上がりからもう一度見せる)。前のページが無い時に何も起きないより、タップが効いたことが分かるため | agent |
+| 2026-12-10 | 人のページの決定への答え (https://github.com/bannzai/syashin-de-furikaeru/issues/47#issuecomment-7575784152 。発言: 「いや、オンデバイスならいいよ。大事なのはAppleよりも外に出ないことだから。その書き方だと意味がないから書き直しておいて。Core MLでの実装も終わったらTFで配布」) | 原則: 写真と写真から得た情報 (顔・丸めていない座標など) を Apple より外に出さない。端末の中の処理 (Vision・Core ML・同梱したモデル) は使ってよい。端末の外で写真の中身を読む先は Apple の PCC だけ、座標は約 1 km に丸めて Apple の地図のサービスだけ。Apple 以外のサーバー・SDK へは何も送らない。2026-12-05 の「AI は PCC だけ」と 2026-12-06 の人と場所の例外をこの原則に置き換える (ADR 0004、規約は `.claude/rules/keep-photo-data-within-apple.md`) | bannzai |
+| 2026-12-10 | 同じ答え | 人のページは、Vision で顔と目鼻の位置を見つけ、アプリに同梱した顔の認識のモデル SFace (Core ML・fp16) の数値の類似度 0.40 以上で似た顔を束ねる (issue #47 の実測: https://github.com/bannzai/syashin-de-furikaeru/issues/47#issuecomment-7495510112 )。SFace の配布元が学習に使った写真を書いていないことは owner に報告済みで、owner は明示しては答えていない | agent (owner の答えの反映) |
+| 2026-12-10 | 人のページを作る (https://github.com/bannzai/syashin-de-furikaeru/issues/47) | 人のページは場所のページの次に置き、PCC を使えない回でも出す (PCC を使わないページのため)。顔は振り返りを開く時に、写真を読むのと並べて調べる。顔の数値と切り抜きは端末に保存しない。顔を切り抜けなかった人の丸は色で塗る | agent |
 
 
 ## agent に任せること
@@ -189,7 +193,7 @@ owner がモックで決めた見た目 (2026-12-06。https://github.com/bannzai
 - App Store の製品ページの文・スクリーンショット・キーワード
 - 英語の文言 (日本語を元に agent が訳す)
 
-PCC の実測が 13 回に届かない時は agent が決めず、起票元のセッションに結果を伝えて進め方を聞く (AI は PCC だけという決定を、実装側がほかの AI に替えない)。
+PCC の実測が 13 回に届かない時は agent が決めず、起票元のセッションに結果を伝えて進め方を聞く (端末の外で写真の中身を読ませる先は PCC だけという原則のため、実装側が Apple 以外の AI に替えない)。
 
 ## 費用
 

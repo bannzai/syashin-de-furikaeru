@@ -11,6 +11,34 @@
         }
       }
     },
+    "%lld photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 枚"
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld picks of the month" : {
       "localizations" : {
         "ja" : {
@@ -41,12 +69,32 @@
         }
       }
     },
+    "10 people (more than shown)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 人 (出せる人数より多い)"
+          }
+        }
+      }
+    },
     "24 places (maximum)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "24 か所 (いちばん多い時)"
+          }
+        }
+      }
+    },
+    "6 people (mock)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モックの 6 人"
           }
         }
       }
@@ -541,12 +589,12 @@
         }
       }
     },
-    "Look back on this year's photos through the photo count, monthly trends, places you went, and highlights the AI picks with comments" : {
+    "Look back on this year's photos through the photo count, monthly trends, places you went, people you were with, and highlights the AI picks with comments" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今年の写真を枚数・月ごとの推移・行った場所・AI が選んだハイライトと講評で振り返ります"
+            "value" : "今年の写真を枚数・月ごとの推移・行った場所・一緒に写った人・AI が選んだハイライトと講評で振り返ります"
           }
         }
       }
@@ -577,6 +625,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "応答時間の中央値"
+          }
+        }
+      }
+    },
+    "Minimum photos per person" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人として数える最少の枚数"
           }
         }
       }
@@ -681,6 +739,16 @@
         }
       }
     },
+    "No people" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誰も写っていない"
+          }
+        }
+      }
+    },
     "No photos from this year" : {
       "localizations" : {
         "ja" : {
@@ -731,12 +799,12 @@
         }
       }
     },
-    "Only the photos picked for the AI are sent to Apple's '%@'\nTo show place names, photo locations rounded to about 1 km are sent to Apple's map service\nThere's no developer server so your photos and evaluations never reach the developer" : {
+    "Only the photos picked for the AI are sent to Apple's '%@'\nTo show place names, photo locations rounded to about 1 km are sent to Apple's map service\nFaces in your photos are found and grouped on this iPhone and what's found is never sent anywhere\nThere's no developer server so your photos and evaluations never reach the developer" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI に見せるために選んだ写真だけを Apple の「%@」へ送ります\n地名を出すために約 1 km に丸めた写真の位置を Apple の地図のサービスへ送ります\n開発者のサーバーは無いため写真と評価が開発者に届くことはありません"
+            "value" : "AI に見せるために選んだ写真だけを Apple の「%@」へ送ります\n地名を出すために約 1 km に丸めた写真の位置を Apple の地図のサービスへ送ります\n一緒に写った人の顔はこの iPhone の中で見分け 見分けた結果はどこにも送りません\n開発者のサーバーは無いため写真と評価が開発者に届くことはありません"
           }
         }
       }
@@ -787,6 +855,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ページの切り替わりの秒数"
+          }
+        }
+      }
+    },
+    "People" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人"
+          }
+        }
+      }
+    },
+    "People on the page" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人のページに出す人数"
           }
         }
       }
@@ -867,6 +955,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "撮った写真"
+          }
+        }
+      }
+    },
+    "Photos to scan for faces" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を調べる写真の上限"
           }
         }
       }
@@ -1091,12 +1189,32 @@
         }
       }
     },
+    "Same face similarity (-1 to 1)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じ人とみなす近さ (-1〜1)"
+          }
+        }
+      }
+    },
     "Same place distance (km)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同じ場所とみなす距離 (km)"
+          }
+        }
+      }
+    },
+    "Sample people" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見本の一緒に写った人"
           }
         }
       }
@@ -1421,6 +1539,16 @@
         }
       }
     },
+    "With these people" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この人たちと"
+          }
+        }
+      }
+    },
     "Year comment instructions" : {
       "localizations" : {
         "ja" : {
@@ -1455,6 +1583,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Seen in so many\nof your photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "たくさん\n写ってた"
           }
         }
       }

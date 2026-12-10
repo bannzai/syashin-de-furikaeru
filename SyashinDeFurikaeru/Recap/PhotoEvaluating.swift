@@ -166,7 +166,7 @@ nonisolated final class FirstResultGate<Value: Sendable>: Sendable {
 }
 
 /// image と instructions (指示文) を PCC (PrivateCloudComputeLanguageModel) に渡し、評価の中身を書かせて返す。
-/// 写真の中身を評価する呼び出し先は PCC だけにする (.claude/rules/pcc-only-photo-evaluation.md)。PCC のエラーはそのまま投げる
+/// 写真の中身を評価する呼び出し先は PCC だけにする (端末の外で写真の中身を読ませる先は PCC だけ。.claude/rules/keep-photo-data-within-apple.md)。PCC のエラーはそのまま投げる
 nonisolated func generatePhotoEvaluationWithPrivateCloudCompute(image: CGImage, instructions: String) async throws -> PhotoEvaluationContent {
     try await LanguageModelSession(model: PrivateCloudComputeLanguageModel(), instructions: instructions)
         .respond(generating: PhotoEvaluationContent.self) {

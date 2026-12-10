@@ -35,6 +35,14 @@ struct RecapPageSnapshotTests {
                 uniqueKeysWithValues: try evaluations.map { ($0.assetLocalIdentifier, try sampleRecapPhotoImage(assetLocalIdentifier: $0.assetLocalIdentifier, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: 600)) }
             ),
             places: await loadRecapPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { sampleRecapPlaceName(coordinate: $0, placeSet: .mock) },
+            people: await loadRecapPeople(
+                photos: photos,
+                year: 2026,
+                calendar: tokyoCalendar,
+                tuning: .standard,
+                detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: .mock) },
+                loadFaceImage: { _ in nil }
+            ),
             tuning: .standard
         )
         var tuning = RecapTuning.standard
@@ -43,9 +51,9 @@ struct RecapPageSnapshotTests {
         tuning.exportPixelHeight = 2622
         let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        // 3 (ページ 1・2・行った場所) + 写真のある月の数 (月ごとのハイライト) + 3 (12 選・まとめ・共有)。
-        // 1 枚の時は 1 か月 (8 月。行った場所は台北市の 1 つ)、ほかは 12 か月
-        #expect(pages.count == (photoCount == 1 ? 7 : 18))
+        // 3 (ページ 1・2・行った場所) + 一緒に写った人 + 写真のある月の数 (月ごとのハイライト) + 3 (12 選・まとめ・共有)。
+        // 1 枚の時は 1 か月 (8 月。行った場所は台北市の 1 つ。写真が 1 枚で、人として数える最少の枚数に届かないため人のページは出ない)、ほかは 12 か月
+        #expect(pages.count == (photoCount == 1 ? 7 : 19))
         for (index, page) in pages.enumerated() {
             #expect(
                 FileManager.default.fileExists(
@@ -75,6 +83,45 @@ struct RecapPageSnapshotTests {
             #expect(
                 FileManager.default.fileExists(
                     atPath: try writeRecapPageImage(page: PlacesPage(places: places), tuning: tuning, directory: directory, fileName: "recap-page-places-24-\(pixelWidth)x\(pixelHeight).png").path()
+                )
+            )
+        }
+    }
+
+    /// 人のページを、1 人 (人数の調整する値を 1 にした時)・モックの 6 人・既定の人数 (RecapTuning.standard.peopleCount の 8 人) で書き出す。
+    /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で、丸と枚数がページからはみ出さないかを artifact で見る。
+    /// 実在の人の写真を同梱しないため、顔は見本の顔 (sampleRecapFaces) で、丸の中は顔の絵 (sampleRecapFaceImage)。8 人の時は顔を切り抜けなかった時の色の丸で描く
+    @Test(arguments: [(SampleRecapPeopleSet.mock, 1, true), (.mock, 6, true), (.maximum, 8, false)])
+    func writesPeoplePage(peopleSet: SampleRecapPeopleSet, peopleCount: Int, drawsFaces: Bool) async throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let people = await loadRecapPeople(
+            photos: await SampleRecapPhotoLibrary().photos(year: 2026, calendar: tokyoCalendar),
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: { () -> RecapTuning in
+                var tuning = RecapTuning.standard
+                tuning.peopleCount = peopleCount
+                return tuning
+            }(),
+            detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: peopleSet) },
+            loadFaceImage: { drawsFaces ? sampleRecapFaceImage(face: $0) : nil }
+        )
+        #expect(people.count == peopleCount)
+        #expect(people.allSatisfy { ($0.faceImage != nil) == drawsFaces })
+        for (pixelWidth, pixelHeight) in [(1206, 2622), (RecapTuning.standard.exportPixelWidth, RecapTuning.standard.exportPixelHeight)] {
+            var tuning = RecapTuning.standard
+            tuning.exportPixelWidth = pixelWidth
+            tuning.exportPixelHeight = pixelHeight
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: try writeRecapPageImage(
+                        page: PeoplePage(people: people),
+                        tuning: tuning,
+                        directory: directory,
+                        fileName: "recap-page-people-\(peopleCount)-\(pixelWidth)x\(pixelHeight).png"
+                    ).path()
                 )
             )
         }

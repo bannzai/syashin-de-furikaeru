@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 開発者メニューの「見本で振り返りを開く」の画面。最初の画面と同じ RecapHomeView を、見本の写真・見本の評価・見本の保存先 (sampleRecapSources) で出す。
-/// 見本の写真の枚数を変えられる (大きな数字が 1 行に収まるかを確かめるため)。評価の保存に失敗させられる (保存できなかった時のアラートを確かめるため)。見本の写真に付ける位置の組を選べる (行った場所のページの行の数を変えて確かめるため)。PCC を使えない理由を選ぶと、PCC をその理由で使えないものとして流れを通す。「見本の評価を消す」で、評価の前の状態に戻せる
+/// 見本の写真の枚数を変えられる (大きな数字が 1 行に収まるかを確かめるため)。評価の保存に失敗させられる (保存できなかった時のアラートを確かめるため)。見本の写真に付ける位置の組を選べる (行った場所のページの行の数を変えて確かめるため)。見本の写真に写っているものとする人の組を選べる (一緒に写った人のページの丸の数を変えて確かめるため)。PCC を使えない理由を選ぶと、PCC をその理由で使えないものとして流れを通す。「見本の評価を消す」で、評価の前の状態に戻せる
 struct SampleRecapView: View {
     /// 振り返りに使う調整する値 (開発者メニューで編集中の値)
     let tuning: RecapTuning
@@ -15,10 +15,12 @@ struct SampleRecapView: View {
     @AppStorage("debug_sample_recap_photo_count") private var photoCount = sampleRecapDefaultPhotoCount
     /// 見本の写真に付ける位置の組。既定はモックの 6 か所。この画面を離れて戻っても同じ組で開くよう UserDefaults に置く
     @AppStorage("debug_sample_recap_place_set") private var placeSet = SampleRecapPlaceSet.mock
+    /// 見本の写真に写っているものとする人の組。既定はモックの 6 人。この画面を離れて戻っても同じ組で開くよう UserDefaults に置く
+    @AppStorage("debug_sample_recap_people_set") private var peopleSet = SampleRecapPeopleSet.mock
     /// 見本の評価を書き込めない保存先に保存させるか。画面を離れると元に戻す (戻し忘れて見本の評価が保存されないままにならないよう、画面の状態に置く)
     @State private var rejectsSaving = false
 
-    /// 見本の写真の枚数の選択 (変えると見本の評価を消す)・見本の行った場所の選択・PCC を使えない理由の選択・評価の保存に失敗させる切り替え・見本の評価を消すボタンと、振り返りを始める画面
+    /// 見本の写真の枚数の選択 (変えると見本の評価を消す)・見本の行った場所の選択・見本の人の選択・PCC を使えない理由の選択・評価の保存に失敗させる切り替え・見本の評価を消すボタンと、振り返りを始める画面
     var body: some View {
         // RecapHomeView は Form の行に入れない。評価の後に行の高さが変わるのと振り返りの全画面の表示が重なると、表示されないことが simtunnel で 1 回あったため (原因は未確認)
         VStack {
@@ -47,6 +49,16 @@ struct SampleRecapView: View {
                         Text("No location").tag(SampleRecapPlaceSet.noLocation)
                     }
                     .accessibilityIdentifier("debug_sample_recap_place_set")
+                    // ja: 見本の一緒に写った人
+                    Picker("Sample people", selection: $peopleSet) {
+                        // ja: モックの 6 人
+                        Text("6 people (mock)").tag(SampleRecapPeopleSet.mock)
+                        // ja: 10 人 (出せる人数より多い)
+                        Text("10 people (more than shown)").tag(SampleRecapPeopleSet.maximum)
+                        // ja: 誰も写っていない
+                        Text("No people").tag(SampleRecapPeopleSet.noPeople)
+                    }
+                    .accessibilityIdentifier("debug_sample_recap_people_set")
                     // ja: PCC を使えない理由
                     Picker("PCC unavailable reason", selection: $unavailableReason) {
                         // ja: なし (使える)
@@ -71,10 +83,10 @@ struct SampleRecapView: View {
                     .accessibilityIdentifier("debug_delete_sample_evaluations")
                 }
             }
-            // 420: 枚数・場所・理由の選択・保存に失敗させる切り替え・消すボタンの 5 行が収まる高さの見当 (4 行で 360 だった高さに 1 行分を足した)
-            .frame(maxHeight: 420)
+            // 480: 枚数・場所・人・理由の選択・保存に失敗させる切り替え・消すボタンの 6 行が収まる高さの見当 (5 行で 420 だった高さに 1 行分を足した)
+            .frame(maxHeight: 480)
             RecapHomeView(
-                sources: sampleRecapSources(photoCount: photoCount, placeSet: placeSet, unavailableReason: unavailableReason, generation: generation, rejectsSaving: rejectsSaving),
+                sources: sampleRecapSources(photoCount: photoCount, placeSet: placeSet, peopleSet: peopleSet, unavailableReason: unavailableReason, generation: generation, rejectsSaving: rejectsSaving),
                 year: recapCalendar.component(.year, from: .now),
                 tuning: tuning
             )

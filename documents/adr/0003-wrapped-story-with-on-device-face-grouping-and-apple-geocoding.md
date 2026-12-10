@@ -1,7 +1,7 @@
 # 0003. 振り返りを 8 つのページで見せ、人のページに端末内の顔の検出、場所のページに Apple の地図のサービスを使う
 
 ## Status
-Accepted (2026-12-06)
+Superseded by ADR 0004 (`0004-keep-photo-data-within-apple.md`。2026-12-10)。もとは Accepted (2026-12-06)
 
 ## Context
 owner が、振り返りを 8 つの要素 (写真の枚数・月ごとの枚数・場所の推移・一緒に写った人・月ごとのハイライト・1 年の 12 選・12 選を 1 枚にまとめた画像と AI のひとこと・共有) で見せると決めた ( https://github.com/bannzai/syashin-de-furikaeru/issues/1#issuecomment-7450530560 )。このうち 2 つは、ADR 0002 の「写真の中身の評価は PCC だけ」「端末の外へ出る先は PCC だけ」のままでは作れない。

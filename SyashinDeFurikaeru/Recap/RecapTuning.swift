@@ -41,6 +41,14 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var coordinateDecimalDigits: Int
     /// 同じ月の中で、この距離 (km) 以内の写真を 1 つの場所にまとめる
     var samePlaceDistanceKilometers: Double
+    /// 人のページに出す人数 (写真の多い人から)
+    var peopleCount: Int
+    /// 人として数える最少の写真の枚数。写っている写真がこれより少ない人は人のページに出さない
+    var minimumPersonPhotoCount: Int
+    /// 顔を調べる写真の上限。今年の写真からこの枚数まで、月に偏らないように選んで顔を調べる
+    var facePhotoLimit: Int
+    /// 同じ人とみなす近さ。2 つの顔の数値のコサイン類似度 (-1〜1) がこの値以上なら同じ人の顔としてつなぐ
+    var sameFaceSimilarity: Double
     /// 書き出す画像と動画の幅 (ピクセル)
     var exportPixelWidth: Int
     /// 書き出す画像と動画の高さ (ピクセル)
@@ -98,6 +106,14 @@ extension RecapTuning {
         coordinateDecimalDigits: 2,
         // 20: documents/DIRECTION.md「作りながら調整する値」の仮の値。1 つの市の中を動き回った写真を 1 か所にまとめられる見当で、根拠になる実測は無い
         samePlaceDistanceKilometers: 20,
+        // 8: documents/DIRECTION.md「作りながら調整する値」の仮の値。モックの丸 (6 人) に 2 人を足しても 1 画面に収まる見当
+        peopleCount: 8,
+        // 3: documents/DIRECTION.md「作りながら調整する値」の仮の値。1〜2 枚だけ写り込んだ通りがかりの人を出さない見当で、根拠になる実測は無い
+        minimumPersonPhotoCount: 3,
+        // 300: documents/DIRECTION.md「作りながら調整する値」の仮の値。1 か月に 25 枚で、振り返りを開くたびに調べ直しても待てる枚数の見当。iPhone でかかる時間は実測していない (issue #2)
+        facePhotoLimit: 300,
+        // 0.40: 有名人 21 人の写真の顔 (Vision で揃えた 138 顔) で、別の人の組が 1 つもつながらず、同じ人の組の 86% がつながった値 (Vision の目鼻の位置で揃えた Core ML の SFace。https://github.com/bannzai/syashin-de-furikaeru/issues/47#issuecomment-7495510112 )
+        sameFaceSimilarity: 0.40,
         // 1080 × 1920: 縦長の画面 (9:16) をそのまま共有でき、SNS の縦長の動画と画像でよく使われる大きさ
         exportPixelWidth: 1080,
         exportPixelHeight: 1920

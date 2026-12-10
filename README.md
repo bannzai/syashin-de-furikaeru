@@ -2,7 +2,7 @@
 
 今年の写真から AI が選んだハイライトを、選んだ理由の講評つきで振り返る忘年会向けの iOS アプリ。
 
-- 写真の中身を評価する AI は Apple の Private Cloud Compute だけを使う
+- 写真と写真から得た情報は Apple より外に出さない。端末の外で写真の中身を読む AI は Apple の Private Cloud Compute だけで、一緒に写った人の顔は端末の中で束ねる
 - 無料。アカウントもサーバーも無く、評価は端末の中に保存する
 - iOS 27 以降の iPhone (Apple Intelligence に対応した端末)
 

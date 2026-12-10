@@ -135,7 +135,7 @@ struct RecapPlayerView: View {
                 get: { sharedPageImageURL != nil },
                 set: { isPresented in
                     if !isPresented {
-                        sharedPageImageURL = nil
+                        removeSharedPageImage()
                     }
                 }
             ),
@@ -145,7 +145,7 @@ struct RecapPlayerView: View {
         ) {
             if let sharedPageImageURL {
                 RecapShareSheet(fileURL: sharedPageImageURL) {
-                    self.sharedPageImageURL = nil
+                    removeSharedPageImage()
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -199,11 +199,20 @@ struct RecapPlayerView: View {
                 page: pages[pageIndex].sharedImagePage,
                 tuning: tuning,
                 directory: .temporaryDirectory,
-                fileName: "photo-recap-page-\(pageIndex + 1).png"
+                fileName: "\(sharedRecapPageImagePrefix)\(pageIndex + 1).png"
             )
         else { return }
         clock.pause(reason: .sharing, now: .now)
         sharedPageImageURL = fileURL
+    }
+
+    /// 共有シートに渡した画像のファイルを消し、共有シートを閉じる。共有しても取りやめても消す (人のページの画像には顔の切り抜きが入り、顔の切り抜きは端末に残さないため。documents/adr/0004-keep-photo-data-within-apple.md)。
+    /// ファイルが既に無い時も共有シートを閉じる
+    private func removeSharedPageImage() {
+        if let sharedPageImageURL {
+            try? FileManager.default.removeItem(at: sharedPageImageURL)
+        }
+        sharedPageImageURL = nil
     }
 
     /// pageIndex のページが求める操作 action のボタン。ページの絵の上に重ね、共有する画像には入れない
