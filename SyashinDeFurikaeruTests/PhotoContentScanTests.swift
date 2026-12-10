@@ -45,34 +45,20 @@ private nonisolated final class CallRecorder: Sendable {
     }
 }
 
-/// 写真の中身を見る処理 (concurrentlyMapped・loadPhotoContentAnalyses・loadRecapCandidates・PhotoContentAnalysisMemory・PhotoImageMemory・見本の中身) のテスト
+/// 写真の中身を見る処理 (concurrentlyMapped・loadPhotoContentAnalyses・loadRecapCandidates・PhotoMemory・見本の中身) のテスト
 struct PhotoContentScanTests {
-    /// 同じ写真を同じ大きさで頼まれた 2 回目は読まずに覚えた画像を返す。大きさか写真が違えば読む (PCC に渡した画像をページの写真に使い回すため。issue #66)
-    @Test func photoImageMemoryReusesImageOfSameSize() async throws {
-        let memory = PhotoImageMemory()
+    /// 読んだ画像を覚える PhotoMemory は、同じ写真を同じ大きさで頼まれた 2 回目は読まずに覚えた画像を返す。大きさか写真が違えば読む (PCC に渡した画像をページの写真に使い回すため。issue #66)
+    @Test func imageMemoryReusesImageOfSameSize() async throws {
+        let memory = PhotoMemory<CGImage>()
         let recorder = CallRecorder()
         let load: @Sendable (String, Int) async throws -> CGImage = { assetLocalIdentifier, longEdgePixels in
             recorder.record(assetLocalIdentifier: "\(longEdgePixels)/\(assetLocalIdentifier)")
             return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels)
         }
         for (assetLocalIdentifier, longEdgePixels) in [("a", 8), ("a", 8), ("a", 4), ("b", 8), ("b", 8)] {
-            #expect(try await memory.image(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels, load: load).width == longEdgePixels)
+            #expect(try await memory.value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels, load: load).width == longEdgePixels)
         }
         #expect(recorder.recorded == ["8/a", "4/a", "8/b"])
-    }
-
-    /// 読めなかった写真は覚えず、次に頼まれた時に読み直す (一時的に読めなかった写真をページから落とし続けないため)
-    @Test func photoImageMemoryRetriesFailedLoad() async throws {
-        let memory = PhotoImageMemory()
-        let recorder = CallRecorder()
-        let load: @Sendable (String, Int) async throws -> CGImage = { assetLocalIdentifier, longEdgePixels in
-            recorder.record(assetLocalIdentifier: assetLocalIdentifier)
-            guard recorder.recorded.count > 1 else { throw CancellationError() }
-            return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels)
-        }
-        await #expect(throws: CancellationError.self) { try await memory.image(assetLocalIdentifier: "a", longEdgePixels: 8, load: load) }
-        #expect(try await memory.image(assetLocalIdentifier: "a", longEdgePixels: 8, load: load).width == 8)
-        #expect(recorder.recorded == ["a", "a"])
     }
 
     /// 結果は入力の順に並び、同時に動くのは上限まで。上限が 1 未満の時は 1 つずつ動く
@@ -118,20 +104,21 @@ struct PhotoContentScanTests {
         #expect(await loadPhotoContentAnalyses(assetLocalIdentifiers: ["ok", "broken"], concurrentCount: 2) { $0 == "ok" ? found : nil } == ["ok": found])
     }
 
-    /// 覚えた結果は analyze を呼ばずに返し、見られなかった結果は覚えずに次に見直す。長辺が違えば別に見る
+    /// 写真の中身を覚える PhotoMemory は、覚えた結果を load を呼ばずに返し、見られなかった (load が投げた) 結果は覚えずに次に見直す。長辺が違えば別に見る
     @Test func memoryReusesOnlySuccessfulAnalyses() async {
-        let memory = PhotoContentAnalysisMemory()
+        let memory = PhotoMemory<PhotoContentAnalysis>()
         let recorder = CallRecorder()
         let found = PhotoContentAnalysis(overallScore: 0.5, isUtility: false, featurePrint: [1])
-        let analyze: @Sendable (String, Int) async -> PhotoContentAnalysis? = { assetLocalIdentifier, longEdgePixels in
+        let load: @Sendable (String, Int) async throws -> PhotoContentAnalysis = { assetLocalIdentifier, longEdgePixels in
             recorder.record(assetLocalIdentifier: "\(assetLocalIdentifier)@\(longEdgePixels)")
-            return assetLocalIdentifier == "ok" ? found : nil
+            guard assetLocalIdentifier == "ok" else { throw CancellationError() }
+            return found
         }
-        #expect(await memory.analysis(assetLocalIdentifier: "ok", longEdgePixels: 512, analyze: analyze) == found)
-        #expect(await memory.analysis(assetLocalIdentifier: "ok", longEdgePixels: 512, analyze: analyze) == found)
-        #expect(await memory.analysis(assetLocalIdentifier: "ok", longEdgePixels: 256, analyze: analyze) == found)
-        #expect(await memory.analysis(assetLocalIdentifier: "broken", longEdgePixels: 512, analyze: analyze) == nil)
-        #expect(await memory.analysis(assetLocalIdentifier: "broken", longEdgePixels: 512, analyze: analyze) == nil)
+        #expect((try? await memory.value(assetLocalIdentifier: "ok", longEdgePixels: 512, load: load)) == found)
+        #expect((try? await memory.value(assetLocalIdentifier: "ok", longEdgePixels: 512, load: load)) == found)
+        #expect((try? await memory.value(assetLocalIdentifier: "ok", longEdgePixels: 256, load: load)) == found)
+        await #expect(throws: CancellationError.self) { try await memory.value(assetLocalIdentifier: "broken", longEdgePixels: 512, load: load) }
+        await #expect(throws: CancellationError.self) { try await memory.value(assetLocalIdentifier: "broken", longEdgePixels: 512, load: load) }
         #expect(recorder.recorded == ["ok@512", "ok@256", "broken@512", "broken@512"])
     }
 

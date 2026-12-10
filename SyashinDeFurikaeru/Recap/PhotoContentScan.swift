@@ -89,24 +89,26 @@ nonisolated func loadPhotoContentAnalyses(
     }
 }
 
-/// アプリが動いている間に見た写真の中身。同じ写真を同じ大きさで見直さないために覚える (振り返りを開くたびと「続きを評価する」を出すかを決めるたびに候補を選ぶため)。
-/// 覚えるのはメモリの中だけで、端末に保存しない
-actor PhotoContentAnalysisMemory {
-    /// 写真の識別子と読んだ画像の長辺ごとの、見られた結果。nil (見られなかった) は覚えない
-    private var analyses: [String: PhotoContentAnalysis] = [:]
+/// 写真ごと・読んだ画像の長辺ごとに求めた値を、端末のメモリにだけ覚える (端末に保存せず、端末の外へ送らない)。
+/// 使う所は 2 つ。アプリが動いている間に見た写真の中身 (RecapSources.live の analyzePhoto。振り返りを開くたびと「続きを評価する」を出すかを決めるたびに候補を選ぶため) と、
+/// 振り返りを 1 回開く間に読んだ画像 (PCC に渡した画像を、同じ大きさで描くページの写真に使い回すため。開き終えたら捨てる)
+actor PhotoMemory<Value: Sendable> {
+    /// 求められた値。キーは "長辺のピクセル数/識別子"
+    private var values: [String: Value] = [:]
 
-    /// assetLocalIdentifier の写真を長辺 longEdgePixels で見た結果を、覚えていればそれを返し、覚えていなければ analyze で見て返す。見られなかった時 (nil) は覚えない (次に選ぶ時に見直すため)
-    func analysis(
+    /// assetLocalIdentifier の写真を長辺 longEdgePixels で読んで求めた値を、覚えていればそれを返し、覚えていなければ load で求めて覚える。
+    /// load が投げた時は覚えずにそのエラーを投げる (次に頼まれた時に求め直すため)。同じ写真を同時に頼まれた時は、それぞれが load で求める
+    func value(
         assetLocalIdentifier: String,
         longEdgePixels: Int,
-        analyze: @Sendable (String, Int) async -> PhotoContentAnalysis?
-    ) async -> PhotoContentAnalysis? {
+        load: @Sendable (String, Int) async throws -> Value
+    ) async throws -> Value {
         let key = "\(longEdgePixels)/\(assetLocalIdentifier)"
-        if let known = analyses[key] {
+        if let known = values[key] {
             return known
         }
-        guard let analysis = await analyze(assetLocalIdentifier, longEdgePixels) else { return nil }
-        analyses[key] = analysis
-        return analysis
+        let value = try await load(assetLocalIdentifier, longEdgePixels)
+        values[key] = value
+        return value
     }
 }

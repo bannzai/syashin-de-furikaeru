@@ -31,7 +31,7 @@ nonisolated struct RecapSources: Sendable {
     /// アプリが動いている間に Apple の地図のサービスから求めた地名 (live の placeName が使う)
     private static let appleMapsPlaceNameMemory = PlaceNameMemory()
     /// アプリが動いている間に見た写真の中身 (live の analyzePhoto が使う)
-    private static let photoContentAnalysisMemory = PhotoContentAnalysisMemory()
+    private static let photoContentAnalysisMemory = PhotoMemory<PhotoContentAnalysis>()
     /// アプリに同梱した顔のモデル (live の detectFaces が使う。読み込みは最初に顔を調べる時に 1 回だけ)
     private static let faceModel = SFaceModel()
 
@@ -42,9 +42,8 @@ nonisolated struct RecapSources: Sendable {
         requestPhotoAccess: { _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite) },
         loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
         analyzePhoto: {
-            await RecapSources.photoContentAnalysisMemory.analysis(assetLocalIdentifier: $0, longEdgePixels: $1) { assetLocalIdentifier, longEdgePixels in
-                guard let image = try? await loadPhotoImage(localIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels) else { return nil }
-                return try? await analyzePhotoContent(image: image)
+            try? await RecapSources.photoContentAnalysisMemory.value(assetLocalIdentifier: $0, longEdgePixels: $1) { assetLocalIdentifier, longEdgePixels in
+                try await analyzePhotoContent(image: try await loadPhotoImage(localIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels))
             }
         },
         generate: { try await generatePhotoEvaluationWithPrivateCloudCompute(image: $0, instructions: $1) },
@@ -275,7 +274,7 @@ struct RecapHomeView: View {
             placesTask = nil
             peopleTask = nil
         }
-        let imageMemory = PhotoImageMemory()
+        let imageMemory = PhotoMemory<CGImage>()
         // 数えるのは写真ライブラリにある写真の評価だけ (保存した写真が全部消された時は、評価してから開き直すため)
         let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
         if opensRecapWithoutEvaluation(
@@ -302,7 +301,7 @@ struct RecapHomeView: View {
     /// photos から loadRecapCandidates で候補を選び (写真の中身を端末の中で見る)、そのうち評価していないものを PCC で評価し、終わり方を返す。候補を選ぶ間と評価の間は進み具合を出す。
     /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す。
     /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる。PCC に渡すために読んだ画像は imageMemory に覚える
-    private func evaluate(photos: [LibraryPhoto], imageMemory: PhotoImageMemory) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
+    private func evaluate(photos: [LibraryPhoto], imageMemory: PhotoMemory<CGImage>) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
         evaluationProgress = (0, 0)
         defer { evaluationProgress = nil }
         let task = Task { [sources, year, tuning, timingRecorder] in
@@ -322,7 +321,7 @@ struct RecapHomeView: View {
                 store: sources.store,
                 loadImage: { identifier, longEdgePixels in
                     try await measured(recorder: timingRecorder, stage: .candidateImages) {
-                        try await imageMemory.image(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
+                        try await imageMemory.value(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
                     }
                 },
                 generate: { image, instructions in
@@ -359,7 +358,7 @@ struct RecapHomeView: View {
         unavailableReason: RecapUnavailableReason?,
         places: Task<[RecapPlace], Never>,
         people: Task<[RecapPerson], Never>,
-        imageMemory: PhotoImageMemory
+        imageMemory: PhotoMemory<CGImage>
     ) async {
         let yearEvaluations = await loadOrResetYearEvaluations()
         let photoImages = await loadRecapPhotoImages(
@@ -371,7 +370,7 @@ struct RecapHomeView: View {
             excluding: [],
             loadImage: { [sources, timingRecorder] identifier, longEdgePixels in
                 try await measured(recorder: timingRecorder, stage: .pagePhotos) {
-                    try await imageMemory.image(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
+                    try await imageMemory.value(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
                 }
             }
         )
