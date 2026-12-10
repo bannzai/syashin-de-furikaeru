@@ -2016,6 +2016,26 @@
           }
         }
       }
+    },
+    "Loading!\nStay tuned!" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込み中！\nお楽しみに！"
+          }
+        }
+      }
+    },
+    "Done!" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "できた！"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

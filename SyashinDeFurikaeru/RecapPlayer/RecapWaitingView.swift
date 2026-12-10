@@ -1,32 +1,16 @@
+import CoreGraphics
 import SwiftUI
 
-/// AI が写真を選ぶのを待つ間の画面に描く、写真の束の 1 枚 (角の丸い四角)。ずれは束の四角の 1 辺を 1 とした割合
-nonisolated struct RecapWaitingCard: Equatable, Sendable {
-    /// 四角の色
-    let color: RecapColor
-    /// 束の真ん中からの横のずれ (右が正)
-    let offsetX: Double
-    /// 束の真ん中からの縦のずれ (下が正)
-    let offsetY: Double
-    /// 傾き (度。時計回りが正)
-    let rotationDegrees: Double
-    /// 濃さ (0〜1)
-    let opacity: Double
-}
-
-/// 束に重なって止まっている四角の、上から順の置き方 (横のずれ, 縦のずれ, 傾き)。
-/// 3 枚: 束に見える最少の枚数。ずれと傾きは、下の四角の角が上の四角の後ろから少しずつ見える見当
-private nonisolated let recapWaitingRestingPoses: [(offsetX: Double, offsetY: Double, rotationDegrees: Double)] = [
-    (0, 0, -6),
-    (0.06, 0.05, 5),
-    (0.12, 0.1, 14),
-]
-
-/// めくる間隔のうち、四角が動いている割合。0.6: 残りの間は止まって見せ、1 枚ずつめくっていることが分かる見当
-private nonisolated let recapWaitingFlipMotionRatio = 0.6
-
-/// 待つ間の画面と最初の画面の写真の束と枠に塗る色。写真の色のうち、地の黄緑と同じ色を除く (地に溶けて見えなくなるため)
+/// 写真の束と流れる写真に塗る色。写真の色のうち、地の黄緑と同じ色を除く (地に溶けて見えなくなるため)
 nonisolated let recapWaitingPalette = RecapColor.photoPlaceholders.filter { $0 != .lime }
+
+/// 待つ間の画面に流す写真の数の上限。24: 4 つの列に流れる写真が、画面を 1 周する間に同じ写真へ戻らない数の見当 (列ごとに 2〜3 枚 × 4 列 × 2 周)。並びの画像は評価が覚えている画像 (PhotoMemory) と同じものを指すため、並びのためにメモリはほとんど増えない
+nonisolated let recapWaitingImageLimit = 24
+
+/// 待つ間の画面に流す写真の並び images に、新しく読んだ写真 image を足した並び。recapWaitingImageLimit 枚を超えた分は古い方から外す
+nonisolated func recapWaitingImages<Image>(adding image: Image, to images: [Image]) -> [Image] {
+    Array((images + [image]).suffix(recapWaitingImageLimit))
+}
 
 /// 評価した枚数 evaluatedCount と候補の枚数 candidateCount から、待つ間の画面に描く進み具合 (0〜1)。候補の枚数がまだ決まっていない (0 以下) 時は 0
 nonisolated func recapWaitingProgress(evaluatedCount: Int, candidateCount: Int) -> Double {
@@ -34,48 +18,96 @@ nonisolated func recapWaitingProgress(evaluatedCount: Int, candidateCount: Int) 
     return min(max(Double(evaluatedCount) / Double(candidateCount), 0), 1)
 }
 
-/// 進み具合 progress (0〜1) の時に、slotCount 個の枠のうち色で埋める枠の数。0 で 0 個、1 で slotCount 個 (途中は切り捨て。全部を埋めるのは評価が終わった時だけにするため)
-nonisolated func recapWaitingFilledSlotCount(progress: Double, slotCount: Int) -> Int {
-    Int((Double(max(slotCount, 0)) * min(max(progress, 0), 1)).rounded(.down))
+/// 待つ間の画面を流れる写真 1 枚の置き方。位置と大きさは、写真を流す場所 (見出しより上) の幅と高さに対する割合
+nonisolated struct RecapWaitingFlowCard: Equatable, Sendable {
+    /// 写真の真ん中の横の位置 (流す場所の幅に対する割合。0 が左端、1 が右端。外に出ている時は 0 未満か 1 より大きい)
+    let centerX: Double
+    /// 写真の真ん中の縦の位置 (流す場所の高さに対する割合。0 が上端)
+    let centerY: Double
+    /// 写真の 1 辺 (流す場所の幅に対する割合)
+    let side: Double
+    /// 傾き (度。時計回りが正)
+    let rotationDegrees: Double
+    /// 何枚目に流れてきた写真か。読んだ写真の並びのどれを描くか (まだ 1 枚も読めていない時はどの色を塗るか) をこの番号で決める
+    let sequence: Int
 }
 
-/// 待つ間の画面の写真の束を、下に描く四角から順に返す。いちばん上の四角が右上へめくれて飛んでいき、下の四角が 1 つずつ上の位置へ寄り、いちばん下に次の四角が現れる。
-/// めくった回数は、動きを控える設定 (reducesMotion) の時は埋めた枠の数 filledSlotCount にし、四角を動かさず色だけを進み具合に合わせて替える。そうでない時は経過の秒数 elapsedSeconds を 1 枚めくる秒数 flipSeconds で割って決める (flipSeconds が 0 以下の時はめくらない)
-nonisolated func recapWaitingCards(elapsedSeconds: Double, flipSeconds: Double, filledSlotCount: Int, reducesMotion: Bool) -> [RecapWaitingCard] {
-    let flipCount = reducesMotion ? Double(max(filledSlotCount, 0)) : flipSeconds > 0 ? max(elapsedSeconds, 0) / flipSeconds : 0
-    let flippedCount = Int(flipCount.rounded(.down))
-    let motion = reducesMotion ? 0 : recapTransitionProgress(elapsedSeconds: flipCount - Double(flippedCount), transitionSeconds: recapWaitingFlipMotionRatio)
-    // depth 0 がいちばん上 (めくれる四角)、depth が restingPoses.count の四角はいちばん下に現れる四角
-    return (0...recapWaitingRestingPoses.count).reversed().map { depth in
-        let color = recapWaitingPalette[(flippedCount + depth) % recapWaitingPalette.count]
-        guard depth > 0 else {
-            let top = recapWaitingRestingPoses[0]
-            // 1.4・-0.35・40: 束の右上の外まで傾きながら飛んでいく見当
-            return RecapWaitingCard(
-                color: color,
-                offsetX: top.offsetX + motion * 1.4,
-                offsetY: top.offsetY - motion * 0.35,
-                rotationDegrees: top.rotationDegrees + motion * 40,
-                opacity: 1 - motion
+/// 写真が流れる列。縦の位置 centerY (流す場所の高さに対する割合)・写真の 1 辺 side (流す場所の幅に対する割合)・速さの倍率 speedFactor・傾き rotationDegrees。
+/// 大きさ・速さ・傾きを列ごとに変え、同じ動きの繰り返しに見せない。小さい列を先に並べ、大きい写真を手前に描く。値はモックで並べた見当で、根拠になる実測は無い
+private nonisolated let recapWaitingFlowLanes: [(centerY: Double, side: Double, speedFactor: Double, rotationDegrees: Double)] = [
+    (0.3, 0.26, 0.53, 12),
+    (0.8, 0.34, 0.42, -14),
+    (0.15, 0.42, 0.3, -8),
+    (0.52, 0.6, 0.21, 6),
+]
+
+/// 流れる写真の、列の中の写真と写真の間 (流す場所の幅に対する割合)。0.5: 同じ列の写真が重ならず、画面に 1〜2 枚ずつ見える見当
+private nonisolated let recapWaitingFlowGap = 0.5
+
+/// 経過の秒数 elapsedSeconds の時に、待つ間の画面を流れる写真を、奥に描く写真から順に返す。
+/// 動きを控える設定 (reducesMotion) でない時は、写真が列ごとに右から左へ画面を横切る。1 枚が通り過ぎるたびに次の写真に替わり、大きさも少し変わる。
+/// 列の速さは flipSeconds (RecapTuning.waitingFlipSeconds) で割って決め、flipSeconds が 0 以下の時は流さない。
+/// 動きを控える設定の時は、真ん中に 1 枚を止めて置き、flipSeconds ごとに次の写真に切り替える (flipSeconds が 0 以下の時は切り替えない)
+nonisolated func recapWaitingFlowCards(elapsedSeconds: Double, flipSeconds: Double, reducesMotion: Bool) -> [RecapWaitingFlowCard] {
+    let elapsed = max(elapsedSeconds, 0)
+    guard !reducesMotion else {
+        // 0.5・0.7・-4: 流す場所の真ん中で、1 枚の写真が画面の主役に見える位置と大きさの見当
+        return [RecapWaitingFlowCard(centerX: 0.5, centerY: 0.5, side: 0.7, rotationDegrees: -4, sequence: flipSeconds > 0 ? Int((elapsed / flipSeconds).rounded(.down)) : 0)]
+    }
+    return recapWaitingFlowLanes.enumerated().flatMap { laneIndex, lane in
+        let spacing = lane.side + recapWaitingFlowGap
+        // 画面の右の外 (1 + 1 辺の半分) から左の外 (-1 辺の半分) まで動く間に、列に並べておく写真の数
+        let cardCount = Int(((1 + lane.side * 2) / spacing).rounded(.up)) + 1
+        let loopLength = Double(cardCount) * spacing
+        let travel = flipSeconds > 0 ? elapsed * lane.speedFactor / flipSeconds : 0
+        return (0..<cardCount).map { cardIndex in
+            let position = travel + Double(cardIndex) * spacing
+            let sequence = ((Int((position / loopLength).rounded(.down)) * cardCount + cardIndex) * recapWaitingFlowLanes.count) + laneIndex
+            return RecapWaitingFlowCard(
+                centerX: 1 + lane.side / 2 - position.truncatingRemainder(dividingBy: loopLength),
+                centerY: lane.centerY,
+                // 0.85〜1.15 倍: 通り過ぎるたびに大きさが変わったと分かり、列の大きさの違いは崩さない幅。0.618: 続く番号の倍率が近い値にならない、黄金比の小数の部分
+                side: lane.side * (0.85 + 0.3 * (Double(sequence) * 0.618).truncatingRemainder(dividingBy: 1)),
+                // 4 度・1.3: 流れながら少し揺れて見える幅と速さの見当
+                rotationDegrees: lane.rotationDegrees + 4 * sin(elapsed * 1.3 + Double(cardIndex)),
+                sequence: sequence
             )
         }
-        let from = recapWaitingRestingPoses[min(depth, recapWaitingRestingPoses.count - 1)]
-        let to = recapWaitingRestingPoses[depth - 1]
-        return RecapWaitingCard(
-            color: color,
-            offsetX: from.offsetX + (to.offsetX - from.offsetX) * motion,
-            offsetY: from.offsetY + (to.offsetY - from.offsetY) * motion,
-            rotationDegrees: from.rotationDegrees + (to.rotationDegrees - from.rotationDegrees) * motion,
-            opacity: depth == recapWaitingRestingPoses.count ? motion : 1
-        )
     }
 }
 
-/// 待つ間の画面に出す文のうち、経過の秒数 elapsedSeconds の時に出す文の番号 (messageCount 個を messageSeconds 秒ごとに順に替え、最後の次は最初に戻る。messageSeconds が 0 以下の時は最初の文のまま)
-nonisolated func recapWaitingMessageIndex(elapsedSeconds: Double, messageSeconds: Double, messageCount: Int) -> Int {
-    guard messageCount > 0 else { return 0 }
-    guard messageSeconds > 0 else { return 0 }
-    return Int((max(elapsedSeconds, 0) / messageSeconds).rounded(.down)) % messageCount
+/// 待つ間の画面の満ちる面を、描く場所 (RecapWaitingContent) の上と下へはみ出させる割合 (描く場所の高さに対する割合)。
+/// 0.12: 描く場所はスクロールの中で、下の「やめる」と、上の時刻の帯を含まない (合わせて高さの 1 割ほど) ため、はみ出させて「やめる」の後ろと画面の上端まで塗る見当
+nonisolated let recapWaitingFillOverflow = 0.12
+
+/// 待つ間の画面の地を下から満たす色の面の、上の縁の高さ (描く場所の高さに対する割合。0 が上端、1 が下端)。
+/// 進み具合 progress (0〜1) が 0 で下の外の端 (1 + recapWaitingFillOverflow。描く場所には何も塗らない)、1 で上の外の端 (-recapWaitingFillOverflow)。
+/// 縁は横の位置 x (描く場所の幅に対する割合) と経過の秒数 elapsedSeconds で波打ち、満ちきった時と空の時は波打たない。動きを控える設定 (reducesMotion) の時は波を動かさない
+nonisolated func recapWaitingFillTop(progress: Double, x: Double, elapsedSeconds: Double, reducesMotion: Bool) -> Double {
+    let clamped = min(max(progress, 0), 1)
+    return 1 + recapWaitingFillOverflow - clamped * (1 + recapWaitingFillOverflow * 2)
+        // 0.012: 満ちていく面が水面のように見え、進み具合の高さを読み違えない揺れの大きさの見当。3・6: 波の速さと、幅に入る波の数の見当
+        + (clamped > 0 && clamped < 1 ? 0.012 * sin(x * 6 * .pi + (reducesMotion ? 0 : elapsedSeconds * 3)) : 0)
+}
+
+/// 見出しの大きさの倍率。評価の間 (finishedElapsedSeconds が nil) は経過の秒数 elapsedSeconds でゆっくり脈打ち、終わった後は終わってからの秒数 finishedElapsedSeconds で 0 から少し大きくなって 1 に戻る (弾んで現れる)。
+/// 動きを控える設定 (reducesMotion) の時は 1 のまま
+nonisolated func recapWaitingHeadlineScale(elapsedSeconds: Double, finishedElapsedSeconds: Double?, reducesMotion: Bool) -> Double {
+    guard !reducesMotion else { return 1 }
+    guard let finishedElapsedSeconds else {
+        // 0.04・4: 読み込みが進んでいる気分が伝わり、文字は読みやすいままの脈の大きさと速さの見当
+        return 1 + 0.04 * sin(max(elapsedSeconds, 0) * 4)
+    }
+    // 0.45: 締めの動きの秒数 (RecapTuning.waitingFinishSeconds の既定 0.9) の半分で弾み終える見当
+    return recapEaseOutBack(progress: min(max(finishedElapsedSeconds, 0) / 0.45, 1))
+}
+
+/// progress (0〜1) を、終わりで少し行き過ぎてから戻る動きの進み具合にする (0 で 0、1 で 1。途中で 1 を少し超える)
+nonisolated func recapEaseOutBack(progress: Double) -> Double {
+    // 1.70158: よく使われる行き過ぎの大きさ (Robert Penner の easing の式の既定値。行き過ぎが約 10%)
+    let overshoot = 1.70158
+    let shifted = min(max(progress, 0), 1) - 1
+    return 1 + (overshoot + 1) * shifted * shifted * shifted + overshoot * shifted * shifted
 }
 
 /// 待つ間の画面に順に出す文。今何をしているかを伝える
@@ -90,140 +122,168 @@ nonisolated let recapWaitingMessages: [LocalizedStringResource] = [
     "Choosing which photos win an award",
 ]
 
-/// 写真の束 cards (下に描く四角から順) を、1 辺 side ポイントの角の丸い四角で重ねて描く。待つ間の画面と最初の画面 (RecapHomeHero) の束に使う
-struct RecapWaitingCardStack: View {
-    /// 下に描く四角から順の束
-    let cards: [RecapWaitingCard]
-    /// 四角の 1 辺 (ポイント)
-    let side: CGFloat
-
-    /// cards の順に四角を重ね、ずれを side 倍して置く
-    var body: some View {
-        ZStack {
-            ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
-                // 0.24: モックの写真の四角の角の丸み (22 / 92) に近い割合
-                RoundedRectangle(cornerRadius: side * 0.24)
-                    .fill(card.color.color)
-                    .frame(width: side, height: side)
-                    .rotationEffect(.degrees(card.rotationDegrees))
-                    .offset(x: card.offsetX * side, y: card.offsetY * side)
-                    .opacity(card.opacity)
-            }
-        }
-    }
+/// 待つ間の画面に出す文のうち、経過の秒数 elapsedSeconds の時に出す文の番号 (messageCount 個を messageSeconds 秒ごとに順に替え、最後の次は最初に戻る。messageSeconds が 0 以下の時は最初の文のまま)
+nonisolated func recapWaitingMessageIndex(elapsedSeconds: Double, messageSeconds: Double, messageCount: Int) -> Int {
+    guard messageCount > 0 else { return 0 }
+    guard messageSeconds > 0 else { return 0 }
+    return Int((max(elapsedSeconds, 0) / messageSeconds).rounded(.down)) % messageCount
 }
 
-/// AI が写真を選ぶのを待つ間の画面の絵。渡した値 (経過の秒数 elapsedSeconds・めくる秒数 flipSeconds・文を出す秒数 messageSeconds・進み具合 progress (0〜1)・枠の数 slotCount・動きを控えるか reducesMotion) だけで決まり、同じ値を渡せば同じ絵になる (単体テストと画像の書き出しで確かめるため)。
-/// 上から、見出し・めくられていく写真の束・進み具合に合わせて色で埋まる slotCount 個の枠 (1 年の 12 選の数)・入れ替わる文を描く。枚数の数字は出さない。「やめる」は呼び出し側が下に置く
+/// AI が写真を選ぶのを待つ間の画面の絵。渡した値 (経過の秒数・終わってからの秒数・進み具合・読んだ写真・動きを控えるか) だけで決まり、同じ値を渡せば同じ絵になる (単体テストと画像の書き出しで確かめるため)。
+/// 上に写真を流す場所、下に大きな見出しと入れ替わる文を並べ、後ろに黄緑の地を下から満たしていく桃色の面 (進み具合) を敷く。何枚中の何枚目かの数字と割合の文字は出さない。
+/// 「やめる」は呼び出し側が下に置き、満ちる面はその後ろまで (描く場所の下の外まで) 塗る
 struct RecapWaitingContent: View {
     /// 待ち始めてからの秒数
     let elapsedSeconds: Double
-    /// 束のいちばん上の四角を 1 枚めくってから次をめくるまでの秒数 (RecapTuning.waitingFlipSeconds)
+    /// 評価が終わってからの秒数。評価の間は nil
+    let finishedElapsedSeconds: Double?
+    /// 流れる写真の速さと、動きを控える時に写真を切り替える秒数 (RecapTuning.waitingFlipSeconds)
     let flipSeconds: Double
     /// 文を 1 つ出しておく秒数 (RecapTuning.waitingMessageSeconds)
     let messageSeconds: Double
     /// 評価の進み具合 (0〜1)
     let progress: Double
-    /// 進み具合を見せる枠の数
-    let slotCount: Int
+    /// 振り返りを作る流れが読んだ写真 (新しい順でなくてよい)。空の時は色の四角を流す
+    let images: [CGImage]
     /// 端末の「視差効果を減らす」の設定が入っているか
     let reducesMotion: Bool
 
-    /// 見出し・写真の束・枠・文を縦に並べる。束が空いた高さいっぱいに広がる
+    /// 写真を流す場所と見出しを縦に並べ、後ろに満ちていく面を敷く
     var body: some View {
-        let filledSlotCount = recapWaitingFilledSlotCount(progress: progress, slotCount: slotCount)
-        // 20: 見出し・束・枠・文を別のまとまりに見せる間隔の見当
-        VStack(alignment: .leading, spacing: 20) {
-            // ja: AI が写真を選んでいます
-            Text("AI is picking your photos")
-                // 26: モックのページの見出しの大きさ
-                .font(RecapFont.zenKakuGothicNewBlack.font(size: 26, relativeTo: .title2))
-                .fixedSize(horizontal: false, vertical: true)
+        // 16: 流れる写真と見出しの間隔の見当
+        VStack(spacing: 16) {
             GeometryReader { geometry in
-                RecapWaitingCardStack(
-                    cards: recapWaitingCards(elapsedSeconds: elapsedSeconds, flipSeconds: flipSeconds, filledSlotCount: filledSlotCount, reducesMotion: reducesMotion),
-                    // 0.62: 束が右上へ飛んでいく分と、傾いた四角の角がはみ出す分を残した大きさの見当
-                    side: min(geometry.size.width, geometry.size.height) * 0.62
-                )
-                .frame(width: geometry.size.width, height: geometry.size.height)
-            }
-            // 160: 小さい画面で大きな文字の時も束が見える最小の高さの見当
-            .frame(minHeight: 160)
-            .accessibilityElement()
-            // ja: AI が写真を選んでいます
-            .accessibilityLabel(Text("AI is picking your photos"))
-            .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
-            .accessibilityIdentifier("recap_evaluation_progress")
-            slots(filledSlotCount: filledSlotCount)
-            Text(recapWaitingMessages[recapWaitingMessageIndex(elapsedSeconds: elapsedSeconds, messageSeconds: messageSeconds, messageCount: recapWaitingMessages.count)])
-                // 18: モックの 12 選のページの一文と同じ大きさ
-                .font(RecapFont.zenKakuGothicNewBlack.font(size: 18, relativeTo: .headline))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("recap_waiting_message")
-        }
-        .foregroundStyle(RecapColor.ink.color)
-    }
-
-    /// slotCount 個の枠を 1 列の半分ずつ 2 段に並べ、filledSlotCount 個を写真の色で埋める。埋まっていない枠は黒の縁だけを描く
-    private func slots(filledSlotCount: Int) -> some View {
-        // 2: 12 個を 6 個ずつに分け、小さい画面でも枠が細くなりすぎない段の数
-        let columnCount = max((slotCount + 1) / 2, 1)
-        // 8: モックの 12 選の写真の間隔
-        return Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-            ForEach(0..<2, id: \.self) { row in
-                GridRow {
-                    ForEach(0..<columnCount, id: \.self) { column in
-                        let index = row * columnCount + column
-                        // 8: 幅 40 ポイントほどの枠で、束の四角と同じく角の丸い四角に見える丸み
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(index < filledSlotCount ? recapWaitingPalette[index % recapWaitingPalette.count].color : .clear)
-                            // 2: モックのボタンの縁の太さ
-                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(RecapColor.ink.color, lineWidth: index < filledSlotCount ? 0 : 2))
-                            .aspectRatio(1, contentMode: .fit)
-                            .opacity(index < slotCount ? 1 : 0)
-                    }
+                ForEach(Array(recapWaitingFlowCards(elapsedSeconds: elapsedSeconds, flipSeconds: flipSeconds, reducesMotion: reducesMotion).enumerated()), id: \.offset) { _, card in
+                    flowCard(card: card, width: geometry.size.width)
+                        .position(x: card.centerX * geometry.size.width, y: card.centerY * geometry.size.height)
                 }
             }
+            // 240: 大きな文字で見出しが高くなった時も、写真が流れて見える高さの下限の見当
+            .frame(minHeight: 240)
+            .accessibilityHidden(true)
+            headline
         }
-        .accessibilityHidden(true)
+        .background { GeometryReader { geometry in fill(size: geometry.size) } }
+        .foregroundStyle(RecapColor.ink.color)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// 地を下から満たす桃色の面。上の縁は recapWaitingFillTop で波打つ
+    private func fill(size: CGSize) -> some View {
+        Path { path in
+            path.move(to: CGPoint(x: 0, y: size.height * (1 + recapWaitingFillOverflow)))
+            // 24: 波の縁がなめらかに見える区切りの数
+            for step in 0...24 {
+                let x = Double(step) / 24
+                path.addLine(to: CGPoint(x: x * size.width, y: recapWaitingFillTop(progress: progress, x: x, elapsedSeconds: elapsedSeconds, reducesMotion: reducesMotion) * size.height))
+            }
+            path.addLine(to: CGPoint(x: size.width, y: size.height * (1 + recapWaitingFillOverflow)))
+            path.closeSubpath()
+        }
+        .fill(RecapColor.pink.color)
+        .accessibilityElement()
+        // ja: AI が写真を選んでいます
+        .accessibilityLabel(Text("AI is picking your photos"))
+        .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
+        .accessibilityIdentifier("recap_evaluation_progress")
+    }
+
+    /// 流れる写真 1 枚。読んだ写真があれば card.sequence 番目 (読んだ枚数で割った余り) の写真を、無ければ色の四角を、白い縁の角の丸い四角に入れる
+    private func flowCard(card: RecapWaitingFlowCard, width: CGFloat) -> some View {
+        let side = card.side * width
+        // 0.12: 写真が角の丸い四角に見え、写真の中身は削りすぎない丸み (モックの 12 選の写真の割合に近い値)
+        let shape = RoundedRectangle(cornerRadius: side * 0.12)
+        return Group {
+            if images.isEmpty {
+                shape.fill(recapWaitingPalette[card.sequence % recapWaitingPalette.count].color)
+            } else {
+                Image(decorative: images[card.sequence % images.count], scale: 1)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: side, height: side)
+                    .clipShape(shape)
+            }
+        }
+        .frame(width: side, height: side)
+        // 4: 写真どうしと地の色から写真を分けて見せる、モックの写真の白い縁の太さ
+        .overlay(shape.strokeBorder(RecapColor.white.color, lineWidth: 4))
+        .rotationEffect(.degrees(card.rotationDegrees))
+    }
+
+    /// 大きな見出し (評価の間は「読み込み中！お楽しみに！」、終わった後は「できた！」) と、その下の入れ替わる文
+    private var headline: some View {
+        // 8: 見出しと文を 1 つのまとまりに見せる間隔の見当
+        VStack(spacing: 8) {
+            Group {
+                if finishedElapsedSeconds == nil {
+                    // ja: 読み込み中！
+                    //
+                    // お楽しみに！
+                    Text("Loading!\nStay tuned!")
+                } else {
+                    // ja: できた！
+                    Text("Done!")
+                }
+            }
+            // 44: モックの大きな数字の次に大きく、2 行が幅 320 の画面にも収まる大きさ
+            .font(RecapFont.zenKakuGothicNewBlack.font(size: 44, relativeTo: .largeTitle))
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .scaleEffect(recapWaitingHeadlineScale(elapsedSeconds: elapsedSeconds, finishedElapsedSeconds: finishedElapsedSeconds, reducesMotion: reducesMotion))
+            .accessibilityIdentifier("recap_waiting_headline")
+            if finishedElapsedSeconds == nil {
+                Text(recapWaitingMessages[recapWaitingMessageIndex(elapsedSeconds: elapsedSeconds, messageSeconds: messageSeconds, messageCount: recapWaitingMessages.count)])
+                    // 16: 見出しより小さく、主役の見出しの補足に見える大きさ
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: 16, relativeTo: .headline))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("recap_waiting_message")
+            }
+        }
+        .padding(.horizontal, recapMockSideMargin)
+        // 16: 見出しと、呼び出し側が下に置く「やめる」の間隔の見当
+        .padding(.bottom, 16)
     }
 }
 
-/// AI が写真を選ぶのを待つ間の画面。待ち始めてからの秒数を時計で数えて RecapWaitingContent に渡し、下に「やめる」を出す。
-/// 端末の「視差効果を減らす」の設定が入っている時は、時計で四角を動かさない (文は入れ替える)
+/// AI が写真を選ぶのを待つ間の画面。待ち始めてからの秒数と、評価が終わってからの秒数を時計で数えて RecapWaitingContent に渡し、下に「やめる」を出す。
+/// 端末の「視差効果を減らす」の設定が入っている時は、写真を流さず真ん中の 1 枚を切り替え、満ちる面の縁を波打たせない (進み具合の面は出す)
 struct RecapWaitingView: View {
     /// 評価の進み具合 (0〜1)
     let progress: Double
-    /// 進み具合を見せる枠の数
-    let slotCount: Int
-    /// 束のいちばん上の四角を 1 枚めくってから次をめくるまでの秒数 (RecapTuning.waitingFlipSeconds)
+    /// 振り返りを作る流れが読んだ写真
+    let images: [CGImage]
+    /// 流れる写真の速さと、動きを控える時に写真を切り替える秒数 (RecapTuning.waitingFlipSeconds)
     let flipSeconds: Double
     /// 文を 1 つ出しておく秒数 (RecapTuning.waitingMessageSeconds)
     let messageSeconds: Double
-    /// 「やめる」を出すか。評価が終わって振り返りを開く準備をしている間は出さない
-    let canStop: Bool
+    /// 評価が終わったか (やめた時を含む)。終わった時は「やめる」を出さず、「できた！」の締めの動きを出す
+    let isFinished: Bool
     /// 「やめる」を押した時の処理
     let onStop: () -> Void
     /// 待ち始めた時刻
     @State private var startDate = Date.now
+    /// 評価が終わった時刻。終わっていない時は nil
+    @State private var finishedDate: Date?
     /// 端末の「視差効果を減らす」の設定
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
-    /// 時計に合わせて絵を描き直し、下に小さな「やめる」を置く
+    /// 時計に合わせて絵を描き直し、下に小さな「やめる」を置く。満ちる面は絵の下の外へはみ出して「やめる」の後ろまで塗る
     var body: some View {
-        // 16: 絵と「やめる」の間隔の見当
-        VStack(spacing: 16) {
+        // 0: 満ちる面と「やめる」の間に地の色の隙間を作らないため (間隔は絵の側の余白で取る)
+        VStack(spacing: 0) {
             TimelineView(.animation) { context in
                 RecapWaitingContent(
                     elapsedSeconds: context.date.timeIntervalSince(startDate),
+                    finishedElapsedSeconds: finishedDate.map { context.date.timeIntervalSince($0) },
                     flipSeconds: flipSeconds,
                     messageSeconds: messageSeconds,
-                    progress: progress,
-                    slotCount: slotCount,
+                    progress: isFinished ? 1 : progress,
+                    images: images,
                     reducesMotion: reducesMotion
                 )
             }
-            if canStop {
+            if !isFinished {
                 Button(role: .cancel, action: onStop) {
                     // ja: やめる
                     Text("Stop")
@@ -238,7 +298,12 @@ struct RecapWaitingView: View {
                         .contentShape(Capsule())
                 }
                 .accessibilityIdentifier("recap_stop_evaluation")
+                // 16: 画面の下の端から少し離す余白の見当
+                .padding(.bottom, 16)
             }
+        }
+        .onChange(of: isFinished, initial: true) { _, isFinished in
+            finishedDate = isFinished ? (finishedDate ?? .now) : nil
         }
     }
 }

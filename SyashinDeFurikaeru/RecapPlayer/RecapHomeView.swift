@@ -103,6 +103,10 @@ struct RecapHomeView: View {
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
+    /// 評価で PCC に渡すために読んだ写真のうち、新しく読んだ recapWaitingImageLimit 枚。待つ間の画面に流す。評価を始めるたびに空にする
+    @State private var waitingImages: [CGImage] = []
+    /// この画面が出た時刻。「振り返りを見る」の現れる動きの起点
+    @State private var appearedDate = Date.now
     /// 振り返りを開く間に進めている、行った場所の地名を求める処理。画面が消えたら取り消す
     @State private var placesTask: Task<[RecapPlace], Never>?
     /// 振り返りを開く間に進めている、一緒に写った人を求める処理。画面が消えたら取り消す
@@ -130,10 +134,10 @@ struct RecapHomeView: View {
             if let evaluationProgress {
                 RecapWaitingView(
                     progress: recapWaitingProgress(evaluatedCount: evaluationProgress.evaluatedCount, candidateCount: evaluationProgress.candidateCount),
-                    slotCount: tuning.highlightCount,
+                    images: waitingImages,
                     flipSeconds: tuning.waitingFlipSeconds,
                     messageSeconds: tuning.waitingMessageSeconds,
-                    canStop: evaluationTask != nil,
+                    isFinished: evaluationTask == nil,
                     onStop: { evaluationTask?.cancel() }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -157,6 +161,8 @@ struct RecapHomeView: View {
                     }
                     .disabled(isLoadingRecap)
                     .accessibilityIdentifier("open_recap")
+                    // 最初の画面の束が積み終わる頃に弾んで現れ、少し脈打つ (3.3 秒より後は 1 倍で止まるため、それより後は描き直さない)
+                    .modifier(RecapHomeLaunchButtonMotion(appearedDate: appearedDate))
                     if hasRemainingCandidates {
                         Button {
                             Task { await openRecap(continuesEvaluation: true) }
@@ -314,6 +320,7 @@ struct RecapHomeView: View {
     /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる。PCC に渡すために読んだ画像は imageMemory に覚える
     private func evaluate(photos: [LibraryPhoto], imageMemory: PhotoMemory<CGImage>) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
         evaluationProgress = (0, 0)
+        waitingImages = []
         let task = Task { [sources, year, tuning, timingRecorder] in
             try await evaluateRecap(
                 photos: photos,
@@ -330,9 +337,11 @@ struct RecapHomeView: View {
                 tuning: tuning,
                 store: sources.store,
                 loadImage: { identifier, longEdgePixels in
-                    try await measured(recorder: timingRecorder, stage: .candidateImages) {
+                    let image = try await measured(recorder: timingRecorder, stage: .candidateImages) {
                         try await imageMemory.value(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
                     }
+                    await MainActor.run { waitingImages = recapWaitingImages(adding: image, to: waitingImages) }
+                    return image
                 },
                 generate: { image, instructions in
                     try await measured(recorder: timingRecorder, stage: .pccResponse) { try await sources.generate(image, instructions) }
@@ -477,5 +486,27 @@ struct RecapHomeView: View {
     /// year の保存してある評価を返す。読めないファイルは消して作り直す (loadYearEvaluationsResettingUnreadable)
     private func loadOrResetYearEvaluations() async -> YearEvaluations {
         await loadYearEvaluationsResettingUnreadable(store: sources.store, year: year)
+    }
+}
+
+/// 「振り返りを見る」の現れる動き。画面が出た時刻 appearedDate からの秒数で recapHomeLaunchButtonScale の倍率を掛ける。
+/// 動きが終わった後 (recapHomeLaunchButtonMotionSeconds より後) と動きを控える設定の時は描き直さない
+struct RecapHomeLaunchButtonMotion: ViewModifier {
+    /// 画面が出た時刻
+    let appearedDate: Date
+    /// 動きが終わったか
+    @State private var isFinished = false
+    /// 端末の「視差効果を減らす」の設定
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    /// 時計に合わせて倍率を掛け、動きが終わる時刻に描き直しを止める
+    func body(content: Content) -> some View {
+        TimelineView(.animation(paused: reducesMotion || isFinished)) { context in
+            content.scaleEffect(recapHomeLaunchButtonScale(elapsedSeconds: context.date.timeIntervalSince(appearedDate), reducesMotion: reducesMotion))
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(max(recapHomeLaunchButtonMotionSeconds - Date.now.timeIntervalSince(appearedDate), 0)))
+            isFinished = true
+        }
     }
 }
