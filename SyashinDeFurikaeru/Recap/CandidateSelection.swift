@@ -31,19 +31,26 @@ nonisolated func featurePrintDistance(first: [Float], second: [Float]) -> Double
     return zip(first, second).reduce(0) { $0 + Double($1.0 - $1.1) * Double($1.0 - $1.1) }.squareRoot()
 }
 
+/// 月 (1〜12) ごとの写真の枚数 photoCountsByMonth から、12 か月に 1 枚ずつ順に割り当てて (写真の無い月・割り当てきった月は飛ばす) 全体で limit 枚まで割り当てた、月ごとの枚数を返す。
+/// どの月の枚数も、その月の写真の枚数を超えない。limit が 0 以下の時は空
+nonisolated func monthlyQuotas(photoCountsByMonth: [Int: Int], limit: Int) -> [Int: Int] {
+    var quotas = [Int: Int]()
+    var remaining = max(limit, 0)
+    while remaining > 0, (1...12).contains(where: { quotas[$0, default: 0] < photoCountsByMonth[$0, default: 0] }) {
+        for month in 1...12 where remaining > 0 && quotas[month, default: 0] < photoCountsByMonth[month, default: 0] {
+            quotas[month, default: 0] += 1
+            remaining -= 1
+        }
+    }
+    return quotas
+}
+
 /// photos から、候補を選ぶために中身を見る (PhotoContentAnalysis を求める) 写真の識別子を、撮影日時の順に返す。写真の中身は読まず、撮影日時・お気に入りの印・スクリーンショットかどうかだけで選ぶ。
 /// 候補になりうる写真 (candidatePool) を、12 か月に 1 枚ずつ順に割り当てて (写真の無い月・割り当てきった月は飛ばす) 全体で tuning.contentScanPhotoLimit 枚まで選ぶ。
 /// 月の中では、tuning.prefersFavorites が true ならお気に入りを先に、残りを撮影日時が偏らないよう等間隔に選ぶ。tuning.contentScanPhotoLimit が 0 以下の時は空
 nonisolated func contentScanPhotoAssetLocalIdentifiers(photos: [LibraryPhoto], tuning: RecapTuning, year: Int, calendar: Calendar) -> [String] {
     let photosByMonth = Dictionary(grouping: candidatePool(photos: photos, tuning: tuning, year: year, calendar: calendar)) { calendar.component(.month, from: $0.creationDate) }
-    var quotas = [Int: Int]()
-    var remaining = max(tuning.contentScanPhotoLimit, 0)
-    while remaining > 0, (1...12).contains(where: { quotas[$0, default: 0] < photosByMonth[$0]?.count ?? 0 }) {
-        for month in 1...12 where remaining > 0 && quotas[month, default: 0] < photosByMonth[month]?.count ?? 0 {
-            quotas[month, default: 0] += 1
-            remaining -= 1
-        }
-    }
+    let quotas = monthlyQuotas(photoCountsByMonth: photosByMonth.mapValues(\.count), limit: tuning.contentScanPhotoLimit)
     return
         (1...12)
         .flatMap { month in

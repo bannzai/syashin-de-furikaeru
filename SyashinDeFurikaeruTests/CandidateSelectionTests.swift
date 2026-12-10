@@ -49,7 +49,8 @@ private func select(
     selectCandidates(photos: photos, analyses: analyses, tuning: tuning, year: 2026, calendar: tokyoCalendar)
 }
 
-/// 写りの点 overallScore で、書類のような写真かが isUtility の、似た写真のまとまり group (featurePrint は group の位置だけが 1 の 4 要素。違うまとまりどうしの距離は √2) の中身
+/// 写りの点 overallScore で、書類のような写真かが isUtility の、似た写真のまとまり group (featurePrint は group の位置だけが 1 の 4 要素。違うまとまりどうしの距離は √2) の中身。
+/// isUtility の既定は false (ほとんどのテストは書類のような写真を外す決まりと関係が無く、外されない写真で選び方を確かめるため)
 private func analysis(overallScore: Double, group: Int, isUtility: Bool = false) -> PhotoContentAnalysis {
     PhotoContentAnalysis(overallScore: overallScore, isUtility: isUtility, featurePrint: (0..<4).map { $0 == group ? 1 : 0 })
 }
@@ -317,10 +318,9 @@ struct ContentBasedCandidateSelectionTests {
 
     /// 中身を見た写真がある月は中身を見た写真だけから選び、無い月は撮影日時で等間隔に選ぶ
     @Test func monthsWithoutAnalysesFallBackToEvenSpacing() {
-        let may = (0..<4).map { photo(identifier: "may\($0)", date: date(month: 5, day: $0 + 1)) }
         let june = (0..<4).map { photo(identifier: "june\($0)", date: date(month: 6, day: $0 + 1)) }
         let selected = select(
-            photos: may + june,
+            photos: (0..<4).map { photo(identifier: "may\($0)", date: date(month: 5, day: $0 + 1)) } + june,
             analyses: ["may3": analysis(overallScore: 0.1, group: 0)],
             tuning: tuning(candidateLimitPerMonth: 2, burstMergeIntervalSeconds: 0)
         )
@@ -403,5 +403,30 @@ struct FeaturePrintTests {
         #expect(featurePrintValues(data: floats.withUnsafeBytes { Data($0) }, elementType: .float) == [1.5, -2])
         #expect(featurePrintValues(data: ([0.25, 4] as [Double]).withUnsafeBytes { Data($0) }, elementType: .double) == [0.25, 4])
         #expect(featurePrintValues(data: floats.withUnsafeBytes { Data($0) } + Data([1]), elementType: .float) == [1.5, -2])
+    }
+}
+
+/// 月ごとの割り当て (monthlyQuotas(photoCountsByMonth:limit:)) のテスト
+struct MonthlyQuotasTests {
+    /// 12 か月に 1 枚ずつ順に割り当てる。写真の少ない月を割り当てきったら、残りを写真の多い月に回す
+    @Test func assignsOneByOneAndPassesLeftoverToOtherMonths() {
+        #expect(monthlyQuotas(photoCountsByMonth: [1: 5, 2: 1, 12: 2], limit: 6) == [1: 3, 2: 1, 12: 2])
+    }
+
+    /// 上限が写真の合計以上なら、どの月も写真の枚数どおり (写真の枚数を超えない)
+    @Test(arguments: [8, 9, 100])
+    func neverExceedsPhotoCountOfMonth(limit: Int) {
+        #expect(monthlyQuotas(photoCountsByMonth: [3: 5, 7: 3], limit: limit) == [3: 5, 7: 3])
+    }
+
+    /// 上限が 1 なら最初の写真のある月だけに 1 枚
+    @Test func limitOneGoesToFirstMonthWithPhotos() {
+        #expect(monthlyQuotas(photoCountsByMonth: [4: 2, 9: 2], limit: 1) == [4: 1])
+    }
+
+    /// 上限が 0 以下の時と写真が無い時は空
+    @Test(arguments: [([3: 5], 0), ([3: 5], -1), ([:], 5)] as [([Int: Int], Int)])
+    func returnsNothingWithoutLimitOrPhotos(photoCountsByMonth: [Int: Int], limit: Int) {
+        #expect(monthlyQuotas(photoCountsByMonth: photoCountsByMonth, limit: limit).isEmpty)
     }
 }

@@ -29,16 +29,8 @@ nonisolated func facePhotoAssetLocalIdentifiers(photos: [LibraryPhoto], year: In
             .filter { !$0.isScreenshot && calendar.component(.year, from: $0.creationDate) == year }
             .sorted { ($0.creationDate, $0.localIdentifier) < ($1.creationDate, $1.localIdentifier) }
     ) { calendar.component(.month, from: $0.creationDate) }
-    let months = Array(1...12)
-    var quotas = [Int: Int]()
-    var remaining = max(limit, 0)
-    while remaining > 0, months.contains(where: { quotas[$0, default: 0] < photosByMonth[$0]?.count ?? 0 }) {
-        for month in months where remaining > 0 && quotas[month, default: 0] < photosByMonth[month]?.count ?? 0 {
-            quotas[month, default: 0] += 1
-            remaining -= 1
-        }
-    }
-    return months.flatMap { month in
+    let quotas = monthlyQuotas(photoCountsByMonth: photosByMonth.mapValues(\.count), limit: limit)
+    return (1...12).flatMap { month in
         let monthPhotos = photosByMonth[month] ?? []
         let quota = quotas[month, default: 0]
         return (0..<quota).map { monthPhotos[$0 * monthPhotos.count / quota].localIdentifier }

@@ -1,11 +1,14 @@
+import CoreGraphics
 import Foundation
 import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// 開発者メニューの「開くまでの時間を測る」の評価の保存先 (recapOpeningMeasurementStore(generation:usesPhotoLibrary:skipsPCC:)) のテスト
-struct RecapOpeningMeasurementStoreTests {
-    /// このテストだけが使う保存先の番号。ほかのテストと、開発者メニューで測った評価と重ならないよう、使われない大きさの乱数にする
+/// 開発者メニューの「開くまでの時間を測る」の保存先 (recapOpeningMeasurementStore(generation:usesPhotoLibrary:skipsPCC:))・保存先を消す処理 (resetRecapOpeningMeasurementStores)・入力の差し替え (recapOpeningMeasurementSources) のテスト。
+/// 保存先を消す処理は測るための保存先をすべて消すため、ほかのテストの保存と混ざらないよう 1 つずつ動かす
+@Suite(.serialized)
+struct RecapOpeningMeasurementTests {
+    /// このテストだけが使う保存先の番号。開発者メニューで測った評価の番号と重ならないよう、使われない大きさの乱数にする
     private let generation = Int.random(in: 1_000_000_000...2_000_000_000)
 
     /// identifier の写真の評価
@@ -22,7 +25,7 @@ struct RecapOpeningMeasurementStoreTests {
         )
     }
 
-    /// PCC を呼ばずに保存した見本の評価は、同じ写真・同じ番号でも PCC を呼ぶ測り方からは読めない (読めると、保存済みとみなして PCC を呼ばずに開いてしまう)
+    /// PCC を呼ばずに保存した見本の評価は、同じ番号でも PCC を呼ぶ測り方と写真の選択が違う測り方からは読めない (読めると、保存済みとみなして PCC を呼ばずに開いてしまう)
     @Test func evaluationsSavedWithoutPCCAreNotReadWhenCallingPCC() async throws {
         defer { try? FileManager.default.removeItem(at: recapOpeningMeasurementStoresDirectory.appending(path: String(generation), directoryHint: .isDirectory)) }
         try await recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: true, skipsPCC: true).add(evaluation: evaluation(identifier: "p0"), year: 2026)
@@ -33,5 +36,50 @@ struct RecapOpeningMeasurementStoreTests {
             try await recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: true, skipsPCC: true).load(year: 2026).evaluations.map(\.assetLocalIdentifier)
                 == ["p0"]
         )
+    }
+
+    /// 「測った評価を消す」は、どの組の評価も消して次の番号を返す。消した後は前の番号でも評価が残っていない
+    @Test func resetDeletesEvaluationsOfEverySettingAndReturnsNextGeneration() async throws {
+        defer { try? FileManager.default.removeItem(at: recapOpeningMeasurementStoresDirectory) }
+        try await recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: true, skipsPCC: true).add(evaluation: evaluation(identifier: "p0"), year: 2026)
+        try await recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: false, skipsPCC: false).add(evaluation: evaluation(identifier: "p1"), year: 2026)
+
+        #expect(resetRecapOpeningMeasurementStores(generation: generation) == generation + 1)
+        #expect(try await recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: true, skipsPCC: true).load(year: 2026).evaluations.isEmpty)
+        #expect(try await recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: false, skipsPCC: false).load(year: 2026).evaluations.isEmpty)
+    }
+
+    /// 消すものが無い時も、次の番号を返す
+    @Test func resetReturnsNextGenerationWithoutDirectory() {
+        _ = resetRecapOpeningMeasurementStores(generation: generation)
+        #expect(resetRecapOpeningMeasurementStores(generation: generation) == generation + 1)
+    }
+
+    /// PCC を呼ばない時は、PCC を「使える」と判定し、評価と 1 年のひとことに見本を返す。保存先は測るための保存先で、本物の評価の保存先ではない
+    @Test(arguments: [true, false])
+    func skippingPCCReturnsSampleEvaluations(usesPhotoLibrary: Bool) async throws {
+        let sources = recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true, generation: generation)
+        let image = try #require(
+            CGContext(
+                data: nil,
+                width: 1,
+                height: 1,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )?
+            .makeImage()
+        )
+
+        #expect(sources.unavailableReason() == nil)
+        #expect(try await sources.generate(image, "") == sampleRecapEvaluationContent(order: 0))
+        #expect(try await sources.generate(image, "") == sampleRecapEvaluationContent(order: 1))
+        #expect(try await sources.generateYearComment("", "") == sampleRecapYearComment)
+        #expect(
+            sources.store.directory
+                == recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true).directory
+        )
+        #expect(sources.store.directory != YearEvaluationsStore.applicationSupport().directory)
     }
 }
