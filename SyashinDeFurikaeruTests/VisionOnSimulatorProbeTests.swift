@@ -13,10 +13,10 @@ struct VisionOnSimulatorProbeTests {
         let urls = samplePhotoURLs()
         try #require(!urls.isEmpty)
         var prints: [(String, FeaturePrintObservation)] = []
-        for url in urls {
+        for (url, maxPixelSize) in urls.map({ ($0, 512) }) + urls.prefix(3).map({ ($0, 256) }) {
             let image = try #require(
                 CGImageSourceCreateWithURL(url as CFURL, nil).flatMap {
-                    CGImageSourceCreateThumbnailAtIndex($0, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 512] as CFDictionary)
+                    CGImageSourceCreateThumbnailAtIndex($0, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: maxPixelSize] as CFDictionary)
                 }
             )
             let clock = ContinuousClock()
@@ -27,8 +27,8 @@ struct VisionOnSimulatorProbeTests {
                 let printStart = clock.now
                 let featurePrint = try await GenerateImageFeaturePrintRequest().perform(on: image)
                 let printSeconds = (clock.now - printStart) / .seconds(1)
-                print("VISION_PROBE \(url.lastPathComponent) overall=\(aesthetics.overallScore) utility=\(aesthetics.isUtility) aestheticsSeconds=\(aestheticsSeconds) elements=\(featurePrint.elementCount) printSeconds=\(printSeconds)")
-                prints.append((url.lastPathComponent, featurePrint))
+                print("VISION_PROBE \(url.lastPathComponent) size=\(maxPixelSize) overall=\(aesthetics.overallScore) utility=\(aesthetics.isUtility) aestheticsSeconds=\(aestheticsSeconds) elements=\(featurePrint.elementCount) printSeconds=\(printSeconds)")
+                if maxPixelSize == 512 { prints.append((url.lastPathComponent, featurePrint)) }
             } catch {
                 print("VISION_PROBE \(url.lastPathComponent) error=\(error)")
             }
