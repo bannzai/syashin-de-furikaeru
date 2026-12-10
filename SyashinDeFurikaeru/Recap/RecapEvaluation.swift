@@ -247,7 +247,7 @@ nonisolated func libraryYearHighlights(photos: [LibraryPhoto], yearEvaluations: 
     )
 }
 
-/// 「続きを評価する」を出すか。評価が 1 枚以上あり (一度は評価を始めた)、photos から選んだ候補のうち yearEvaluations に評価が無いものが残っている時に true
+/// 「残りの写真からも選ぶ」を出すか。評価が 1 枚以上あり (一度は評価を始めた)、photos から選んだ候補のうち yearEvaluations に評価が無いものが残っている時に true
 nonisolated func hasRemainingRecapCandidates(photos: [LibraryPhoto], yearEvaluations: YearEvaluations, year: Int, calendar: Calendar, tuning: RecapTuning) -> Bool {
     let evaluatedIdentifiers = Set(yearEvaluations.evaluations.map(\.assetLocalIdentifier))
     return !yearEvaluations.evaluations.isEmpty
@@ -255,12 +255,12 @@ nonisolated func hasRemainingRecapCandidates(photos: [LibraryPhoto], yearEvaluat
 }
 
 /// 「振り返りを見る」(continuesEvaluation が false) で、保存してある評価 (savedEvaluationCount 枚) があれば評価せずに開くかを返す。
-/// 「続きを評価する」(true) の時と、評価が 0 枚の年は false (評価してから開く)
+/// 「残りの写真からも選ぶ」(true) の時と、評価が 0 枚の年は false (評価してから開く)
 nonisolated func opensRecapWithoutEvaluation(continuesEvaluation: Bool, savedEvaluationCount: Int) -> Bool {
     !continuesEvaluation && savedEvaluationCount > 0
 }
 
-/// 「続きを評価する」を押せるか。振り返りを開く途中 (isLoadingRecap) と、1 年のひとことを書かせている間 (isRequestingYearComment) は押せない
+/// 「残りの写真からも選ぶ」を押せるか。振り返りを開く途中 (isLoadingRecap) と、1 年のひとことを書かせている間 (isRequestingYearComment) は押せない
 /// (ひとことを書かせている間に評価を終えると、評価の流れもひとことを書かせて同時に 2 回になるため)
 nonisolated func isContinueEvaluationEnabled(isLoadingRecap: Bool, isRequestingYearComment: Bool) -> Bool {
     !isLoadingRecap && !isRequestingYearComment

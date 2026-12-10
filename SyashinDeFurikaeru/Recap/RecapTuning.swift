@@ -35,6 +35,10 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var countUpSeconds: Double
     /// 振り返りで流す曲の大きさ (0〜1。1 が曲のファイルのままの大きさ)
     var musicVolume: Double
+    /// AI が写真を選ぶのを待つ間の画面で、束のいちばん上の四角を 1 枚めくってから次をめくるまでの秒数
+    var waitingFlipSeconds: Double
+    /// AI が写真を選ぶのを待つ間の画面で、文を 1 つ出しておく秒数
+    var waitingMessageSeconds: Double
     /// 行った場所のページの、1 か月に並べる場所 (地名) の数。Apple の地図のサービスへ送る座標は多くてこの数 × 12
     var placesPerMonth: Int
     /// Apple の地図のサービスへ送る座標を丸める桁 (小数点以下)
@@ -100,6 +104,10 @@ extension RecapTuning {
         countUpSeconds: 1.2,
         // 0.8: documents/DIRECTION.md「作りながら調整する値」の仮の値。ほかのアプリの音と重なった時に大きすぎない見当で、実機で聴いて決め直す
         musicVolume: 0.8,
+        // 1.4: 見本の評価 (1 枚 0.5 秒) より遅く、めくれて飛んでいく四角を目で追える見当。根拠になる実測は無い
+        waitingFlipSeconds: 1.4,
+        // 3: 短い文を 1 回読み切れる見当。根拠になる実測は無い
+        waitingMessageSeconds: 3,
         // 2: documents/DIRECTION.md「作りながら調整する値」の仮の値。旅行の月に 2 つの街を回った時も出せる数で、24 か所 (2 × 12) が 1 画面に収まる見当
         placesPerMonth: 2,
         // 2: 約 1.1 km (緯度 0.01 度)。owner の決定「座標を約 1 km に丸めて送る」(documents/DIRECTION.md「決めたこと」2026-12-06)

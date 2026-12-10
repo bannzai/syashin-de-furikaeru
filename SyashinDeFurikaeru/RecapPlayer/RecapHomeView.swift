@@ -78,7 +78,8 @@ struct OpenedRecap {
 }
 
 /// 振り返りを始める画面の中身。「振り返りを見る」で、評価が保存されていない年は候補を PCC で評価してから、保存されている年はすぐに振り返りを開く。
-/// 評価の間は何枚中の何枚目かと「やめる」を出し、やめた時はそこまでの評価で振り返りを開く。評価していない候補が残る時は「続きを評価する」を出す。
+/// 評価の間は、評価を始めてから振り返りが開くまで待つ間の画面 (RecapWaitingView。枚数の数字は出さない) と「やめる」を出し、やめた時はそこまでの評価で振り返りを開く。評価していない候補が残る時は「残りの写真からも選ぶ」を出す。
+/// 待つ間は isShowingWaiting を true にする (呼び出し側はほかの表示を隠し、待つ間の画面に場所を空ける)。
 /// 最初の画面 (RootView) は sources に RecapSources.live を、開発者メニューは見本を渡す
 struct RecapHomeView: View {
     /// 写真・PCC・保存先
@@ -87,9 +88,11 @@ struct RecapHomeView: View {
     let year: Int
     /// 調整する値
     let tuning: RecapTuning
+    /// 待つ間の画面を出しているか。この画面が書き、呼び出し側が読む
+    @Binding var isShowingWaiting: Bool
     /// 写真の許可を求めているか、写真を読み出しているか、評価が終わってページを作っているか
     @State private var isLoadingRecap = false
-    /// 評価の進み具合 (評価を保存した枚数, 候補の枚数)。評価していない時は nil
+    /// 評価の進み具合 (評価を保存した枚数, 候補の枚数)。評価を始めてから振り返りを開くまで (評価が終わって写真を読む間を含む) の間だけ値があり、それ以外は nil
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
@@ -99,7 +102,7 @@ struct RecapHomeView: View {
     @State private var reloadCount = 0
     /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
     @State private var isOnScreen = false
-    /// 評価していない候補が残っているか。「続きを評価する」を出すかを決める
+    /// 評価していない候補が残っているか。「残りの写真からも選ぶ」を出すかを決める
     @State private var hasRemainingCandidates = false
     /// 開いている振り返り。開いていない時は nil
     @State private var openedRecap: OpenedRecap?
@@ -110,35 +113,21 @@ struct RecapHomeView: View {
     /// 評価を保存できず評価を止めた時の、保存先が投げたエラーの説明。止めたことを知らせていない時は nil
     @State private var evaluationSaveErrorDescription: String?
 
-    /// 評価の間は進み具合と「やめる」を、それ以外は「振り返りを見る」と「続きを評価する」を出す
+    /// 評価の間は待つ間の画面と「やめる」を、それ以外は「振り返りを見る」と「残りの写真からも選ぶ」を出す
     var body: some View {
         Group {
             if let evaluationProgress {
-                // 16: 進み具合の文・線・「やめる」を 1 つのまとまりに見せる間隔の見当
-                VStack(spacing: 16) {
-                    // ja: AI が写真を選んでいます
-                    Text("AI is picking your photos")
-                        // 18: モックの 12 選のページの一文と同じ大きさ
-                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 18, relativeTo: .headline))
-                    ProgressView(value: Double(evaluationProgress.evaluatedCount), total: Double(max(evaluationProgress.candidateCount, 1)))
-                        .tint(RecapColor.ink.color)
-                    // ja: %2$lld 枚中 %1$lld 枚
-                    Text("\(evaluationProgress.evaluatedCount) of \(evaluationProgress.candidateCount)")
-                        // 14: 進み具合の文より目立たない大きさ
-                        .font(RecapFont.unboundedBlack.font(size: 14, relativeTo: .subheadline))
-                        .accessibilityIdentifier("recap_evaluation_progress")
-                    Button(role: .cancel) {
-                        evaluationTask?.cancel()
-                    } label: {
-                        // ja: やめる
-                        Text("Stop")
-                            .modifier(RecapCapsuleButtonLabel(style: .outlined))
-                    }
-                    .accessibilityIdentifier("recap_stop_evaluation")
-                }
-                .padding()
+                RecapWaitingView(
+                    progress: recapWaitingProgress(evaluatedCount: evaluationProgress.evaluatedCount, candidateCount: evaluationProgress.candidateCount),
+                    slotCount: tuning.highlightCount,
+                    flipSeconds: tuning.waitingFlipSeconds,
+                    messageSeconds: tuning.waitingMessageSeconds,
+                    canStop: evaluationTask != nil,
+                    onStop: { evaluationTask?.cancel() }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                // 12: 「振り返りを見る」と「続きを評価する」を 1 つのまとまりに見せる間隔の見当
+                // 12: 「振り返りを見る」と「残りの写真からも選ぶ」を 1 つのまとまりに見せる間隔の見当
                 VStack(spacing: 12) {
                     Button {
                         Task { await openRecap(continuesEvaluation: false) }
@@ -160,8 +149,8 @@ struct RecapHomeView: View {
                         Button {
                             Task { await openRecap(continuesEvaluation: true) }
                         } label: {
-                            // ja: 続きを評価する
-                            Text("Evaluate the rest")
+                            // ja: 残りの写真からも選ぶ
+                            Text("Pick from more photos")
                                 .modifier(RecapCapsuleButtonLabel(style: .outlined))
                         }
                         .disabled(!isContinueEvaluationEnabled(isLoadingRecap: isLoadingRecap, isRequestingYearComment: yearCommentRequester.isRequesting))
@@ -173,11 +162,14 @@ struct RecapHomeView: View {
         .task {
             await refreshRemainingCandidates()
         }
+        .onChange(of: evaluationProgress == nil) { _, isNotEvaluating in
+            isShowingWaiting = !isNotEvaluating
+        }
         .onAppear {
             isOnScreen = true
         }
         // 画面が消えたら (開発者メニューへ進んだ時・見本で作り直した時を含む)、進めている評価を取り消す。画面を離れている間は進み具合と「やめる」が見えず止められないため。
-        // 戻った時は、評価を 1 枚以上保存していれば「続きを評価する」、1 枚も保存していなければ「振り返りを見る」で評価し直せる
+        // 戻った時は、評価を 1 枚以上保存していれば「残りの写真からも選ぶ」、1 枚も保存していなければ「振り返りを見る」で評価し直せる
         .onDisappear {
             isOnScreen = false
             evaluationTask?.cancel()
@@ -219,10 +211,14 @@ struct RecapHomeView: View {
 
     /// 写真へのアクセスの許可を求め、許可されたら振り返りを開く。許可されない時は理由を知らせる。
     /// continuesEvaluation が false で評価が保存されている年は、評価せずに開く。そうでない時は、PCC を使えれば評価していない候補を評価してから開き、使えなければ理由を添えて開く。
-    /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせ、「続きを評価する」を出すかを決め直す
+    /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせ、「残りの写真からも選ぶ」を出すかを決め直す
     private func openRecap(continuesEvaluation: Bool) async {
         isLoadingRecap = true
-        defer { isLoadingRecap = false }
+        // 待つ間の画面は、評価が終わってから振り返りを開くまで (写真・地名・顔を読む間) も出し続ける (最初の画面に一瞬戻らないようにするため)
+        defer {
+            isLoadingRecap = false
+            evaluationProgress = nil
+        }
         await sources.requestPhotoAccess()
         guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else {
             isShowingPhotoAccessDenied = true
@@ -251,12 +247,11 @@ struct RecapHomeView: View {
         }
     }
 
-    /// photos から選んだ候補のうち評価していないものを PCC で評価し、終わり方を返す。評価の間は進み具合を出す。
+    /// photos から選んだ候補のうち評価していないものを PCC で評価し、終わり方を返す。評価を始めた時から進み具合 (evaluationProgress) を出す (消すのは振り返りを開き終えた openRecap)。
     /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す。
     /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる
     private func evaluate(photos: [LibraryPhoto]) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
         evaluationProgress = (0, 0)
-        defer { evaluationProgress = nil }
         let task = Task { [sources, year, tuning] in
             try await evaluateRecap(
                 photos: photos,
@@ -287,8 +282,8 @@ struct RecapHomeView: View {
     /// 保存してある評価を読み、ページに描く写真を読んで、振り返りを開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
     /// 行った場所は unavailableReason によらず開くたびに 1 度求め、写真を読むのと並べて、丸めた座標を sources.placeName (アプリでは Apple の地図のサービス。アプリが動いている間に求めた地名は PlaceNameMemory が覚えていて問い合わせない) へ送る。求めた地名は端末に保存しない。
     /// 一緒に写った人も unavailableReason によらず開くたびに 1 度、写真を読むのと並べて sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
-    /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる。「続きを評価する」を出すかも決め直す。
-    /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「続きを評価する」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
+    /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる。「残りの写真からも選ぶ」を出すかも決め直す。
+    /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「残りの写真からも選ぶ」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
     private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?) async {
         // 地名の問い合わせは写真を読むのを待たずに始める (両方を順に待つと、地図のサービスを待つ分だけ振り返りが開くのが遅れるため)
         async let places = loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
