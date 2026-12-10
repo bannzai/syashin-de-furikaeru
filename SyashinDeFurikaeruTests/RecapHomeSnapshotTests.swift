@@ -33,15 +33,15 @@ import UniformTypeIdentifiers
         image = context.makeImage()
     }
     let fileURL = directory.appending(path: fileName)
-    let data = NSMutableData()
-    guard let image, let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
+    let pngData = NSMutableData()
+    guard let image, let destination = CGImageDestinationCreateWithData(pngData, UTType.png.identifier as CFString, 1, nil) else {
         throw RecapPageImageError.renderFailed
     }
     CGImageDestinationAddImage(destination, image, nil)
     guard CGImageDestinationFinalize(destination) else {
         throw RecapPageImageError.encodeFailed
     }
-    try (data as Data).write(to: fileURL, options: .atomic)
+    try (pngData as Data).write(to: fileURL, options: .atomic)
     return fileURL
 }
 
@@ -107,6 +107,7 @@ struct RecapHomeSnapshotTests {
                     content: RecapWaitingContent(elapsedSeconds: elapsedSeconds, flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, progress: progress, slotCount: 12, reducesMotion: reducesMotion)
                         .padding(recapMockSideMargin)
                         .background(RecapColor.lime.color),
+                    // 402: iPhone 17 の幅。700: 束・枠・文が入り、書き出しの時間を短くする高さの見当 (絵を比べるだけで、画面の大きさに合わせる必要は無い)
                     width: 402,
                     height: 700,
                     fileName: "home-waiting-compare-\(Int(progress * 100))-\(Int(elapsedSeconds))-\(reducesMotion).png"

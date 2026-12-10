@@ -113,7 +113,7 @@ struct RecapWaitingCardStack: View {
     }
 }
 
-/// AI が写真を選ぶのを待つ間の画面の絵。経過の秒数 elapsedSeconds・進み具合 progress (0〜1)・動きを控えるか reducesMotion だけで決まり、同じ値を渡せば同じ絵になる (単体テストと画像の書き出しで確かめるため)。
+/// AI が写真を選ぶのを待つ間の画面の絵。渡した値 (経過の秒数 elapsedSeconds・めくる秒数 flipSeconds・文を出す秒数 messageSeconds・進み具合 progress (0〜1)・枠の数 slotCount・動きを控えるか reducesMotion) だけで決まり、同じ値を渡せば同じ絵になる (単体テストと画像の書き出しで確かめるため)。
 /// 上から、見出し・めくられていく写真の束・進み具合に合わせて色で埋まる slotCount 個の枠 (1 年の 12 選の数)・入れ替わる文を描く。枚数の数字は出さない。「やめる」は呼び出し側が下に置く
 struct RecapWaitingContent: View {
     /// 待ち始めてからの秒数
@@ -140,10 +140,12 @@ struct RecapWaitingContent: View {
                 .font(RecapFont.zenKakuGothicNewBlack.font(size: 26, relativeTo: .title2))
                 .fixedSize(horizontal: false, vertical: true)
             GeometryReader { geometry in
-                // 0.62: 束が右上へ飛んでいく分と、傾いた四角の角がはみ出す分を残した大きさの見当
-                let side = min(geometry.size.width, geometry.size.height) * 0.62
-                RecapWaitingCardStack(cards: recapWaitingCards(elapsedSeconds: elapsedSeconds, flipSeconds: flipSeconds, filledSlotCount: filledSlotCount, reducesMotion: reducesMotion), side: side)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
+                RecapWaitingCardStack(
+                    cards: recapWaitingCards(elapsedSeconds: elapsedSeconds, flipSeconds: flipSeconds, filledSlotCount: filledSlotCount, reducesMotion: reducesMotion),
+                    // 0.62: 束が右上へ飛んでいく分と、傾いた四角の角がはみ出す分を残した大きさの見当
+                    side: min(geometry.size.width, geometry.size.height) * 0.62
+                )
+                .frame(width: geometry.size.width, height: geometry.size.height)
             }
             // 160: 小さい画面で大きな文字の時も束が見える最小の高さの見当
             .frame(minHeight: 160)

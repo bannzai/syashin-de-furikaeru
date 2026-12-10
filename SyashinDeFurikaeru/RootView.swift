@@ -192,7 +192,7 @@ struct RecapPhotoHandlingCard: View {
         .accessibilityIdentifier("home_photo_handling")
     }
 
-    /// 札の 1 項目。color の小さな角の丸い四角に systemImage の印を白く入れ、右に text を置く
+    /// 札の 1 項目。color の小さな角の丸い四角に systemImage の印を白 (薄い紫の地の時は読みやすい黒) で入れ、右に text を置く
     private func item(systemImage: String, color: RecapColor, text: Text) -> some View {
         // 10: 印と文を 1 つの項目に見せる間隔の見当
         HStack(spacing: 10) {
