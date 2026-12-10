@@ -12,7 +12,8 @@ nonisolated enum SampleRecapPeopleSet: String, CaseIterable, Sendable {
     case noPeople
 
     /// 組の人ごとの、何枚に 1 枚の写真に写っているか。前の人ほど多く写る (人のページの丸の大きさの順を確かめるため)。
-    /// 2・3・4・6・9・15: 今年の写真から顔を調べる写真を選んだ時に、モックの丸のように枚数の差がはっきり出る間隔
+    /// 2・3・4・6・9・15: 今年の写真から顔を調べる写真を選んだ時に、モックの丸のように枚数の差がはっきり出る間隔。
+    /// 2 から 11 まで 1 ずつ: 10 人の枚数が少しずつ違い、丸の大きさの順が 10 人とも決まる間隔
     var photoIntervals: [Int] {
         switch self {
         case .mock:
@@ -26,14 +27,14 @@ nonisolated enum SampleRecapPeopleSet: String, CaseIterable, Sendable {
 }
 
 /// 見本の写真 assetLocalIdentifier (「sample-<月>-<月の中の番号>」) に写っているものとする peopleSet の人の顔。
-/// 人ごとに、写真の通し番号 (月 × 1000 + 月の中の番号) が photoIntervals で割り切れる写真に写る。
+/// 人ごとに、写真の通し番号 (月 × 100000 + 月の中の番号) が photoIntervals で割り切れる写真に写る。
 /// 顔の数値は人ごとに別の向きの 128 個の数値 (同じ人どうしは類似度 1、別の人どうしは 0) で、顔の枠は前の人ほど大きい。
 /// 見本の形でない識別子は誰も写っていないものとして空を返す
 nonisolated func sampleRecapFaces(assetLocalIdentifier: String, peopleSet: SampleRecapPeopleSet) -> [DetectedFace] {
     let parts = assetLocalIdentifier.split(separator: "-")
     guard parts.count == 3, parts[0] == "sample", let month = Int(parts[1]), let index = Int(parts[2]) else { return [] }
-    // 1000: 見本の 1 か月の写真の枚数 (いちばん多い見本で 1 万枚ほど) と重ならずに月と番号を 1 つの数にする見当
-    let serial = month * 1000 + index
+    // 100000: 見本の 1 か月の写真の枚数 (いちばん多い見本で 1 万枚ほど) より大きくし、別の月の写真と通し番号が重ならないようにする
+    let serial = month * 100_000 + index
     return peopleSet.photoIntervals.enumerated().compactMap { person, interval in
         guard serial % interval == 0 else { return nil }
         // 0.3・0.02: いちばん前の人の顔が写真の幅の 30% で、後の人ほど 2% ずつ小さい

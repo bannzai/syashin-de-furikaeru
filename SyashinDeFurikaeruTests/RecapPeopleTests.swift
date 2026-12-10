@@ -235,13 +235,43 @@ struct RecapPeopleTests {
         RGBAPixels(bytes: (0..<sfaceInputSide * sfaceInputSide).flatMap { index in [UInt8(index % sfaceInputSide), 0, 0, 255] }, width: sfaceInputSide, height: sfaceInputSide)
     }
 
-    /// 目鼻の 5 点が揃える先より右にずれている時は、ずれた分だけ右の画素を写す。半端なずれは隣の 2 つの画素を混ぜ、元の画像の外に当たる画素は 0 にする
-    @Test(arguments: [(10.0, [(0, Float(10)), (101, 111), (105, 0)]), (0.5, [(20, Float(20.5)), (60, 60.5)])])
-    func sfaceInputFollowsShiftedLandmarks(shift: Double, expectedRedValues: [(x: Int, red: Float)]) throws {
-        let input = try #require(sfaceInput(pixels: horizontalGradientPixels(), landmarks: sfaceAlignedLandmarks.map { CGPoint(x: $0.x + shift, y: $0.y) }))
+    /// 目鼻の 5 点が揃える先から (dx, dy) ずれている時は、ずれた分だけ先の画素を写す (高さ 50 の行の赤を見る)。
+    /// 半端なずれは隣の 2 つの画素を混ぜ、元の画像の外 (右・左・下・上) に当たる画素は 0 にする
+    @Test(arguments: [
+        (10.0, 0.0, [(0, Float(10)), (101, 111), (105, 0)]),
+        (0.5, 0.0, [(20, Float(20.5)), (60, 60.5)]),
+        (-10.0, 0.0, [(5, Float(0)), (50, 40)]),
+        (0.0, 70.0, [(30, Float(0))]),
+        (0.0, -60.0, [(30, Float(0))]),
+        (0.0, 30.0, [(30, Float(30))]),
+    ])
+    func sfaceInputFollowsShiftedLandmarks(dx: Double, dy: Double, expectedRedValues: [(x: Int, red: Float)]) throws {
+        let input = try #require(sfaceInput(pixels: horizontalGradientPixels(), landmarks: sfaceAlignedLandmarks.map { CGPoint(x: $0.x + dx, y: $0.y + dy) }))
         for expected in expectedRedValues {
             #expect(abs(input[50 * sfaceInputSide + expected.x] - expected.red) < 0.05)
         }
+    }
+
+    /// Vision の点 (左下が原点) は上下を反転して左上を原点にし、瞳は x の小さい方を先に、口は唇の左端と右端を使い、鼻は点の重心にする
+    @Test func visionFaceFlipsAndOrdersLandmarks() throws {
+        let face = try #require(
+            visionFace(
+                boundingBox: CGRect(x: 0.2, y: 0.1, width: 0.4, height: 0.3),
+                leftPupil: [CGPoint(x: 70, y: 80)],
+                rightPupil: [CGPoint(x: 30, y: 82)],
+                nose: [CGPoint(x: 48, y: 60), CGPoint(x: 52, y: 64)],
+                outerLips: [CGPoint(x: 40, y: 40), CGPoint(x: 35, y: 42), CGPoint(x: 65, y: 41), CGPoint(x: 50, y: 36)],
+                imageHeight: 100
+            ))
+        #expect(face.landmarks == [CGPoint(x: 30, y: 18), CGPoint(x: 70, y: 20), CGPoint(x: 50, y: 38), CGPoint(x: 35, y: 58), CGPoint(x: 65, y: 59)])
+        #expect(abs(face.boundingBox.minY - 0.6) < 1e-9)
+        #expect((face.boundingBox.minX, face.boundingBox.width, face.boundingBox.height) == (0.2, 0.4, 0.3))
+    }
+
+    /// 唇の点が 1 つも無い時は、口の端を決められないため顔を返さない
+    @Test func visionFaceIsNilWithoutLips() {
+        #expect(
+            visionFace(boundingBox: .zero, leftPupil: [.zero], rightPupil: [.zero], nose: [.zero], outerLips: [], imageHeight: 100) == nil)
     }
 
     /// 目鼻の点が 5 つ揃っていない時は、向きを揃えられないため入力を作らない
@@ -271,9 +301,12 @@ struct RecapPeopleTests {
         #expect((image.width, image.height) == (320, 320))
     }
 
-    /// 同梱した顔のモデルを読み込み、1 つの顔から 128 個の数値を返す
+    /// 同梱した顔のモデルを読み込み、1 つの顔から 128 個の数値を返す。入力が違えば違う数値を返す
     @Test func bundledSFaceModelReturns128Values() async throws {
-        #expect(try #require(await SFaceModel().feature(input: [Float](repeating: 128, count: 3 * sfaceInputSide * sfaceInputSide))).count == 128)
+        let uniform = try #require(await SFaceModel().feature(input: [Float](repeating: 128, count: 3 * sfaceInputSide * sfaceInputSide)))
+        #expect(uniform.count == 128)
+        // 入力を写さずに同じ値を返していないことを、別の入力 (横に明るさの変わる画像) で数値が変わることで確かめる
+        #expect(try #require(await SFaceModel().feature(input: (0..<3 * sfaceInputSide * sfaceInputSide).map { Float($0 % sfaceInputSide) * 2 })) != uniform)
     }
 
     /// モデルの場所が無い時は数値を返さない
@@ -329,9 +362,11 @@ struct RecapPeopleTests {
 
     /// 見本の顔は、写真の通し番号 (月 × 1000 + 月の中の番号) を割り切る間隔の人だけが写る。見本の形でない識別子と人のいない組では誰も写らない
     @Test func sampleFacesFollowPhotoIntervals() {
-        // 1000 は 2 と 4 で割り切れ、3・6・9・15 では割り切れない
+        // 100000 は 2 と 4 で割り切れ、3・6・9・15 では割り切れない
         #expect(sampleRecapFaces(assetLocalIdentifier: "sample-1-0", peopleSet: .mock).map { $0.feature.firstIndex(of: 1) } == [0, 2])
-        #expect(sampleRecapFaces(assetLocalIdentifier: "photo-1-0", peopleSet: .mock).isEmpty)
+        for identifier in ["photo-1-0", "sample-1", "sample-a-0", "sample-1-b"] {
+            #expect(sampleRecapFaces(assetLocalIdentifier: identifier, peopleSet: .mock).isEmpty)
+        }
         #expect(sampleRecapFaces(assetLocalIdentifier: "sample-1-0", peopleSet: .noPeople).isEmpty)
     }
 }

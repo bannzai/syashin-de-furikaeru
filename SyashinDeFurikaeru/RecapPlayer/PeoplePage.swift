@@ -3,6 +3,11 @@ import SwiftUI
 /// 人のページの丸の直径 (モックのポイント)。前の人ほど大きい。132〜56: モックの「04 人」の 6 つの丸。50・44: モックに無い 7 人目・8 人目に、後ろの丸の小さくなり方を続けた見当
 nonisolated private let personCircleMockDiameters: [CGFloat] = [132, 104, 88, 76, 64, 56, 50, 44]
 
+/// 写真の多い順で index 番目 (0 から) の人の丸の、モックの上の直径 (ポイント)。モックに無い 9 人目以降は、いちばん小さい丸と同じ
+nonisolated func personCircleMockDiameter(index: Int) -> CGFloat {
+    personCircleMockDiameters[min(index, personCircleMockDiameters.count - 1)]
+}
+
 /// 人のページの丸を、幅 rowWidth (ポイント) の行に前から順に詰めて並べる時の、行ごとの丸の番号。丸と丸の間は spacing (ポイント)。
 /// 行に入らない丸は次の行に送る (1 つの丸だけで幅を超える時も、その丸だけの行にする)。diameters が空の時は空
 nonisolated func peoplePageRows(diameters: [CGFloat], rowWidth: CGFloat, spacing: CGFloat) -> [[Int]] {
@@ -59,7 +64,7 @@ nonisolated struct PeoplePage: RecapPage {
     /// size の画面に personCount 人の丸を並べる時の、丸の大きさの倍率 (モックの大きさに対する比) と行ごとの丸の番号。
     /// モックの大きさ (1 倍) で circlesTop から circlesBottom の間に収まらない時は、収まるまで 0.9 倍ずつ小さくする
     static func circleLayout(personCount: Int, size: CGSize) -> (scale: CGFloat, rows: [[Int]]) {
-        let mockDiameters = (0..<personCount).map { personCircleMockDiameters[min($0, personCircleMockDiameters.count - 1)] }
+        let mockDiameters = (0..<personCount).map { personCircleMockDiameter(index: $0) }
         var scale: CGFloat = 1
         while true {
             let rows = peoplePageRows(
@@ -157,7 +162,7 @@ nonisolated struct PeoplePage: RecapPage {
 
     /// index 番目の人の、顔の丸 (切り抜けなかった時は色の丸) と、その下の数え上がる枚数
     @MainActor private func personCircle(index: Int, scale: CGFloat, size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> some View {
-        let diameter = recapScaled(mockPoints: personCircleMockDiameters[min(index, personCircleMockDiameters.count - 1)] * scale, size: size)
+        let diameter = recapScaled(mockPoints: personCircleMockDiameter(index: index) * scale, size: size)
         let countedUpPhotoCount = recapCountedUpValue(target: people[index].photoCount, elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
         // 枚数は丸の下の重ね (overlay) に置き、並べる幅を丸の直径だけにする (peoplePageRows が丸の直径で行を折り返すのと合わせ、横に並べる時に枚数の文字の幅で丸どうしの幅の配り方が変わって文字が縮まないようにする)
         return Group {

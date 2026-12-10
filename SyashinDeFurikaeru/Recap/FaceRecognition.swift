@@ -37,18 +37,36 @@ nonisolated func detectVisionFaces(image: CGImage) -> [VisionFace] {
             let leftPupil = landmarks.leftPupil, let rightPupil = landmarks.rightPupil,
             let nose = landmarks.nose, let outerLips = landmarks.outerLips
         else { return nil }
-        // Vision の点と枠は左下が原点のため、上下を反転して左上を原点にする
-        func points(region: VNFaceLandmarkRegion2D) -> [CGPoint] {
-            region.pointsInImage(imageSize: size).map { CGPoint(x: $0.x, y: size.height - $0.y) }
-        }
-        let pupils = [centroid(points: points(region: leftPupil)), centroid(points: points(region: rightPupil))].sorted { $0.x < $1.x }
-        let lips = points(region: outerLips)
-        guard let lipsLeft = lips.min(by: { $0.x < $1.x }), let lipsRight = lips.max(by: { $0.x < $1.x }) else { return nil }
-        return VisionFace(
-            boundingBox: CGRect(x: face.boundingBox.minX, y: 1 - face.boundingBox.maxY, width: face.boundingBox.width, height: face.boundingBox.height),
-            landmarks: [pupils[0], pupils[1], centroid(points: points(region: nose)), lipsLeft, lipsRight]
+        return visionFace(
+            boundingBox: face.boundingBox,
+            leftPupil: leftPupil.pointsInImage(imageSize: size),
+            rightPupil: rightPupil.pointsInImage(imageSize: size),
+            nose: nose.pointsInImage(imageSize: size),
+            outerLips: outerLips.pointsInImage(imageSize: size),
+            imageHeight: size.height
         )
     }
+}
+
+/// Vision が返した 1 つの顔の枠 boundingBox (写真の幅と高さを 1 とした割合) と目鼻の点 (ピクセル) を、左上を原点にした VisionFace にする。
+/// 点と枠は Vision の座標 (左下が原点) で受け取る。高さ imageHeight の写真の上下を反転して左上を原点にする。
+/// 瞳は x の小さい方を先 (画像の上で左) にし、口は唇の外側の点の左端と右端を使う。唇の点が 1 つも無い時は nil
+nonisolated func visionFace(
+    boundingBox: CGRect,
+    leftPupil: [CGPoint],
+    rightPupil: [CGPoint],
+    nose: [CGPoint],
+    outerLips: [CGPoint],
+    imageHeight: CGFloat
+) -> VisionFace? {
+    let flipped = { (points: [CGPoint]) in points.map { CGPoint(x: $0.x, y: imageHeight - $0.y) } }
+    let pupils = [centroid(points: flipped(leftPupil)), centroid(points: flipped(rightPupil))].sorted { $0.x < $1.x }
+    let lips = flipped(outerLips)
+    guard let lipsLeft = lips.min(by: { $0.x < $1.x }), let lipsRight = lips.max(by: { $0.x < $1.x }) else { return nil }
+    return VisionFace(
+        boundingBox: CGRect(x: boundingBox.minX, y: 1 - boundingBox.maxY, width: boundingBox.width, height: boundingBox.height),
+        landmarks: [pupils[0], pupils[1], centroid(points: flipped(nose)), lipsLeft, lipsRight]
+    )
 }
 
 /// points の重心。空の時は原点
