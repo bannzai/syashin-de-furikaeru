@@ -282,6 +282,40 @@ struct RecapPagesTests {
         #expect(await loadImageCalls.calls.isEmpty)
     }
 
+    /// ページに描く写真は、同時に tuning.concurrentScanCount 枚まで読む (1 枚ずつ順に読む分だけ振り返りが開くのが遅れないため。issue #66)
+    @Test(arguments: [1, 2])
+    func loadsPhotoImagesUpToConcurrentScanCount(concurrentScanCount: Int) async {
+        let counter = ConcurrencyCounter()
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = concurrentScanCount
+        #expect(
+            (await loadRecapPhotoImages(
+                photos: photos,
+                calendar: tokyoCalendar,
+                yearEvaluations: YearEvaluations(
+                    year: 2026,
+                    evaluations: [
+                        evaluation(identifier: "photo-1-10", score: 50),
+                        evaluation(identifier: "photo-1-20", score: 70),
+                        evaluation(identifier: "photo-3-10", score: 10),
+                    ],
+                    selectedHighlightAssetLocalIdentifiers: []
+                ),
+                unavailableReason: nil,
+                tuning: tuning,
+                excluding: [],
+                loadImage: { assetLocalIdentifier, _ in
+                    counter.enter()
+                    // 20 ミリ秒: 3 枚の読み出しが重なる間を作り、同時に読んだ数の最大を数えるため
+                    try? await Task.sleep(for: .milliseconds(20))
+                    counter.leave()
+                    return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: 1)
+                }
+            )).count == 3
+        )
+        #expect(counter.maximum == concurrentScanCount)
+    }
+
     /// 理由が無い時は、ページに描く写真のうち excluding に無いものだけを、ページに描く大きさで 1 回ずつ読む。読めなかった写真は返さない
     @Test func loadsPhotoImagesNotExcludedWhenAvailable() async {
         let loadImageCalls = LoadImageCalls()

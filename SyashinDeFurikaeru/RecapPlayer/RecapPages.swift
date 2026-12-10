@@ -90,6 +90,7 @@ nonisolated func recapPhotoAssetLocalIdentifiers(
 }
 
 /// ページに描く写真 (recapPhotoAssetLocalIdentifiers) のうち excluding に無いものを loadImage で長辺 recapPagePhotoLongEdgePixels ピクセルに読み、識別子ごとに返す。読めなかった写真は入れない。
+/// 同時に読むのは tuning.concurrentScanCount 枚まで。
 /// unavailableReason (PCC を使えなかった理由) がある時は、ページに描く写真が無いため loadImage を呼ばない (理由のページを出す前に、出さない写真を読んで待たせないため)
 nonisolated func loadRecapPhotoImages(
     photos: [LibraryPhoto],
@@ -98,19 +99,50 @@ nonisolated func loadRecapPhotoImages(
     unavailableReason: RecapUnavailableReason?,
     tuning: RecapTuning,
     excluding: Set<String>,
-    loadImage: @Sendable (String, Int) async throws -> CGImage
+    loadImage: @escaping @Sendable (String, Int) async throws -> CGImage
 ) async -> [String: CGImage] {
-    var photoImages: [String: CGImage] = [:]
-    for assetLocalIdentifier in recapPhotoAssetLocalIdentifiers(
-        photos: photos,
-        calendar: calendar,
-        yearEvaluations: yearEvaluations,
-        unavailableReason: unavailableReason,
-        tuning: tuning
-    ).subtracting(excluding) {
-        photoImages[assetLocalIdentifier] = try? await loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)
+    Dictionary(
+        await concurrentlyMapped(
+            inputs: Array(
+                recapPhotoAssetLocalIdentifiers(
+                    photos: photos,
+                    calendar: calendar,
+                    yearEvaluations: yearEvaluations,
+                    unavailableReason: unavailableReason,
+                    tuning: tuning
+                )
+                .subtracting(excluding)
+            ),
+            concurrentCount: tuning.concurrentScanCount
+        ) { assetLocalIdentifier in
+            (try? await loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)).map { (assetLocalIdentifier, $0) }
+        }
+        .compactMap { $0 }
+    ) { first, _ in first }
+}
+
+/// 振り返りを 1 回開く間に読んだ写真の画像 (キーは長辺のピクセル数と写真ライブラリの識別子)。
+/// PCC に渡すために読んだ画像を、同じ大きさで描くページの写真に使い回す (同じ写真を 2 回読まないため)。
+/// 端末のメモリにだけ置き、保存せず端末の外へ送らない。開き終えたら捨てる
+actor PhotoImageMemory {
+    /// 読めた画像。キーは "長辺のピクセル数/識別子"
+    private var images: [String: CGImage] = [:]
+
+    /// assetLocalIdentifier の写真を長辺 longEdgePixels で読んだ画像を返す。まだ読んでいなければ load で読んで覚える。
+    /// 読めない時は load が投げたエラーを投げ、覚えない (次に頼まれた時に読み直すため)。同じ写真を同時に頼まれた時は、それぞれが load で読む
+    func image(
+        assetLocalIdentifier: String,
+        longEdgePixels: Int,
+        load: @Sendable (String, Int) async throws -> CGImage
+    ) async throws -> CGImage {
+        let key = "\(longEdgePixels)/\(assetLocalIdentifier)"
+        if let known = images[key] {
+            return known
+        }
+        let image = try await load(assetLocalIdentifier, longEdgePixels)
+        images[key] = image
+        return image
     }
-    return photoImages
 }
 
 /// 開発者メニューの見本の月ごとの写真の枚数 (1 月から 12 月の順)。いちばん多い月 (8 月) が 1 つに決まり、少ない月と多い月の差が棒で見分けられる枚数にした

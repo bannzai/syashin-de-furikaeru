@@ -1,11 +1,12 @@
+import CoreGraphics
 import Foundation
 import Synchronization
 import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// 同時に動いている数の最大を数える。並べて動かす処理のテストで、上限を超えていないかを見るため
-private nonisolated final class ConcurrencyCounter: Sendable {
+/// 同時に動いている数の最大を数える。並べて動かす処理のテスト (このファイルと RecapPagesTests) で、上限を超えていないかを見るため
+nonisolated final class ConcurrencyCounter: Sendable {
     /// 今動いている数と、これまでの最大
     private let state = Mutex<(running: Int, maximum: Int)>((0, 0))
 
@@ -44,8 +45,36 @@ private nonisolated final class CallRecorder: Sendable {
     }
 }
 
-/// 写真の中身を見る処理 (concurrentlyMapped・loadPhotoContentAnalyses・loadRecapCandidates・PhotoContentAnalysisMemory・見本の中身) のテスト
+/// 写真の中身を見る処理 (concurrentlyMapped・loadPhotoContentAnalyses・loadRecapCandidates・PhotoContentAnalysisMemory・PhotoImageMemory・見本の中身) のテスト
 struct PhotoContentScanTests {
+    /// 同じ写真を同じ大きさで頼まれた 2 回目は読まずに覚えた画像を返す。大きさか写真が違えば読む (PCC に渡した画像をページの写真に使い回すため。issue #66)
+    @Test func photoImageMemoryReusesImageOfSameSize() async throws {
+        let memory = PhotoImageMemory()
+        let recorder = CallRecorder()
+        let load: @Sendable (String, Int) async throws -> CGImage = { assetLocalIdentifier, longEdgePixels in
+            recorder.record(assetLocalIdentifier: "\(longEdgePixels)/\(assetLocalIdentifier)")
+            return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels)
+        }
+        for (assetLocalIdentifier, longEdgePixels) in [("a", 8), ("a", 8), ("a", 4), ("b", 8), ("b", 8)] {
+            #expect(try await memory.image(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels, load: load).width == longEdgePixels)
+        }
+        #expect(recorder.recorded == ["8/a", "4/a", "8/b"])
+    }
+
+    /// 読めなかった写真は覚えず、次に頼まれた時に読み直す (一時的に読めなかった写真をページから落とし続けないため)
+    @Test func photoImageMemoryRetriesFailedLoad() async throws {
+        let memory = PhotoImageMemory()
+        let recorder = CallRecorder()
+        let load: @Sendable (String, Int) async throws -> CGImage = { assetLocalIdentifier, longEdgePixels in
+            recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+            guard recorder.recorded.count > 1 else { throw CancellationError() }
+            return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels)
+        }
+        await #expect(throws: CancellationError.self) { try await memory.image(assetLocalIdentifier: "a", longEdgePixels: 8, load: load) }
+        #expect(try await memory.image(assetLocalIdentifier: "a", longEdgePixels: 8, load: load).width == 8)
+        #expect(recorder.recorded == ["a", "a"])
+    }
+
     /// 結果は入力の順に並び、同時に動くのは上限まで。上限が 1 未満の時は 1 つずつ動く
     @Test(arguments: [(3, 3), (1, 1), (0, 1), (-2, 1)])
     func keepsOrderAndLimitsConcurrency(concurrentCount: Int, expectedMaximum: Int) async {

@@ -25,7 +25,7 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var similarPhotoDistance: Double
     /// 書類・領収書・メモのような写真 (Vision が思い出として撮ったのではないと見た写真) を候補から外すか
     var excludesUtilityPhotos: Bool
-    /// 写真の中身と顔を端末の中で同時に調べる数
+    /// 写真の中身と顔を端末の中で同時に調べる数。ページに描く写真を同時に読む数にも使う
     var concurrentScanCount: Int
     /// PCC に渡す画像の長辺 (ピクセル)
     var imageLongEdgePixels: Int
