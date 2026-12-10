@@ -29,12 +29,11 @@ private func homeEvaluation(index: Int, score: Int) -> PhotoEvaluation {
 struct RecapHomeDecisionTests {
     /// 評価が 1 枚以上あり、評価していない候補が残る時だけ「残りの写真からも選ぶ」を出す
     @Test func remainingCandidatesNeedSomeEvaluationsAndSomeUnevaluated() {
-        let all = YearEvaluations(year: 2026, evaluations: (0..<3).map { homeEvaluation(index: $0, score: 50) })
-        let none = YearEvaluations(year: 2026, evaluations: [])
-
         #expect(hasRemainingRecapCandidates(photos: homePhotos, yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)]), year: 2026, calendar: tokyoCalendar, tuning: .standard))
-        #expect(!hasRemainingRecapCandidates(photos: homePhotos, yearEvaluations: all, year: 2026, calendar: tokyoCalendar, tuning: .standard))
-        #expect(!hasRemainingRecapCandidates(photos: homePhotos, yearEvaluations: none, year: 2026, calendar: tokyoCalendar, tuning: .standard))
+        #expect(
+            !hasRemainingRecapCandidates(
+                photos: homePhotos, yearEvaluations: YearEvaluations(year: 2026, evaluations: (0..<3).map { homeEvaluation(index: $0, score: 50) }), year: 2026, calendar: tokyoCalendar, tuning: .standard))
+        #expect(!hasRemainingRecapCandidates(photos: homePhotos, yearEvaluations: YearEvaluations(year: 2026, evaluations: []), year: 2026, calendar: tokyoCalendar, tuning: .standard))
     }
 
     /// 「振り返りを見る」は評価が保存してあれば評価せずに開き、「残りの写真からも選ぶ」と評価が 0 枚の年は評価してから開く
@@ -49,6 +48,30 @@ struct RecapHomeDecisionTests {
         #expect(isContinueEvaluationEnabled(isLoadingRecap: false, isRequestingYearComment: false))
         #expect(!isContinueEvaluationEnabled(isLoadingRecap: true, isRequestingYearComment: false))
         #expect(!isContinueEvaluationEnabled(isLoadingRecap: false, isRequestingYearComment: true))
+    }
+
+    /// 画面を離れていた時は、PCC を使えた回でも振り返りを開かず、ひとことも書かせない
+    @Test func recapOpeningAfterLoadingDoesNothingOffScreen() {
+        #expect(recapOpeningAfterLoading(isOnScreen: false, unavailableReason: nil) == (opens: false, requestsYearComment: false))
+        #expect(recapOpeningAfterLoading(isOnScreen: false, unavailableReason: .networkFailure) == (opens: false, requestsYearComment: false))
+    }
+
+    /// 画面に出ている時は開き、ひとことを書かせるのは PCC を使えた回 (理由が nil) だけ
+    @Test func recapOpeningAfterLoadingRequestsYearCommentOnlyWithoutUnavailableReason() {
+        #expect(recapOpeningAfterLoading(isOnScreen: true, unavailableReason: nil) == (opens: true, requestsYearComment: true))
+        for reason: RecapUnavailableReason in [.deviceNotEligible, .systemNotReady, .quotaLimitReached(resetDate: nil), .networkFailure, .serviceUnavailable] {
+            #expect(recapOpeningAfterLoading(isOnScreen: true, unavailableReason: reason) == (opens: true, requestsYearComment: false))
+        }
+    }
+
+    /// 開いている振り返りのひとことは、端末が PCC に対応していない・準備ができていない時だけ書かせに行かない
+    @Test func requestsYearCommentStopsOnlyForDeviceAndSystem() {
+        #expect(!requestsYearComment(currentUnavailableReason: .deviceNotEligible))
+        #expect(!requestsYearComment(currentUnavailableReason: .systemNotReady))
+        #expect(requestsYearComment(currentUnavailableReason: .quotaLimitReached(resetDate: nil)))
+        #expect(requestsYearComment(currentUnavailableReason: .networkFailure))
+        #expect(requestsYearComment(currentUnavailableReason: .serviceUnavailable))
+        #expect(requestsYearComment(currentUnavailableReason: nil))
     }
 
     /// 写真ライブラリから消された写真は、入れ替えた並びにあっても 12 選に入らない
@@ -258,6 +281,78 @@ struct YearCommentRequesterTests {
         )
 
         #expect(await recorder.prompts.isEmpty)
+    }
+}
+
+/// 読み直しを反映した順に、反映した値を集める入れ物
+@MainActor
+private final class AppliedReloadRecorder {
+    /// 反映した値 (反映した順)
+    private(set) var values: [String] = []
+
+    /// 反映した値を足す
+    func record(value: String) {
+        values.append(value)
+    }
+}
+
+/// 重なった読み直しのうち最後のものだけを反映する処理 (LatestReloadApplier) のテスト
+@MainActor
+struct LatestReloadApplierTests {
+    /// 重ならない読み直しは、どれも反映する
+    @Test func appliesEachReloadThatDoesNotOverlap() async {
+        let applier = LatestReloadApplier()
+        let recorder = AppliedReloadRecorder()
+
+        await applier.reload(load: { "1 回目" }, apply: { recorder.record(value: $0) })
+        await applier.reload(load: { "2 回目" }, apply: { recorder.record(value: $0) })
+
+        #expect(recorder.values == ["1 回目", "2 回目"])
+    }
+
+    /// 先に始めた読み直しが後に始めた読み直しより遅れて終わった時は、先に始めた方の値を捨てる
+    @Test func dropsOlderReloadThatFinishesAfterNewerReload() async {
+        let applier = LatestReloadApplier()
+        let recorder = AppliedReloadRecorder()
+        let (release, releaseContinuation) = AsyncStream<Void>.makeStream()
+        let (started, startedContinuation) = AsyncStream<Void>.makeStream()
+        let older = Task {
+            await applier.reload(
+                load: {
+                    startedContinuation.yield()
+                    for await _ in release { break }
+                    return "古い読み直し"
+                },
+                apply: { recorder.record(value: $0) }
+            )
+        }
+        for await _ in started { break }
+
+        await applier.reload(load: { "新しい読み直し" }, apply: { recorder.record(value: $0) })
+        releaseContinuation.yield()
+        await older.value
+
+        #expect(recorder.values == ["新しい読み直し"])
+    }
+}
+
+/// 開発者メニューの見本 (sampleRecapSources) の 1 年のひとことのテスト
+struct SampleRecapYearCommentTests {
+    /// PCC を使えない理由を選んだ見本では、ひとことを頼むとその理由を持ったエラーで失敗する
+    @Test func failsWithSelectedUnavailableReason() async {
+        do {
+            _ = try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: .networkFailure, generation: 0, rejectsSaving: false).generateYearComment("", "")
+            Issue.record("理由を選んだ見本のひとことの依頼が失敗しなかった")
+        } catch {
+            #expect((error as? SampleRecapUnavailableError)?.reason == .networkFailure)
+        }
+    }
+
+    /// 理由を選んでいない見本では、見本のひとことを返す
+    @Test func returnsSampleYearCommentWithoutUnavailableReason() async throws {
+        #expect(
+            try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: nil, generation: 0, rejectsSaving: false).generateYearComment("", "")
+                == sampleRecapYearComment)
     }
 }
 

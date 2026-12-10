@@ -98,8 +98,8 @@ struct RecapHomeView: View {
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
     /// 振り返りを開く間に進めている、一緒に写った人を求める処理。画面が消えたら取り消す
     @State private var peopleTask: Task<[RecapPerson], Never>?
-    /// 開いている振り返りを読み直した回数。重なった読み直しのうち最後のものを見分けるために使う
-    @State private var reloadCount = 0
+    /// 開いている振り返りの読み直し。重なった読み直しのうち最後のものだけを反映する
+    @State private var reloadApplier = LatestReloadApplier()
     /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
     @State private var isOnScreen = false
     /// 評価していない候補が残っているか。「残りの写真からも選ぶ」を出すかを決める
@@ -315,10 +315,10 @@ struct RecapHomeView: View {
         let openedPeople = await people.value
         hasRemainingCandidates = hasRemainingRecapCandidates(photos: photos, yearEvaluations: yearEvaluations, year: year, calendar: recapCalendar, tuning: tuning)
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
-        guard isOnScreen else { return }
+        let opening = recapOpeningAfterLoading(isOnScreen: isOnScreen, unavailableReason: unavailableReason)
+        guard opening.opens else { return }
         openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages, places: openedPlaces, people: openedPeople)
-        // PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、ひとことを書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
-        guard unavailableReason == nil else { return }
+        guard opening.requestsYearComment else { return }
         // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)
         Task { await requestYearCommentIfNeeded() }
     }
@@ -334,33 +334,30 @@ struct RecapHomeView: View {
     /// 読み直しが重なった時は、最後に始めた読み直しの結果だけを反映する (遅れて終わった古い読み直しが、新しい 12 選を古い 12 選で上書きしないため)
     private func reloadOpenedRecap() async {
         guard let photos = openedRecap?.photos else { return }
-        reloadCount += 1
-        let reload = reloadCount
-        let yearEvaluations = await loadOrResetYearEvaluations()
-        let missingImages = await loadRecapPhotoImages(
-            photos: photos,
-            calendar: recapCalendar,
-            yearEvaluations: yearEvaluations,
-            unavailableReason: openedRecap?.unavailableReason,
-            tuning: tuning,
-            excluding: Set(openedRecap?.photoImages.keys.map { $0 } ?? []),
-            loadImage: sources.loadImage
-        )
-        guard reload == reloadCount else { return }
-        openedRecap?.yearEvaluations = yearEvaluations
-        openedRecap?.photoImages.merge(missingImages) { current, _ in current }
+        await reloadApplier.reload {
+            let yearEvaluations = await loadOrResetYearEvaluations()
+            return (
+                yearEvaluations: yearEvaluations,
+                missingImages: await loadRecapPhotoImages(
+                    photos: photos,
+                    calendar: recapCalendar,
+                    yearEvaluations: yearEvaluations,
+                    unavailableReason: openedRecap?.unavailableReason,
+                    tuning: tuning,
+                    excluding: Set(openedRecap?.photoImages.keys.map { $0 } ?? []),
+                    loadImage: sources.loadImage
+                )
+            )
+        } apply: { reloaded in
+            openedRecap?.yearEvaluations = reloaded.yearEvaluations
+            openedRecap?.photoImages.merge(reloaded.missingImages) { current, _ in current }
+        }
     }
 
     /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する (同時に 1 回だけ。YearCommentRequester)。
-    /// 端末が PCC に対応していない・準備ができていない時は何もしない (保存してある評価で開いた時に、失敗する呼び出しをしないため)。
-    /// 上限・通信の失敗は、開く前に PCC を呼ばないと分からないため、ここでは止めない (本物の判定 privateCloudComputeUnavailableReason もこの 2 つは返さない)
+    /// 今の PCC を使えない理由から書かせに行かないと決まる時 (requestsYearComment) は何もしない
     private func requestYearCommentIfNeeded() async {
-        switch sources.unavailableReason() {
-        case .deviceNotEligible, .systemNotReady:
-            return
-        case .quotaLimitReached, .networkFailure, .serviceUnavailable, nil:
-            break
-        }
+        guard requestsYearComment(currentUnavailableReason: sources.unavailableReason()) else { return }
         await yearCommentRequester.requestIfNeeded(
             year: year,
             tuning: tuning,
