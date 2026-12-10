@@ -29,6 +29,10 @@ struct CurrentRecapTuningTests {
         placesPerMonth: 3,
         coordinateDecimalDigits: 1,
         samePlaceDistanceKilometers: 5,
+        peopleCount: 4,
+        minimumPersonPhotoCount: 2,
+        facePhotoLimit: 50,
+        sameFaceSimilarity: 0.5,
         exportPixelWidth: 540,
         exportPixelHeight: 960
     )
@@ -53,6 +57,10 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.placesPerMonth != RecapTuning.standard.placesPerMonth)
         #expect(changedTuning.coordinateDecimalDigits != RecapTuning.standard.coordinateDecimalDigits)
         #expect(changedTuning.samePlaceDistanceKilometers != RecapTuning.standard.samePlaceDistanceKilometers)
+        #expect(changedTuning.peopleCount != RecapTuning.standard.peopleCount)
+        #expect(changedTuning.minimumPersonPhotoCount != RecapTuning.standard.minimumPersonPhotoCount)
+        #expect(changedTuning.facePhotoLimit != RecapTuning.standard.facePhotoLimit)
+        #expect(changedTuning.sameFaceSimilarity != RecapTuning.standard.sameFaceSimilarity)
         #expect(changedTuning.exportPixelWidth != RecapTuning.standard.exportPixelWidth)
         #expect(changedTuning.exportPixelHeight != RecapTuning.standard.exportPixelHeight)
     }
