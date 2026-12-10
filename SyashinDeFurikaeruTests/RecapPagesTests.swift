@@ -27,8 +27,8 @@ struct RecapPagesTests {
         )
     }
 
-    /// yearEvaluations・unavailableReason・places (既定は地名が 1 つも得られなかった時の空) でページを作る
-    private func pages(yearEvaluations: YearEvaluations, unavailableReason: RecapUnavailableReason?, places: [RecapPlace] = []) -> [any RecapPage] {
+    /// yearEvaluations・unavailableReason・places (既定は地名が 1 つも得られなかった時の空)・people (既定は束ねた人がいなかった時の空) でページを作る
+    private func pages(yearEvaluations: YearEvaluations, unavailableReason: RecapUnavailableReason?, places: [RecapPlace] = [], people: [RecapPerson] = []) -> [any RecapPage] {
         recapPages(
             year: 2026,
             photos: photos,
@@ -37,7 +37,7 @@ struct RecapPagesTests {
             unavailableReason: unavailableReason,
             photoImages: [:],
             places: places,
-            people: [],
+            people: people,
             tuning: .standard
         )
     }
@@ -62,6 +62,26 @@ struct RecapPagesTests {
         #expect(result.count == 4)
         #expect(result[2] is PlacesPage)
         #expect(result[3] is RecapUnavailablePage)
+    }
+
+    /// 一緒に写った人がいる時は、行った場所のページの次に人のページが出て、写真の多い順の人が並ぶ。PCC を使えなかった時も理由のページの前に出す
+    @Test(arguments: [nil, RecapUnavailableReason.networkFailure])
+    func peoplePageFollowsPlacesPage(unavailableReason: RecapUnavailableReason?) throws {
+        let people = [RecapPerson(photoCount: 5, faceImage: nil), RecapPerson(photoCount: 3, faceImage: nil)]
+        let result = pages(
+            yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]),
+            unavailableReason: unavailableReason,
+            places: [RecapPlace(month: 1, name: "鎌倉市")],
+            people: people
+        )
+        #expect(result[2] is PlacesPage)
+        #expect(try #require(result[3] as? PeoplePage).people == people)
+        #expect(unavailableReason == nil ? result[4] is MonthlyHighlightPage : result[4] is RecapUnavailablePage)
+    }
+
+    /// 一緒に写った人がいない時は、人のページを出さない
+    @Test func noPeoplePageWithoutPeople() {
+        #expect(!pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil).contains { $0 is PeoplePage })
     }
 
     /// 評価があれば、ページ 1・2 の後に、評価のある月ごとのページ 5 (月の順)・ページ 6・ページ 7・ページ 8 が並ぶ。評価の無い月 (2 月) のページは無い

@@ -20,7 +20,7 @@ struct RecapPeopleTests {
     }
 
     /// 写真 assetLocalIdentifier に写った、feature の向きの顔。枠は一辺 side の正方形
-    private nonisolated func face(_ assetLocalIdentifier: String, feature: [Float], side: Double = 0.2) -> DetectedFace {
+    private nonisolated func face(assetLocalIdentifier: String, feature: [Float], side: Double = 0.2) -> DetectedFace {
         DetectedFace(assetLocalIdentifier: assetLocalIdentifier, feature: feature, boundingBox: CGRect(x: 0.1, y: 0.1, width: side, height: side))
     }
 
@@ -66,16 +66,16 @@ struct RecapPeopleTests {
     @Test func facesAreGroupedAndSortedByPhotoCount() {
         let people = groupFaces(
             faces: [
-                face("p1", feature: feature(degrees: 0)),
-                face("p1", feature: feature(degrees: 1)),
-                face("p2", feature: feature(degrees: 0)),
-                face("p3", feature: feature(degrees: 0)),
-                face("p1", feature: feature(degrees: 90)),
-                face("p2", feature: feature(degrees: 90)),
-                face("p3", feature: feature(degrees: 90)),
-                face("p4", feature: feature(degrees: 90)),
-                face("p5", feature: feature(degrees: 180)),
-                face("p6", feature: feature(degrees: 180)),
+                face(assetLocalIdentifier: "p1", feature: feature(degrees: 0)),
+                face(assetLocalIdentifier: "p1", feature: feature(degrees: 1)),
+                face(assetLocalIdentifier: "p2", feature: feature(degrees: 0)),
+                face(assetLocalIdentifier: "p3", feature: feature(degrees: 0)),
+                face(assetLocalIdentifier: "p1", feature: feature(degrees: 90)),
+                face(assetLocalIdentifier: "p2", feature: feature(degrees: 90)),
+                face(assetLocalIdentifier: "p3", feature: feature(degrees: 90)),
+                face(assetLocalIdentifier: "p4", feature: feature(degrees: 90)),
+                face(assetLocalIdentifier: "p5", feature: feature(degrees: 180)),
+                face(assetLocalIdentifier: "p6", feature: feature(degrees: 180)),
             ],
             sameFaceSimilarity: 0.4,
             minimumPhotoCount: 3,
@@ -90,7 +90,7 @@ struct RecapPeopleTests {
     func sameFaceSimilarityDecidesWhetherFacesJoin(similarity: Double, expectedPhotoCounts: [Int]) {
         #expect(
             groupFaces(
-                faces: [face("p1", feature: feature(degrees: 0)), face("p2", feature: feature(degrees: 60))],
+                faces: [face(assetLocalIdentifier: "p1", feature: feature(degrees: 0)), face(assetLocalIdentifier: "p2", feature: feature(degrees: 60))],
                 sameFaceSimilarity: similarity - 0.0001,
                 minimumPhotoCount: 1,
                 peopleCount: 8
@@ -101,7 +101,7 @@ struct RecapPeopleTests {
     @Test func facesJoinThroughIntermediateFace() {
         #expect(
             groupFaces(
-                faces: [face("p1", feature: feature(degrees: 0)), face("p2", feature: feature(degrees: 50)), face("p3", feature: feature(degrees: 100))],
+                faces: [face(assetLocalIdentifier: "p1", feature: feature(degrees: 0)), face(assetLocalIdentifier: "p2", feature: feature(degrees: 50)), face(assetLocalIdentifier: "p3", feature: feature(degrees: 100))],
                 sameFaceSimilarity: 0.6,
                 minimumPhotoCount: 1,
                 peopleCount: 8
@@ -111,16 +111,64 @@ struct RecapPeopleTests {
     /// 枚数が同じ人は、いちばん大きく写った顔の大きい人が先。束の中でいちばん大きい顔を返す。人数は peopleCount まで
     @Test func tiesAreBrokenByLargestFaceAndLimitedToPeopleCount() {
         let faces = [
-            face("p1", feature: feature(degrees: 0), side: 0.1),
-            face("p2", feature: feature(degrees: 0), side: 0.15),
-            face("p1", feature: feature(degrees: 90), side: 0.3),
-            face("p2", feature: feature(degrees: 90), side: 0.2),
-            face("p1", feature: feature(degrees: 180), side: 0.05),
-            face("p2", feature: feature(degrees: 180), side: 0.05),
+            face(assetLocalIdentifier: "p1", feature: feature(degrees: 0), side: 0.1),
+            face(assetLocalIdentifier: "p2", feature: feature(degrees: 0), side: 0.15),
+            face(assetLocalIdentifier: "p1", feature: feature(degrees: 90), side: 0.3),
+            face(assetLocalIdentifier: "p2", feature: feature(degrees: 90), side: 0.2),
+            face(assetLocalIdentifier: "p1", feature: feature(degrees: 180), side: 0.05),
+            face(assetLocalIdentifier: "p2", feature: feature(degrees: 180), side: 0.05),
         ]
         #expect(groupFaces(faces: faces, sameFaceSimilarity: 0.4, minimumPhotoCount: 1, peopleCount: 2).map(\.largestFace) == [faces[2], faces[1]])
         #expect(groupFaces(faces: faces, sameFaceSimilarity: 0.4, minimumPhotoCount: 1, peopleCount: 0).isEmpty)
         #expect(groupFaces(faces: [], sameFaceSimilarity: 0.4, minimumPhotoCount: 1, peopleCount: 8).isEmpty)
+    }
+
+    /// 長さの違う数値も向きで比べる (長さ 1 に揃えてから比べる)。長さ 0 の数値と、数の違う数値は、どの顔ともつながない
+    @Test(arguments: [
+        ([Float(3), 0], [Float(0.5), 0], [2]),
+        ([Float(1), 0], [Float(0), 0], [1, 1]),
+        ([Float(1), 0], [Float(1), 0, 0], [1, 1]),
+    ])
+    func facesAreComparedByDirection(first: [Float], second: [Float], expectedPhotoCounts: [Int]) {
+        #expect(
+            groupFaces(
+                faces: [face(assetLocalIdentifier: "p1", feature: first), face(assetLocalIdentifier: "p2", feature: second)],
+                sameFaceSimilarity: 0.4,
+                minimumPhotoCount: 1,
+                peopleCount: 8
+            ).map(\.photoCount) == expectedPhotoCounts)
+    }
+
+    /// 枚数も顔の大きさも同じ人は、いちばん大きく写った顔の写真の識別子の順に並べる
+    @Test func tiesAreBrokenByAssetLocalIdentifier() {
+        #expect(
+            groupFaces(
+                faces: [face(assetLocalIdentifier: "b", feature: feature(degrees: 0)), face(assetLocalIdentifier: "a", feature: feature(degrees: 180))],
+                sameFaceSimilarity: 0.4,
+                minimumPhotoCount: 1,
+                peopleCount: 8
+            ).map(\.largestFace.assetLocalIdentifier) == ["a", "b"])
+    }
+
+    /// 途中で取り消された時は、残りの写真を調べず、そこまでに見つけた顔で束ねる
+    @Test func loadRecapPeopleStopsWhenCancelled() async {
+        let detected = Mutex<[String]>([])
+        var tuning = RecapTuning.standard
+        tuning.minimumPersonPhotoCount = 1
+        let people = await loadRecapPeople(
+            photos: (1...3).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: tuning,
+            detectFaces: { identifier in
+                detected.withLock { $0.append(identifier) }
+                withUnsafeCurrentTask { $0?.cancel() }
+                return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
+            },
+            loadFaceImage: { _ in nil }
+        )
+        #expect(detected.withLock { $0 } == ["p1"])
+        #expect(people == [RecapPerson(photoCount: 1, faceImage: nil)])
     }
 
     /// 選んだ写真だけで顔を探し、人ごとにいちばん大きく写った顔を切り抜きに渡す
@@ -137,7 +185,7 @@ struct RecapPeopleTests {
             tuning: tuning,
             detectFaces: { identifier in
                 detected.withLock { $0.append(identifier) }
-                return [face(identifier, feature: feature(degrees: 0), side: identifier == "p4" ? 0.4 : 0.2)]
+                return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0), side: identifier == "p4" ? 0.4 : 0.2)]
             },
             loadFaceImage: { face in
                 cropped.withLock { $0.append(face) }
@@ -182,6 +230,47 @@ struct RecapPeopleTests {
         }
     }
 
+    /// 横の位置が x の画素の赤が x になる、112 × 112 の画像
+    private nonisolated func horizontalGradientPixels() -> RGBAPixels {
+        RGBAPixels(bytes: (0..<sfaceInputSide * sfaceInputSide).flatMap { index in [UInt8(index % sfaceInputSide), 0, 0, 255] }, width: sfaceInputSide, height: sfaceInputSide)
+    }
+
+    /// 目鼻の 5 点が揃える先より右にずれている時は、ずれた分だけ右の画素を写す。半端なずれは隣の 2 つの画素を混ぜ、元の画像の外に当たる画素は 0 にする
+    @Test(arguments: [(10.0, [(0, Float(10)), (101, 111), (105, 0)]), (0.5, [(20, Float(20.5)), (60, 60.5)])])
+    func sfaceInputFollowsShiftedLandmarks(shift: Double, expectedRedValues: [(x: Int, red: Float)]) throws {
+        let input = try #require(sfaceInput(pixels: horizontalGradientPixels(), landmarks: sfaceAlignedLandmarks.map { CGPoint(x: $0.x + shift, y: $0.y) }))
+        for expected in expectedRedValues {
+            #expect(abs(input[50 * sfaceInputSide + expected.x] - expected.red) < 0.05)
+        }
+    }
+
+    /// 目鼻の点が 5 つ揃っていない時は、向きを揃えられないため入力を作らない
+    @Test func sfaceInputIsNilWithoutFiveLandmarks() {
+        #expect(sfaceInput(pixels: horizontalGradientPixels(), landmarks: Array(sfaceAlignedLandmarks.prefix(4))) == nil)
+    }
+
+    /// 一辺 side ピクセルの、灰色一色の画像 (顔が写っていない)
+    private nonisolated func blankImage(side: Int) throws -> CGImage {
+        let context = try #require(
+            CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(gray: 0.5, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        return try #require(context.makeImage())
+    }
+
+    /// 顔の写っていない画像 (一色の画像) からは顔を見つけない
+    @Test func noFacesInBlankImage() async throws {
+        let image = try blankImage(side: 200)
+        #expect(detectVisionFaces(image: image).isEmpty)
+        #expect(await detectFaces(image: image, assetLocalIdentifier: "blank", model: SFaceModel()).isEmpty)
+    }
+
+    /// 顔の切り抜きは、faceCropRect の正方形の大きさの画像になる
+    @Test func croppedFaceImageHasCropRectSize() throws {
+        let image = try #require(croppedFaceImage(image: try blankImage(side: 1000), face: face(assetLocalIdentifier: "p1", feature: feature(degrees: 0))))
+        #expect((image.width, image.height) == (320, 320))
+    }
+
     /// 同梱した顔のモデルを読み込み、1 つの顔から 128 個の数値を返す
     @Test func bundledSFaceModelReturns128Values() async throws {
         #expect(try #require(await SFaceModel().feature(input: [Float](repeating: 128, count: 3 * sfaceInputSide * sfaceInputSide))).count == 128)
@@ -220,6 +309,14 @@ struct RecapPeopleTests {
         #expect(layout.scale < 1)
         #expect(layout.scale >= 0.3)
         #expect(layout.rows.flatMap { $0 } == Array(0..<30))
+    }
+
+    /// 小さくしても収まらない人数でも、倍率は下限 (0.3) を少し下回ったところで止め、全員を並べる
+    @Test func circleScaleStopsAtLowerBound() {
+        let layout = PeoplePage.circleLayout(personCount: 500, size: CGSize(width: 402, height: 874))
+        #expect(layout.scale < 0.3)
+        #expect(layout.scale >= 0.3 * 0.9)
+        #expect(layout.rows.flatMap { $0 } == Array(0..<500))
     }
 
     /// 見本の顔の絵は、丸に切り抜いて見せる正方形の画像で、人ごとに地の色が違う

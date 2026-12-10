@@ -61,7 +61,7 @@ nonisolated func groupFaces(faces: [DetectedFace], sameFaceSimilarity: Double, m
     }
     var parents = Array(faces.indices)
     /// index の顔がつながっている束の、代表の顔の番号 (たどった道を縮めて次から速く引けるようにする)
-    func root(_ index: Int) -> Int {
+    func root(index: Int) -> Int {
         var current = index
         while parents[current] != current {
             parents[current] = parents[parents[current]]
@@ -72,11 +72,11 @@ nonisolated func groupFaces(faces: [DetectedFace], sameFaceSimilarity: Double, m
     for first in faces.indices {
         for second in faces.indices where second > first && normalized[first].count == normalized[second].count {
             if Double(zip(normalized[first], normalized[second]).reduce(0) { $0 + $1.0 * $1.1 }) >= sameFaceSimilarity {
-                parents[root(first)] = root(second)
+                parents[root(index: first)] = root(index: second)
             }
         }
     }
-    return Dictionary(grouping: faces.indices, by: root).values
+    return Dictionary(grouping: faces.indices) { root(index: $0) }.values
         .map { indices in
             (
                 photoCount: Set(indices.map { faces[$0].assetLocalIdentifier }).count,

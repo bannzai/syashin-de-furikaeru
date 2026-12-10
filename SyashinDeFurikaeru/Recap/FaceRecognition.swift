@@ -38,15 +38,15 @@ nonisolated func detectVisionFaces(image: CGImage) -> [VisionFace] {
             let nose = landmarks.nose, let outerLips = landmarks.outerLips
         else { return nil }
         // Vision の点と枠は左下が原点のため、上下を反転して左上を原点にする
-        func points(_ region: VNFaceLandmarkRegion2D) -> [CGPoint] {
+        func points(region: VNFaceLandmarkRegion2D) -> [CGPoint] {
             region.pointsInImage(imageSize: size).map { CGPoint(x: $0.x, y: size.height - $0.y) }
         }
-        let pupils = [centroid(points: points(leftPupil)), centroid(points: points(rightPupil))].sorted { $0.x < $1.x }
-        let lips = points(outerLips)
+        let pupils = [centroid(points: points(region: leftPupil)), centroid(points: points(region: rightPupil))].sorted { $0.x < $1.x }
+        let lips = points(region: outerLips)
         guard let lipsLeft = lips.min(by: { $0.x < $1.x }), let lipsRight = lips.max(by: { $0.x < $1.x }) else { return nil }
         return VisionFace(
             boundingBox: CGRect(x: face.boundingBox.minX, y: 1 - face.boundingBox.maxY, width: face.boundingBox.width, height: face.boundingBox.height),
-            landmarks: [pupils[0], pupils[1], centroid(points: points(nose)), lipsLeft, lipsRight]
+            landmarks: [pupils[0], pupils[1], centroid(points: points(region: nose)), lipsLeft, lipsRight]
         )
     }
 }
@@ -128,13 +128,14 @@ nonisolated func sfaceInput(pixels: RGBAPixels, landmarks: [CGPoint]) -> [Float]
             let fx = Float(source.x) - Float(x0)
             let fy = Float(source.y) - Float(y0)
             for channel in 0..<3 {
-                /// 元の画像の (px, py) の画素の、今の色の値。画像の外は 0
-                func value(_ px: Int, _ py: Int) -> Float {
-                    guard px >= 0, py >= 0, px < pixels.width, py < pixels.height else { return 0 }
-                    return Float(pixels.bytes[(py * pixels.width + px) * 4 + channel])
+                /// 元の画像の (x, y) の画素の、今の色の値。画像の外は 0
+                func value(x: Int, y: Int) -> Float {
+                    guard x >= 0, y >= 0, x < pixels.width, y < pixels.height else { return 0 }
+                    return Float(pixels.bytes[(y * pixels.width + x) * 4 + channel])
                 }
                 input[channel * side * side + y * side + x] =
-                    value(x0, y0) * (1 - fx) * (1 - fy) + value(x0 + 1, y0) * fx * (1 - fy) + value(x0, y0 + 1) * (1 - fx) * fy + value(x0 + 1, y0 + 1) * fx * fy
+                    value(x: x0, y: y0) * (1 - fx) * (1 - fy) + value(x: x0 + 1, y: y0) * fx * (1 - fy) + value(x: x0, y: y0 + 1) * (1 - fx) * fy
+                    + value(x: x0 + 1, y: y0 + 1) * fx * fy
             }
         }
     }
