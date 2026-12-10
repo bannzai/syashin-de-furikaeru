@@ -54,6 +54,27 @@ struct RecapTimingTests {
         #expect(recorder.snapshot.openSeconds == nil)
     }
 
+    /// markWaitingShown は、その回で最初に待つ間の画面が出た時刻だけを記録し、もう一度 start すると消える
+    @Test func recordsFirstWaitingShownUntilRestart() throws {
+        let recorder = RecapTimingRecorder()
+        recorder.start()
+        #expect(recorder.snapshot.waitingSeconds == nil)
+        recorder.markWaitingShown()
+        let first = try #require(recorder.snapshot.waitingSeconds)
+        recorder.markWaitingShown()
+        #expect(recorder.snapshot.waitingSeconds == first)
+        recorder.start()
+        #expect(recorder.snapshot.waitingSeconds == nil)
+    }
+
+    /// start の前の markWaitingShown は記録しない
+    @Test func ignoresWaitingShownBeforeStart() {
+        let recorder = RecapTimingRecorder()
+        recorder.markWaitingShown()
+        recorder.start()
+        #expect(recorder.snapshot.waitingSeconds == nil)
+    }
+
     /// start の前の measure と markOpened は記録しない
     @Test func ignoresBeforeStart() async {
         let recorder = RecapTimingRecorder()

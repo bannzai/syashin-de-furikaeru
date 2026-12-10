@@ -138,6 +138,15 @@ struct DeveloperMenuView: View {
                     Text("Place name measurement")
                 }
                 .accessibilityIdentifier("debug_open_place_name_measurement")
+                #if DEBUG
+                NavigationLink {
+                    TestPhotosView()
+                } label: {
+                    // ja: テスト用の写真
+                    Text("Test photos")
+                }
+                .accessibilityIdentifier("debug_open_test_photos")
+                #endif
             }
             Section {
                 // ja: 対応していない端末

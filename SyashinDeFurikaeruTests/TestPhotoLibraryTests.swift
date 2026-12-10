@@ -1,0 +1,97 @@
+// テスト用の写真の作り方は DEBUG の条件が付いたビルドにだけある (TestPhotoLibrary.swift)
+#if DEBUG
+import CoreGraphics
+import Foundation
+import ImageIO
+import Testing
+
+@testable import SyashinDeFurikaeru
+
+/// テスト用の写真の作り方 (testPhotoPlan) と画像のデータ (testPhotoJPEGData) のテスト
+struct TestPhotoLibraryTests {
+    /// テストで使う暦 (日本の時刻で数える)
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        return calendar
+    }()
+
+    /// 年の途中 (12 月 11 日) を今にした時の、数の多さを見る組の全部の写真の作り方
+    private func plans(now: Date) -> [TestPhotoPlan] {
+        (0..<TestPhotoSet.many.photoCount).map {
+            testPhotoPlan(index: $0, photoCount: TestPhotoSet.many.photoCount, year: 2026, now: now, calendar: calendar, samplePhotoCount: 17)
+        }
+    }
+
+    /// 2026 年 12 月 11 日 12 時 (日本の時刻)
+    private var now: Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 12))! }
+
+    /// 全部の写真がその年の中で今より前に撮られ、月ごとの枚数が重みの順に偏る (8 月と 12 月が多く、1 月が少ない)
+    @Test func spreadsPhotosOverTheYearWithMonthlyBias() {
+        let plans = plans(now: now)
+        #expect(plans.allSatisfy { $0.creationDate >= calendar.date(from: DateComponents(year: 2026))! && $0.creationDate <= now })
+        let counts = Dictionary(grouping: plans) { calendar.component(.month, from: $0.creationDate) }.mapValues(\.count)
+        #expect(counts.keys.sorted() == Array(1...12))
+        #expect(counts[8]! > counts[7]! * 2)
+        #expect(counts[12]! > counts[1]! * 3)
+        #expect(counts.values.reduce(0, +) == 20_000)
+    }
+
+    /// 5 枚ごとの後ろの 3 枚は 1 秒おきに撮った続きの写真になる (近い写真をまとめる処理が働く)
+    @Test func includesBursts() {
+        let plans = plans(now: now)
+        #expect(plans[3].creationDate.timeIntervalSince(plans[2].creationDate) == 1)
+        #expect(plans[4].creationDate.timeIntervalSince(plans[3].creationDate) == 1)
+        #expect(plans[2].creationDate.timeIntervalSince(plans[0].creationDate) == 3600)
+    }
+
+    /// 10 枚のうち 6 枚に位置があり、位置は家と旅行先のいくつかの場所の近く (約 400 m の内側) にまとまる
+    @Test func clustersLocationsAroundFewPlaces() {
+        let plans = plans(now: now)
+        let locations = plans.compactMap(\.location)
+        #expect(locations.count == 12_000)
+        #expect(Set(locations.map { "\(($0.latitude * 10).rounded(.down)),\(($0.longitude * 10).rounded(.up))" }).count <= 4)
+    }
+
+    /// 同じ番号には同じ作り方を返す (途中で止めて足し直しても続きが同じになる)
+    @Test func returnsSamePlanForSameIndex() {
+        #expect(
+            testPhotoPlan(index: 1234, photoCount: 20_000, year: 2026, now: now, calendar: calendar, samplePhotoCount: 17)
+                == testPhotoPlan(index: 1234, photoCount: 20_000, year: 2026, now: now, calendar: calendar, samplePhotoCount: 17)
+        )
+    }
+
+    /// 見本の写真・切り抜く位置・色を番号で変え、続く番号の写真が同じ絵にならない
+    @Test func variesSourceCropAndTint() {
+        let plans = (0..<200).map { testPhotoPlan(index: $0, photoCount: 20_000, year: 2026, now: now, calendar: calendar, samplePhotoCount: 17) }
+        #expect(Set(plans.map(\.samplePhotoIndex)).count == 17)
+        #expect(Set(plans.map { "\($0.samplePhotoIndex)-\($0.cropX)-\($0.cropY)-\($0.tintHue)" }).count == 200)
+    }
+
+    /// 作ったデータは、組の幅と高さの JPEG になる
+    @Test func encodesJPEGWithSetSize() throws {
+        let context = try #require(
+            CGContext(data: nil, width: 120, height: 80, bitsPerComponent: 8, bytesPerRow: 480, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        )
+        context.setFillColor(CGColor(srgbRed: 0.2, green: 0.6, blue: 0.3, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+        let imageSource = try #require(
+            CGImageSourceCreateWithData(
+                try #require(
+                    testPhotoJPEGData(
+                        source: try #require(context.makeImage()),
+                        plan: testPhotoPlan(index: 7, photoCount: 20_000, year: 2026, now: now, calendar: calendar, samplePhotoCount: 1),
+                        pixelWidth: TestPhotoSet.many.pixelWidth,
+                        pixelHeight: TestPhotoSet.many.pixelHeight
+                    )
+                ) as CFData,
+                nil
+            )
+        )
+        #expect(CGImageSourceGetType(imageSource) as String? == "public.jpeg")
+        let image = try #require(CGImageSourceCreateImageAtIndex(imageSource, 0, nil))
+        #expect(image.width == 512)
+        #expect(image.height == 384)
+    }
+}
+#endif

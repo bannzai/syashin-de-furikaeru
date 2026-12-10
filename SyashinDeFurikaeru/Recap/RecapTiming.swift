@@ -3,6 +3,8 @@ import Synchronization
 
 /// 「振り返りを見る」を押してから振り返りが開くまでの流れの段。開発者メニューの「開くまでの時間を測る」で段ごとの秒数を出す
 nonisolated enum RecapStage: String, CaseIterable, Sendable {
+    /// 写真へのアクセスの許可を求める (許可済みの時はダイアログを出さずに返る)
+    case photoAccess
     /// 今年の写真の一覧を写真ライブラリから読み出す
     case photoList
     /// 候補を選ぶ (写真の中身を見る段を除く)
@@ -19,6 +21,10 @@ nonisolated enum RecapStage: String, CaseIterable, Sendable {
     case places
     /// 一緒に写った人を求める
     case people
+    /// 保存してある評価を読み、評価せずに開くかを決める
+    case savedEvaluations
+    /// 開き終えた後に、評価していない候補が残っているかを決め直す (「残りの写真からも選ぶ」を出すか。最初のページが出た後も裏で続く)
+    case remainingCandidates
 }
 
 /// 段の処理 1 回の始めと終わり。どちらも「振り返りを見る」を押してからの秒数
@@ -80,15 +86,25 @@ nonisolated func recapStageTimings(intervals: [RecapStageInterval]) -> [RecapSta
 nonisolated final class RecapTimingRecorder: Sendable {
     /// 時刻を測る時計 (端末が眠っている間も進む時計。待ち時間を測るため)
     private let clock = ContinuousClock()
-    /// 押した時刻・開いた時刻・記録した段の処理
-    private let state = Mutex<(startedAt: ContinuousClock.Instant?, openedAt: ContinuousClock.Instant?, intervals: [RecapStageInterval])>((nil, nil, []))
+    /// 押した時刻・待つ間の画面が出た時刻・最初のページが出た時刻・記録した段の処理
+    private let state = Mutex<(startedAt: ContinuousClock.Instant?, waitingShownAt: ContinuousClock.Instant?, openedAt: ContinuousClock.Instant?, intervals: [RecapStageInterval])>(
+        (nil, nil, nil, [])
+    )
 
     /// 「振り返りを見る」を押した時刻を今にし、前の記録を消す
     func start() {
-        state.withLock { $0 = (clock.now, nil, []) }
+        state.withLock { $0 = (clock.now, nil, nil, []) }
     }
 
-    /// 振り返りが開いた時刻を今にする。押した時刻が無い時 (start を呼んでいない時) は何もしない
+    /// 待つ間の画面が出た時刻を今にする。押した時刻が無い時 (start を呼んでいない時) と、この回で既に出た時は何もしない (最初に出た時刻を測るため)
+    func markWaitingShown() {
+        state.withLock { state in
+            guard state.startedAt != nil, state.waitingShownAt == nil else { return }
+            state.waitingShownAt = clock.now
+        }
+    }
+
+    /// 振り返りの最初のページが出た時刻を今にする。押した時刻が無い時 (start を呼んでいない時) は何もしない
     func markOpened() {
         state.withLock { state in
             guard state.startedAt != nil else { return }
@@ -114,11 +130,12 @@ nonisolated final class RecapTimingRecorder: Sendable {
         return try await operation()
     }
 
-    /// 押してから開くまでの秒数 (まだ開いていない時は nil) と、記録した段の処理
-    var snapshot: (openSeconds: Double?, intervals: [RecapStageInterval]) {
+    /// 押してから最初のページが出るまでの秒数 (まだ開いていない時は nil)、押してから待つ間の画面が出るまでの秒数 (出ていない時は nil) と、記録した段の処理
+    var snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval]) {
         state.withLock { state in
             (
                 state.startedAt.flatMap { startedAt in state.openedAt.map { ($0 - startedAt) / .seconds(1) } },
+                state.startedAt.flatMap { startedAt in state.waitingShownAt.map { ($0 - startedAt) / .seconds(1) } },
                 state.intervals
             )
         }

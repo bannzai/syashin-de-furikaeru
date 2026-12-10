@@ -1906,6 +1906,116 @@
           }
         }
       }
+    },
+    "Until waiting screen: %@ s" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押してから待つ間の画面まで: %@ 秒"
+          }
+        }
+      }
+    },
+    "Photo access" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真の許可"
+          }
+        }
+      }
+    },
+    "Saved evaluations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した評価"
+          }
+        }
+      }
+    },
+    "Remaining candidates" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残りの候補の決め直し"
+          }
+        }
+      }
+    },
+    "Test photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テスト用の写真"
+          }
+        }
+      }
+    },
+    "Photos in album: %lld / %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムの写真: %1$lld / %2$lld 枚"
+          }
+        }
+      }
+    },
+    "Add up to 200" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "200 枚まで足す"
+          }
+        }
+      }
+    },
+    "Add all" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部足す"
+          }
+        }
+      }
+    },
+    "Free disk: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "端末の空き: %@"
+          }
+        }
+      }
+    },
+    "Reload" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み直す"
+          }
+        }
+      }
+    },
+    "Delete test photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テスト用の写真を消す"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
