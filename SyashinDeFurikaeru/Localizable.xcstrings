@@ -799,12 +799,12 @@
         }
       }
     },
-    "Only the photos picked for the AI are sent to Apple's '%@'\nTo show place names, photo locations rounded to about 1 km are sent to Apple's map service\nFaces in your photos are found and grouped on this iPhone and are never sent anywhere\nThere's no developer server so your photos and evaluations never reach the developer" : {
+    "Only the photos picked for the AI are sent to Apple's '%@'\nTo show place names, photo locations rounded to about 1 km are sent to Apple's map service\nFaces in your photos are found and grouped on this iPhone and what's found is never sent anywhere\nThere's no developer server so your photos and evaluations never reach the developer" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI に見せるために選んだ写真だけを Apple の「%@」へ送ります\n地名を出すために約 1 km に丸めた写真の位置を Apple の地図のサービスへ送ります\n一緒に写った人の顔はこの iPhone の中で見分け どこにも送りません\n開発者のサーバーは無いため写真と評価が開発者に届くことはありません"
+            "value" : "AI に見せるために選んだ写真だけを Apple の「%@」へ送ります\n地名を出すために約 1 km に丸めた写真の位置を Apple の地図のサービスへ送ります\n一緒に写った人の顔はこの iPhone の中で見分け 見分けた結果はどこにも送りません\n開発者のサーバーは無いため写真と評価が開発者に届くことはありません"
           }
         }
       }
@@ -1587,7 +1587,7 @@
         }
       }
     },
-    "You were in\nso many photos" : {
+    "Seen in so many\nof your photos" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {

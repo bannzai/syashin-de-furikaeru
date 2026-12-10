@@ -133,7 +133,7 @@ nonisolated struct PeoplePage: RecapPage {
                 // ja: たくさん
                 //
                 // 写ってた
-                Text("You were in\nso many photos")
+                Text("Seen in so many\nof your photos")
                     // 64: モックの大きい見出しの大きさ
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 64, size: size)))
                     // 1.05: モックの line-height。SwiftUI の行の間は文字の大きさに足す分で指定する

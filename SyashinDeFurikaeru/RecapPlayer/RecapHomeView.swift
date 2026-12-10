@@ -93,6 +93,8 @@ struct RecapHomeView: View {
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
+    /// 振り返りを開く間に進めている、一緒に写った人を求める処理。画面が消えたら取り消す
+    @State private var peopleTask: Task<[RecapPerson], Never>?
     /// 開いている振り返りを読み直した回数。重なった読み直しのうち最後のものを見分けるために使う
     @State private var reloadCount = 0
     /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
@@ -179,6 +181,7 @@ struct RecapHomeView: View {
         .onDisappear {
             isOnScreen = false
             evaluationTask?.cancel()
+            peopleTask?.cancel()
         }
         .photoAccessDeniedAlert(isPresented: $isShowingPhotoAccessDenied)
         // ja: 評価を保存できませんでした
@@ -289,15 +292,20 @@ struct RecapHomeView: View {
     private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?) async {
         // 地名の問い合わせは写真を読むのを待たずに始める (両方を順に待つと、地図のサービスを待つ分だけ振り返りが開くのが遅れるため)
         async let places = loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
-        // 顔を調べるのも写真を読むのと並べて始める (場所と同じく、順に待つと振り返りが開くのが遅れるため)
-        async let people = loadRecapPeople(
-            photos: photos,
-            year: year,
-            calendar: recapCalendar,
-            tuning: tuning,
-            detectFaces: sources.detectFaces,
-            loadFaceImage: sources.loadFaceImage
-        )
+        // 顔を調べるのも写真を読むのと並べて始める (場所と同じく、順に待つと振り返りが開くのが遅れるため)。
+        // 別のタスクにするのは、画面が消えた時にこれだけを取り消すため (開く処理の全体を取り消すと、保存した評価の読み出しまで取り消すことになる)
+        let people = Task { [sources, year, tuning] in
+            await loadRecapPeople(
+                photos: photos,
+                year: year,
+                calendar: recapCalendar,
+                tuning: tuning,
+                detectFaces: sources.detectFaces,
+                loadFaceImage: sources.loadFaceImage
+            )
+        }
+        peopleTask = people
+        defer { peopleTask = nil }
         let yearEvaluations = await loadOrResetYearEvaluations()
         let photoImages = await loadRecapPhotoImages(
             photos: photos,
@@ -309,7 +317,7 @@ struct RecapHomeView: View {
             loadImage: sources.loadImage
         )
         let openedPlaces = await places
-        let openedPeople = await people
+        let openedPeople = await people.value
         hasRemainingCandidates = hasRemainingRecapCandidates(photos: photos, yearEvaluations: yearEvaluations, year: year, calendar: recapCalendar, tuning: tuning)
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
         guard isOnScreen else { return }

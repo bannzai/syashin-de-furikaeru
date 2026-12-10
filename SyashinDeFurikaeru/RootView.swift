@@ -71,11 +71,11 @@ struct RootView: View {
             //
             // 地名を出すために約 1 km に丸めた写真の位置を Apple の地図のサービスへ送ります
             //
-            // 一緒に写った人の顔はこの iPhone の中で見分け どこにも送りません
+            // 一緒に写った人の顔はこの iPhone の中で見分け 見分けた結果はどこにも送りません
             //
             // 開発者のサーバーは無いため写真と評価が開発者に届くことはありません
             Text(
-                "Only the photos picked for the AI are sent to Apple's '\(String(localized: "Private Cloud Compute"))'\nTo show place names, photo locations rounded to about 1 km are sent to Apple's map service\nFaces in your photos are found and grouped on this iPhone and are never sent anywhere\nThere's no developer server so your photos and evaluations never reach the developer"
+                "Only the photos picked for the AI are sent to Apple's '\(String(localized: "Private Cloud Compute"))'\nTo show place names, photo locations rounded to about 1 km are sent to Apple's map service\nFaces in your photos are found and grouped on this iPhone and what's found is never sent anywhere\nThere's no developer server so your photos and evaluations never reach the developer"
             )
             // 14: モックの講評の本文と同じ大きさ
             .font(RecapFont.zenKakuGothicNewMedium.font(size: 14, relativeTo: .body))
