@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// 開発者メニューの「開くまでの時間を測る」で評価を置く、端末の一時ディレクトリの RecapOpeningMeasurement
@@ -34,9 +35,11 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
         requestPhotoAccess: base.requestPhotoAccess,
         loadImage: base.loadImage,
         analyzePhoto: base.analyzePhoto,
-        generate: skipsPCC ? { @Sendable _, _ in sampleRecapEvaluationContent(order: counter.next()) } : base.generate,
-        generateYearComment: skipsPCC ? { @Sendable _, _ in sampleRecapYearComment } : base.generateYearComment,
-        unavailableReason: skipsPCC ? { nil } : base.unavailableReason,
+        generate: skipsPCC
+            ? { @Sendable (_: CGImage, _: String) async throws -> PhotoEvaluationContent in sampleRecapEvaluationContent(order: counter.next()) }
+            : base.generate,
+        generateYearComment: skipsPCC ? { @Sendable (_: String, _: String) async throws -> String in sampleRecapYearComment } : base.generateYearComment,
+        unavailableReason: skipsPCC ? { @Sendable () -> RecapUnavailableReason? in nil } : base.unavailableReason,
         placeName: base.placeName,
         detectFaces: base.detectFaces,
         loadFaceImage: base.loadFaceImage
