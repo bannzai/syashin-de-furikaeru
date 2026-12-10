@@ -61,9 +61,11 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
         loadImage: base.loadImage,
         analyzePhoto: usesPhotoLibrary
             ? { @Sendable (assetLocalIdentifier: String, longEdgePixels: Int) async -> PhotoContentAnalysis? in
-                try? await recapOpeningMeasurementAnalysisMemory(generation: generation).value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels) {
-                    try await analyzePhotoContent(image: try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1))
-                }
+                await photoContentAnalysis(
+                    assetLocalIdentifier: assetLocalIdentifier,
+                    longEdgePixels: longEdgePixels,
+                    memory: recapOpeningMeasurementAnalysisMemory(generation: generation)
+                )
             }
             : base.analyzePhoto,
         generate: skipsPCC

@@ -14,6 +14,18 @@ nonisolated func analyzePhotoContent(image: CGImage) async throws -> PhotoConten
     )
 }
 
+/// 写真ライブラリの assetLocalIdentifier の写真を長辺 longEdgePixels で読み、analyzePhotoContent で見た中身を返す。memory に覚えていればそれを返し、無ければ見て memory に覚える。
+/// 読めない・見られない時は nil (memory には覚えない)
+nonisolated func photoContentAnalysis(
+    assetLocalIdentifier: String,
+    longEdgePixels: Int,
+    memory: PhotoMemory<PhotoContentAnalysis>
+) async -> PhotoContentAnalysis? {
+    try? await memory.value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels) {
+        try await analyzePhotoContent(image: try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1))
+    }
+}
+
 /// Vision の FeaturePrintObservation の data (要素の型は elementType) を、Float の並びにして返す。data の長さが要素の大きさで割り切れない時は、割り切れる所までを返す。知らない要素の型は空の並びを返す
 nonisolated func featurePrintValues(data: Data, elementType: ElementType) -> [Float] {
     switch elementType {
@@ -93,8 +105,7 @@ nonisolated func loadPhotoContentAnalyses(
 }
 
 /// 写真ごと・読んだ画像の長辺ごとに求めた値を、端末のメモリにだけ覚える (端末に保存せず、端末の外へ送らない)。
-/// 使う所は 2 つ。アプリが動いている間に見た写真の中身 (RecapSources.live の analyzePhoto。振り返りを開くたびと「残りの写真からも選ぶ」を出すかを決めるたびに候補を選ぶため) と、
-/// 振り返りを 1 回開く間に読んだ画像 (PCC に渡した画像を、同じ大きさで描くページの写真に使い回すため。開き終えたら捨てる)
+/// 覚えた値は、この置き場を持つ所が捨てるまで残る
 actor PhotoMemory<Value: Sendable> {
     /// 求められた値。キーは "長辺のピクセル数/識別子"
     private var values: [String: Value] = [:]

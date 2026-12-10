@@ -41,11 +41,7 @@ nonisolated struct RecapSources: Sendable {
         store: .applicationSupport(),
         requestPhotoAccess: { _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite) },
         loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
-        analyzePhoto: {
-            try? await RecapSources.photoContentAnalysisMemory.value(assetLocalIdentifier: $0, longEdgePixels: $1) { assetLocalIdentifier, longEdgePixels in
-                try await analyzePhotoContent(image: try await loadPhotoImage(localIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels))
-            }
-        },
+        analyzePhoto: { await photoContentAnalysis(assetLocalIdentifier: $0, longEdgePixels: $1, memory: RecapSources.photoContentAnalysisMemory) },
         generate: { try await generatePhotoEvaluationWithPrivateCloudCompute(image: $0, instructions: $1) },
         generateYearComment: { try await generateYearCommentWithPrivateCloudCompute(prompt: $0, instructions: $1) },
         unavailableReason: { privateCloudComputeUnavailableReason() },
@@ -117,6 +113,8 @@ struct RecapHomeView: View {
     @State private var isOnScreen = false
     /// 評価していない候補が残っているか。「残りの写真からも選ぶ」を出すかを決める
     @State private var hasRemainingCandidates = false
+    /// 「残りの写真からも選ぶ」を出すかを決め直した回数。重なった決め直しのうち最後のものを見分けるために使う
+    @State private var remainingCandidatesRefreshCount = 0
     /// 開いている振り返り。開いていない時は nil
     @State private var openedRecap: OpenedRecap?
     /// 1 年のひとことを書かせる依頼。書かせるのは同時に 1 回だけにする
@@ -442,25 +440,26 @@ struct RecapHomeView: View {
     }
 
     /// 写真へのアクセスが既にある時だけ写真を読み、評価していない候補が残っているかを決め直す。許可を求めるダイアログは出さない。
-    /// 評価が 1 枚も無い年は、候補を選ばずに (写真の中身を見ずに) 「残りの写真からも選ぶ」を出さないと決める
+    /// 評価が 1 枚も無い年は、候補を選ばずに (写真の中身を見ずに) 「残りの写真からも選ぶ」を出さないと決める。
+    /// 決め直しが重なった時は、最後に始めた決め直しの結果だけを反映する (評価が変わる前に読んだ評価で遅れて終わった回が、新しい結果を上書きしないため)
     private func refreshRemainingCandidates() async {
+        remainingCandidatesRefreshCount += 1
+        let refresh = remainingCandidatesRefreshCount
         guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else { return }
         let yearEvaluations = await loadOrResetYearEvaluations()
-        guard !yearEvaluations.evaluations.isEmpty else {
-            hasRemainingCandidates = false
-            return
-        }
-        hasRemainingCandidates = hasRemainingRecapCandidates(
-            candidateAssetLocalIdentifiers: await loadRecapCandidates(
+        let candidateAssetLocalIdentifiers =
+            yearEvaluations.evaluations.isEmpty
+            ? []
+            : await loadRecapCandidates(
                 photos: photos,
                 year: year,
                 calendar: recapCalendar,
                 tuning: tuning,
                 analyze: sources.analyzePhoto,
                 recorder: nil
-            ),
-            yearEvaluations: yearEvaluations
-        )
+            )
+        guard refresh == remainingCandidatesRefreshCount else { return }
+        hasRemainingCandidates = hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidateAssetLocalIdentifiers, yearEvaluations: yearEvaluations)
     }
 
     /// year の保存してある評価を返す。読めないファイルは消して作り直す (loadYearEvaluationsResettingUnreadable)
