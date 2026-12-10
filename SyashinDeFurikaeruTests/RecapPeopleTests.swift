@@ -235,16 +235,19 @@ struct RecapPeopleTests {
         RGBAPixels(bytes: (0..<sfaceInputSide * sfaceInputSide).flatMap { index in [UInt8(index % sfaceInputSide), 0, 0, 255] }, width: sfaceInputSide, height: sfaceInputSide)
     }
 
+    /// 5 点をずらす量 (dx, dy) と、高さ 50 の行の横の位置 x で期待する赤の値
+    nonisolated private static let shiftedLandmarkCases: [(dx: Double, dy: Double, expectedRedValues: [(x: Int, red: Float)])] = [
+        (10, 0, [(0, 10), (101, 111), (105, 0)]),
+        (0.5, 0, [(20, 20.5), (60, 60.5)]),
+        (-10, 0, [(5, 0), (50, 40)]),
+        (0, 70, [(30, 0)]),
+        (0, -60, [(30, 0)]),
+        (0, 30, [(30, 30)]),
+    ]
+
     /// 目鼻の 5 点が揃える先から (dx, dy) ずれている時は、ずれた分だけ先の画素を写す (高さ 50 の行の赤を見る)。
     /// 半端なずれは隣の 2 つの画素を混ぜ、元の画像の外 (右・左・下・上) に当たる画素は 0 にする
-    @Test(arguments: [
-        (10.0, 0.0, [(0, Float(10)), (101, 111), (105, 0)]),
-        (0.5, 0.0, [(20, Float(20.5)), (60, 60.5)]),
-        (-10.0, 0.0, [(5, Float(0)), (50, 40)]),
-        (0.0, 70.0, [(30, Float(0))]),
-        (0.0, -60.0, [(30, Float(0))]),
-        (0.0, 30.0, [(30, Float(30))]),
-    ])
+    @Test(arguments: shiftedLandmarkCases)
     func sfaceInputFollowsShiftedLandmarks(dx: Double, dy: Double, expectedRedValues: [(x: Int, red: Float)]) throws {
         let input = try #require(sfaceInput(pixels: horizontalGradientPixels(), landmarks: sfaceAlignedLandmarks.map { CGPoint(x: $0.x + dx, y: $0.y + dy) }))
         for expected in expectedRedValues {
