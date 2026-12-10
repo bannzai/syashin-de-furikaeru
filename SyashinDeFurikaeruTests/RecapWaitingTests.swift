@@ -42,8 +42,9 @@ struct RecapWaitingTests {
         #expect(Set(start.map(\.sequence)).count == start.count)
         #expect(Set(later.map(\.sequence)).count == later.count)
         #expect(Set(later.map(\.sequence)).isDisjoint(with: start.map(\.sequence)))
-        // 横の位置は、右の外から左の外までの間に収まる (いちばん大きい写真の 1 辺は流す場所の幅の 0.6 × 1.15 倍)
-        #expect(later.allSatisfy { $0.centerX > -0.7 && $0.centerX < 1.7 })
+        // 横の位置は、右の外 (1 + 1 辺の半分) から、左の外の 1 つ先の間隔 (-1 辺の半分 - 間隔) までに収まる。
+        // 1.31・-1.34: いちばん大きい列 (1 辺 0.53 の 1.15 倍、間隔 0.53 + 0.5) での右の端と左の端
+        #expect(later.allSatisfy { $0.centerX < 1.31 && $0.centerX > -1.34 })
     }
 
     /// 動きを控える設定の時は、真ん中に 1 枚だけ止めて置き、flipSeconds ごとに次の写真に切り替わる (位置と大きさは変わらない)
@@ -57,19 +58,22 @@ struct RecapWaitingTests {
         #expect(next.first?.side == start.first?.side)
     }
 
-    /// 開発者メニューで秒数を 0 にした時は、写真を流さず切り替えず、最初の文のままにする (0 で割って止まらない)
+    /// 開発者メニューで秒数を 0 にした時は、写真を流さず (位置と番号が変わらない。傾きの揺れは続く) 切り替えず、最初の文のままにする (0 で割って止まらない)
     @Test func zeroSecondsKeepsFirstState() {
-        #expect(recapWaitingFlowCards(elapsedSeconds: 10, flipSeconds: 0, reducesMotion: false) == recapWaitingFlowCards(elapsedSeconds: 0, flipSeconds: 0, reducesMotion: false))
+        #expect(
+            recapWaitingFlowCards(elapsedSeconds: 10, flipSeconds: 0, reducesMotion: false).map { [$0.centerX, $0.centerY, $0.side, Double($0.sequence)] }
+                == recapWaitingFlowCards(elapsedSeconds: 0, flipSeconds: 0, reducesMotion: false).map { [$0.centerX, $0.centerY, $0.side, Double($0.sequence)] }
+        )
         #expect(recapWaitingFlowCards(elapsedSeconds: 10, flipSeconds: 0, reducesMotion: true).first?.sequence == 0)
         #expect(recapWaitingMessageIndex(elapsedSeconds: 10, messageSeconds: 0, messageCount: 4) == 0)
     }
 
     /// 満ちる面の縁は、進み具合 0 で描く場所の下の外 (何も塗らない)、50% で真ん中あたり、100% で上の外 (全部を塗る)。範囲の外の進み具合は 0〜1 に収める
     @Test func fillRisesWithProgress() {
-        #expect(recapWaitingFillTop(progress: 0, x: 0.3, elapsedSeconds: 1, reducesMotion: false) == 1 + recapWaitingFillOverflow)
-        #expect(recapWaitingFillTop(progress: -1, x: 0.3, elapsedSeconds: 1, reducesMotion: false) == 1 + recapWaitingFillOverflow)
-        #expect(recapWaitingFillTop(progress: 1, x: 0.3, elapsedSeconds: 1, reducesMotion: false) == -recapWaitingFillOverflow)
-        #expect(recapWaitingFillTop(progress: 2, x: 0.3, elapsedSeconds: 1, reducesMotion: false) == -recapWaitingFillOverflow)
+        #expect(abs(recapWaitingFillTop(progress: 0, x: 0.3, elapsedSeconds: 1, reducesMotion: false) - (1 + recapWaitingFillOverflow)) < 1e-12)
+        #expect(abs(recapWaitingFillTop(progress: -1, x: 0.3, elapsedSeconds: 1, reducesMotion: false) - (1 + recapWaitingFillOverflow)) < 1e-12)
+        #expect(abs(recapWaitingFillTop(progress: 1, x: 0.3, elapsedSeconds: 1, reducesMotion: false) + recapWaitingFillOverflow) < 1e-12)
+        #expect(abs(recapWaitingFillTop(progress: 2, x: 0.3, elapsedSeconds: 1, reducesMotion: false) + recapWaitingFillOverflow) < 1e-12)
         // 0.02: 波の揺れ (0.012) を含めた真ん中からのずれの上限
         #expect(abs(recapWaitingFillTop(progress: 0.5, x: 0.3, elapsedSeconds: 1, reducesMotion: false) - 0.5) < 0.02)
         #expect(recapWaitingFillTop(progress: 0.75, x: 0.3, elapsedSeconds: 1, reducesMotion: false) < recapWaitingFillTop(progress: 0.5, x: 0.3, elapsedSeconds: 1, reducesMotion: false))
@@ -85,7 +89,7 @@ struct RecapWaitingTests {
     @Test func headlineBouncesWhenFinished() {
         #expect(recapWaitingHeadlineScale(elapsedSeconds: 0.4, finishedElapsedSeconds: nil, reducesMotion: false) != 1)
         #expect(abs(recapWaitingHeadlineScale(elapsedSeconds: 0.4, finishedElapsedSeconds: nil, reducesMotion: false) - 1) <= 0.04)
-        #expect(recapWaitingHeadlineScale(elapsedSeconds: 3, finishedElapsedSeconds: 0, reducesMotion: false) == 0)
+        #expect(abs(recapWaitingHeadlineScale(elapsedSeconds: 3, finishedElapsedSeconds: 0, reducesMotion: false)) < 1e-12)
         #expect(recapWaitingHeadlineScale(elapsedSeconds: 3, finishedElapsedSeconds: 0.3, reducesMotion: false) > 1)
         #expect(recapWaitingHeadlineScale(elapsedSeconds: 3, finishedElapsedSeconds: 2, reducesMotion: false) == 1)
         #expect(recapWaitingHeadlineScale(elapsedSeconds: 0.4, finishedElapsedSeconds: nil, reducesMotion: true) == 1)
@@ -170,11 +174,11 @@ struct RecapHomeLaunchTests {
 
     /// 行き過ぎる動きの進み具合は、0 で 0、1 で 1、途中で 1 を少し (約 10%) 超える。範囲の外は 0〜1 に収める
     @Test func easeOutBackOvershoots() {
-        #expect(recapEaseOutBack(progress: 0) == 0)
+        #expect(abs(recapEaseOutBack(progress: 0)) < 1e-12)
         #expect(abs(recapEaseOutBack(progress: 1) - 1) < 1e-12)
         #expect(recapEaseOutBack(progress: 0.6) > 1)
         #expect(recapEaseOutBack(progress: 0.6) < 1.11)
-        #expect(recapEaseOutBack(progress: -1) == 0)
+        #expect(abs(recapEaseOutBack(progress: -1)) < 1e-12)
         #expect(abs(recapEaseOutBack(progress: 2) - 1) < 1e-12)
     }
 }

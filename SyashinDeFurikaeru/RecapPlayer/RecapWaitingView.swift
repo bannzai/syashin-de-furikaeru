@@ -56,8 +56,9 @@ nonisolated func recapWaitingFlowCards(elapsedSeconds: Double, flipSeconds: Doub
     }
     return recapWaitingFlowLanes.enumerated().flatMap { laneIndex, lane in
         let spacing = lane.side + recapWaitingFlowGap
-        // 画面の右の外 (1 + 1 辺の半分) から左の外 (-1 辺の半分) まで動く間に、列に並べておく写真の数
-        let cardCount = Int(((1 + lane.side * 2) / spacing).rounded(.up)) + 1
+        // 画面の右の外 (1 + 1 辺の半分) から左の外 (-1 辺の半分) までの長さ (1 + 1 辺) を 1 周が覆う、列に並べておく写真の数。
+        // 1 周がこの長さ以上あれば、左の外へ出た写真が右の外へ戻る時に画面の中で消えて見えない
+        let cardCount = Int(((1 + lane.side) / spacing).rounded(.up))
         let loopLength = Double(cardCount) * spacing
         let travel = flipSeconds > 0 ? elapsed * lane.speedFactor / flipSeconds : 0
         return (0..<cardCount).map { cardIndex in
