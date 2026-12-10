@@ -78,10 +78,10 @@ struct RecapOpeningMeasurementTests {
         #expect(try await sources.generate(image, "") == sampleRecapEvaluationContent(order: 1))
         #expect(try await sources.generateYearComment("", "") == sampleRecapYearComment)
         #expect(
-            sources.store.directory
+            await sources.store.directory
                 == recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true).directory
         )
-        #expect(sources.store.directory != YearEvaluationsStore.applicationSupport().directory)
+        #expect(await sources.store.directory != YearEvaluationsStore.applicationSupport().directory)
     }
 
     /// 中身を見た結果の置き場は、同じ番号では同じものを使い回し、「測った評価を消す」で番号が変わったら新しくする (前の測定で見た結果を使わず、中身を見る段から測り直すため)
