@@ -87,7 +87,8 @@ extension RecapTuning {
         contentScanPhotoLimit: 240,
         // 512: PCC に渡す長辺 (1024) の半分で、読む画素を 4 分の 1 にする見当。写りの点と似た写真の見分けがこの大きさで足りるかは iPhone で確かめていない (issue #2)
         contentScanLongEdgePixels: 512,
-        // 0.5: 仮の値。CI の simulator で見本の写真を縮めた・切り抜いた写真との近さと、別の写真どうしの近さを測って決め直す
+        // 0.5: 仮の値。CI の simulator の Vision は、どの写真にも同じ特徴の数値 (互いの近さ 0) と同じ写りの点 (-0.92) を返し、近さの尺度を測れなかった (ci-test の run 48523787568 の VISION_PROBE)。
+        // iPhone で、縮めた・切り抜いた写真との近さと別の写真どうしの近さを測って決め直す (issue #2)
         similarPhotoDistance: 0.5,
         // true: 書類や領収書の写真は 1 年の振り返りに出したいものではないため (スクリーンショットを外すのと同じ理由)
         excludesUtilityPhotos: true,

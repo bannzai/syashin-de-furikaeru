@@ -150,11 +150,13 @@ struct RecapPeopleTests {
             ).map(\.largestFace.assetLocalIdentifier) == ["a", "b"])
     }
 
-    /// 途中で取り消された時は、残りの写真を調べず、そこまでに見つけた顔で束ねる
+    /// 途中で取り消された時は、まだ調べ始めていない写真を調べず、そこまでに見つけた顔で束ねる。
+    /// 同時に調べる数を 1 にして、1 枚目を調べている間に取り消された時に 2 枚目以降を始めないことを見る (同時に調べる数が 2 以上なら、取り消す前に始めた写真は調べ終える)
     @Test func loadRecapPeopleStopsWhenCancelled() async {
         let detected = Mutex<[String]>([])
         var tuning = RecapTuning.standard
         tuning.minimumPersonPhotoCount = 1
+        tuning.concurrentScanCount = 1
         let people = await loadRecapPeople(
             photos: (1...3).map { photo(identifier: "p\($0)", month: 1, day: $0) },
             year: 2026,
