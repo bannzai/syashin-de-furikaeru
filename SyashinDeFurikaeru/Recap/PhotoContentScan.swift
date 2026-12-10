@@ -100,7 +100,8 @@ actor PhotoMemory<Value: Sendable> {
     private var values: [String: Value] = [:]
 
     /// assetLocalIdentifier の写真を長辺 longEdgePixels で読んで求めた値を、覚えていればそれを返し、覚えていなければ load で求めて覚える。
-    /// load が投げた時は覚えずにそのエラーを投げる (次に頼まれた時に求め直すため)。同じ写真を同時に頼まれた時は、それぞれが load で求める
+    /// load が投げた時は覚えずにそのエラーを投げる (次に頼まれた時に求め直すため)。同じ写真を同時に頼まれた時は、それぞれが load で求める。
+    /// load はこの actor の外で動かし、違う写真の load どうしは同時に動く
     func value(
         assetLocalIdentifier: String,
         longEdgePixels: Int,
@@ -110,8 +111,19 @@ actor PhotoMemory<Value: Sendable> {
         if let known = values[key] {
             return known
         }
-        let value = try await load(assetLocalIdentifier, longEdgePixels)
+        let value = try await loadOutsideActor(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels, load: load)
         values[key] = value
         return value
     }
+}
+
+/// load(assetLocalIdentifier, longEdgePixels) を呼んだ側の actor の外で呼び、その結果を返す。
+/// 呼んだ側の actor の外にするのは、SWIFT_APPROACHABLE_CONCURRENCY で nonisolated の async 関数 (loadPhotoImage・analyzePhotoContent) は呼んだ側の actor で動き、
+/// PhotoMemory の中で呼ぶと画像の縮小と Vision の計算が 1 枚ずつしか進まないため
+@concurrent nonisolated private func loadOutsideActor<Value: Sendable>(
+    assetLocalIdentifier: String,
+    longEdgePixels: Int,
+    load: @Sendable (String, Int) async throws -> Value
+) async throws -> Value {
+    try await load(assetLocalIdentifier, longEdgePixels)
 }

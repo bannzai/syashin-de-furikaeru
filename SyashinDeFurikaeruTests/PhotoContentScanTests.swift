@@ -61,6 +61,29 @@ struct PhotoContentScanTests {
         #expect(recorder.recorded == ["8/a", "4/a", "8/b"])
     }
 
+    /// PhotoMemory に違う写真を同時に頼むと、load が同時に動く (load が actor の中で動くと、画像の縮小と Vision の計算が 1 枚ずつになり、同時に調べる数を上げても速くならないため)。
+    /// load は await で止まらずに待つ (usleep)。await で止まる load は、actor の中で動いていても止まっている間に次の load が始まり、1 枚ずつになっていることを見分けられないため
+    @Test func memoryRunsLoadsOfDifferentPhotosAtTheSameTime() async throws {
+        let memory = PhotoMemory<Int>()
+        let counter = ConcurrencyCounter()
+        let load: @Sendable (String, Int) async throws -> Int = { _, longEdgePixels in
+            counter.enter()
+            // 50 ミリ秒: 4 つの load が始まるのを待つのに十分で、テストを長くしない見当
+            usleep(50_000)
+            counter.leave()
+            return longEdgePixels
+        }
+        try await withThrowingTaskGroup(of: Int.self) { group in
+            for assetLocalIdentifier in ["a", "b", "c", "d"] {
+                group.addTask { try await memory.value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: 8, load: load) }
+            }
+            for try await longEdgePixels in group {
+                #expect(longEdgePixels == 8)
+            }
+        }
+        #expect(counter.maximum > 1)
+    }
+
     /// 結果は入力の順に並び、同時に動くのは上限まで。上限が 1 未満の時は 1 つずつ動く
     @Test(arguments: [(3, 3), (1, 1), (0, 1), (-2, 1)])
     func keepsOrderAndLimitsConcurrency(concurrentCount: Int, expectedMaximum: Int) async {
