@@ -141,7 +141,6 @@ struct RecapHomeHero: View {
                 .lineLimit(1)
                 // 0.3: 小さい画面で文字を大きくした時も 4 桁を 1 行に収める下限の見当
                 .minimumScaleFactor(0.3)
-                .accessibilityHidden(true)
         }
         // 8: ナビゲーションバーと名前の間の見当
         .padding(.top, 8)
