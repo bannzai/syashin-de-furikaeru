@@ -75,18 +75,18 @@ struct TestPhotoLibraryTests {
         )
         context.setFillColor(CGColor(srgbRed: 0.2, green: 0.6, blue: 0.3, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+        // #require の中に #require を入れ子にできない (マクロの再帰の展開になる) ため、Optional を flatMap でつなぐ
         let imageSource = try #require(
-            CGImageSourceCreateWithData(
-                try #require(
+            context.makeImage()
+                .flatMap {
                     testPhotoJPEGData(
-                        source: try #require(context.makeImage()),
+                        source: $0,
                         plan: testPhotoPlan(index: 7, photoCount: 20_000, year: 2026, now: now, calendar: calendar, samplePhotoCount: 1),
                         pixelWidth: TestPhotoSet.many.pixelWidth,
                         pixelHeight: TestPhotoSet.many.pixelHeight
                     )
-                ) as CFData,
-                nil
-            )
+                }
+                .flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
         )
         #expect(CGImageSourceGetType(imageSource) as String? == "public.jpeg")
         let image = try #require(CGImageSourceCreateImageAtIndex(imageSource, 0, nil))
