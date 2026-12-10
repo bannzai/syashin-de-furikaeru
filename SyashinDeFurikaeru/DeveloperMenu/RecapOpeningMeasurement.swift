@@ -26,12 +26,16 @@ nonisolated func resetRecapOpeningMeasurementStores(generation: Int) -> Int {
 /// 「開くまでの時間を測る」で写真ライブラリの写真の中身を見た結果を覚える置き場と、その置き場の保存先の番号。今の番号の 1 つだけを持つ
 nonisolated private let recapOpeningMeasurementAnalysisMemory = Mutex<(generation: Int, memory: PhotoMemory<PhotoContentAnalysis>)?>(nil)
 
-/// 「開くまでの時間を測る」で写真ライブラリの写真の中身を見た結果を覚える置き場を返す。同じ generation には同じ置き場を、違う generation には新しい置き場を返す。
+/// 「開くまでの時間を測る」で写真ライブラリの写真の中身を見た結果を覚える置き場を返す。同じ generation には同じ置き場を、より新しい generation には新しい置き場を返して今の置き場にする。
+/// 今の番号より古い generation (消す前に始めた処理) には、今の置き場を入れ替えない使い捨ての置き場を返す (測り直した回の置き場を作り直して、中身を見る段の秒数を大きくしないため)。
 /// 最初の画面が覚えた結果 (RecapSources.live) と分け、「測った評価を消す」で番号を変えたら中身を見る段も初めて開く時から測り直すため
 nonisolated func recapOpeningMeasurementAnalysisMemory(generation: Int) -> PhotoMemory<PhotoContentAnalysis> {
     recapOpeningMeasurementAnalysisMemory.withLock { current in
         if let current, current.generation == generation {
             return current.memory
+        }
+        if let current, current.generation > generation {
+            return PhotoMemory<PhotoContentAnalysis>()
         }
         let memory = PhotoMemory<PhotoContentAnalysis>()
         current = (generation, memory)

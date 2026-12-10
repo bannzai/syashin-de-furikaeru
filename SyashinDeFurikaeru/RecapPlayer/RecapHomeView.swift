@@ -441,7 +441,8 @@ struct RecapHomeView: View {
 
     /// 写真へのアクセスが既にある時だけ写真を読み、評価していない候補が残っているかを決め直す。許可を求めるダイアログは出さない。
     /// 評価が 1 枚も無い年は、候補を選ばずに (写真の中身を見ずに) 「残りの写真からも選ぶ」を出さないと決める。
-    /// 決め直しが重なった時は、最後に始めた決め直しの結果だけを反映する (評価が変わる前に読んだ評価で遅れて終わった回が、新しい結果を上書きしないため)
+    /// 決め直しが重なった時は、最後に始めた決め直しの結果だけを反映する (評価が変わる前に読んだ評価で遅れて終わった回が、新しい結果を上書きしないため)。
+    /// 取り消された回も反映しない (取り消しで中身を見ていない写真がある候補で決めないため)
     private func refreshRemainingCandidates() async {
         remainingCandidatesRefreshCount += 1
         let refresh = remainingCandidatesRefreshCount
@@ -458,7 +459,7 @@ struct RecapHomeView: View {
                 analyze: sources.analyzePhoto,
                 recorder: nil
             )
-        guard refresh == remainingCandidatesRefreshCount else { return }
+        guard refresh == remainingCandidatesRefreshCount, !Task.isCancelled else { return }
         hasRemainingCandidates = hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidateAssetLocalIdentifiers, yearEvaluations: yearEvaluations)
     }
 

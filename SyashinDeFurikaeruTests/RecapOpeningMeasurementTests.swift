@@ -9,8 +9,13 @@ import Testing
 /// 保存先を消す処理は測るための保存先をすべて消すため、ほかのテストの保存と混ざらないよう 1 つずつ動かす
 @Suite(.serialized)
 struct RecapOpeningMeasurementTests {
-    /// このテストだけが使う保存先の番号。開発者メニューで測った評価の番号と重ならないよう、使われない大きさの乱数にする
-    private let generation = Int.random(in: 1_000_000_000...2_000_000_000)
+    /// 次のテストに渡す保存先の番号。開発者メニューで測った評価の番号と重ならないよう、使われない大きさの乱数から始める
+    private static let nextGeneration = Mutex(Int.random(in: 1_000_000_000...1_500_000_000))
+    /// このテストだけが使う保存先の番号。中身を見た結果の置き場は今より古い番号では入れ替わらないため、前に動いたテストの番号 (+ 1 まで使う) より大きくする
+    private let generation = RecapOpeningMeasurementTests.nextGeneration.withLock {
+        $0 += 2
+        return $0
+    }
 
     /// identifier の写真の評価
     private func evaluation(identifier: String) -> PhotoEvaluation {
@@ -97,5 +102,12 @@ struct RecapOpeningMeasurementTests {
             return PhotoContentAnalysis(overallScore: 2, isUtility: false, featurePrint: [2])
         }
         #expect(loads.withLock { $0 } == 1)
+    }
+
+    /// 消す前の番号 (今より古い番号) で頼まれた時は、今の置き場を入れ替えず、今の置き場とも違う置き場を返す (消す前に始めた処理が、測り直した回の置き場を作り直さないため)
+    @Test func olderGenerationDoesNotReplaceCurrentMemory() {
+        let current = recapOpeningMeasurementAnalysisMemory(generation: generation + 1)
+        #expect(recapOpeningMeasurementAnalysisMemory(generation: generation) !== current)
+        #expect(recapOpeningMeasurementAnalysisMemory(generation: generation + 1) === current)
     }
 }
