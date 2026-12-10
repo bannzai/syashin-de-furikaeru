@@ -338,7 +338,7 @@ struct ContentBasedCandidateSelectionTests {
         }
     }
 
-    /// 中身を見た写真がある月は中身を見た写真だけから選び、無い月は撮影日時で等間隔に選ぶ
+    /// 中身を見た写真が無い月は撮影日時で等間隔に選び、中身を見た写真で上限に届かない月は中身を見ていない写真から等間隔に足して埋める
     @Test func monthsWithoutAnalysesFallBackToEvenSpacing() {
         let june = (0..<4).map { photo(identifier: "june\($0)", date: date(month: 6, day: $0 + 1)) }
         let selected = select(
@@ -346,8 +346,9 @@ struct ContentBasedCandidateSelectionTests {
             analyses: ["may3": analysis(overallScore: 0.1, group: 0)],
             tuning: tuning(candidateLimitPerMonth: 2, burstMergeIntervalSeconds: 0)
         )
-        #expect(selected == ["may3"] + select(photos: june, tuning: tuning(candidateLimitPerMonth: 2, burstMergeIntervalSeconds: 0)))
-        #expect(selected.count == 3)
+        // 5 月: 中身を見た may3 と、中身を見ていない may0〜may2 の真ん中の may1。6 月: 中身を見た写真が無いので 6 月だけで選んだ時と同じ
+        #expect(selected == ["may1", "may3"] + select(photos: june, tuning: tuning(candidateLimitPerMonth: 2, burstMergeIntervalSeconds: 0)))
+        #expect(selected.count == 4)
     }
 
     /// 全体の上限で切る時は各月の 1 枚目を先に残す (中身で選んだ月でも同じ)
