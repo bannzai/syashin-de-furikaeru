@@ -11,7 +11,7 @@ struct RecapOpeningMeasurementView: View {
     @AppStorage("debug_recap_opening_measurement_uses_photo_library") private var usesPhotoLibrary = false
     /// PCC を呼ばずに見本の評価をすぐ返すか。既定は true (PCC の利用の上限を使わずに、PCC 以外の段を測るため)
     @AppStorage("debug_recap_opening_measurement_skips_pcc") private var skipsPCC = true
-    /// 測るための評価の保存先の番号 (recapOpeningMeasurementStore(generation:))。「測った評価を消す」を押すたびに変え、RecapHomeView を作り直す (0: まだ一度も消していない時の番号)
+    /// 測るための評価の保存先の番号 (recapOpeningMeasurementStore(generation:usesPhotoLibrary:skipsPCC:))。「測った評価を消す」を押すたびに変え、RecapHomeView を作り直す (0: まだ一度も消していない時の番号)
     @AppStorage("debug_recap_opening_measurement_generation") private var generation = 0
     /// 段ごとの時刻の記録先。「振り返りを見る」を押すたびに前の記録を消して記録し直す
     @State private var recorder = RecapTimingRecorder()

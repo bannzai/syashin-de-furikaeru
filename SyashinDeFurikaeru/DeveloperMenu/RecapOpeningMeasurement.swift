@@ -4,10 +4,16 @@ import Foundation
 /// 開発者メニューの「開くまでの時間を測る」で評価を置く、端末の一時ディレクトリの RecapOpeningMeasurement
 nonisolated let recapOpeningMeasurementStoresDirectory = URL.temporaryDirectory.appending(path: "RecapOpeningMeasurement", directoryHint: .isDirectory)
 
-/// 「開くまでの時間を測る」の評価の保存先。recapOpeningMeasurementStoresDirectory の下の generation の番号のディレクトリ。
-/// 「測った評価を消す」のたびに番号を変える (消す前に始めた評価がまだ書き込んでいても、消した後の測り直しに混ざらないようにするため)
-nonisolated func recapOpeningMeasurementStore(generation: Int) -> YearEvaluationsStore {
-    YearEvaluationsStore(directory: recapOpeningMeasurementStoresDirectory.appending(path: String(generation), directoryHint: .isDirectory))
+/// 「開くまでの時間を測る」の評価の保存先。recapOpeningMeasurementStoresDirectory の下の generation の番号のディレクトリの、写真 (usesPhotoLibrary) と PCC を呼ぶか (skipsPCC) の組ごとのディレクトリ。
+/// 「測った評価を消す」のたびに番号を変える (消す前に始めた評価がまだ書き込んでいても、消した後の測り直しに混ざらないようにするため)。
+/// 組ごとに分けるのは、PCC を呼ばずに保存した見本の評価を、PCC を呼ぶ測り方で読んで評価を省かないようにするため
+nonisolated func recapOpeningMeasurementStore(generation: Int, usesPhotoLibrary: Bool, skipsPCC: Bool) -> YearEvaluationsStore {
+    YearEvaluationsStore(
+        directory:
+            recapOpeningMeasurementStoresDirectory
+            .appending(path: String(generation), directoryHint: .isDirectory)
+            .appending(path: "\(usesPhotoLibrary ? "library" : "sample")-\(skipsPCC ? "skips-pcc" : "calls-pcc")", directoryHint: .isDirectory)
+    )
 }
 
 /// 「測った評価を消す」: generation より前の番号も含めて測るための評価をすべて消し、次に使う番号 (generation + 1) を返す。消すディレクトリが無い時も同じ番号を返す
@@ -18,7 +24,7 @@ nonisolated func resetRecapOpeningMeasurementStores(generation: Int) -> Int {
 
 /// 「開くまでの時間を測る」で振り返りを開く時の RecapSources。
 /// usesPhotoLibrary が true なら本物 (RecapSources.live) の写真ライブラリ・画像の読み出し・地名・顔の検出を、false なら見本 (sampleRecapSources の既定の枚数・モックの場所と人) を使う。
-/// 評価は recapOpeningMeasurementStore(generation:) に保存する (本物の評価と混ぜず、消せば初めて開く時から測り直せるため)。
+/// 評価は recapOpeningMeasurementStore(generation:usesPhotoLibrary:skipsPCC:) に保存する (本物の評価と混ぜず、消せば初めて開く時から測り直せるため)。
 /// skipsPCC が true の時は PCC を呼ばずに見本の評価と 1 年のひとことを待たずに返し、PCC を使えるかの判定も「使える」にする
 /// (PCC の応答は見本では測れないため、ほかの段だけを比べる。PCC の利用の上限も使わない)。
 /// false の時は、本物を選べば PCC を呼び、見本を選べば見本の評価を sampleRecapEvaluationSeconds 待って返す。
@@ -31,7 +37,7 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
     let counter = SampleEvaluationCounter()
     return RecapSources(
         library: base.library,
-        store: recapOpeningMeasurementStore(generation: generation),
+        store: recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: usesPhotoLibrary, skipsPCC: skipsPCC),
         requestPhotoAccess: base.requestPhotoAccess,
         loadImage: base.loadImage,
         analyzePhoto: base.analyzePhoto,
