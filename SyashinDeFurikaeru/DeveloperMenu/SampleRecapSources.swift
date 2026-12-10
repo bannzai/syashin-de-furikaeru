@@ -87,7 +87,7 @@ nonisolated func sampleRecapEvaluationContent(order: Int) -> PhotoEvaluationCont
 }
 
 /// 見本の評価を返した回数。評価は別々のタスクから呼ばれるため Mutex で守る
-private nonisolated final class SampleEvaluationCounter: Sendable {
+nonisolated final class SampleEvaluationCounter: Sendable {
     /// 返した回数
     private let count = Mutex(0)
 

@@ -87,6 +87,8 @@ struct RecapHomeView: View {
     let year: Int
     /// 調整する値
     let tuning: RecapTuning
+    /// 「振り返りを見る」を押してから開くまでの段ごとの時刻を記録する先。開発者メニューの「開くまでの時間を測る」だけが渡し、最初の画面は記録しない (nil)
+    var timingRecorder: RecapTimingRecorder?
     /// 写真の許可を求めているか、写真を読み出しているか、評価が終わってページを作っているか
     @State private var isLoadingRecap = false
     /// 評価の進み具合 (評価を保存した枚数, 候補の枚数)。評価していない時は nil
@@ -223,8 +225,11 @@ struct RecapHomeView: View {
     private func openRecap(continuesEvaluation: Bool) async {
         isLoadingRecap = true
         defer { isLoadingRecap = false }
+        timingRecorder?.start()
         await sources.requestPhotoAccess()
-        guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else {
+        guard
+            let photos = await measured(recorder: timingRecorder, stage: .photoList, operation: { await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) })
+        else {
             isShowingPhotoAccessDenied = true
             return
         }
@@ -257,16 +262,22 @@ struct RecapHomeView: View {
     private func evaluate(photos: [LibraryPhoto]) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
         evaluationProgress = (0, 0)
         defer { evaluationProgress = nil }
-        let task = Task { [sources, year, tuning] in
+        let task = Task { [sources, year, tuning, timingRecorder] in
             try await evaluateRecap(
                 photos: photos,
                 year: year,
                 calendar: recapCalendar,
                 tuning: tuning,
                 store: sources.store,
-                loadImage: sources.loadImage,
-                generate: sources.generate,
-                generateYearComment: sources.generateYearComment,
+                loadImage: { identifier, longEdgePixels in
+                    try await measured(recorder: timingRecorder, stage: .candidateImages) { try await sources.loadImage(identifier, longEdgePixels) }
+                },
+                generate: { image, instructions in
+                    try await measured(recorder: timingRecorder, stage: .pccResponse) { try await sources.generate(image, instructions) }
+                },
+                generateYearComment: { prompt, instructions in
+                    try await measured(recorder: timingRecorder, stage: .pccResponse) { try await sources.generateYearComment(prompt, instructions) }
+                },
                 now: { .now },
                 onProgress: { evaluatedCount, candidateCount in
                     await MainActor.run { evaluationProgress = (evaluatedCount, candidateCount) }
@@ -291,18 +302,22 @@ struct RecapHomeView: View {
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「続きを評価する」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
     private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?) async {
         // 地名の問い合わせは写真を読むのを待たずに始める (両方を順に待つと、地図のサービスを待つ分だけ振り返りが開くのが遅れるため)
-        async let places = loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
+        async let places = measured(recorder: timingRecorder, stage: .places) {
+            await loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
+        }
         // 顔を調べるのも写真を読むのと並べて始める (場所と同じく、順に待つと振り返りが開くのが遅れるため)。
         // 別のタスクにするのは、画面が消えた時にこれだけを取り消すため (開く処理の全体を取り消すと、保存した評価の読み出しまで取り消すことになる)
-        let people = Task { [sources, year, tuning] in
-            await loadRecapPeople(
-                photos: photos,
-                year: year,
-                calendar: recapCalendar,
-                tuning: tuning,
-                detectFaces: sources.detectFaces,
-                loadFaceImage: sources.loadFaceImage
-            )
+        let people = Task { [sources, year, tuning, timingRecorder] in
+            await measured(recorder: timingRecorder, stage: .people) {
+                await loadRecapPeople(
+                    photos: photos,
+                    year: year,
+                    calendar: recapCalendar,
+                    tuning: tuning,
+                    detectFaces: sources.detectFaces,
+                    loadFaceImage: sources.loadFaceImage
+                )
+            }
         }
         peopleTask = people
         defer { peopleTask = nil }
@@ -314,7 +329,9 @@ struct RecapHomeView: View {
             unavailableReason: unavailableReason,
             tuning: tuning,
             excluding: [],
-            loadImage: sources.loadImage
+            loadImage: { [sources, timingRecorder] identifier, longEdgePixels in
+                try await measured(recorder: timingRecorder, stage: .pagePhotos) { try await sources.loadImage(identifier, longEdgePixels) }
+            }
         )
         let openedPlaces = await places
         let openedPeople = await people.value
@@ -322,6 +339,7 @@ struct RecapHomeView: View {
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
         guard isOnScreen else { return }
         openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages, places: openedPlaces, people: openedPeople)
+        timingRecorder?.markOpened()
         // PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、ひとことを書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
         guard unavailableReason == nil else { return }
         // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)

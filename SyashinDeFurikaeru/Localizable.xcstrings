@@ -1636,6 +1636,156 @@
           }
         }
       }
+    },
+    "Recap opening time" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開くまでの時間を測る"
+          }
+        }
+      }
+    },
+    "Sample photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見本の写真"
+          }
+        }
+      }
+    },
+    "Photo library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真ライブラリ"
+          }
+        }
+      }
+    },
+    "Skip PCC (sample evaluations)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PCC を呼ばずに見本の評価を返す"
+          }
+        }
+      }
+    },
+    "Delete measured evaluations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "測った評価を消す"
+          }
+        }
+      }
+    },
+    "Measured seconds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "測った秒数"
+          }
+        }
+      }
+    },
+    "Until opened: %@ s" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押してから開くまで: %@ 秒"
+          }
+        }
+      }
+    },
+    "Not opened yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ開いていない"
+          }
+        }
+      }
+    },
+    "%@: wall %@ s, total %@ s, %lld times (%@-%@ s)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 実時間 %2$@ 秒・合計 %3$@ 秒・%4$lld 回 (%5$@〜%6$@ 秒)"
+          }
+        }
+      }
+    },
+    "Photo list" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真の一覧"
+          }
+        }
+      }
+    },
+    "Candidate selection" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補を選ぶ"
+          }
+        }
+      }
+    },
+    "Content scan" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真の中身を見る"
+          }
+        }
+      }
+    },
+    "Candidate images" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補の画像"
+          }
+        }
+      }
+    },
+    "PCC response" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PCC の応答"
+          }
+        }
+      }
+    },
+    "Page photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページの写真"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

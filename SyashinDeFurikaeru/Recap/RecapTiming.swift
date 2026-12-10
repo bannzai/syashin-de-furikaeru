@@ -1,0 +1,130 @@
+import Foundation
+import Synchronization
+
+/// 「振り返りを見る」を押してから振り返りが開くまでの流れの段。開発者メニューの「開くまでの時間を測る」で段ごとの秒数を出す
+nonisolated enum RecapStage: String, CaseIterable, Sendable {
+    /// 今年の写真の一覧を写真ライブラリから読み出す
+    case photoList
+    /// 候補を選ぶ (写真の中身を見る段を除く)
+    case candidateSelection
+    /// 候補を選ぶために、写真の中身を端末の中で見る
+    case contentScan
+    /// PCC に渡す候補の画像を読む
+    case candidateImages
+    /// PCC の応答 (写真の評価と 1 年のひとこと) を待つ
+    case pccResponse
+    /// ページに描く写真を読む
+    case pagePhotos
+    /// 行った場所の地名を求める
+    case places
+    /// 一緒に写った人を求める
+    case people
+}
+
+/// 段の処理 1 回の始めと終わり。どちらも「振り返りを見る」を押してからの秒数
+nonisolated struct RecapStageInterval: Equatable, Sendable {
+    /// 処理の段
+    let stage: RecapStage
+    /// 始めた時刻 (押してからの秒数)
+    let startSeconds: Double
+    /// 終えた時刻 (押してからの秒数)
+    let endSeconds: Double
+}
+
+/// 1 つの段の秒数の集計
+nonisolated struct RecapStageTiming: Equatable, Sendable {
+    /// 集計した段
+    let stage: RecapStage
+    /// 段の処理が動いていた実時間 (秒)。並べて進めた処理の重なった時間は 1 回だけ数える
+    let wallSeconds: Double
+    /// 段の処理 1 回ずつの秒数の合計。並べて進めた時は wallSeconds より大きくなる
+    let totalSeconds: Double
+    /// 段の処理を行った回数
+    let count: Int
+    /// 押してから段の処理を最初に始めるまでの秒数
+    let firstStartSeconds: Double
+    /// 押してから段の処理を最後に終えるまでの秒数
+    let lastEndSeconds: Double
+}
+
+/// intervals を段ごとに集計し、RecapStage の宣言の順に返す。処理が 1 回も無かった段は返さない
+nonisolated func recapStageTimings(intervals: [RecapStageInterval]) -> [RecapStageTiming] {
+    RecapStage.allCases.compactMap { stage in
+        let stageIntervals = intervals.filter { $0.stage == stage }.sorted { ($0.startSeconds, $0.endSeconds) < ($1.startSeconds, $1.endSeconds) }
+        guard let first = stageIntervals.first else { return nil }
+        // 始めた順に並べた区間を、重なった区間をつなげながら長さを足す
+        var wallSeconds = 0.0
+        var current = (start: first.startSeconds, end: first.endSeconds)
+        for interval in stageIntervals.dropFirst() {
+            if interval.startSeconds <= current.end {
+                current.end = max(current.end, interval.endSeconds)
+            } else {
+                wallSeconds += current.end - current.start
+                current = (interval.startSeconds, interval.endSeconds)
+            }
+        }
+        wallSeconds += current.end - current.start
+        return RecapStageTiming(
+            stage: stage,
+            wallSeconds: wallSeconds,
+            totalSeconds: stageIntervals.reduce(0) { $0 + $1.endSeconds - $1.startSeconds },
+            count: stageIntervals.count,
+            firstStartSeconds: first.startSeconds,
+            lastEndSeconds: stageIntervals.map(\.endSeconds).max() ?? first.endSeconds
+        )
+    }
+}
+
+/// 「振り返りを見る」を押してから振り返りが開くまでの、段ごとの処理の時刻を記録する。
+/// 振り返りを作る流れの処理が別々のタスクから記録するため、Mutex で守る
+nonisolated final class RecapTimingRecorder: Sendable {
+    /// 時刻を測る時計 (端末が眠っている間も進む時計。待ち時間を測るため)
+    private let clock = ContinuousClock()
+    /// 押した時刻・開いた時刻・記録した段の処理
+    private let state = Mutex<(startedAt: ContinuousClock.Instant?, openedAt: ContinuousClock.Instant?, intervals: [RecapStageInterval])>((nil, nil, []))
+
+    /// 「振り返りを見る」を押した時刻を今にし、前の記録を消す
+    func start() {
+        state.withLock { $0 = (clock.now, nil, []) }
+    }
+
+    /// 振り返りが開いた時刻を今にする。押した時刻が無い時 (start を呼んでいない時) は何もしない
+    func markOpened() {
+        state.withLock { state in
+            guard state.startedAt != nil else { return }
+            state.openedAt = clock.now
+        }
+    }
+
+    /// operation を実行し、始めと終わりの時刻を stage の処理 1 回として記録して、operation の結果を返す。押した時刻が無い時は記録しない。
+    /// operation がエラーを投げた時も、終わりの時刻を記録してから投げ直す
+    func measure<Value>(stage: RecapStage, operation: () async throws -> Value) async rethrows -> Value {
+        let start = clock.now
+        defer {
+            let end = clock.now
+            state.withLock { state in
+                guard let startedAt = state.startedAt else { return }
+                state.intervals.append(
+                    RecapStageInterval(stage: stage, startSeconds: (start - startedAt) / .seconds(1), endSeconds: (end - startedAt) / .seconds(1))
+                )
+            }
+        }
+        return try await operation()
+    }
+
+    /// 押してから開くまでの秒数 (まだ開いていない時は nil) と、記録した段の処理
+    var snapshot: (openSeconds: Double?, intervals: [RecapStageInterval]) {
+        state.withLock { state in
+            (
+                state.startedAt.flatMap { startedAt in state.openedAt.map { ($0 - startedAt) / .seconds(1) } },
+                state.intervals
+            )
+        }
+    }
+}
+
+/// recorder があれば operation を stage の処理 1 回として記録しながら実行し、無ければそのまま実行して、結果を返す
+nonisolated func measured<Value>(recorder: RecapTimingRecorder?, stage: RecapStage, operation: () async throws -> Value) async rethrows -> Value {
+    guard let recorder else { return try await operation() }
+    return try await recorder.measure(stage: stage, operation: operation)
+}
