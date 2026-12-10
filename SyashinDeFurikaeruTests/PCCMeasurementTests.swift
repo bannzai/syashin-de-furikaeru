@@ -431,11 +431,11 @@ struct PCCMeasurementTests {
         for mark in ["AWARD-MARK", "COMMENT-MARK", "NETWORK-DESCRIPTION-MARK", "SERVICE-DESCRIPTION-MARK", "OTHER-DESCRIPTION-MARK"] {
             #expect(!json.contains(mark), "\(mark) が JSON に入っている")
         }
-        let object = try #require(try JSONSerialization.jsonObject(with: exportedJSONData) as? [String: Any])
-        #expect(Set(object.keys) == ["startedAt", "usesSamplePhotos", "usesSampleEvaluation", "tuning", "deviceModel", "osVersion", "results"])
-        #expect(object["startedAt"] as? String == "2026-01-01T00:00:00Z")
-        #expect(object["deviceModel"] as? String == "iPhone17,1")
-        let results = try #require(object["results"] as? [[String: Any]])
+        let exportedJSONObject = try #require(try JSONSerialization.jsonObject(with: exportedJSONData) as? [String: Any])
+        #expect(Set(exportedJSONObject.keys) == ["startedAt", "usesSamplePhotos", "usesSampleEvaluation", "tuning", "deviceModel", "osVersion", "results"])
+        #expect(exportedJSONObject["startedAt"] as? String == "2026-01-01T00:00:00Z")
+        #expect(exportedJSONObject["deviceModel"] as? String == "iPhone17,1")
+        let results = try #require(exportedJSONObject["results"] as? [[String: Any]])
         #expect(
             results.map { Set($0.keys) } == [
                 ["order", "responseSeconds"],
