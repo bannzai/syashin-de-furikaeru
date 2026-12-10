@@ -57,10 +57,9 @@ private struct HomeScreenSnapshot: View {
         VStack(spacing: 0) {
             RecapHomeHero(year: 2026)
                 .padding(.horizontal, recapMockSideMargin)
-            Spacer(minLength: 0)
+            Spacer(minLength: 12)
             RecapPhotoHandlingCard()
                 .padding(.horizontal, recapMockSideMargin)
-                .padding(.top, 12)
             VStack(spacing: 12) {
                 Text("Start recap")
                     .modifier(RecapCapsuleButtonLabel(style: .filled))
@@ -122,34 +121,24 @@ struct RecapHomeSnapshotTests {
         }
     }
 
-    /// 写真の扱いの札とボタン (スクロールしない部分) の高さを、小さい画面の幅で文字の大きさごとに計る。標準の大きさでは、年と束の分の高さを残して画面に収まる
-    @Test func photoHandlingAndButtonsFitSmallScreen() {
+    /// 最初の画面の中身 (年と束・札・ボタン 2 つ) の高さを、iPhone 17 と iPhone SE の幅で文字の大きさごとに計る。
+    /// iPhone 17 の標準の文字の大きさでは、スクロールせずに画面に収まる (札とボタンが最初から見える)
+    @Test func homeFitsIPhone17WithoutScrolling() {
         registerRecapFonts()
         var heights: [String] = []
-        for dynamicTypeSize in DynamicTypeSize.allCases {
-            // 375: iPhone SE の画面の幅
-            let height = UIHostingController(
-                rootView: VStack(spacing: 0) {
-                    RecapPhotoHandlingCard()
-                        .padding(.horizontal, recapMockSideMargin)
-                        .padding(.top, 12)
-                    VStack(spacing: 12) {
-                        Text("Start recap")
-                            .modifier(RecapCapsuleButtonLabel(style: .filled))
-                        Text("Pick from more photos")
-                            .modifier(RecapCapsuleButtonLabel(style: .outlined))
-                    }
-                    .padding(recapMockSideMargin)
+        for width in [CGFloat(402), 375] {
+            for dynamicTypeSize in DynamicTypeSize.allCases {
+                let height = UIHostingController(
+                    rootView: HomeScreenSnapshot(topInset: 0, showsContinue: true).environment(\.dynamicTypeSize, dynamicTypeSize)
+                )
+                .sizeThatFits(in: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)).height
+                heights.append("\(Int(width))-\(dynamicTypeSize)=\(Int(height))")
+                if width == 402 && dynamicTypeSize == .large {
+                    // 874 - 59 (状態の表示) - 44 (ナビゲーションバー) - 34 (下の余白): iPhone 17 の画面のうち中身に使える高さ
+                    #expect(height <= 874 - 59 - 44 - 34)
                 }
-                .environment(\.dynamicTypeSize, dynamicTypeSize)
-            )
-            .sizeThatFits(in: CGSize(width: 375, height: CGFloat.greatestFiniteMagnitude)).height
-            heights.append("\(dynamicTypeSize)=\(Int(height))")
-            if dynamicTypeSize == .large {
-                // 667 - 64 (状態の表示とナビゲーションバー) - 200 (年と束の高さの見当) - 34 (下の余白の見当)
-                #expect(height <= 667 - 64 - 200 - 34)
             }
         }
-        print("HOME_FIXED_HEIGHTS \(heights.joined(separator: " "))")
+        print("HOME_HEIGHTS \(heights.joined(separator: " "))")
     }
 }
