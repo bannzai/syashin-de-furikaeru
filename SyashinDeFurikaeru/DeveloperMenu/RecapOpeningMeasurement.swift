@@ -33,6 +33,7 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
         store: recapOpeningMeasurementStore(generation: generation),
         requestPhotoAccess: base.requestPhotoAccess,
         loadImage: base.loadImage,
+        analyzePhoto: base.analyzePhoto,
         generate: skipsPCC ? { _, _ in sampleRecapEvaluationContent(order: counter.next()) } : base.generate,
         generateYearComment: skipsPCC ? { _, _ in sampleRecapYearComment } : base.generateYearComment,
         unavailableReason: skipsPCC ? { nil } : base.unavailableReason,
