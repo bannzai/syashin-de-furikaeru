@@ -7,6 +7,13 @@
 
 要件は `documents/PROJECT.md`、方向性 (仮説・判定基準・必要な機能・作りながら調整する値・決めたこと・用語) は `documents/DIRECTION.md`。issue を書く時と読む時は、プロダクト固有の言葉の意味を同文書の「用語」で確かめる。
 
+## Apple より外へ情報を出さない
+
+このアプリは、Apple 以外の相手 (開発者のサーバー・計測やクラッシュ収集の SDK・Apple 以外の AI の API・ログの送信先) へ、情報を何も送らない (owner の原則。決定: [ADR 0004](documents/adr/0004-keep-photo-data-within-apple.md))。開発者メニューと、開発者メニューを入れたビルド (TestFlight の内部テストのビルドを含む) も同じで、検証・計測・デバッグのためでも例外にしない。
+
+- アプリが自分から端末の外へ送ってよい先と中身、端末の中で使ってよい処理は `.claude/rules/keep-photo-data-within-apple.md` が正
+- 通信する処理・外部の SDK・Swift Package を足す変更は、送る先が Apple だけであることを PR の本文に書く。Apple 以外へ送る変更は、owner の決定 (ADR の置き換え) が無い限り入れない
+
 ## Xcode プロジェクト構成の変更
 
 - `SyashinDeFurikaeru.xcodeproj` をプロジェクト構成の唯一の正とする。XcodeGen と `project.yml` は使わず、`xcodegen generate` を実行しない (理由: [ADR 0001](documents/adr/0001-manage-xcode-project-directly.md)。機械検査: `~/.agents/skills/create-new-app/scripts/check-setup.sh` の `xcode-project-source` 項目)
