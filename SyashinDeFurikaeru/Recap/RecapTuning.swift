@@ -112,7 +112,7 @@ extension RecapTuning {
         minimumPersonPhotoCount: 3,
         // 300: documents/DIRECTION.md「作りながら調整する値」の仮の値。1 か月に 25 枚で、振り返りを開くたびに調べ直しても待てる枚数の見当。iPhone でかかる時間は実測していない (issue #2)
         facePhotoLimit: 300,
-        // 0.40: 有名人 22 人の 141 顔で、別の人の組が 1 つもつながらず、同じ人の組の 86% がつながった値 (Vision の目鼻の位置で揃えた Core ML の SFace。https://github.com/bannzai/syashin-de-furikaeru/issues/47#issuecomment-7495510112 )
+        // 0.40: 有名人 21 人の写真の顔 (Vision で揃えた 138 顔) で、別の人の組が 1 つもつながらず、同じ人の組の 86% がつながった値 (Vision の目鼻の位置で揃えた Core ML の SFace。https://github.com/bannzai/syashin-de-furikaeru/issues/47#issuecomment-7495510112 )
         sameFaceSimilarity: 0.40,
         // 1080 × 1920: 縦長の画面 (9:16) をそのまま共有でき、SNS の縦長の動画と画像でよく使われる大きさ
         exportPixelWidth: 1080,
