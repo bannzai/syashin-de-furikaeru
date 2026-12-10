@@ -44,6 +44,17 @@ nonisolated enum RecapPageImageError: Error, Equatable {
     return context.makeImage()
 }
 
+/// 共有シートに渡すページの画像のファイル名の頭。起動した時に残りを消すために、ほかのファイルと見分ける
+nonisolated let sharedRecapPageImagePrefix = "photo-recap-page-"
+
+/// directory に残った、共有シートに渡したページの画像を消す。共有シートを開いたままアプリが終わると、閉じた時に消す処理が動かずに残るため、起動した時に消す。
+/// 人のページの画像には顔の切り抜きが入り、顔の切り抜きは端末に残さない (documents/adr/0004-keep-photo-data-within-apple.md)。消せないファイルは次の起動で消し直す
+nonisolated func removeLeftoverSharedRecapPageImages(directory: URL) {
+    for fileURL in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [] where fileURL.lastPathComponent.hasPrefix(sharedRecapPageImagePrefix) && fileURL.pathExtension == "png" {
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+}
+
 /// page の動きが全部終わった時の絵を PNG にして directory の fileName に書き、そのファイルの URL を返す。同じ名前のファイルがあれば上書きする
 @MainActor func writeRecapPageImage(page: any RecapPage, tuning: RecapTuning, directory: URL, fileName: String) throws -> URL {
     guard let image = renderRecapPageImage(page: page, tuning: tuning) else {

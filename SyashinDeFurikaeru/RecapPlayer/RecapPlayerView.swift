@@ -199,7 +199,7 @@ struct RecapPlayerView: View {
                 page: pages[pageIndex].sharedImagePage,
                 tuning: tuning,
                 directory: .temporaryDirectory,
-                fileName: "photo-recap-page-\(pageIndex + 1).png"
+                fileName: "\(sharedRecapPageImagePrefix)\(pageIndex + 1).png"
             )
         else { return }
         clock.pause(reason: .sharing, now: .now)
