@@ -15,6 +15,7 @@ nonisolated let sampleRecapYearComment = "寄り道と夜更かしで出来た 1
 /// unavailableReason を渡すと、PCC をその理由で使えないものとして扱う (使えるかの判定がその理由を返し、1 年のひとことを頼むと失敗する)。
 /// 写真には placeSet の位置を付け、地名は Apple の地図のサービスの代わりに placeSet の見本の地名を返す (通信しない)。
 /// rejectsSaving が true の時は、評価を書き込めない保存先 (sampleRecapUnwritableStore()) を使う (評価を保存できなかった時の流れを確かめるため)。
+/// 写真の中身は、Vision で見る代わりに見本の写真の番号から決めた結果 (sampleRecapPhotoContentAnalysis) を返す。
 /// 顔は、写真の中身を読む代わりに peopleSet の見本の顔 (sampleRecapFaces) を返し、切り抜きの代わりに描いた見本の顔 (sampleRecapFaceImage) を返す。既定はモックの 6 人
 nonisolated func sampleRecapSources(
     photoCount: Int,
@@ -30,6 +31,13 @@ nonisolated func sampleRecapSources(
         store: rejectsSaving ? sampleRecapUnwritableStore() : sampleRecapStore(generation: generation),
         requestPhotoAccess: {},
         loadImage: { try sampleRecapPhotoImage(assetLocalIdentifier: $0, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: $1) },
+        analyzePhoto: { assetLocalIdentifier, _ in
+            sampleRecapPhotoContentAnalysis(
+                assetLocalIdentifier: assetLocalIdentifier,
+                monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount),
+                photoKindCount: samplePhotoURLs().count
+            )
+        },
         generate: { _, _ in
             try await Task.sleep(for: .seconds(sampleRecapEvaluationSeconds))
             return sampleRecapEvaluationContent(order: counter.next())
@@ -126,6 +134,19 @@ nonisolated func samplePhotoIndex(assetLocalIdentifier: String, monthlyCounts: [
     }
     // 7: 上の説明の、月ごとにずらす歩幅
     return (photoIndex * RecapTuning.standard.candidateLimitPerMonth / max(monthlyCounts[month - 1], 1) + 7 * (month - 1)) % photoKindCount
+}
+
+/// 見本の写真ライブラリの写真 assetLocalIdentifier (月ごとの枚数は monthlyCounts) の中身を見た結果として、写真に割り当てる見本の写真 (samplePhotoIndex。photoKindCount 種類) の番号から決めた結果を返す。
+/// 画像の特徴の数値は見本の写真の番号の位置だけが 1 の並びで、同じ見本の写真を割り当てた写真どうしの距離は 0 (似た写真)、違う見本の写真どうしは √2 になる。
+/// 写りの点は見本の写真ごとに決まった値 (番号が小さいほど高い)、書類のような写真は無い。識別子が見本の形でない時と photoKindCount が 0 以下の時は nil
+nonisolated func sampleRecapPhotoContentAnalysis(assetLocalIdentifier: String, monthlyCounts: [Int], photoKindCount: Int) -> PhotoContentAnalysis? {
+    samplePhotoIndex(assetLocalIdentifier: assetLocalIdentifier, monthlyCounts: monthlyCounts, photoKindCount: photoKindCount).map { index in
+        PhotoContentAnalysis(
+            overallScore: 1 - Double(index) / Double(photoKindCount),
+            isUtility: false,
+            featurePrint: (0..<photoKindCount).map { $0 == index ? 1 : 0 }
+        )
+    }
 }
 
 /// 見本の写真ライブラリの写真 assetLocalIdentifier の画像として、同梱した見本の写真 (samplePhotoIndex で選ぶ) を、長辺が longEdgePixels (1 未満は 1) を超えないよう縮めて返す。

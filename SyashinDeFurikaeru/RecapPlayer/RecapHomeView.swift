@@ -3,7 +3,7 @@ import Photos
 import SwiftUI
 
 /// 振り返りを作る流れが使う相手。アプリは本物 (写真ライブラリ・PCC・端末の中の保存先) を、開発者メニューは見本を渡す。
-/// 差し替えるのは写真・PCC・保存先・PCC を使えるかの判定と地名を求める処理と顔を見つける処理だけで、流れ (RecapHomeView と evaluateRecap) は同じものを通す
+/// 差し替えるのは写真・写真の中身を見る処理・PCC・保存先・PCC を使えるかの判定と地名を求める処理と顔を見つける処理だけで、流れ (RecapHomeView と evaluateRecap) は同じものを通す
 nonisolated struct RecapSources: Sendable {
     /// 写真の情報を読む相手
     let library: any PhotoLibrary
@@ -13,6 +13,8 @@ nonisolated struct RecapSources: Sendable {
     let requestPhotoAccess: @Sendable () async -> Void
     /// 識別子と長辺のピクセル数から写真の画像を読む
     let loadImage: @Sendable (String, Int) async throws -> CGImage
+    /// 識別子の写真を長辺のピクセル数で読み、中身 (写りの点と画像の特徴の数値) を端末の中で見る。読めない・見られない時は nil
+    let analyzePhoto: @Sendable (String, Int) async -> PhotoContentAnalysis?
     /// 画像と指示文から評価の中身を書かせる
     let generate: @Sendable (CGImage, String) async throws -> PhotoEvaluationContent
     /// 12 選の賞の名前と講評の文と指示文から、1 年のひとことを書かせる
@@ -28,6 +30,8 @@ nonisolated struct RecapSources: Sendable {
 
     /// アプリが動いている間に Apple の地図のサービスから求めた地名 (live の placeName が使う)
     private static let appleMapsPlaceNameMemory = PlaceNameMemory()
+    /// アプリが動いている間に見た写真の中身 (live の analyzePhoto が使う)
+    private static let photoContentAnalysisMemory = PhotoContentAnalysisMemory()
     /// アプリに同梱した顔のモデル (live の detectFaces が使う。読み込みは最初に顔を調べる時に 1 回だけ)
     private static let faceModel = SFaceModel()
 
@@ -37,6 +41,12 @@ nonisolated struct RecapSources: Sendable {
         store: .applicationSupport(),
         requestPhotoAccess: { _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite) },
         loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
+        analyzePhoto: {
+            await RecapSources.photoContentAnalysisMemory.analysis(assetLocalIdentifier: $0, longEdgePixels: $1) { assetLocalIdentifier, longEdgePixels in
+                guard let image = try? await loadPhotoImage(localIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels) else { return nil }
+                return try? await analyzePhotoContent(image: image)
+            }
+        },
         generate: { try await generatePhotoEvaluationWithPrivateCloudCompute(image: $0, instructions: $1) },
         generateYearComment: { try await generateYearCommentWithPrivateCloudCompute(prompt: $0, instructions: $1) },
         unavailableReason: { privateCloudComputeUnavailableReason() },
@@ -95,6 +105,8 @@ struct RecapHomeView: View {
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
+    /// 振り返りを開く間に進めている、行った場所の地名を求める処理。画面が消えたら取り消す
+    @State private var placesTask: Task<[RecapPlace], Never>?
     /// 振り返りを開く間に進めている、一緒に写った人を求める処理。画面が消えたら取り消す
     @State private var peopleTask: Task<[RecapPerson], Never>?
     /// 開いている振り返りを読み直した回数。重なった読み直しのうち最後のものを見分けるために使う
@@ -183,6 +195,7 @@ struct RecapHomeView: View {
         .onDisappear {
             isOnScreen = false
             evaluationTask?.cancel()
+            placesTask?.cancel()
             peopleTask?.cancel()
         }
         .photoAccessDeniedAlert(isPresented: $isShowingPhotoAccessDenied)
@@ -221,7 +234,8 @@ struct RecapHomeView: View {
 
     /// 写真へのアクセスの許可を求め、許可されたら振り返りを開く。許可されない時は理由を知らせる。
     /// continuesEvaluation が false で評価が保存されている年は、評価せずに開く。そうでない時は、PCC を使えれば評価していない候補を評価してから開き、使えなければ理由を添えて開く。
-    /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせ、「続きを評価する」を出すかを決め直す
+    /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせ、「続きを評価する」を出すかを決め直す。
+    /// 行った場所と一緒に写った人は、写真を読み出したらすぐ (評価を待たずに) 求め始め、開かずに終わる時は取り消す
     private func openRecap(continuesEvaluation: Bool) async {
         isLoadingRecap = true
         defer { isLoadingRecap = false }
@@ -233,30 +247,57 @@ struct RecapHomeView: View {
             isShowingPhotoAccessDenied = true
             return
         }
+        // 地名の問い合わせと顔を調べるのは、評価とページの写真を読むのを待たずに始める (順に待つと、その分だけ振り返りが開くのが遅れるため)。
+        // 別のタスクにするのは、画面が消えた時と開かずに終わる時にこれだけを取り消すため (開く処理の全体を取り消すと、保存した評価の読み出しまで取り消すことになる)
+        let places = Task { [sources, year, tuning, timingRecorder] in
+            await measured(recorder: timingRecorder, stage: .places) {
+                await loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
+            }
+        }
+        let people = Task { [sources, year, tuning, timingRecorder] in
+            await measured(recorder: timingRecorder, stage: .people) {
+                await loadRecapPeople(
+                    photos: photos,
+                    year: year,
+                    calendar: recapCalendar,
+                    tuning: tuning,
+                    detectFaces: sources.detectFaces,
+                    loadFaceImage: sources.loadFaceImage
+                )
+            }
+        }
+        placesTask = places
+        peopleTask = people
+        defer {
+            places.cancel()
+            people.cancel()
+            placesTask = nil
+            peopleTask = nil
+        }
         // 数えるのは写真ライブラリにある写真の評価だけ (保存した写真が全部消された時は、評価してから開き直すため)
         let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
         if opensRecapWithoutEvaluation(
             continuesEvaluation: continuesEvaluation,
             savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count
         ) {
-            await open(photos: photos, unavailableReason: nil)
+            await open(photos: photos, unavailableReason: nil, places: places, people: people)
             return
         }
         if let unavailableReason = sources.unavailableReason() {
-            await open(photos: photos, unavailableReason: unavailableReason)
+            await open(photos: photos, unavailableReason: unavailableReason, places: places, people: people)
             return
         }
         // 写真の許可と読み出しを待つ間に画面を離れた時は評価を始めない (始めた評価は、画面の外では進み具合も「やめる」も見えず止められないため)
         guard isOnScreen else { return }
         do throws(RecapEvaluationSaveError) {
-            try await open(photos: photos, unavailableReason: await evaluate(photos: photos)?.unavailableReason)
+            try await open(photos: photos, unavailableReason: await evaluate(photos: photos)?.unavailableReason, places: places, people: people)
         } catch {
             evaluationSaveErrorDescription = error.underlying.localizedDescription
             await refreshRemainingCandidates()
         }
     }
 
-    /// photos から選んだ候補のうち評価していないものを PCC で評価し、終わり方を返す。評価の間は進み具合を出す。
+    /// photos から loadRecapCandidates で候補を選び (写真の中身を端末の中で見る)、そのうち評価していないものを PCC で評価し、終わり方を返す。候補を選ぶ間と評価の間は進み具合を出す。
     /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す。
     /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる
     private func evaluate(photos: [LibraryPhoto]) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
@@ -265,6 +306,14 @@ struct RecapHomeView: View {
         let task = Task { [sources, year, tuning, timingRecorder] in
             try await evaluateRecap(
                 photos: photos,
+                candidateAssetLocalIdentifiers: await loadRecapCandidates(
+                    photos: photos,
+                    year: year,
+                    calendar: recapCalendar,
+                    tuning: tuning,
+                    analyze: sources.analyzePhoto,
+                    recorder: timingRecorder
+                ),
                 year: year,
                 calendar: recapCalendar,
                 tuning: tuning,
@@ -295,32 +344,12 @@ struct RecapHomeView: View {
         }
     }
 
-    /// 保存してある評価を読み、ページに描く写真を読んで、振り返りを開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
-    /// 行った場所は unavailableReason によらず開くたびに 1 度求め、写真を読むのと並べて、丸めた座標を sources.placeName (アプリでは Apple の地図のサービス。アプリが動いている間に求めた地名は PlaceNameMemory が覚えていて問い合わせない) へ送る。求めた地名は端末に保存しない。
-    /// 一緒に写った人も unavailableReason によらず開くたびに 1 度、写真を読むのと並べて sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
-    /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる。「続きを評価する」を出すかも決め直す。
+    /// 保存してある評価を読み、ページに描く写真を読んで、places (行った場所) と people (一緒に写った人) を待ち、振り返りを開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
+    /// 行った場所は unavailableReason によらず開くたびに 1 度求め、丸めた座標を sources.placeName (アプリでは Apple の地図のサービス。アプリが動いている間に求めた地名は PlaceNameMemory が覚えていて問い合わせない) へ送る。求めた地名は端末に保存しない。
+    /// 一緒に写った人も unavailableReason によらず開くたびに 1 度、sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
+    /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせ、「続きを評価する」を出すかを決め直す (どちらも開くのを待たせない)。
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かず、「続きを評価する」を出すかだけを決め直す (画面に出ていない所から全画面の振り返りを出さないため)
-    private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?) async {
-        // 地名の問い合わせは写真を読むのを待たずに始める (両方を順に待つと、地図のサービスを待つ分だけ振り返りが開くのが遅れるため)
-        async let places = measured(recorder: timingRecorder, stage: .places) {
-            await loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
-        }
-        // 顔を調べるのも写真を読むのと並べて始める (場所と同じく、順に待つと振り返りが開くのが遅れるため)。
-        // 別のタスクにするのは、画面が消えた時にこれだけを取り消すため (開く処理の全体を取り消すと、保存した評価の読み出しまで取り消すことになる)
-        let people = Task { [sources, year, tuning, timingRecorder] in
-            await measured(recorder: timingRecorder, stage: .people) {
-                await loadRecapPeople(
-                    photos: photos,
-                    year: year,
-                    calendar: recapCalendar,
-                    tuning: tuning,
-                    detectFaces: sources.detectFaces,
-                    loadFaceImage: sources.loadFaceImage
-                )
-            }
-        }
-        peopleTask = people
-        defer { peopleTask = nil }
+    private func open(photos: [LibraryPhoto], unavailableReason: RecapUnavailableReason?, places: Task<[RecapPlace], Never>, people: Task<[RecapPerson], Never>) async {
         let yearEvaluations = await loadOrResetYearEvaluations()
         let photoImages = await loadRecapPhotoImages(
             photos: photos,
@@ -333,13 +362,16 @@ struct RecapHomeView: View {
                 try await measured(recorder: timingRecorder, stage: .pagePhotos) { try await sources.loadImage(identifier, longEdgePixels) }
             }
         )
-        let openedPlaces = await places
+        let openedPlaces = await places.value
         let openedPeople = await people.value
-        hasRemainingCandidates = hasRemainingRecapCandidates(photos: photos, yearEvaluations: yearEvaluations, year: year, calendar: recapCalendar, tuning: tuning)
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
-        guard isOnScreen else { return }
+        guard isOnScreen else {
+            await refreshRemainingCandidates()
+            return
+        }
         openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages, places: openedPlaces, people: openedPeople)
         timingRecorder?.markOpened()
+        Task { await refreshRemainingCandidates() }
         // PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、ひとことを書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
         guard unavailableReason == nil else { return }
         // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)
@@ -402,15 +434,25 @@ struct RecapHomeView: View {
         )
     }
 
-    /// 写真へのアクセスが既にある時だけ写真を読み、評価していない候補が残っているかを決め直す。許可を求めるダイアログは出さない
+    /// 写真へのアクセスが既にある時だけ写真を読み、評価していない候補が残っているかを決め直す。許可を求めるダイアログは出さない。
+    /// 評価が 1 枚も無い年は、候補を選ばずに (写真の中身を見ずに) 「続きを評価する」を出さないと決める
     private func refreshRemainingCandidates() async {
         guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else { return }
+        let yearEvaluations = await loadOrResetYearEvaluations()
+        guard !yearEvaluations.evaluations.isEmpty else {
+            hasRemainingCandidates = false
+            return
+        }
         hasRemainingCandidates = hasRemainingRecapCandidates(
-            photos: photos,
-            yearEvaluations: await loadOrResetYearEvaluations(),
-            year: year,
-            calendar: recapCalendar,
-            tuning: tuning
+            candidateAssetLocalIdentifiers: await loadRecapCandidates(
+                photos: photos,
+                year: year,
+                calendar: recapCalendar,
+                tuning: tuning,
+                analyze: sources.analyzePhoto,
+                recorder: nil
+            ),
+            yearEvaluations: yearEvaluations
         )
     }
 

@@ -1786,6 +1786,56 @@
           }
         }
       }
+    },
+    "Photos to scan for content" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中身を見る写真の上限"
+          }
+        }
+      }
+    },
+    "Content scan long edge (px)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中身を見る画像の長辺 (px)"
+          }
+        }
+      }
+    },
+    "Similar photo distance" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "似た写真とみなす近さ"
+          }
+        }
+      }
+    },
+    "Exclude utility photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書類のような写真を外す"
+          }
+        }
+      }
+    },
+    "Concurrent on-device scans" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "端末の中で同時に調べる数"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Vision
 
 @testable import SyashinDeFurikaeru
 
@@ -21,7 +22,10 @@ private func tuning(
     candidateLimitPerMonth: Int = RecapTuning.standard.candidateLimitPerMonth,
     prefersFavorites: Bool = RecapTuning.standard.prefersFavorites,
     excludesScreenshots: Bool = RecapTuning.standard.excludesScreenshots,
-    burstMergeIntervalSeconds: Int = RecapTuning.standard.burstMergeIntervalSeconds
+    burstMergeIntervalSeconds: Int = RecapTuning.standard.burstMergeIntervalSeconds,
+    contentScanPhotoLimit: Int = RecapTuning.standard.contentScanPhotoLimit,
+    similarPhotoDistance: Double = RecapTuning.standard.similarPhotoDistance,
+    excludesUtilityPhotos: Bool = RecapTuning.standard.excludesUtilityPhotos
 ) -> RecapTuning {
     var tuning = RecapTuning.standard
     tuning.candidateCount = candidateCount
@@ -29,15 +33,28 @@ private func tuning(
     tuning.prefersFavorites = prefersFavorites
     tuning.excludesScreenshots = excludesScreenshots
     tuning.burstMergeIntervalSeconds = burstMergeIntervalSeconds
+    tuning.contentScanPhotoLimit = contentScanPhotoLimit
+    tuning.similarPhotoDistance = similarPhotoDistance
+    tuning.excludesUtilityPhotos = excludesUtilityPhotos
     return tuning
 }
 
-/// 2026 年の写真から候補を選ぶ
-private func select(photos: [LibraryPhoto], tuning: RecapTuning) -> [String] {
-    selectCandidates(photos: photos, tuning: tuning, year: 2026, calendar: tokyoCalendar)
+/// 2026 年の写真から、analyses (写真の識別子ごとの中身) を使って候補を選ぶ
+private func select(
+    photos: [LibraryPhoto],
+    // [:]: 中身を見られなかった時の選び方 (撮影日時だけで選ぶ) を確かめるテストが多く、中身を使うテストだけが渡すため
+    analyses: [String: PhotoContentAnalysis] = [:],
+    tuning: RecapTuning
+) -> [String] {
+    selectCandidates(photos: photos, analyses: analyses, tuning: tuning, year: 2026, calendar: tokyoCalendar)
 }
 
-/// 候補を選ぶ処理 (selectCandidates(photos:tuning:year:calendar:)) のテスト
+/// 写りの点 overallScore で、書類のような写真かが isUtility の、似た写真のまとまり group (featurePrint は group の位置だけが 1 の 4 要素。違うまとまりどうしの距離は √2) の中身
+private func analysis(overallScore: Double, group: Int, isUtility: Bool = false) -> PhotoContentAnalysis {
+    PhotoContentAnalysis(overallScore: overallScore, isUtility: isUtility, featurePrint: (0..<4).map { $0 == group ? 1 : 0 })
+}
+
+/// 候補を選ぶ処理 (selectCandidates(photos:analyses:tuning:year:calendar:)) のテスト
 struct CandidateSelectionTests {
     /// 写真が無い時は空の一覧を返す
     @Test func returnsEmptyForNoPhotos() {
@@ -231,5 +248,147 @@ struct CandidateSelectionTests {
         #expect(select(photos: photos, tuning: tuning(candidateCount: -1)).isEmpty)
         #expect(select(photos: photos, tuning: tuning(candidateLimitPerMonth: 0)).isEmpty)
         #expect(select(photos: photos, tuning: tuning(candidateLimitPerMonth: -1)).isEmpty)
+    }
+}
+
+/// 写真の中身 (写りの点と似ている度合い) を使って候補を選ぶ処理のテスト
+struct ContentBasedCandidateSelectionTests {
+    /// 似た写真のまとまりからは写りの点の最も高い 1 枚だけを取り、点の高い順に月の上限まで取る
+    @Test func picksBestPhotoOfEachSimilarGroup() {
+        #expect(
+            select(
+                photos: (0..<6).map { photo(identifier: "p\($0)", date: date(month: 5, day: $0 + 1)) },
+                analyses: [
+                    "p0": analysis(overallScore: 0.1, group: 0),
+                    "p1": analysis(overallScore: 0.9, group: 0),
+                    "p2": analysis(overallScore: 0.5, group: 1),
+                    "p3": analysis(overallScore: 0.4, group: 1),
+                    "p4": analysis(overallScore: 0.3, group: 2),
+                    "p5": analysis(overallScore: 0.2, group: 3),
+                ],
+                tuning: tuning(candidateLimitPerMonth: 3, burstMergeIntervalSeconds: 0)
+            ) == ["p1", "p2", "p4"]
+        )
+    }
+
+    /// 近さがちょうど似た写真とみなす近さの写真は、似ていない写真として取る (未満だけが似た写真)
+    @Test func distanceEqualToThresholdIsNotSimilar() {
+        let photos = (0..<2).map { photo(identifier: "p\($0)", date: date(month: 5, day: $0 + 1)) }
+        let analyses = [
+            "p0": PhotoContentAnalysis(overallScore: 0.9, isUtility: false, featurePrint: [0, 0]),
+            "p1": PhotoContentAnalysis(overallScore: 0.5, isUtility: false, featurePrint: [0.5, 0]),
+        ]
+        #expect(select(photos: photos, analyses: analyses, tuning: tuning(burstMergeIntervalSeconds: 0, similarPhotoDistance: 0.5)) == ["p0", "p1"])
+        #expect(select(photos: photos, analyses: analyses, tuning: tuning(burstMergeIntervalSeconds: 0, similarPhotoDistance: 0.51)) == ["p0"])
+    }
+
+    /// 書類のような写真は excludesUtilityPhotos が true の時だけ外す
+    @Test func excludesUtilityPhotosOnlyWhenEnabled() {
+        let photos = (0..<2).map { photo(identifier: "p\($0)", date: date(month: 5, day: $0 + 1)) }
+        let analyses = ["p0": analysis(overallScore: 0.9, group: 0, isUtility: true), "p1": analysis(overallScore: 0.1, group: 1)]
+        #expect(select(photos: photos, analyses: analyses, tuning: tuning(burstMergeIntervalSeconds: 0, excludesUtilityPhotos: true)) == ["p1"])
+        #expect(select(photos: photos, analyses: analyses, tuning: tuning(burstMergeIntervalSeconds: 0, excludesUtilityPhotos: false)) == ["p0", "p1"])
+    }
+
+    /// prefersFavorites が true なら、写りの点が低くてもお気に入りを先に取る
+    @Test func favoritesComeBeforeHigherScores() {
+        let photos = [
+            photo(identifier: "plain", date: date(month: 5, day: 1)),
+            photo(identifier: "favorite", date: date(month: 5, day: 2), isFavorite: true),
+        ]
+        let analyses = ["plain": analysis(overallScore: 0.9, group: 0), "favorite": analysis(overallScore: -0.5, group: 1)]
+        for (prefersFavorites, expected) in [(true, ["favorite"]), (false, ["plain"])] {
+            #expect(select(photos: photos, analyses: analyses, tuning: tuning(candidateLimitPerMonth: 1, prefersFavorites: prefersFavorites)) == expected)
+        }
+    }
+
+    /// 中身を見た写真がある月は中身を見た写真だけから選び、無い月は撮影日時で等間隔に選ぶ
+    @Test func monthsWithoutAnalysesFallBackToEvenSpacing() {
+        let may = (0..<4).map { photo(identifier: "may\($0)", date: date(month: 5, day: $0 + 1)) }
+        let june = (0..<4).map { photo(identifier: "june\($0)", date: date(month: 6, day: $0 + 1)) }
+        let selected = select(
+            photos: may + june,
+            analyses: ["may3": analysis(overallScore: 0.1, group: 0)],
+            tuning: tuning(candidateLimitPerMonth: 2, burstMergeIntervalSeconds: 0)
+        )
+        #expect(selected == ["may3"] + select(photos: june, tuning: tuning(candidateLimitPerMonth: 2, burstMergeIntervalSeconds: 0)))
+        #expect(selected.count == 3)
+    }
+
+    /// 全体の上限で切る時は各月の 1 枚目を先に残す (中身で選んだ月でも同じ)
+    @Test func overallLimitKeepsFirstOfEachMonth() {
+        #expect(
+            select(
+                photos: [5, 6].flatMap { month in (0..<2).map { photo(identifier: "m\(month)-\($0)", date: date(month: month, day: $0 + 1)) } },
+                analyses: [
+                    "m5-0": analysis(overallScore: 0.2, group: 0), "m5-1": analysis(overallScore: 0.8, group: 1),
+                    "m6-0": analysis(overallScore: 0.7, group: 0), "m6-1": analysis(overallScore: 0.1, group: 1),
+                ],
+                tuning: tuning(candidateCount: 2, candidateLimitPerMonth: 2, burstMergeIntervalSeconds: 0)
+            ) == ["m5-1", "m6-0"]
+        )
+    }
+
+    /// 同じ入力には、photos の並び順によらず同じ候補を返す
+    @Test func isDeterministicWithAnalyses() {
+        let photos = (0..<8).map { photo(identifier: "p\($0)", date: date(month: 3 + $0 % 2, day: $0 + 1)) }
+        let analyses = Dictionary(uniqueKeysWithValues: photos.enumerated().map { ($0.element.localIdentifier, analysis(overallScore: Double($0.offset % 3), group: $0.offset % 4)) })
+        let settings = tuning(candidateLimitPerMonth: 2, burstMergeIntervalSeconds: 0)
+        #expect(select(photos: photos.reversed(), analyses: analyses, tuning: settings) == select(photos: photos, analyses: analyses, tuning: settings))
+    }
+}
+
+/// 中身を見る写真を撮影日時の情報で絞る処理 (contentScanPhotoAssetLocalIdentifiers) のテスト
+struct ContentScanPhotoSelectionTests {
+    /// 上限を月に順に割り当て、写真の少ない月の空きはほかの月に回す。スクリーンショットと年の外の写真は含めない
+    @Test func spreadsLimitAcrossMonths() {
+        let identifiers = contentScanPhotoAssetLocalIdentifiers(
+            photos: (0..<10).map { photo(identifier: "jan\($0)", date: date(month: 1, day: $0 + 1)) }
+                + [photo(identifier: "feb0", date: date(month: 2))]
+                + [photo(identifier: "shot", date: date(month: 3), isScreenshot: true)]
+                + [photo(identifier: "lastYear", date: date(year: 2025, month: 5))],
+            tuning: tuning(burstMergeIntervalSeconds: 0, contentScanPhotoLimit: 5), year: 2026, calendar: tokyoCalendar)
+        #expect(identifiers.count == 5)
+        #expect(identifiers.contains("feb0"))
+        #expect(identifiers.filter { $0.hasPrefix("jan") }.count == 4)
+        #expect(!identifiers.contains("shot"))
+        #expect(!identifiers.contains("lastYear"))
+    }
+
+    /// 写真が上限より少なければ全部、上限が 0 以下なら空
+    @Test func returnsAllOrNothingAtBounds() {
+        let photos = (0..<3).map { photo(identifier: "p\($0)", date: date(month: 4, day: $0 + 1)) }
+        #expect(contentScanPhotoAssetLocalIdentifiers(photos: photos, tuning: tuning(burstMergeIntervalSeconds: 0, contentScanPhotoLimit: 10), year: 2026, calendar: tokyoCalendar) == ["p0", "p1", "p2"])
+        #expect(contentScanPhotoAssetLocalIdentifiers(photos: photos, tuning: tuning(contentScanPhotoLimit: 0), year: 2026, calendar: tokyoCalendar).isEmpty)
+        #expect(contentScanPhotoAssetLocalIdentifiers(photos: photos, tuning: tuning(contentScanPhotoLimit: -1), year: 2026, calendar: tokyoCalendar).isEmpty)
+    }
+
+    /// prefersFavorites が true なら、月の中でお気に入りを先に選ぶ
+    @Test func prefersFavoritesWithinMonth() {
+        let photos = (0..<6).map { photo(identifier: "p\($0)", date: date(month: 4, day: $0 + 1), isFavorite: $0 == 5) }
+        #expect(
+            contentScanPhotoAssetLocalIdentifiers(photos: photos, tuning: tuning(prefersFavorites: true, burstMergeIntervalSeconds: 0, contentScanPhotoLimit: 1), year: 2026, calendar: tokyoCalendar) == ["p5"]
+        )
+        #expect(
+            contentScanPhotoAssetLocalIdentifiers(photos: photos, tuning: tuning(prefersFavorites: false, burstMergeIntervalSeconds: 0, contentScanPhotoLimit: 1), year: 2026, calendar: tokyoCalendar) != ["p5"]
+        )
+    }
+}
+
+/// 画像の特徴の数値の近さ (featurePrintDistance) と、Vision の数値の読み出し (featurePrintValues) のテスト
+struct FeaturePrintTests {
+    /// 同じ数値は 0、違う数値はユークリッド距離、要素の数が違えば無限大
+    @Test func distanceIsEuclidean() {
+        #expect(featurePrintDistance(first: [1, 2], second: [1, 2]) == 0)
+        #expect(featurePrintDistance(first: [0, 0], second: [3, 4]) == 5)
+        #expect(featurePrintDistance(first: [0], second: [0, 0]) == .infinity)
+    }
+
+    /// Float と Double の並びを読み、要素の大きさで割り切れない余りは読まない
+    @Test func readsFloatAndDoubleData() {
+        let floats: [Float] = [1.5, -2]
+        #expect(featurePrintValues(data: floats.withUnsafeBytes { Data($0) }, elementType: .float) == [1.5, -2])
+        #expect(featurePrintValues(data: ([0.25, 4] as [Double]).withUnsafeBytes { Data($0) }, elementType: .double) == [0.25, 4])
+        #expect(featurePrintValues(data: floats.withUnsafeBytes { Data($0) } + Data([1]), elementType: .float) == [1.5, -2])
     }
 }

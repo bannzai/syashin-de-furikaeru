@@ -86,6 +86,7 @@ struct RecapEvaluationTests {
     ) async throws -> RecapEvaluationResult {
         try await evaluateRecap(
             photos: photos,
+            candidateAssetLocalIdentifiers: selectCandidates(photos: photos, analyses: [:], tuning: tuning ?? self.tuning, year: 2026, calendar: tokyoCalendar),
             year: 2026,
             calendar: tokyoCalendar,
             tuning: tuning ?? self.tuning,
@@ -382,6 +383,7 @@ struct RecapEvaluationTests {
         // #expect の中に書くと、マクロの展開が大きすぎてコンパイラが式を型検査できない (CI の run 47629385991 の「failed to produce diagnostic」) ため変数に置く
         let result = try await evaluateRecap(
             photos: photos,
+            candidateAssetLocalIdentifiers: selectCandidates(photos: photos, analyses: [:], tuning: tuning, year: 2026, calendar: tokyoCalendar),
             year: 2026,
             calendar: tokyoCalendar,
             tuning: tuning,

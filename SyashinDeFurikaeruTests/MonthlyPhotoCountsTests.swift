@@ -94,6 +94,6 @@ struct MonthlyPhotoCountsTests {
     @Test func samplePhotoLibraryMatchesSampleCountsAndFillsCandidates() async {
         let photos = await SampleRecapPhotoLibrary().photos(year: 2026, calendar: tokyoCalendar)
         #expect(monthlyPhotoCounts(photos: photos, year: 2026, calendar: tokyoCalendar) == sampleRecapMonthlyPhotoCounts)
-        #expect(selectCandidates(photos: photos, tuning: .standard, year: 2026, calendar: tokyoCalendar).count == RecapTuning.standard.candidateCount)
+        #expect(selectCandidates(photos: photos, analyses: sampleRecapContentAnalyses(photos: photos), tuning: .standard, year: 2026, calendar: tokyoCalendar).count == RecapTuning.standard.candidateCount)
     }
 }

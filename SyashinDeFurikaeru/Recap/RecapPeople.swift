@@ -96,7 +96,7 @@ nonisolated func faceArea(face: DetectedFace) -> Double {
     face.boundingBox.width * face.boundingBox.height
 }
 
-/// photos から year 年の顔を調べる写真 (facePhotoAssetLocalIdentifiers。上限は tuning.facePhotoLimit) を選んで detectFaces で顔を見つけ、
+/// photos から year 年の顔を調べる写真 (facePhotoAssetLocalIdentifiers。上限は tuning.facePhotoLimit) を選んで detectFaces で顔を見つけ (同時に調べるのは tuning.concurrentScanCount 枚まで。見つけた顔は写真の順に並べる)、
 /// groupFaces で人ごとに束ね (近さは tuning.sameFaceSimilarity、最少の枚数は tuning.minimumPersonPhotoCount、人数は tuning.peopleCount)、
 /// 人ごとにいちばん大きく写った顔を loadFaceImage で切り抜いて返す。顔の数値と切り抜きは返り値にだけ置き、端末に保存せず端末の外へ送らない。
 /// 途中で取り消された時は、そこまでに見つけた顔で束ねる
@@ -105,16 +105,19 @@ nonisolated func loadRecapPeople(
     year: Int,
     calendar: Calendar,
     tuning: RecapTuning,
-    detectFaces: @Sendable (String) async -> [DetectedFace],
+    detectFaces: @escaping @Sendable (String) async -> [DetectedFace],
     loadFaceImage: @Sendable (DetectedFace) async -> CGImage?
 ) async -> [RecapPerson] {
-    var faces: [DetectedFace] = []
-    for assetLocalIdentifier in facePhotoAssetLocalIdentifiers(photos: photos, year: year, calendar: calendar, limit: tuning.facePhotoLimit) {
-        guard !Task.isCancelled else { break }
-        faces += await detectFaces(assetLocalIdentifier)
-    }
     var people: [RecapPerson] = []
-    for group in groupFaces(faces: faces, sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount, peopleCount: tuning.peopleCount) {
+    for group in groupFaces(
+        faces: await concurrentlyMapped(
+            inputs: facePhotoAssetLocalIdentifiers(photos: photos, year: year, calendar: calendar, limit: tuning.facePhotoLimit),
+            concurrentCount: tuning.concurrentScanCount,
+            operation: detectFaces
+        )
+        .flatMap { $0 },
+        sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount, peopleCount: tuning.peopleCount)
+    {
         people.append(RecapPerson(photoCount: group.photoCount, faceImage: await loadFaceImage(group.largestFace)))
     }
     return people

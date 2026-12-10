@@ -17,6 +17,16 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var excludesScreenshots: Bool
     /// この秒数より近い時刻に撮った写真を 1 枚にまとめる
     var burstMergeIntervalSeconds: Int
+    /// 候補を選ぶために中身を見る写真の上限。今年の写真から撮影日時の情報でこの枚数まで絞り、その中だけを端末の中で見る
+    var contentScanPhotoLimit: Int
+    /// 中身を見る時に読む画像の長辺 (ピクセル)
+    var contentScanLongEdgePixels: Int
+    /// 似た写真とみなす近さ。2 枚の画像の特徴の数値の距離 (featurePrintDistance) がこの値未満なら似た写真として、候補にはどちらか 1 枚だけを入れる
+    var similarPhotoDistance: Double
+    /// 書類・領収書・メモのような写真 (Vision が思い出として撮ったのではないと見た写真) を候補から外すか
+    var excludesUtilityPhotos: Bool
+    /// 写真の中身と顔を端末の中で同時に調べる数
+    var concurrentScanCount: Int
     /// PCC に渡す画像の長辺 (ピクセル)
     var imageLongEdgePixels: Int
     /// PCC を同時に呼ぶ数
@@ -67,12 +77,22 @@ extension RecapTuning {
         candidateCount: 60,
         // 5: 月ごとのハイライトの枚数と同じ。旅行の月の写真だけで候補が埋まらないようにし、どの月も月ごとのハイライトを埋められる上限
         candidateLimitPerMonth: 5,
-        // true: お気に入りの印は利用者が自分で選んだ写真の印で、写真の中身を見ずに使える数少ない手がかりのため
+        // true: お気に入りの印は利用者が自分で選んだ写真の印で、写りの点より確かな「残したい写真」の手がかりのため
         prefersFavorites: true,
         // true: スクリーンショットは撮った写真ではなく、1 年の振り返りに出したいものではないため
         excludesScreenshots: true,
         // 60: 撮り直しと連写を同じ場面として 1 枚にまとめる見当の秒数。根拠になる実測は無い
         burstMergeIntervalSeconds: 60,
+        // 240: 候補の枚数 (60) の 4 倍で、1 か月に 20 枚から 5 枚を選べる見当。iPhone で調べ終えるまでの時間は実測していない (issue #2)
+        contentScanPhotoLimit: 240,
+        // 512: PCC に渡す長辺 (1024) の半分で、読む画素を 4 分の 1 にする見当。写りの点と似た写真の見分けがこの大きさで足りるかは iPhone で確かめていない (issue #2)
+        contentScanLongEdgePixels: 512,
+        // 0.5: 仮の値。CI の simulator で見本の写真を縮めた・切り抜いた写真との近さと、別の写真どうしの近さを測って決め直す
+        similarPhotoDistance: 0.5,
+        // true: 書類や領収書の写真は 1 年の振り返りに出したいものではないため (スクリーンショットを外すのと同じ理由)
+        excludesUtilityPhotos: true,
+        // 4: Apple Intelligence に対応した iPhone の CPU のコアの数 (6) を超えず、写真を読む待ちと Vision の計算を重ねられる見当。iPhone での速さは実測していない (issue #2)
+        concurrentScanCount: 4,
         // 1024: 写っているものを読める大きさの見当。応答時間との兼ね合いは実測で決める
         imageLongEdgePixels: 1024,
         // 1: 1 日の上限と同時に呼べる数が公開されていないため、上限に当たりにくい側から始める

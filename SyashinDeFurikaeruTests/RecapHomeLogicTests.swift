@@ -32,9 +32,10 @@ struct RecapHomeDecisionTests {
         let all = YearEvaluations(year: 2026, evaluations: (0..<3).map { homeEvaluation(index: $0, score: 50) })
         let none = YearEvaluations(year: 2026, evaluations: [])
 
-        #expect(hasRemainingRecapCandidates(photos: homePhotos, yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)]), year: 2026, calendar: tokyoCalendar, tuning: .standard))
-        #expect(!hasRemainingRecapCandidates(photos: homePhotos, yearEvaluations: all, year: 2026, calendar: tokyoCalendar, tuning: .standard))
-        #expect(!hasRemainingRecapCandidates(photos: homePhotos, yearEvaluations: none, year: 2026, calendar: tokyoCalendar, tuning: .standard))
+        let candidates = homePhotos.map(\.localIdentifier)
+        #expect(hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)])))
+        #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: all))
+        #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: none))
     }
 
     /// 「振り返りを見る」は評価が保存してあれば評価せずに開き、「続きを評価する」と評価が 0 枚の年は評価してから開く
