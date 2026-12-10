@@ -374,23 +374,83 @@ struct PCCMeasurementTests {
         )
         #expect(json.contains("imageLoadFailed"))
         #expect(json.contains("serviceUnavailable"))
-        #expect(json.contains(samplePhotoEvaluationContent.awardTitle))
         #expect(!json.contains("IDENTIFIER-MARK"))
     }
 
-    @Test func exportedJSONRoundTrips() throws {
+    /// 書き出す JSON に、PCC が返した評価の中身 (点数・賞の名前・講評) と PCC の失敗の説明が入らず、
+    /// 順番・応答の秒数・失敗の種類・上限が解ける時刻と、画像を読めなかった時の説明だけが入る
+    @Test func exportedJSONContainsNoEvaluationContentOrPCCErrorDescriptions() throws {
+        let resetDate = Date(timeIntervalSince1970: 1_800_000_000)
+        // 賞の名前・講評・説明に、JSON の中で見つけやすい印を入れる (点数は数で印にできないため、results の各要素の項目の名前の組で確かめる)
         let record = PCCMeasurementRecord(
             startedAt: Date(timeIntervalSince1970: 1_767_225_600),
-            usesSamplePhotos: true,
-            usesSampleEvaluation: true,
+            usesSamplePhotos: false,
+            usesSampleEvaluation: false,
             tuning: .standard,
             deviceModel: "iPhone17,1",
             osVersion: "27.0",
-            results: [result(order: 1, responseSeconds: 2.5, succeeded: true)]
+            results: [
+                PCCMeasurementPhotoResult(
+                    order: 1,
+                    responseSeconds: 2.5,
+                    errorKind: nil,
+                    errorDescription: nil,
+                    quotaResetDate: nil,
+                    evaluation: PhotoEvaluationContent(score: 37, awardTitle: "AWARD-MARK", comment: "COMMENT-MARK")
+                ),
+                PCCMeasurementPhotoResult(
+                    order: 2,
+                    responseSeconds: nil,
+                    errorKind: .imageLoadFailed,
+                    errorDescription: "LOAD-DESCRIPTION-MARK",
+                    quotaResetDate: nil,
+                    evaluation: nil
+                ),
+                PCCMeasurementPhotoResult(
+                    order: 3,
+                    responseSeconds: 1.5,
+                    errorKind: .networkFailure,
+                    errorDescription: "NETWORK-DESCRIPTION-MARK",
+                    quotaResetDate: nil,
+                    evaluation: nil
+                ),
+                PCCMeasurementPhotoResult(
+                    order: 4,
+                    responseSeconds: 1.5,
+                    errorKind: .serviceUnavailable,
+                    errorDescription: "SERVICE-DESCRIPTION-MARK",
+                    quotaResetDate: nil,
+                    evaluation: nil
+                ),
+                PCCMeasurementPhotoResult(order: 5, responseSeconds: 1.5, errorKind: .other, errorDescription: "OTHER-DESCRIPTION-MARK", quotaResetDate: nil, evaluation: nil),
+                PCCMeasurementPhotoResult(order: 6, responseSeconds: 1.5, errorKind: .quotaLimitReached, errorDescription: nil, quotaResetDate: resetDate, evaluation: nil),
+            ]
         )
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        #expect(try decoder.decode(PCCMeasurementRecord.self, from: pccMeasurementJSON(record: record)) == record)
+        let data = try pccMeasurementJSON(record: record)
+        let json = try #require(String(data: data, encoding: .utf8))
+        for mark in ["AWARD-MARK", "COMMENT-MARK", "NETWORK-DESCRIPTION-MARK", "SERVICE-DESCRIPTION-MARK", "OTHER-DESCRIPTION-MARK"] {
+            #expect(!json.contains(mark), "\(mark) が JSON に入っている")
+        }
+        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(Set(object.keys) == ["startedAt", "usesSamplePhotos", "usesSampleEvaluation", "tuning", "deviceModel", "osVersion", "results"])
+        #expect(object["startedAt"] as? String == "2026-01-01T00:00:00Z")
+        #expect(object["deviceModel"] as? String == "iPhone17,1")
+        let results = try #require(object["results"] as? [[String: Any]])
+        #expect(
+            results.map { Set($0.keys) } == [
+                ["order", "responseSeconds"],
+                ["order", "errorKind", "errorDescription"],
+                ["order", "responseSeconds", "errorKind"],
+                ["order", "responseSeconds", "errorKind"],
+                ["order", "responseSeconds", "errorKind"],
+                ["order", "responseSeconds", "errorKind", "quotaResetDate"],
+            ]
+        )
+        #expect(results.map { $0["order"] as? Int } == [1, 2, 3, 4, 5, 6])
+        #expect(results.map { $0["errorKind"] as? String } == [nil, "imageLoadFailed", "networkFailure", "serviceUnavailable", "other", "quotaLimitReached"])
+        #expect(results[0]["responseSeconds"] as? Double == 2.5)
+        #expect(results[1]["errorDescription"] as? String == "LOAD-DESCRIPTION-MARK")
+        #expect(results[5]["quotaResetDate"] as? String == "2027-01-15T08:00:00Z")
     }
 
     @Test func sampleImageTreatsNonPositiveLongEdgeAsOne() throws {

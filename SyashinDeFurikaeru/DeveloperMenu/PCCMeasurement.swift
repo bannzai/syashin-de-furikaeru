@@ -17,8 +17,9 @@ nonisolated enum PCCMeasurementErrorKind: String, Codable, Sendable {
     case other
 }
 
-/// PCC の実測での、写真 1 枚分の結果。写真そのものと写真ライブラリの識別子は持たない
-nonisolated struct PCCMeasurementPhotoResult: Codable, Equatable, Sendable {
+/// PCC の実測での、写真 1 枚分の結果。写真そのものと写真ライブラリの識別子は持たない。
+/// JSON に書き出すのは encode(to:) が書く項目だけで、PCC が返した評価の中身と PCC の失敗の説明は書き出さない
+nonisolated struct PCCMeasurementPhotoResult: Encodable, Equatable, Sendable {
     /// 候補の中での順番 (1 から。撮影日時の新しい順)
     let order: Int
     /// PCC の呼び出しにかかった秒数 (画像を読む時間を含めない)。画像を読めずに PCC を呼ばなかった時は nil
@@ -31,10 +32,33 @@ nonisolated struct PCCMeasurementPhotoResult: Codable, Equatable, Sendable {
     let quotaResetDate: Date?
     /// PCC が返した評価の中身。評価が得られなかった時は nil
     let evaluation: PhotoEvaluationContent?
+
+    /// JSON に書き出す項目
+    private enum CodingKeys: String, CodingKey {
+        case order
+        case responseSeconds
+        case errorKind
+        case errorDescription
+        case quotaResetDate
+    }
+
+    /// 順番・応答の秒数・失敗の種類・上限が解ける時刻を書き、評価の中身 (evaluation) は書かない。評価が得られたかは errorKind が無いことで分かる。
+    /// 失敗の説明は、写真ライブラリから画像を読めなかった時 (写真ライブラリが返したエラーの domain と code だけ) にだけ書く。
+    /// PCC の失敗の説明は、PCC (Foundation Models) が作る文か generate が投げたエラーの文で、写真の内容に触れる文が入らないことを確かめられないため書かない
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(order, forKey: .order)
+        try container.encodeIfPresent(responseSeconds, forKey: .responseSeconds)
+        try container.encodeIfPresent(errorKind, forKey: .errorKind)
+        if errorKind == .imageLoadFailed {
+            try container.encodeIfPresent(errorDescription, forKey: .errorDescription)
+        }
+        try container.encodeIfPresent(quotaResetDate, forKey: .quotaResetDate)
+    }
 }
 
-/// PCC の実測 1 回分の記録。開発者メニューから JSON で書き出し、documents/measurements/ に置く
-nonisolated struct PCCMeasurementRecord: Codable, Equatable, Sendable {
+/// PCC の実測 1 回分の記録。開発者メニューから JSON で書き出し、documents/measurements/ に置く (公開のリポジトリに置くため、書き出す項目は PCCMeasurementPhotoResult の encode(to:) が絞る)
+nonisolated struct PCCMeasurementRecord: Encodable, Equatable, Sendable {
     /// 実測を始めた時刻
     let startedAt: Date
     /// 写真ライブラリの代わりに見本の画像を使ったか
