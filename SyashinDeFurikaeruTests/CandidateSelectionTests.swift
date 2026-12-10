@@ -253,6 +253,19 @@ struct CandidateSelectionTests {
 
 /// 写真の中身 (写りの点と似ている度合い) を使って候補を選ぶ処理のテスト
 struct ContentBasedCandidateSelectionTests {
+    /// 中身を見た写真が 0 枚なら空、1 枚ならその 1 枚を返す (書類のような写真を外す時は、その 1 枚が書類のようなら空)
+    @Test func returnsNothingOrTheOnlyPhoto() {
+        #expect(select(photos: [], analyses: ["p0": analysis(overallScore: 0.5, group: 0)], tuning: tuning()).isEmpty)
+        #expect(select(photos: [photo(identifier: "p0", date: date(month: 6))], analyses: ["p0": analysis(overallScore: -0.9, group: 0)], tuning: tuning()) == ["p0"])
+        #expect(
+            select(
+                photos: [photo(identifier: "p0", date: date(month: 6))],
+                analyses: ["p0": analysis(overallScore: 0.9, group: 0, isUtility: true)],
+                tuning: tuning(excludesUtilityPhotos: true)
+            ).isEmpty
+        )
+    }
+
     /// 似た写真のまとまりからは写りの点の最も高い 1 枚だけを取り、点の高い順に月の上限まで取る
     @Test func picksBestPhotoOfEachSimilarGroup() {
         #expect(
