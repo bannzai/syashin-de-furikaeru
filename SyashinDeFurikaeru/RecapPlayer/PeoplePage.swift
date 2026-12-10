@@ -159,24 +159,29 @@ nonisolated struct PeoplePage: RecapPage {
     @MainActor private func personCircle(index: Int, scale: CGFloat, size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> some View {
         let diameter = recapScaled(mockPoints: personCircleMockDiameters[min(index, personCircleMockDiameters.count - 1)] * scale, size: size)
         let countedUpPhotoCount = recapCountedUpValue(target: people[index].photoCount, elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
-        return VStack(spacing: recapScaled(mockPoints: Self.countMockGap * scale, size: size)) {
-            Group {
-                if let faceImage = people[index].faceImage {
-                    Image(decorative: faceImage, scale: 1)
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    Self.circleColors[index % Self.circleColors.count].color
-                }
+        // 枚数は丸の下の重ね (overlay) に置き、並べる幅を丸の直径だけにする (peoplePageRows が丸の直径で行を折り返すのと合わせ、横に並べる時に枚数の文字の幅で丸どうしの幅の配り方が変わって文字が縮まないようにする)
+        return Group {
+            if let faceImage = people[index].faceImage {
+                Image(decorative: faceImage, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Self.circleColors[index % Self.circleColors.count].color
             }
-            .frame(width: diameter, height: diameter)
-            .clipShape(Circle())
+        }
+        .frame(width: diameter, height: diameter)
+        .clipShape(Circle())
+        .frame(height: diameter + Self.countRowHeight(size: size, scale: scale), alignment: .top)
+        .overlay(alignment: .bottom) {
             // ja: %lld 枚
             Text("\(countedUpPhotoCount) photos")
                 .font(RecapFont.unboundedBlack.font(size: recapScaled(mockPoints: Self.countMockFontSize * scale, size: size)))
                 .lineLimit(1)
-                // 0.5: 枚数の桁が多くても丸の幅を大きく超えないように縮める見当
+                // 0.5: 枚数の桁が多くても隣の人の枚数と重ならないように縮める下限の見当
                 .minimumScaleFactor(0.5)
+                // 丸の直径に丸どうしの横の間を足した幅: 隣の人の枚数と重ならない広さ
+                .frame(width: diameter + recapScaled(mockPoints: Self.columnMockSpacing * scale, size: size))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
