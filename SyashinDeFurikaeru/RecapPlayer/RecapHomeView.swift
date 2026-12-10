@@ -377,8 +377,8 @@ struct RecapHomeView: View {
         )
         let openedPlaces = await places.value
         let openedPeople = await people.value
-        // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)
-        guard isOnScreen else { return }
+        // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)。画面を離れて地名と顔を取り消した回は、戻っていても場所と人のページが欠けるため開かない
+        guard isOnScreen, !places.isCancelled, !people.isCancelled else { return }
         openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages, places: openedPlaces, people: openedPeople)
         timingRecorder?.markOpened()
         // PCC を使えなかった回 (上限に達した・通信できなかった) は理由のページだけを出すため、ひとことを書かせない (書かせても見せず、上限の後に PCC を呼ぶことになるため)
