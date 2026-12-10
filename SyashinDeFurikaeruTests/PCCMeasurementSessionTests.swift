@@ -53,11 +53,7 @@ import Testing
             results: []
         )
         #expect(try writePCCMeasurementFile(record: record(startedAt: try Date("2026-12-06T01:00:00Z", strategy: .iso8601)), directory: directory, timeZone: timeZone) == writePCCMeasurementFile(record: second, directory: directory, timeZone: timeZone))
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        #expect(
-            try decoder.decode(PCCMeasurementRecord.self, from: Data(contentsOf: directory.appending(path: "pcc-2026-12-06.json"))) == second
-        )
+        #expect(try Data(contentsOf: directory.appending(path: "pcc-2026-12-06.json")) == pccMeasurementJSON(record: second))
     }
 
     @Test func measuresSamplePhotosWithSampleEvaluationsAndWritesRecord() async throws {
@@ -73,11 +69,13 @@ import Testing
         #expect(session.results.allSatisfy { $0.evaluation == samplePhotoEvaluationContent })
         #expect(session.pccAvailability == nil)
         #expect(session.exportErrorDescription == nil)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let exported = try decoder.decode(PCCMeasurementRecord.self, from: Data(contentsOf: try #require(session.exportFileURL)))
-        #expect(exported.usesSamplePhotos && exported.usesSampleEvaluation)
-        #expect(exported.results.map(\.order) == Array(1...session.candidateCount))
+        let exportedData = try Data(contentsOf: try #require(session.exportFileURL))
+        let exported = try #require(try JSONSerialization.jsonObject(with: exportedData) as? [String: Any])
+        #expect(exported["usesSamplePhotos"] as? Bool == true && exported["usesSampleEvaluation"] as? Bool == true)
+        #expect(try #require(exported["results"] as? [[String: Any]]).map { $0["order"] as? Int } == Array(1...session.candidateCount))
+        // 書き出したファイルにも評価の中身が入らない (画面の上の結果には見本の評価がある)
+        let exportedText = try #require(String(data: exportedData, encoding: .utf8))
+        #expect(!exportedText.contains(samplePhotoEvaluationContent.awardTitle) && !exportedText.contains(samplePhotoEvaluationContent.comment))
     }
 
     @Test func doesNotStartAgainWhileRunning() async throws {
