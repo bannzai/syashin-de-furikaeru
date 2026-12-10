@@ -29,11 +29,10 @@ private func homeEvaluation(index: Int, score: Int) -> PhotoEvaluation {
 struct RecapHomeDecisionTests {
     /// 評価が 1 枚以上あり、評価していない候補が残る時だけ「残りの写真からも選ぶ」を出す
     @Test func remainingCandidatesNeedSomeEvaluationsAndSomeUnevaluated() {
-        #expect(hasRemainingRecapCandidates(photos: homePhotos, yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)]), year: 2026, calendar: tokyoCalendar, tuning: .standard))
-        #expect(
-            !hasRemainingRecapCandidates(
-                photos: homePhotos, yearEvaluations: YearEvaluations(year: 2026, evaluations: (0..<3).map { homeEvaluation(index: $0, score: 50) }), year: 2026, calendar: tokyoCalendar, tuning: .standard))
-        #expect(!hasRemainingRecapCandidates(photos: homePhotos, yearEvaluations: YearEvaluations(year: 2026, evaluations: []), year: 2026, calendar: tokyoCalendar, tuning: .standard))
+        let candidates = homePhotos.map(\.localIdentifier)
+        #expect(hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)])))
+        #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: (0..<3).map { homeEvaluation(index: $0, score: 50) })))
+        #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: [])))
     }
 
     /// 「振り返りを見る」は評価が保存してあれば評価せずに開き、「残りの写真からも選ぶ」と評価が 0 枚の年は評価してから開く

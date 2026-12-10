@@ -15,7 +15,7 @@
 | 対象 | iOS 27 以降の iPhone。SwiftUI | PCC を呼ぶ Foundation Models の API が iOS 27 から |
 | 写真と写真から得た情報の行き先 | Apple より外に出さない。端末の中の処理 (Vision・Core ML・同梱したモデル) は使ってよい | owner の原則 (ADR 0004) |
 | 写真の評価 | Apple の Private Cloud Compute (PCC) | 端末の外で写真の中身を読ませる先は PCC だけ (ADR 0004)。Apple 以外の AI は使わない |
-| 候補の絞り込み | 端末内。写真の日時・お気に入りの印・種類だけを使う | PCC が 1 回に受け取れる量と 1 日の上限のため |
+| 候補の絞り込み | 端末内。写真の日時・お気に入りの印・種類と、端末の中の Vision で写真の中身から求めた写りの点・似た写真かを使う (中身から求めた情報は保存せず端末の外へ送らない) | PCC が 1 回に受け取れる量と 1 日の上限のため |
 | 保存 | 端末内のファイル 1 つ (写真ごとの評価の一覧と、利用者が入れ替えた 12 選、1 年のひとこと) | サーバーも DB も要らない。形は [design/data-structure/2026-12-05.html](design/data-structure/2026-12-05.html) と、足すプロパティを書いた [design/data-structure/2026-12-06.html](design/data-structure/2026-12-06.html) |
 | サーバー・DB・認証 | 持たない | 利用者ごとのデータを端末の外に置かない |
 | 計測・クラッシュ収集 | SDK を入れない | Apple 以外のサーバー・SDK へ何も送らないため (ADR 0004)。ダウンロード数は App Store Connect で見る |

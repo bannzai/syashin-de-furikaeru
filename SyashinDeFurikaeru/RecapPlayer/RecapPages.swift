@@ -90,6 +90,7 @@ nonisolated func recapPhotoAssetLocalIdentifiers(
 }
 
 /// ページに描く写真 (recapPhotoAssetLocalIdentifiers) のうち excluding に無いものを loadImage で長辺 recapPagePhotoLongEdgePixels ピクセルに読み、識別子ごとに返す。読めなかった写真は入れない。
+/// 同時に読むのは tuning.concurrentScanCount 枚まで。
 /// unavailableReason (PCC を使えなかった理由) がある時は、ページに描く写真が無いため loadImage を呼ばない (理由のページを出す前に、出さない写真を読んで待たせないため)
 /// @concurrent: 写真の縮小は重い同期の処理で、呼んだ側 (振り返りを開く画面、MainActor) で動くと待つ間の画面の動きが止まるため、呼んだ側の外で動かす (issue #67)
 @concurrent nonisolated func loadRecapPhotoImages(
@@ -99,19 +100,26 @@ nonisolated func recapPhotoAssetLocalIdentifiers(
     unavailableReason: RecapUnavailableReason?,
     tuning: RecapTuning,
     excluding: Set<String>,
-    loadImage: @Sendable (String, Int) async throws -> CGImage
+    loadImage: @escaping @Sendable (String, Int) async throws -> CGImage
 ) async -> [String: CGImage] {
-    var photoImages: [String: CGImage] = [:]
-    for assetLocalIdentifier in recapPhotoAssetLocalIdentifiers(
-        photos: photos,
-        calendar: calendar,
-        yearEvaluations: yearEvaluations,
-        unavailableReason: unavailableReason,
-        tuning: tuning
-    ).subtracting(excluding) {
-        photoImages[assetLocalIdentifier] = try? await loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)
-    }
-    return photoImages
+    Dictionary(
+        await concurrentlyMapped(
+            inputs: Array(
+                recapPhotoAssetLocalIdentifiers(
+                    photos: photos,
+                    calendar: calendar,
+                    yearEvaluations: yearEvaluations,
+                    unavailableReason: unavailableReason,
+                    tuning: tuning
+                )
+                .subtracting(excluding)
+            ),
+            concurrentCount: tuning.concurrentScanCount
+        ) { assetLocalIdentifier in
+            (try? await loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)).map { (assetLocalIdentifier, $0) }
+        }
+        .compactMap { $0 }
+    ) { first, _ in first }
 }
 
 /// 開発者メニューの見本の月ごとの写真の枚数 (1 月から 12 月の順)。いちばん多い月 (8 月) が 1 つに決まり、少ない月と多い月の差が棒で見分けられる枚数にした

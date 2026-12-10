@@ -121,7 +121,8 @@ nonisolated func monthlyPlaces(photos: [LibraryPhoto], year: Int, calendar: Cale
 /// monthlyPlaces の場所の座標を小数点以下 coordinateDecimalDigits 桁に丸めて placeName に渡し、地名を付けた行を monthlyPlaces の順に返す。
 /// placeName に渡すのは丸めた座標だけで、同じ丸めた座標は (月をまたいでも) 1 回だけ渡す (documents/DIRECTION.md「決めたこと」2026-12-06)。
 /// placeName が nil か空の地名を返した場所 (通信できない・地名が無い) は出さずに残りを返す。同じ月に同じ地名が 2 つ以上あれば、先の 1 つだけを返す
-/// (近くの 2 つの場所が同じ市区町村になった時に、同じ地名を同じ月に並べないため)
+/// (近くの 2 つの場所が同じ市区町村になった時に、同じ地名を同じ月に並べないため)。
+/// 呼んだタスクが取り消された後は、まだ問い合わせていない座標を placeName に渡さず、それまでに付けた行を返す (振り返りを開かずに終える時に、地図のサービスへの問い合わせを続けないため)
 nonisolated func namedRecapPlaces(
     monthlyPlaces: [MonthlyPlace],
     coordinateDecimalDigits: Int,
@@ -135,6 +136,7 @@ nonisolated func namedRecapPlaces(
         if let known = names[rounded] {
             name = known
         } else {
+            guard !Task.isCancelled else { break }
             name = await placeName(rounded)
             names[rounded] = .some(name)
         }

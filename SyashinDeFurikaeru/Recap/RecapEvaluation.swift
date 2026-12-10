@@ -41,7 +41,7 @@ nonisolated func privateCloudComputeUnavailableReason() -> RecapUnavailableReaso
     }
 }
 
-/// photos (写真ライブラリの year 年の写真) から selectCandidates で候補を選び、store に year 年の評価がまだ無い候補だけを、tuning の値で PCC に 1 枚ずつ評価させ、
+/// candidateAssetLocalIdentifiers (photos から loadRecapCandidates で選んだ候補) のうち、store に year 年の評価がまだ無い候補だけを、tuning の値で PCC に 1 枚ずつ評価させ、
 /// 評価が返るたびに store に保存する (撮った日時は写真の creationDate、評価が返った時刻は now())。候補のうち評価を保存してある枚数と候補の枚数を、始める時と評価を保存するたびに onProgress に渡す。
 /// 評価を写真ごとに呼ぶ処理は measurePCC と同じ (同時に呼ぶ数・上限で止める・やめた時に進行中の結果を捨てる)。
 /// 候補を渡し終えた時 (end が finished) は、続けて requestYearComment で 1 年のひとことを書かせて保存する (今のひとことが今の 12 選のものなら書かせない。PCC を使えなかった回も書かせない)。
@@ -51,6 +51,7 @@ nonisolated func privateCloudComputeUnavailableReason() -> RecapUnavailableReaso
 /// (保存できないまま PCC の利用の上限を使わないため。それまでに保存できた評価は残る)
 nonisolated func evaluateRecap(
     photos: [LibraryPhoto],
+    candidateAssetLocalIdentifiers: [String],
     year: Int,
     calendar: Calendar,
     tuning: RecapTuning,
@@ -61,11 +62,10 @@ nonisolated func evaluateRecap(
     now: @escaping @Sendable () -> Date,
     onProgress: @escaping @Sendable (_ evaluatedCount: Int, _ candidateCount: Int) async -> Void
 ) async throws -> RecapEvaluationResult {
-    let candidateIdentifiers = selectCandidates(photos: photos, tuning: tuning, year: year, calendar: calendar)
     let photosByIdentifier = Dictionary(photos.map { ($0.localIdentifier, $0) }) { first, _ in first }
     let evaluatedIdentifiers = Set(try await store.load(year: year).evaluations.map(\.assetLocalIdentifier))
-    let remaining = candidateIdentifiers.filter { !evaluatedIdentifiers.contains($0) }.compactMap { photosByIdentifier[$0] }
-    await onProgress(candidateIdentifiers.count - remaining.count, candidateIdentifiers.count)
+    let remaining = candidateAssetLocalIdentifiers.filter { !evaluatedIdentifiers.contains($0) }.compactMap { photosByIdentifier[$0] }
+    await onProgress(candidateAssetLocalIdentifiers.count - remaining.count, candidateAssetLocalIdentifiers.count)
     let lastFailure = LastFailureBox()
     let saveFailure = SaveFailureBox()
     let end = await measurePCC(
@@ -104,8 +104,8 @@ nonisolated func evaluateRecap(
                         ),
                         year: year
                     )
-                    .evaluations.filter { candidateIdentifiers.contains($0.assetLocalIdentifier) }.count,
-                    candidateIdentifiers.count
+                    .evaluations.filter { candidateAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count,
+                    candidateAssetLocalIdentifiers.count
                 )
             } catch {
                 saveFailure.record(error: error)
@@ -247,11 +247,10 @@ nonisolated func libraryYearHighlights(photos: [LibraryPhoto], yearEvaluations: 
     )
 }
 
-/// 「残りの写真からも選ぶ」を出すか。評価が 1 枚以上あり (一度は評価を始めた)、photos から選んだ候補のうち yearEvaluations に評価が無いものが残っている時に true
-nonisolated func hasRemainingRecapCandidates(photos: [LibraryPhoto], yearEvaluations: YearEvaluations, year: Int, calendar: Calendar, tuning: RecapTuning) -> Bool {
+/// 「残りの写真からも選ぶ」を出すか。評価が 1 枚以上あり (一度は評価を始めた)、候補 (candidateAssetLocalIdentifiers) のうち yearEvaluations に評価が無いものが残っている時に true
+nonisolated func hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: [String], yearEvaluations: YearEvaluations) -> Bool {
     let evaluatedIdentifiers = Set(yearEvaluations.evaluations.map(\.assetLocalIdentifier))
-    return !yearEvaluations.evaluations.isEmpty
-        && selectCandidates(photos: photos, tuning: tuning, year: year, calendar: calendar).contains { !evaluatedIdentifiers.contains($0) }
+    return !yearEvaluations.evaluations.isEmpty && candidateAssetLocalIdentifiers.contains { !evaluatedIdentifiers.contains($0) }
 }
 
 /// 「振り返りを見る」(continuesEvaluation が false) で、保存してある評価 (savedEvaluationCount 枚) があれば評価せずに開くかを返す。

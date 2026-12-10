@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りと、地名の取得の実測の画面と、使えない時の表示を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
+/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りと、振り返りが開くまでの時間を測る画面と、地名の取得の実測の画面と、使えない時の表示を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
 struct DeveloperMenuView: View {
     /// 編集中の調整する値。変えるたびに端末に保存する (既定と同じ値になった時は保存した値を消す)
     @State private var tuning = currentRecapTuning()
@@ -11,7 +11,7 @@ struct DeveloperMenuView: View {
     /// 「使えない時の表示」で、写真へのアクセスが許可されていないことを知らせるアラートを出しているか
     @State private var isShowingPhotoAccessDenied = false
 
-    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
+    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと開くまでの時間を測る画面と地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
     var body: some View {
         Form {
             Section {
@@ -31,6 +31,17 @@ struct DeveloperMenuView: View {
                     .accessibilityIdentifier("debug_tuning_excludes_screenshots")
                 // ja: 近い写真をまとめる間隔 (秒)
                 numberField(titleKey: "Burst merge interval (s)", value: $tuning.burstMergeIntervalSeconds, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_burst_merge_interval_seconds", minimum: 0)
+                // ja: 中身を見る写真の上限
+                numberField(titleKey: "Photos to scan for content", value: $tuning.contentScanPhotoLimit, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_content_scan_photo_limit", minimum: 0)
+                // ja: 中身を見る画像の長辺 (px)
+                numberField(titleKey: "Content scan long edge (px)", value: $tuning.contentScanLongEdgePixels, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_content_scan_long_edge_pixels", minimum: 1)
+                // ja: 似た写真とみなす近さ
+                numberField(titleKey: "Similar photo distance", value: $tuning.similarPhotoDistance, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_similar_photo_distance", minimum: 0)
+                // ja: 書類のような写真を外す
+                Toggle("Exclude utility photos", isOn: $tuning.excludesUtilityPhotos)
+                    .accessibilityIdentifier("debug_tuning_excludes_utility_photos")
+                // ja: 端末の中で同時に調べる数
+                numberField(titleKey: "Concurrent on-device scans", value: $tuning.concurrentScanCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_concurrent_scan_count", minimum: 1)
                 // ja: 画像の長辺 (px)
                 numberField(titleKey: "Image long edge (px)", value: $tuning.imageLongEdgePixels, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_image_long_edge_pixels", minimum: 1)
                 // ja: 同時に呼ぶ数
@@ -113,6 +124,13 @@ struct DeveloperMenuView: View {
                     Text("Open sample recap")
                 }
                 .accessibilityIdentifier("debug_open_sample_recap")
+                NavigationLink {
+                    RecapOpeningMeasurementView(tuning: tuning)
+                } label: {
+                    // ja: 開くまでの時間を測る
+                    Text("Recap opening time")
+                }
+                .accessibilityIdentifier("debug_open_recap_opening_measurement")
                 NavigationLink {
                     PlaceNameMeasurementView(tuning: tuning)
                 } label: {

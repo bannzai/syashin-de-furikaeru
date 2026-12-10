@@ -352,11 +352,11 @@ let longAwardCommentSample = "目的地より手前の屋台で 3 時間も粘�
     return image
 }
 
-/// 見本の振り返りの流れで作る評価: photos (見本の写真ライブラリの写真) から候補を選び、候補の順に見本の評価 (sampleRecapEvaluationContent) を付けたもの。
-/// 開発者メニューの見本 (sampleRecapSources) が PCC の代わりに返すのと同じ評価を、テストの中で作る
+/// 見本の振り返りの流れで作る評価: photos (見本の写真ライブラリの写真) から、見本の中身 (sampleRecapPhotoContentAnalysis) を使って候補を選び、候補の順に見本の評価 (sampleRecapEvaluationContent) を付けたもの。
+/// 開発者メニューの見本 (sampleRecapSources) が候補を選ぶ時に返す中身と、PCC の代わりに返す評価と同じものを、テストの中で作る
 func sampleRecapEvaluations(photos: [LibraryPhoto]) throws -> [PhotoEvaluation] {
     let photosByIdentifier = Dictionary(uniqueKeysWithValues: photos.map { ($0.localIdentifier, $0) })
-    return try selectCandidates(photos: photos, tuning: .standard, year: 2026, calendar: tokyoCalendar).enumerated().map { order, identifier in
+    return try selectCandidates(photos: photos, analyses: sampleRecapContentAnalyses(photos: photos), tuning: .standard, year: 2026, calendar: tokyoCalendar).enumerated().map { order, identifier in
         let content = sampleRecapEvaluationContent(order: order)
         return PhotoEvaluation(
             assetLocalIdentifier: identifier,
@@ -367,4 +367,19 @@ func sampleRecapEvaluations(photos: [LibraryPhoto]) throws -> [PhotoEvaluation] 
             capturedAt: try #require(photosByIdentifier[identifier]).creationDate
         )
     }
+}
+
+/// photos (見本の写真ライブラリの 2026 年の写真) のうち、中身を見る写真 (contentScanPhotoAssetLocalIdentifiers) に見本の中身 (sampleRecapPhotoContentAnalysis) を付けた、識別子ごとの中身。
+/// 開発者メニューの見本 (sampleRecapSources) の analyzePhoto が返すのと同じ中身
+func sampleRecapContentAnalyses(photos: [LibraryPhoto]) -> [String: PhotoContentAnalysis] {
+    Dictionary(
+        uniqueKeysWithValues: contentScanPhotoAssetLocalIdentifiers(photos: photos, tuning: .standard, year: 2026, calendar: tokyoCalendar).compactMap { assetLocalIdentifier in
+            sampleRecapPhotoContentAnalysis(
+                assetLocalIdentifier: assetLocalIdentifier,
+                monthlyCounts: monthlyPhotoCounts(photos: photos, year: 2026, calendar: tokyoCalendar),
+                photoKindCount: samplePhotoURLs().count
+            )
+            .map { (assetLocalIdentifier, $0) }
+        }
+    )
 }

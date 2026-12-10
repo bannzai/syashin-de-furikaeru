@@ -62,13 +62,3 @@ nonisolated func photoLibraryAccess(status: PHAuthorizationStatus) -> PhotoLibra
     @unknown default: .denied
     }
 }
-
-/// library から year 年の写真の情報を読み出し、selectCandidates で PCC に渡す候補の識別子を選ぶ。写真へのアクセスの許可が無い時 (拒否・未決定) は読み出さずに空の一覧を返す
-nonisolated func loadCandidates(library: some PhotoLibrary, tuning: RecapTuning, year: Int, calendar: Calendar) async -> [String] {
-    switch library.access() {
-    case .authorized, .limited:
-        await selectCandidates(photos: library.photos(year: year, calendar: calendar), tuning: tuning, year: year, calendar: calendar)
-    case .denied, .notDetermined:
-        []
-    }
-}

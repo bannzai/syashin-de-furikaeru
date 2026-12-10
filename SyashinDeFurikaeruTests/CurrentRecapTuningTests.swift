@@ -17,6 +17,11 @@ struct CurrentRecapTuningTests {
         prefersFavorites: false,
         excludesScreenshots: false,
         burstMergeIntervalSeconds: 5,
+        contentScanPhotoLimit: 12,
+        contentScanLongEdgePixels: 128,
+        similarPhotoDistance: 0.05,
+        excludesUtilityPhotos: false,
+        concurrentScanCount: 1,
         imageLongEdgePixels: 256,
         concurrentRequestCount: 4,
         requestTimeoutSeconds: 9,
@@ -47,6 +52,11 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.prefersFavorites != RecapTuning.standard.prefersFavorites)
         #expect(changedTuning.excludesScreenshots != RecapTuning.standard.excludesScreenshots)
         #expect(changedTuning.burstMergeIntervalSeconds != RecapTuning.standard.burstMergeIntervalSeconds)
+        #expect(changedTuning.contentScanPhotoLimit != RecapTuning.standard.contentScanPhotoLimit)
+        #expect(changedTuning.contentScanLongEdgePixels != RecapTuning.standard.contentScanLongEdgePixels)
+        #expect(changedTuning.similarPhotoDistance != RecapTuning.standard.similarPhotoDistance)
+        #expect(changedTuning.excludesUtilityPhotos != RecapTuning.standard.excludesUtilityPhotos)
+        #expect(changedTuning.concurrentScanCount != RecapTuning.standard.concurrentScanCount)
         #expect(changedTuning.imageLongEdgePixels != RecapTuning.standard.imageLongEdgePixels)
         #expect(changedTuning.concurrentRequestCount != RecapTuning.standard.concurrentRequestCount)
         #expect(changedTuning.requestTimeoutSeconds != RecapTuning.standard.requestTimeoutSeconds)
