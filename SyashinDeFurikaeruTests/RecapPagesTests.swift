@@ -27,8 +27,15 @@ struct RecapPagesTests {
         )
     }
 
-    /// yearEvaluations・unavailableReason・places (既定は地名が 1 つも得られなかった時の空)・people (既定は束ねた人がいなかった時の空) でページを作る
-    private func pages(yearEvaluations: YearEvaluations, unavailableReason: RecapUnavailableReason?, places: [RecapPlace] = [], people: [RecapPerson] = []) -> [any RecapPage] {
+    /// yearEvaluations・unavailableReason・places (既定は地名が 1 つも得られなかった時の空)・people (既定は束ねた人がいなかった時の空)・
+    /// keepsPeoplePage (既定は顔を調べ終えてから開いた時の false) でページを作る
+    private func pages(
+        yearEvaluations: YearEvaluations,
+        unavailableReason: RecapUnavailableReason?,
+        places: [RecapPlace] = [],
+        people: [RecapPerson]? = [],
+        keepsPeoplePage: Bool = false
+    ) -> [any RecapPage] {
         recapPages(
             year: 2026,
             photos: photos,
@@ -38,6 +45,7 @@ struct RecapPagesTests {
             photoImages: [:],
             places: places,
             people: people,
+            keepsPeoplePage: keepsPeoplePage,
             tuning: .standard
         )
     }
@@ -82,6 +90,27 @@ struct RecapPagesTests {
     /// 一緒に写った人がいない時は、人のページを出さない
     @Test func noPeoplePageWithoutPeople() {
         #expect(!pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil).contains { $0 is PeoplePage })
+    }
+
+    /// 顔を調べ終える前に開いた振り返り (keepsPeoplePage が true) は、調べている間 (nil)・誰もいなかった (空)・人がいた、のどれでも
+    /// 同じ位置 (行った場所のページの次) に人のページがあり、ページの数が変わらない (開いた後に調べ終えても、再生の時計が数えたページの数とずれないため)
+    @Test func peoplePageKeepsItsPlaceWhileFindingFaces() throws {
+        let yearEvaluations = YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)])
+        let places = [RecapPlace(month: 1, name: "鎌倉市")]
+        let people = [RecapPerson(photoCount: 5, faceImage: nil)]
+        let finding = pages(yearEvaluations: yearEvaluations, unavailableReason: nil, places: places, people: nil, keepsPeoplePage: true)
+        let foundNobody = pages(yearEvaluations: yearEvaluations, unavailableReason: nil, places: places, people: [], keepsPeoplePage: true)
+        let found = pages(yearEvaluations: yearEvaluations, unavailableReason: nil, places: places, people: people, keepsPeoplePage: true)
+        #expect(try #require(finding[3] as? PeoplePage).people == nil)
+        #expect(try #require(foundNobody[3] as? PeoplePage).people == [])
+        #expect(try #require(found[3] as? PeoplePage).people == people)
+        #expect(Set([finding.count, foundNobody.count, found.count]).count == 1)
+        #expect(finding[4] is MonthlyHighlightPage)
+    }
+
+    /// 顔を調べている間 (nil) は、keepsPeoplePage が false でも人のページを出す (探していることを書く)
+    @Test func findingPeoplePageIsShownEvenWithoutKeeping() throws {
+        #expect(try #require(pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil, people: nil).last as? PeoplePage).people == nil)
     }
 
     /// 評価があれば、ページ 1・2 の後に、評価のある月ごとのページ 5 (月の順)・ページ 6・ページ 7・ページ 8 が並ぶ。評価の無い月 (2 月) のページは無い
@@ -196,6 +225,7 @@ struct RecapPagesTests {
                 photoImages: [:],
                 places: [],
                 people: [],
+                keepsPeoplePage: false,
                 tuning: tuning
             ).first { $0 is YearHighlightsPage } as? YearHighlightsPage
         )

@@ -2036,6 +2036,36 @@
           }
         }
       }
+    },
+    "People in your photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に写った人"
+          }
+        }
+      }
+    },
+    "Looking for\nfaces…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を\n探しています"
+          }
+        }
+      }
+    },
+    "No faces\nfound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔が\n見つからなかった"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -43,6 +43,7 @@ struct RecapPageSnapshotTests {
                 detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: .mock) },
                 loadFaceImage: { _ in nil }
             ),
+            keepsPeoplePage: false,
             tuning: .standard
         )
         var tuning = RecapTuning.standard
@@ -121,6 +122,30 @@ struct RecapPageSnapshotTests {
                         tuning: tuning,
                         directory: directory,
                         fileName: "recap-page-people-\(peopleCount)-\(pixelWidth)x\(pixelHeight).png"
+                    ).path()
+                )
+            )
+        }
+    }
+
+    /// 人のページの、顔を調べている間 (people が nil) と、調べ終えて誰もいなかった時 (空) を、
+    /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。見出しがページからはみ出さないかを artifact で見る
+    @Test(arguments: [nil, [RecapPerson]()])
+    func writesPeoplePageWithoutPeople(people: [RecapPerson]?) throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for (pixelWidth, pixelHeight) in [(1206, 2622), (RecapTuning.standard.exportPixelWidth, RecapTuning.standard.exportPixelHeight)] {
+            var tuning = RecapTuning.standard
+            tuning.exportPixelWidth = pixelWidth
+            tuning.exportPixelHeight = pixelHeight
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: try writeRecapPageImage(
+                        page: PeoplePage(people: people),
+                        tuning: tuning,
+                        directory: directory,
+                        fileName: "recap-page-people-\(people == nil ? "finding" : "none")-\(pixelWidth)x\(pixelHeight).png"
                     ).path()
                 )
             )
