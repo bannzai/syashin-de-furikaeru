@@ -15,47 +15,52 @@ struct RecapOpeningMeasurementView: View {
     @AppStorage("debug_recap_opening_measurement_generation") private var generation = 0
     /// 段ごとの時刻の記録先。「振り返りを見る」を押すたびに前の記録を消して記録し直す
     @State private var recorder = RecapTimingRecorder()
+    /// 振り返りを始める画面が、AI が写真を選ぶのを待つ間の画面を出しているか。出している間は選択と測った秒数を隠し、最初の画面と同じく待つ間の画面に画面を空ける
+    @State private var isShowingWaiting = false
 
-    /// 写真の選択・PCC を呼ばない切り替え・測った評価を消すボタン・測った秒数と、振り返りを始める画面
+    /// 写真の選択・PCC を呼ばない切り替え・測った評価を消すボタン・測った秒数と、振り返りを始める画面。待つ間は振り返りを始める画面だけを出す
     var body: some View {
         VStack {
-            Form {
-                Section {
-                    // ja: 写真
-                    Picker("Photos", selection: $usesPhotoLibrary) {
-                        // ja: 見本の写真
-                        Text("Sample photos").tag(false)
-                        // ja: 写真ライブラリ
-                        Text("Photo library").tag(true)
+            if !isShowingWaiting {
+                Form {
+                    Section {
+                        // ja: 写真
+                        Picker("Photos", selection: $usesPhotoLibrary) {
+                            // ja: 見本の写真
+                            Text("Sample photos").tag(false)
+                            // ja: 写真ライブラリ
+                            Text("Photo library").tag(true)
+                        }
+                        .accessibilityIdentifier("debug_recap_opening_measurement_uses_photo_library")
+                        // ja: PCC を呼ばずに見本の評価を返す
+                        Toggle("Skip PCC (sample evaluations)", isOn: $skipsPCC)
+                            .accessibilityIdentifier("debug_recap_opening_measurement_skips_pcc")
+                        // ja: 測った評価を消す
+                        Button("Delete measured evaluations", role: .destructive) {
+                            generation = resetRecapOpeningMeasurementStores(generation: generation)
+                        }
+                        .accessibilityIdentifier("debug_recap_opening_measurement_delete_evaluations")
                     }
-                    .accessibilityIdentifier("debug_recap_opening_measurement_uses_photo_library")
-                    // ja: PCC を呼ばずに見本の評価を返す
-                    Toggle("Skip PCC (sample evaluations)", isOn: $skipsPCC)
-                        .accessibilityIdentifier("debug_recap_opening_measurement_skips_pcc")
-                    // ja: 測った評価を消す
-                    Button("Delete measured evaluations", role: .destructive) {
-                        generation = resetRecapOpeningMeasurementStores(generation: generation)
+                    Section {
+                        // 1: 測っている間も、終わった時刻と段の秒数が 1 秒ごとに見えるようにする間隔
+                        TimelineView(.periodic(from: .now, by: 1)) { _ in
+                            timingRows(snapshot: recorder.snapshot)
+                        }
+                    } header: {
+                        // ja: 測った秒数
+                        Text("Measured seconds")
                     }
-                    .accessibilityIdentifier("debug_recap_opening_measurement_delete_evaluations")
-                }
-                Section {
-                    // 1: 測っている間も、終わった時刻と段の秒数が 1 秒ごとに見えるようにする間隔
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        timingRows(snapshot: recorder.snapshot)
-                    }
-                } header: {
-                    // ja: 測った秒数
-                    Text("Measured seconds")
                 }
             }
             RecapHomeView(
                 sources: recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: skipsPCC, generation: generation),
                 year: recapCalendar.component(.year, from: .now),
                 tuning: tuning,
-                timingRecorder: recorder
+                timingRecorder: recorder,
+                isShowingWaiting: $isShowingWaiting
             )
             .padding()
-            // 保存先と写真の選択を切り替えたら作り直し、「続きを評価する」の表示を決め直させる
+            // 保存先と写真の選択を切り替えたら作り直し、「残りの写真からも選ぶ」の表示を決め直させる
             .id("\(generation)-\(usesPhotoLibrary)-\(skipsPCC)")
         }
         // ja: 開くまでの時間を測る

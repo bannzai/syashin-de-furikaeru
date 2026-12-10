@@ -72,6 +72,10 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Count-up (s)", value: $tuning.countUpSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_count_up_seconds", minimum: 0)
                 // ja: 音楽の音量 (0〜1)
                 numberField(titleKey: "Music volume (0-1)", value: $tuning.musicVolume, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_music_volume", minimum: 0)
+                // ja: 待つ間に写真を 1 枚めくる秒数
+                numberField(titleKey: "Waiting flip (s)", value: $tuning.waitingFlipSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_waiting_flip_seconds", minimum: 0)
+                // ja: 待つ間の文を出しておく秒数
+                numberField(titleKey: "Waiting message (s)", value: $tuning.waitingMessageSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_waiting_message_seconds", minimum: 0)
                 // ja: 月ごとに出す場所の数
                 numberField(titleKey: "Places per month", value: $tuning.placesPerMonth, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_places_per_month", minimum: 1)
                 // ja: 座標を丸める桁 (小数点以下)

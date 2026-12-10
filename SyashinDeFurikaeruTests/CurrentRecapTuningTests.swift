@@ -31,6 +31,8 @@ struct CurrentRecapTuningTests {
         pageTransitionSeconds: 0.1,
         countUpSeconds: 0.5,
         musicVolume: 0.3,
+        waitingFlipSeconds: 2,
+        waitingMessageSeconds: 5,
         placesPerMonth: 3,
         coordinateDecimalDigits: 1,
         samePlaceDistanceKilometers: 5,
@@ -64,6 +66,8 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.pageTransitionSeconds != RecapTuning.standard.pageTransitionSeconds)
         #expect(changedTuning.countUpSeconds != RecapTuning.standard.countUpSeconds)
         #expect(changedTuning.musicVolume != RecapTuning.standard.musicVolume)
+        #expect(changedTuning.waitingFlipSeconds != RecapTuning.standard.waitingFlipSeconds)
+        #expect(changedTuning.waitingMessageSeconds != RecapTuning.standard.waitingMessageSeconds)
         #expect(changedTuning.placesPerMonth != RecapTuning.standard.placesPerMonth)
         #expect(changedTuning.coordinateDecimalDigits != RecapTuning.standard.coordinateDecimalDigits)
         #expect(changedTuning.samePlaceDistanceKilometers != RecapTuning.standard.samePlaceDistanceKilometers)
