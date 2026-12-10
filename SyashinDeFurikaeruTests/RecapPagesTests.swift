@@ -314,6 +314,43 @@ struct RecapPagesTests {
         #expect(calls.map(\.assetLocalIdentifier).sorted() == ["photo-1-10", "photo-3-10"])
         #expect(calls.allSatisfy { $0.longEdgePixels == recapPagePhotoLongEdgePixels })
     }
+
+    /// 振り返りを開く画面 (MainActor) から呼んでも、写真を読む loadImage を主スレッドの外で呼ぶ
+    /// (主スレッドで写真を縮めると、振り返りが開くまで待つ間の画面の動きが止まるため。issue #67)
+    @MainActor @Test func loadsPhotoImagesOffMainThreadWhenCalledFromMainActor() async {
+        let loadImageCalls = LoadImageThreadCalls()
+        #expect(
+            (await loadRecapPhotoImages(
+                photos: photos,
+                calendar: tokyoCalendar,
+                yearEvaluations: evaluationsOfJanuaryAndMarch,
+                unavailableReason: nil,
+                tuning: .standard,
+                excluding: [],
+                loadImage: { assetLocalIdentifier, longEdgePixels in
+                    await loadImageCalls.append(isMainThread: isOnMainThread())
+                    return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels)
+                }
+            )).count == 2
+        )
+        #expect(await loadImageCalls.isMainThreadList == [false, false])
+    }
+}
+
+/// 今のスレッドが主スレッドか。async の文脈から Thread.isMainThread を直に読めないため同期の関数に分け、呼んだ所のスレッドで読むよう nonisolated にしている (既定の MainActor だと主スレッドへ移ってから読むため)
+private nonisolated func isOnMainThread() -> Bool {
+    Thread.isMainThread
+}
+
+/// loadRecapPhotoImages が loadImage を呼んだ時に主スレッドだったかを、呼ばれた順に覚える
+private actor LoadImageThreadCalls {
+    /// 呼ばれた順の、主スレッドだったか
+    private(set) var isMainThreadList: [Bool] = []
+
+    /// 1 回の呼び出しが主スレッドだったかを覚える
+    func append(isMainThread: Bool) {
+        isMainThreadList.append(isMainThread)
+    }
 }
 
 /// loadRecapPhotoImages が loadImage に渡した識別子と長辺のピクセル数を、呼ばれた順に覚える
