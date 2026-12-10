@@ -79,8 +79,9 @@ struct TestPhotosView: View {
                 year: recapCalendar.component(.year, from: .now),
                 now: .now,
                 calendar: recapCalendar,
-                // 50: 1 回の変更で書く写真のデータ (実機の画素の数で 1 枚 1〜2 MB) が、メモリに 100 MB ほどで収まる枚数
-                batchSize: 50,
+                // 1 回の変更で書く写真のデータと、その間に作る次の回のデータが、メモリに 100 MB ほどで収まる枚数。
+                // 小さい組は 1 枚約 60 KB で 400 枚 (変更の回数を減らす)、実機の画素の数の組は 1 枚 1〜2 MB で 25 枚
+                batchSize: set == .many ? 400 : 25,
                 onProgress: { count in await MainActor.run { counts[set] = count } }
             )
         }

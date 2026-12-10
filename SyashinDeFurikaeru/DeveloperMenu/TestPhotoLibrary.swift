@@ -200,7 +200,7 @@ nonisolated enum TestPhotoAddingError: Error {
 
 /// set のアルバムの写真が targetCount 枚 (set.photoCount を超えない) になるまで、テスト用の写真を作って写真ライブラリに足す。
 /// 既にアルバムにある枚数の次の番号から足すため、何度実行しても targetCount 枚より増えない (途中で止めて足し直すと続きから足す)。
-/// batchSize 枚ずつ 1 回の変更で足し、足すたびに onProgress へアルバムの枚数を渡す。取り消されたら次の 1 回の前に CancellationError を投げる。
+/// batchSize 枚ずつ 1 回の変更で足し、足すたびに onProgress へアルバムの枚数を渡す。1 回の変更を書き込む間に、次の batchSize 枚のデータを作る。取り消されたら次の 1 回の前に CancellationError を投げる。
 /// 写真ライブラリへの書き込みの許可が要る。写真は端末の写真ライブラリにだけ書き、どこにも送らない
 nonisolated func addTestPhotos(
     set: TestPhotoSet,
@@ -222,18 +222,28 @@ nonisolated func addTestPhotos(
         }
     }
     guard let album = testPhotoAlbum(title: set.albumTitle) else { throw TestPhotoAddingError.albumNotCreated }
-    var count = PHAsset.fetchAssets(in: album, options: nil).count
-    await onProgress(count)
+    var nextIndex = PHAsset.fetchAssets(in: album, options: nil).count
+    await onProgress(nextIndex)
     let target = min(targetCount, set.photoCount)
-    while count < target {
-        try Task.checkCancellation()
-        let batch = try (count..<min(count + batchSize, target)).map { index in
-            let plan = testPhotoPlan(index: index, photoCount: set.photoCount, year: year, now: now, calendar: calendar, samplePhotoCount: sources.count)
-            guard let data = testPhotoJPEGData(source: sources[plan.samplePhotoIndex], plan: plan, pixelWidth: set.pixelWidth, pixelHeight: set.pixelHeight) else {
-                throw TestPhotoAddingError.imageNotEncoded
+    /// 番号 range の写真の計画とデータを、別のタスクで作り始める
+    func encodingTask(range: Range<Int>) -> Task<[(plan: TestPhotoPlan, data: Data)], any Error> {
+        Task {
+            try range.map { index in
+                let plan = testPhotoPlan(index: index, photoCount: set.photoCount, year: year, now: now, calendar: calendar, samplePhotoCount: sources.count)
+                guard let data = testPhotoJPEGData(source: sources[plan.samplePhotoIndex], plan: plan, pixelWidth: set.pixelWidth, pixelHeight: set.pixelHeight) else {
+                    throw TestPhotoAddingError.imageNotEncoded
+                }
+                return (plan: plan, data: data)
             }
-            return (plan: plan, data: data)
         }
+    }
+    var pendingBatch = nextIndex < target ? encodingTask(range: nextIndex..<min(nextIndex + batchSize, target)) : nil
+    defer { pendingBatch?.cancel() }
+    while let currentBatch = pendingBatch {
+        try Task.checkCancellation()
+        let batch = try await currentBatch.value
+        nextIndex += batch.count
+        pendingBatch = nextIndex < target ? encodingTask(range: nextIndex..<min(nextIndex + batchSize, target)) : nil
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetCollectionChangeRequest(for: album)?.addAssets(
                 batch.compactMap { photo -> PHObjectPlaceholder? in
@@ -245,8 +255,7 @@ nonisolated func addTestPhotos(
                 } as NSArray
             )
         }
-        count = PHAsset.fetchAssets(in: album, options: nil).count
-        await onProgress(count)
+        await onProgress(PHAsset.fetchAssets(in: album, options: nil).count)
     }
 }
 
