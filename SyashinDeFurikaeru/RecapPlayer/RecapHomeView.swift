@@ -266,6 +266,11 @@ struct RecapHomeView: View {
         }
         placesTask = places
         peopleTask = people
+        // 写真の許可と読み出しを待つ間に画面を離れた時は、画面が消えた時の取り消し (onDisappear) がまだ作っていないタスクに届かないため、ここで取り消す
+        if !isOnScreen {
+            places.cancel()
+            people.cancel()
+        }
         defer {
             places.cancel()
             people.cancel()

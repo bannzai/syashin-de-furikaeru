@@ -105,20 +105,39 @@ struct PhotoContentScanTests {
         #expect(await concurrentlyMapped(inputs: [Int](), concurrentCount: 4) { $0 }.isEmpty)
     }
 
-    /// 取り消された後は、まだ始めていない入力を始めない (取り消された時点で動かしていた入力の結果だけを返す)
+    /// 動かしている途中で取り消された後は、まだ始めていない入力を始めない (取り消された時点で動かしていた入力の結果だけを返す)
+    @Test func stopsStartingAfterCancellationWhileRunning() async {
+        let recorder = CallRecorder()
+        let task = Task {
+            await concurrentlyMapped(inputs: (0..<100).map(String.init), concurrentCount: 1) { input in
+                recorder.record(assetLocalIdentifier: input)
+                // 取り消されるまで終わらない (取り消しは task group の子にも届く)
+                try? await Task.sleep(for: .seconds(60))
+                return input
+            }
+        }
+        while recorder.recorded.isEmpty {
+            await Task.yield()
+        }
+        task.cancel()
+        #expect(await task.value == ["0"])
+        #expect(recorder.recorded == ["0"])
+    }
+
+    /// 呼ぶ前に取り消されていた時は、入力を 1 つも始めない
     @Test func stopsStartingAfterCancellation() async {
         let recorder = CallRecorder()
         #expect(
             await Task {
-                // 呼ぶ前に自分を取り消し、最初に並べる 1 つ (同時に動かす数の分) の後に何も始めないことを確かめる
+                // 呼ぶ前に自分を取り消し、1 つも始めないことを確かめる
                 withUnsafeCurrentTask { $0?.cancel() }
                 return await concurrentlyMapped(inputs: (0..<100).map(String.init), concurrentCount: 1) { input in
                     recorder.record(assetLocalIdentifier: input)
                     return input
                 }
-            }.value == ["0"]
+            }.value.isEmpty
         )
-        #expect(recorder.recorded == ["0"])
+        #expect(recorder.recorded.isEmpty)
     }
 
     /// 見られなかった写真 (nil) は入れず、見られた写真の結果を識別子ごとに返す

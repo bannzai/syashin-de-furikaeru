@@ -42,7 +42,7 @@ nonisolated func featurePrintValues(data: Data, elementType: ElementType) -> [Fl
 }
 
 /// inputs の各要素に operation を、同時に concurrentCount 個 (1 未満は 1) まで並べて実行し、結果を inputs の順に返す。
-/// 取り消された時は、まだ始めていない要素を始めず、終えた要素の結果だけを inputs の順に返す
+/// 取り消された時は、まだ始めていない要素を始めず (呼ぶ前に取り消されていれば 1 つも始めない)、終えた要素の結果だけを inputs の順に返す
 nonisolated func concurrentlyMapped<Input: Sendable, Output: Sendable>(
     inputs: [Input],
     concurrentCount: Int,
@@ -51,7 +51,7 @@ nonisolated func concurrentlyMapped<Input: Sendable, Output: Sendable>(
     var outputs = [Output?](repeating: nil, count: inputs.count)
     await withTaskGroup(of: (Int, Output).self) { group in
         var nextIndex = 0
-        while nextIndex < min(max(concurrentCount, 1), inputs.count) {
+        while nextIndex < min(max(concurrentCount, 1), inputs.count), !Task.isCancelled {
             group.addTask { [nextIndex] in (nextIndex, await operation(inputs[nextIndex])) }
             nextIndex += 1
         }
