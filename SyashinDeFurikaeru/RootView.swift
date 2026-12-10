@@ -19,8 +19,8 @@ struct RootView: View {
                     Text("Photo Recap")
                         // 44: モックのページ 1 の大きな日本語 (「枚」) と同じ大きさ
                         .font(RecapFont.zenKakuGothicNewBlack.font(size: 44, relativeTo: .largeTitle))
-                    // ja: 今年の写真を枚数・月ごとの推移・行った場所・AI が選んだハイライトと講評で振り返ります
-                    Text("Look back on this year's photos through the photo count, monthly trends, places you went, and highlights the AI picks with comments")
+                    // ja: 今年の写真を枚数・月ごとの推移・行った場所・一緒に写った人・AI が選んだハイライトと講評で振り返ります
+                    Text("Look back on this year's photos through the photo count, monthly trends, places you went, people you were with, and highlights the AI picks with comments")
                         // 22: モックのページの見出し (26) より一段小さく、説明の数行が画面に収まる大きさ
                         .font(RecapFont.zenKakuGothicNewBlack.font(size: 22, relativeTo: .title3))
                         .accessibilityIdentifier("home_app_description")
@@ -58,7 +58,7 @@ struct RootView: View {
         }
     }
 
-    /// 写真の扱いの説明 (候補に選んだ写真だけが PCC へ送られること・丸めた位置が Apple の地図のサービスへ送られること・開発者のサーバーが無いこと) と、プライバシーポリシーを開くリンク。
+    /// 写真の扱いの説明 (候補に選んだ写真だけが PCC へ送られること・丸めた位置が Apple の地図のサービスへ送られること・顔は端末の中で見分けて送らないこと・開発者のサーバーが無いこと) と、プライバシーポリシーを開くリンク。
     /// 「振り返りを見る」を押す前に読めるよう、ボタンより上に置く (docs/PrivacyPolicy-ja.md「外国にある第三者への提供」が約束する表示)
     private var photoHandling: some View {
         // 8: 見出し・本文・リンクを 1 つのまとまりに見せる間隔の見当
@@ -71,11 +71,15 @@ struct RootView: View {
             //
             // 地名を出すために約 1 km に丸めた写真の位置を Apple の地図のサービスへ送ります
             //
+            // 一緒に写った人の顔はこの iPhone の中で見分け どこにも送りません
+            //
             // 開発者のサーバーは無いため写真と評価が開発者に届くことはありません
-            Text("Only the photos picked for the AI are sent to Apple's '\(String(localized: "Private Cloud Compute"))'\nTo show place names, photo locations rounded to about 1 km are sent to Apple's map service\nThere's no developer server so your photos and evaluations never reach the developer")
-                // 14: モックの講評の本文と同じ大きさ
-                .font(RecapFont.zenKakuGothicNewMedium.font(size: 14, relativeTo: .body))
-                .accessibilityIdentifier("home_photo_handling")
+            Text(
+                "Only the photos picked for the AI are sent to Apple's '\(String(localized: "Private Cloud Compute"))'\nTo show place names, photo locations rounded to about 1 km are sent to Apple's map service\nFaces in your photos are found and grouped on this iPhone and are never sent anywhere\nThere's no developer server so your photos and evaluations never reach the developer"
+            )
+            // 14: モックの講評の本文と同じ大きさ
+            .font(RecapFont.zenKakuGothicNewMedium.font(size: 14, relativeTo: .body))
+            .accessibilityIdentifier("home_photo_handling")
             // ja: プライバシーポリシー
             Link("Privacy Policy", destination: privacyPolicyURL)
                 // 14: すぐ上の写真の扱いの本文と同じ大きさで、太字と下線でリンクと見分ける

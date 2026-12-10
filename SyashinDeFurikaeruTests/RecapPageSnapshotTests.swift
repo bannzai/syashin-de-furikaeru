@@ -88,11 +88,11 @@ struct RecapPageSnapshotTests {
         }
     }
 
-    /// 人のページを、モックの 6 人と、既定の人数 (RecapTuning.standard.peopleCount の 8 人) で書き出す。
+    /// 人のページを、1 人 (人数の調整する値を 1 にした時)・モックの 6 人・既定の人数 (RecapTuning.standard.peopleCount の 8 人) で書き出す。
     /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で、丸と枚数がページからはみ出さないかを artifact で見る。
-    /// 実在の人の写真を同梱しないため、顔は見本の顔 (sampleRecapFaces) で、丸は色で塗る
-    @Test(arguments: [(SampleRecapPeopleSet.mock, 6), (.maximum, 8)])
-    func writesPeoplePage(peopleSet: SampleRecapPeopleSet, expectedPersonCount: Int) async throws {
+    /// 実在の人の写真を同梱しないため、顔は見本の顔 (sampleRecapFaces) で、丸の中は顔の絵 (sampleRecapFaceImage)。8 人の時は顔を切り抜けなかった時の色の丸で描く
+    @Test(arguments: [(SampleRecapPeopleSet.mock, 1, true), (.mock, 6, true), (.maximum, 8, false)])
+    func writesPeoplePage(peopleSet: SampleRecapPeopleSet, peopleCount: Int, drawsFaces: Bool) async throws {
         registerRecapFonts()
         let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -100,11 +100,16 @@ struct RecapPageSnapshotTests {
             photos: await SampleRecapPhotoLibrary().photos(year: 2026, calendar: tokyoCalendar),
             year: 2026,
             calendar: tokyoCalendar,
-            tuning: .standard,
+            tuning: { () -> RecapTuning in
+                var tuning = RecapTuning.standard
+                tuning.peopleCount = peopleCount
+                return tuning
+            }(),
             detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: peopleSet) },
-            loadFaceImage: { _ in nil }
+            loadFaceImage: { drawsFaces ? sampleRecapFaceImage(face: $0) : nil }
         )
-        #expect(people.count == expectedPersonCount)
+        #expect(people.count == peopleCount)
+        #expect(people.allSatisfy { ($0.faceImage != nil) == drawsFaces })
         for (pixelWidth, pixelHeight) in [(1206, 2622), (RecapTuning.standard.exportPixelWidth, RecapTuning.standard.exportPixelHeight)] {
             var tuning = RecapTuning.standard
             tuning.exportPixelWidth = pixelWidth
@@ -115,7 +120,7 @@ struct RecapPageSnapshotTests {
                         page: PeoplePage(people: people),
                         tuning: tuning,
                         directory: directory,
-                        fileName: "recap-page-people-\(peopleSet.rawValue)-\(pixelWidth)x\(pixelHeight).png"
+                        fileName: "recap-page-people-\(peopleCount)-\(pixelWidth)x\(pixelHeight).png"
                     ).path()
                 )
             )

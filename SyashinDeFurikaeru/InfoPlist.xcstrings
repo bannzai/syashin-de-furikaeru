@@ -24,13 +24,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one. To show the places you went, photo locations rounded to about 1 km are sent to Apple's map service."
+            "value" : "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one. To show the places you went, photo locations rounded to about 1 km are sent to Apple's map service. Faces in your photos are found and grouped on this iPhone to show the people you were with, and are never sent anywhere."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今年撮った写真からハイライトを選ぶために写真を読みます。選ぶ候補の写真は講評を書くために Apple の Private Cloud Compute へ送られます。行った場所の地名を出すために、約 1 km に丸めた写真の位置が Apple の地図のサービスへ送られます。"
+            "value" : "今年撮った写真からハイライトを選ぶために写真を読みます。選ぶ候補の写真は講評を書くために Apple の Private Cloud Compute へ送られます。行った場所の地名を出すために、約 1 km に丸めた写真の位置が Apple の地図のサービスへ送られます。一緒に写った人を出すために、写真の顔をこの iPhone の中で見分けます。顔の情報はどこにも送りません。"
           }
         }
       }

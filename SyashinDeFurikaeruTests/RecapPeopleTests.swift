@@ -222,6 +222,14 @@ struct RecapPeopleTests {
         #expect(layout.rows.flatMap { $0 } == Array(0..<30))
     }
 
+    /// 見本の顔の絵は、丸に切り抜いて見せる正方形の画像で、人ごとに地の色が違う
+    @Test func sampleFaceImagesAreSquareAndDifferPerPerson() throws {
+        let images = try sampleRecapFaces(assetLocalIdentifier: "sample-1-0", peopleSet: .mock).map { try #require(sampleRecapFaceImage(face: $0)) }
+        #expect(images.map(\.width) == [256, 256])
+        #expect(images.map(\.height) == [256, 256])
+        #expect(images[0].dataProvider?.data as Data? != images[1].dataProvider?.data as Data?)
+    }
+
     /// 見本の顔は、写真の通し番号 (月 × 1000 + 月の中の番号) を割り切る間隔の人だけが写る。見本の形でない識別子と人のいない組では誰も写らない
     @Test func sampleFacesFollowPhotoIntervals() {
         // 1000 は 2 と 4 で割り切れ、3・6・9・15 では割り切れない

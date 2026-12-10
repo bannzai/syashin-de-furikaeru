@@ -45,7 +45,7 @@ nonisolated func sampleRecapSources(
         unavailableReason: { unavailableReason },
         placeName: { sampleRecapPlaceName(coordinate: $0, placeSet: placeSet) },
         detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: peopleSet) },
-        loadFaceImage: { _ in nil }
+        loadFaceImage: { sampleRecapFaceImage(face: $0) }
     )
 }
 
