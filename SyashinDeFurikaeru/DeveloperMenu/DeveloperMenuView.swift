@@ -67,6 +67,14 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Coordinate decimal digits", value: $tuning.coordinateDecimalDigits, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_coordinate_decimal_digits", minimum: 0)
                 // ja: 同じ場所とみなす距離 (km)
                 numberField(titleKey: "Same place distance (km)", value: $tuning.samePlaceDistanceKilometers, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_same_place_distance_kilometers", minimum: 0)
+                // ja: 人のページに出す人数
+                numberField(titleKey: "People on the page", value: $tuning.peopleCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_people_count", minimum: 1)
+                // ja: 人として数える最少の枚数
+                numberField(titleKey: "Minimum photos per person", value: $tuning.minimumPersonPhotoCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_minimum_person_photo_count", minimum: 1)
+                // ja: 顔を調べる写真の上限
+                numberField(titleKey: "Photos to scan for faces", value: $tuning.facePhotoLimit, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_face_photo_limit", minimum: 0)
+                // ja: 同じ人とみなす近さ (-1〜1)
+                numberField(titleKey: "Same face similarity (-1 to 1)", value: $tuning.sameFaceSimilarity, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_same_face_similarity", minimum: -1)
                 // ja: 書き出す幅 (px)
                 numberField(titleKey: "Export width (px)", value: $tuning.exportPixelWidth, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_export_pixel_width", minimum: 1)
                 // ja: 書き出す高さ (px)

@@ -12,12 +12,12 @@ nonisolated func loadRecapPhotos(library: some PhotoLibrary, year: Int, calendar
     }
 }
 
-/// 振り返りのページの並びを返す。ページ 1 (写真の枚数)・ページ 2 (月ごとの枚数)・ページ 3 (行った場所。places が空の時は出さない) の後に、
+/// 振り返りのページの並びを返す。ページ 1 (写真の枚数)・ページ 2 (月ごとの枚数)・ページ 3 (行った場所。places が空の時は出さない)・ページ 4 (一緒に写った人。people が空の時は出さない) の後に、
 /// yearEvaluations の評価のうち photos (写真ライブラリにある year 年の写真) の評価から作ったページ 5 (評価のある月ごとに 1 ページ)・ページ 6 (12 選)・ページ 7 (まとめ)・ページ 8 (共有) を並べる。
 /// unavailableReason (PCC を使えなかった理由) がある時は、評価があってもページ 5〜8 の代わりに理由を伝えるページを 1 つ出す (issue #28 の「やること」6)。
-/// 評価が 1 枚も無く理由も無い時 (候補にできる写真が無い年) は、ページ 1〜3 だけを返す。ページ 3 は PCC を使わないため、理由がある時も出す。
+/// 評価が 1 枚も無く理由も無い時 (候補にできる写真が無い年) は、ページ 1〜4 だけを返す。ページ 3・4 は PCC を使わないため、理由がある時も出す。
 /// 1 年のひとことは、今の 12 選について書いたもの (isYearCommentCurrent) の時だけページ 7 に出す。photoImages は写真ライブラリの識別子ごとの、ページに描く写真。
-/// places は地名を付けた行った場所 (loadRecapPlaces)
+/// places は地名を付けた行った場所 (loadRecapPlaces)。people は写真の多い順の一緒に写った人 (loadRecapPeople)
 nonisolated func recapPages(
     year: Int,
     photos: [LibraryPhoto],
@@ -26,6 +26,7 @@ nonisolated func recapPages(
     unavailableReason: RecapUnavailableReason?,
     photoImages: [String: CGImage],
     places: [RecapPlace],
+    people: [RecapPerson],
     tuning: RecapTuning
 ) -> [any RecapPage] {
     let monthlyCounts = monthlyPhotoCounts(photos: photos, year: year, calendar: calendar)
@@ -34,7 +35,7 @@ nonisolated func recapPages(
         [
             PhotoCountPage(year: year, photoCount: photoCount),
             MonthlyPhotoCountPage(year: year, monthlyCounts: monthlyCounts),
-        ] + (places.isEmpty ? [] : [PlacesPage(places: places)])
+        ] + (places.isEmpty ? [] : [PlacesPage(places: places)]) + (people.isEmpty ? [] : [PeoplePage(people: people)])
     if let unavailableReason {
         return pages + [RecapUnavailablePage(reason: unavailableReason)]
     }

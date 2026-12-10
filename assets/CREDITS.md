@@ -1,6 +1,6 @@
 # 同梱した素材の出どころとライセンス
 
-アプリに同梱した書体と、振り返りで流す曲と、開発者メニューの見本の振り返りに使う写真の一覧。
+アプリに同梱した書体と、振り返りで流す曲と、人のページで顔を見分けるモデルと、開発者メニューの見本の振り返りに使う写真の一覧。
 
 ## 書体
 
@@ -19,6 +19,18 @@ OpenGameArt で CC0 1.0 (Creative Commons Zero) と示されている曲。配�
 | ファイル | 曲名 | 作者 | ライセンス | 出どころ |
 | --- | --- | --- | --- | --- |
 | `SyashinDeFurikaeru/Music/recap-music.m4a` | Funky Disco Beats to Boogie/Woogie to | Fupi | CC0 | https://opengameart.org/content/funky-disco-beats-to-boogiewoogie-to (ファイル: https://opengameart.org/sites/default/files/funkydiscobeatstoboogieslashwoogieto.flac ) |
+
+## 顔のモデル
+
+人のページで、端末の中で似た顔を束ねるために使う顔の認識のモデル SFace (Yaoyao Zhong, Weihong Deng。論文と学習のコード: https://github.com/zhongyy/SFace )。OpenCV Zoo が Apache License 2.0 で配っている重みを、Core ML のモデルに変換して置いた。ライセンスの全文は同じフォルダの `SFace-LICENSE.txt` (OpenCV Zoo の同じフォルダの `LICENSE` をそのまま置いた) で、同じフォルダのためアプリにもモデルと一緒に入る。配布元のフォルダに NOTICE のファイルは無い。クレジット表記の要否: 画面・ストアへの表記は不要 (Apache License 2.0 が求めるのは、配る時にライセンスの写しを付けることと、変更したファイルに変更した旨を示すことで、上の `SFace-LICENSE.txt` とモデルに書き込んだ説明 (下の「変換」) で満たす)。
+
+| ファイル | モデル | 作者 | ライセンス | 出どころ |
+| --- | --- | --- | --- | --- |
+| `SyashinDeFurikaeru/Models/SFace.mlpackage` | SFace (face_recognition_sface_2021dec) | Yaoyao Zhong, Weihong Deng | Apache License 2.0 | https://github.com/opencv/opencv_zoo/tree/ba91a3b91d00d76e86540d4013f944bd6b514e39/models/face_recognition_sface (ファイル: `face_recognition_sface_2021dec.onnx`。sha256 `0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79`。同じファイルが https://huggingface.co/opencv/face_recognition_sface にもあり、2026-12-10 に両方から取り直して sha256 が同じことを確かめた) |
+
+- 変換: `scripts/convert-sface-to-coreml.py` で、ONNX を onnx2torch で PyTorch に読み、coremltools 9.0 で fp16 の mlprogram にした。入力の名前は `input` (1 × 3 × 112 × 112。赤・緑・青の順、値は 0〜255)、出力の名前は `feature` (128 個)。重みの値は変えていない (fp16 に丸めただけ)。作者・ライセンス・変換した旨をモデルの説明 (author・license・version) に書き込んだ。同じスクリプトで変換し直したモデルは、同じ入力に同じ 128 個の数値を返す (2026-12-10 に coremltools の predict で確かめた)
+- 学習データ: 配布元 (OpenCV Zoo の README・LICENSE と Hugging Face のページ) には、このモデルを何の写真で学習したかの記載が無い。論文 (SFace: Sigmoid-Constrained Hypersphere Loss for Robust Face Recognition) の実験は CASIA-WebFace・VGGFace2・MS-Celeb-1M で学習しているが、配布された重みがそのどれで学習したものかは確かめていない (issue #47 で owner に報告済み)
+- 使い方: 写真と顔の数値は端末の中だけで扱い、端末の外へ送らず、端末に保存しない
 
 ## 見本の写真
 

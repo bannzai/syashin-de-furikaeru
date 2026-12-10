@@ -37,6 +37,7 @@ struct RecapPagesTests {
             unavailableReason: unavailableReason,
             photoImages: [:],
             places: places,
+            people: [],
             tuning: .standard
         )
     }
@@ -174,6 +175,7 @@ struct RecapPagesTests {
                 unavailableReason: nil,
                 photoImages: [:],
                 places: [],
+                people: [],
                 tuning: tuning
             ).first { $0 is YearHighlightsPage } as? YearHighlightsPage
         )

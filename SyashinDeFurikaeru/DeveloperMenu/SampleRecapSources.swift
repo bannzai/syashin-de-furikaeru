@@ -14,8 +14,16 @@ nonisolated let sampleRecapYearComment = "寄り道と夜更かしで出来た 1
 /// PCC の代わりに決まった評価と 1 年のひとことを返し、評価は sampleRecapStore(generation:) に保存する (本物の評価と混ぜないため)。
 /// unavailableReason を渡すと、PCC をその理由で使えないものとして扱う (使えるかの判定がその理由を返し、1 年のひとことを頼むと失敗する)。
 /// 写真には placeSet の位置を付け、地名は Apple の地図のサービスの代わりに placeSet の見本の地名を返す (通信しない)。
-/// rejectsSaving が true の時は、評価を書き込めない保存先 (sampleRecapUnwritableStore()) を使う (評価を保存できなかった時の流れを確かめるため)
-nonisolated func sampleRecapSources(photoCount: Int, placeSet: SampleRecapPlaceSet, unavailableReason: RecapUnavailableReason?, generation: Int, rejectsSaving: Bool) -> RecapSources {
+/// rejectsSaving が true の時は、評価を書き込めない保存先 (sampleRecapUnwritableStore()) を使う (評価を保存できなかった時の流れを確かめるため)。
+/// 顔は、写真の中身を読む代わりに peopleSet の見本の顔 (sampleRecapFaces) を返し、切り抜きは返さない (人のページの丸は色で塗る)。既定はモックの 6 人
+nonisolated func sampleRecapSources(
+    photoCount: Int,
+    placeSet: SampleRecapPlaceSet,
+    peopleSet: SampleRecapPeopleSet = .mock,
+    unavailableReason: RecapUnavailableReason?,
+    generation: Int,
+    rejectsSaving: Bool
+) -> RecapSources {
     let counter = SampleEvaluationCounter()
     return RecapSources(
         library: SampleRecapPhotoLibrary(photoCount: photoCount, placeSet: placeSet),
@@ -35,7 +43,9 @@ nonisolated func sampleRecapSources(photoCount: Int, placeSet: SampleRecapPlaceS
             return sampleRecapYearComment
         },
         unavailableReason: { unavailableReason },
-        placeName: { sampleRecapPlaceName(coordinate: $0, placeSet: placeSet) }
+        placeName: { sampleRecapPlaceName(coordinate: $0, placeSet: placeSet) },
+        detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: peopleSet) },
+        loadFaceImage: { _ in nil }
     )
 }
 
