@@ -91,7 +91,7 @@ nonisolated func testPhotoPlan(index: Int, photoCount: Int, year: Int, now: Date
     let totalWeight = monthWeights.reduce(0, +)
     // index を、月の重みの合計のうちのどこに当たるかに置き換え、その位置を含む月を選ぶ
     let weightPosition = Double(index) * Double(totalWeight) / Double(max(photoCount, 1))
-    // 丸めの誤差で weightPosition が重みの合計に届いた時は、写真を置く最後の月にする (12 月: 重みの無い年は無いが、型の上で月を決めるため)
+    // 丸めの誤差で weightPosition が重みの合計に届いた時は、写真を置く最後の月にする (12 月: 呼び出し元は今の年を渡し、1 月は必ず来ているため重みの無い年は来ないが、型の上で月を決めるため)
     let month = (monthWeights.indices.first { weightPosition < Double(monthWeights.prefix($0 + 1).reduce(0, +)) } ?? monthWeights.lastIndex { $0 > 0 } ?? 11) + 1
     // 位置は 10 枚のうち 6 枚に付け、旅行の月はその半分を行った場所にする。中心から約 400 m の内側にずらす (0.004 度)
     let center = testPhotoTrips[month].flatMap { index % 2 == 0 ? $0 : nil } ?? testPhotoHome

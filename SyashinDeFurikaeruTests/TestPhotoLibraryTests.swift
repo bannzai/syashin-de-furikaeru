@@ -170,6 +170,17 @@ struct TestPhotoLibraryTests {
         await progress.runningTask?.value
     }
 
+    /// 足す処理は「やめる」で止められ、消す処理 (1 回の書き込みで途中で止まらない) は止められない
+    @MainActor @Test func runRecordsWhetherOperationIsCancellable() async {
+        let progress = TestPhotosProgress()
+        progress.run(isCancellable: false) {}
+        #expect(progress.isRunningTaskCancellable == false)
+        await progress.runningTask?.value
+        progress.run(isCancellable: true) {}
+        #expect(progress.isRunningTaskCancellable == true)
+        await progress.runningTask?.value
+    }
+
     /// 「やめる」で止めた時 (処理が CancellationError を投げた時) は、エラーの説明を出さずに次の処理を始められる状態に戻る
     @MainActor @Test func runDoesNotShowErrorWhenStopped() async {
         let progress = TestPhotosProgress()

@@ -49,6 +49,18 @@ struct RecapWaitingTests {
         #expect(later.allSatisfy { $0.centerX < 1.49 && $0.centerX > -0.72 })
     }
 
+    /// 右の外へ戻った直後の写真は、大きくして傾けても画面の中に出ていない (画面の外から入ってくる)
+    @Test func wrappedCardStartsOutsideScreen() throws {
+        // 14.68 秒: いちばん大きい列 (真ん中の高さ 0.52、速さの倍率 0.21、1 周 2.2) の写真が右の外へ戻る 14.667 秒 (2.2 × 1.4 / 0.21) の直後
+        let wrapped = try #require(
+            recapWaitingFlowCards(elapsedSeconds: 14.68, flipSeconds: flipSeconds, reducesMotion: false)
+                .filter { $0.centerY == 0.52 }
+                .max { $0.centerX < $1.centerX }
+        )
+        // √2 / 2: どの向きに傾けても、四角の端は真ん中から 1 辺の √2 / 2 倍の内側にある。0.001: 戻ってから 0.013 秒に動く分と丸めの誤差の分
+        #expect(wrapped.centerX - wrapped.side * 2.squareRoot() / 2 >= 1 - 0.001)
+    }
+
     /// 動きを控える設定の時は、真ん中に 1 枚だけ止めて置き、flipSeconds ごとに次の写真に切り替わる (位置と大きさは変わらない)
     @Test func reducedMotionShowsOneCardSwitching() {
         let start = recapWaitingFlowCards(elapsedSeconds: 0, flipSeconds: flipSeconds, reducesMotion: true)
