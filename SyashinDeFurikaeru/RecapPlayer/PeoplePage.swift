@@ -130,27 +130,11 @@ nonisolated struct PeoplePage: RecapPage {
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: この人たちと
-                Text("With these people")
-                    // 26: モックの小さい見出しの大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 26, size: size)))
-                    .lineLimit(1)
-                    // 0.6: 長い言語でも 1 行に収まるまで縮められる見当
-                    .minimumScaleFactor(0.6)
-                    .frame(width: size.width * recapPageContentWidth, height: size.height * Self.smallHeadingHeight, alignment: .topLeading)
-                    .offset(x: size.width * recapPageSideInset, y: size.height * Self.smallHeadingTop)
+                smallHeading(text: Text("With these people"), size: size)
                 // ja: たくさん
                 //
                 // 写ってた
-                Text("Seen in so many\nof your photos")
-                    // 64: モックの大きい見出しの大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 64, size: size)))
-                    // 1.05: モックの line-height。SwiftUI の行の間は文字の大きさに足す分で指定する
-                    .lineSpacing(recapScaled(mockPoints: 64 * 0.05, size: size))
-                    .lineLimit(2)
-                    // 0.4: 長い言語でも 2 行に収まるまで縮められる見当
-                    .minimumScaleFactor(0.4)
-                    .frame(width: size.width * recapPageContentWidth, height: size.height * Self.bigHeadingHeight, alignment: .topLeading)
-                    .offset(x: size.width * recapPageSideInset, y: size.height * (Self.smallHeadingTop + Self.smallHeadingHeight))
+                bigHeading(text: Text("Seen in so many\nof your photos"), size: size)
                 VStack(spacing: recapScaled(mockPoints: Self.rowMockSpacing * layout.scale, size: size)) {
                     ForEach(Array(layout.rows.enumerated()), id: \.offset) { _, row in
                         HStack(alignment: .center, spacing: recapScaled(mockPoints: Self.columnMockSpacing * layout.scale, size: size)) {
@@ -168,48 +152,48 @@ nonisolated struct PeoplePage: RecapPage {
         )
     }
 
-    /// 顔を調べている間 (isFinding が true) と、調べ終えて誰もいなかった時に、丸の代わりに出す見出しと一言。
-    /// 見出しの位置と大きさは人がいる時の見出しと同じにし、調べている間は、丸を並べる間の上下の中央に、elapsedSeconds で順に濃くなる 3 つの点を置く
-    @MainActor private func statusContent(size: CGSize, isFinding: Bool, elapsedSeconds: Double) -> some View {
-        ZStack(alignment: .topLeading) {
-            Group {
-                if isFinding {
-                    // ja: この人たちと
-                    Text("With these people")
-                } else {
-                    // ja: 一緒に写った人
-                    Text("People in your photos")
-                }
-            }
-            // 26: モックの小さい見出しの大きさ (人がいる時の見出しと同じ)
+    /// 小さい見出し text を、ページの上の小さい見出しの位置と大きさに置く (人がいる時・調べている間・誰もいなかった時で同じ)
+    @MainActor private func smallHeading(text: Text, size: CGSize) -> some View {
+        text
+            // 26: モックの小さい見出しの大きさ
             .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 26, size: size)))
             .lineLimit(1)
-            // 0.6: 人がいる時の見出しと同じ縮め方
+            // 0.6: 長い言語でも 1 行に収まるまで縮められる見当
             .minimumScaleFactor(0.6)
             .frame(width: size.width * recapPageContentWidth, height: size.height * Self.smallHeadingHeight, alignment: .topLeading)
             .offset(x: size.width * recapPageSideInset, y: size.height * Self.smallHeadingTop)
-            Group {
-                if isFinding {
-                    // ja: 顔を
-                    //
-                    // 探しています
-                    Text("Looking for\nfaces…")
-                } else {
-                    // ja: 顔が
-                    //
-                    // 見つからなかった
-                    Text("No faces\nfound")
-                }
-            }
-            // 64: モックの大きい見出しの大きさ (人がいる時の見出しと同じ)
+    }
+
+    /// 大きい見出し text (2 行まで) を、小さい見出しの下の大きい見出しの位置と大きさに置く (人がいる時・調べている間・誰もいなかった時で同じ)
+    @MainActor private func bigHeading(text: Text, size: CGSize) -> some View {
+        text
+            // 64: モックの大きい見出しの大きさ
             .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 64, size: size)))
-            // 1.05: モックの line-height。人がいる時の見出しと同じ
+            // 1.05: モックの line-height。SwiftUI の行の間は文字の大きさに足す分で指定する
             .lineSpacing(recapScaled(mockPoints: 64 * 0.05, size: size))
             .lineLimit(2)
-            // 0.4: 人がいる時の見出しと同じ縮め方
+            // 0.4: 長い言語でも 2 行に収まるまで縮められる見当
             .minimumScaleFactor(0.4)
             .frame(width: size.width * recapPageContentWidth, height: size.height * Self.bigHeadingHeight, alignment: .topLeading)
             .offset(x: size.width * recapPageSideInset, y: size.height * (Self.smallHeadingTop + Self.smallHeadingHeight))
+    }
+
+    /// 顔を調べている間 (isFinding が true) と、調べ終えて誰もいなかった時に、丸の代わりに出す見出しと一言。
+    /// 調べている間は、丸を並べる間の上下の中央に、elapsedSeconds で順に濃くなる 3 つの点を置く
+    @MainActor private func statusContent(size: CGSize, isFinding: Bool, elapsedSeconds: Double) -> some View {
+        ZStack(alignment: .topLeading) {
+            // ja: この人たちと
+            //
+            // (調べ終えて誰もいなかった時) 一緒に写った人
+            smallHeading(text: isFinding ? Text("With these people") : Text("People in your photos"), size: size)
+            // ja: 顔を
+            //
+            // 探しています
+            //
+            // (調べ終えて誰もいなかった時) 顔が
+            //
+            // 見つからなかった
+            bigHeading(text: isFinding ? Text("Looking for\nfaces…") : Text("No faces\nfound"), size: size)
             if isFinding {
                 // ProgressView は使わず、SwiftUI の図形だけで描く。ProgressView は画像の書き出し (ImageRenderer) で描けず、共有する画像に禁止の印が出たため (CI の画像の書き出しで確かめた)
                 // 18: 点の直径と同じ間隔にし、3 つの点が 1 つの印にまとまって見える見当
