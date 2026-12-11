@@ -6,7 +6,7 @@
 set -uo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-work="$(mktemp -d)"
+work="$(mktemp -d)" || exit 1
 trap 'rm -rf "$work"' EXIT
 pass=0
 fail=0
@@ -43,6 +43,7 @@ echo '{"result":' > "$fixtures/broken.json"
 # ケースごとに新しい作業ディレクトリへ Makefile と解決スクリプトを写して make を実行する (前のケースの tmp/devices.json を残さないため)。
 # make が環境から拾う変数は落とし、渡す値は引数 (環境変数は env の形 NAME=VALUE、make の変数は make の引数) で渡す。
 # 結果は $case_dir の make.out・make.err・calls.log と $make_code に残す
+# LC_ALL=C は、recipe_failed_with が照合する make の「Error <code>」の行を、make を訳した版でも英語のまま出させるため
 run_make() {
   local name="$1"
   shift
@@ -61,7 +62,7 @@ run_make() {
     cd "$case_dir" || exit 99
     env -u DEVICE -u IOS_DEVICE_UDID -u DESTINATION -u SIMULATOR_UDID -u DEVELOPMENT_TEAM -u FASTLANE_TEAM_ID \
       -u MAKEFLAGS -u MAKELEVEL -u MFLAGS -u FAKE_DEVICES_JSON -u FAKE_SIM_UDID \
-      PATH="$fake_bin:$PATH" FAKE_CALLS="$case_dir/calls.log" ${env_args[@]+"${env_args[@]}"} \
+      LC_ALL=C PATH="$fake_bin:$PATH" FAKE_CALLS="$case_dir/calls.log" ${env_args[@]+"${env_args[@]}"} \
       make "$@" > make.out 2> make.err
   )
   make_code=$?
@@ -101,7 +102,9 @@ calls_have_sequence() {
 
 # calls.log に、引数と完全に一致する行が無いか (そのコマンド・引数が呼ばれていないか)
 calls_lack() {
-  ! grep -qxF -- "$1" "$case_dir/calls.log"
+  # grep の失敗 (exit 2) を「無い」と読まないよう、exit 1 だけを真にする
+  grep -qxF -- "$1" "$case_dir/calls.log"
+  [ "$?" -eq 1 ]
 }
 
 # make の標準エラーに文言があるか
@@ -111,7 +114,8 @@ stderr_has() {
 
 # make の標準エラーに文言が無いか
 stderr_lacks() {
-  ! grep -qF -- "$1" "$case_dir/make.err"
+  grep -qF -- "$1" "$case_dir/make.err"
+  [ "$?" -eq 1 ]
 }
 
 # make は recipe の終了コードを「Error <code>」と書いて自分は 2 で終わるため、recipe の終了コードはこの文言で見る
@@ -188,14 +192,18 @@ run_make test-destination-given FAKE_SIM_UDID=SIM-UDID-1 -- test "DESTINATION=pl
 check "DESTINATION を指定した時は sim-boot の UDID ではなく指定の destination でテストする" \
   calls_have_sequence -destination "platform=iOS Simulator,name=iPhone 17"
 check "DESTINATION を指定した時は sim-boot の UDID を使わない" calls_lack "platform=iOS Simulator,id=SIM-UDID-1"
+check "DESTINATION を指定した時は make が成功する" test "$make_code" -eq 0
 
 # ---- device: 署名の Team ID (install-device の前段) ----
 
 run_make device-team-empty -- device
 check "DEVELOPMENT_TEAM も FASTLANE_TEAM_ID も無い時は Team ID が空のエラーで止まる" stderr_has "Error: DEVELOPMENT_TEAM が空です"
+check "Team ID が空の時は recipe が exit 1 で終わる" recipe_failed_with 1
 check "Team ID が空の時は xcodebuild を呼ばない" calls_lack "--- xcodebuild"
 
 run_make install-device-team-empty IOS_DEVICE_UDID=PHONE-ENV -- install-device
+check "Team ID が空の時は install-device も Team ID が空のエラーで止まる" stderr_has "Error: DEVELOPMENT_TEAM が空です"
+check "Team ID が空の時は install-device が exit 1 で終わる" recipe_failed_with 1
 check "Team ID が空の時は install-device もインストールに進まない" not_installed
 
 run_make device-team-from-fastlane FASTLANE_TEAM_ID=TEAM-FASTLANE -- device
@@ -208,6 +216,7 @@ check "DEVELOPMENT_TEAM を指定した時は FASTLANE_TEAM_ID より優先す�
 
 run_make ios-udid-unresolved FAKE_SIM_UDID= -- ios
 check "sim-boot が UDID を出さない時は ios が simulator を解決できないエラーで止まる" stderr_has "Error: sim-boot で Simulator を解決できません"
+check "UDID が無い時は ios が exit 1 で終わる" recipe_failed_with 1
 check "UDID が無い時は simulator に入れない" calls_lack simctl
 
 run_make ios-udid-from-sim-boot FAKE_SIM_UDID=SIM-UDID-1 -- ios

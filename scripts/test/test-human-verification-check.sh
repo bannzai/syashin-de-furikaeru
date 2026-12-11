@@ -5,7 +5,7 @@
 set -uo pipefail
 
 workflow="$(cd "$(dirname "$0")/../.." && pwd)/.github/workflows/human-verification-check.yml"
-work="$(mktemp -d)"
+work="$(mktemp -d)" || exit 1
 trap 'rm -rf "$work"' EXIT
 check_script="$work/check.sh"
 pass=0
@@ -89,6 +89,7 @@ expect_output "未チェックが 2 件の時は件数を出す" "未チェッ�
 
 # 行末の空白は書いたままだと整形で消えるため、printf で作る
 expect 0 "見出しの行末に空白があってもセクションとして読み、チェック済みなら成功する" "$(printf '## 人間が確認  \n\n- [x] 確かめた\n')"
+expect_output "見出しの行末に空白がある時もセクションを読んで全部チェック済みと出す" "すべてチェック済みです"
 
 expect 1 "見出しの行末に空白があってもセクションとして読み、未チェックを見つける" "$(printf '## 人間が確認  \n\n- [ ] 確かめる\n')"
 
@@ -97,6 +98,7 @@ expect 1 "見出しの行末に空白があってもセクションとして読�
 expect 1 "CRLF の body でも未チェックを見つける" "$(printf '## 人間が確認\r\n\r\n- [ ] 実機で確かめる\r\n')"
 
 expect 0 "CRLF の body で全部チェック済みなら成功する" "$(printf '## 人間が確認\r\n\r\n- [x] 確かめた\r\n\r\n## 次のセクション\r\n\r\n- [ ] 対象外\r\n')"
+expect_output "CRLF の body でもセクションを読んで全部チェック済みと出す" "すべてチェック済みです"
 
 # ---- リストの形 ----
 
