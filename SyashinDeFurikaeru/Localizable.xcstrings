@@ -1579,22 +1579,22 @@
         }
       }
     },
-    "Waiting flip (s)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "待つ間に写真を 1 枚めくる秒数"
-          }
-        }
-      }
-    },
     "Waiting message (s)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "待つ間の文を出しておく秒数"
+          }
+        }
+      }
+    },
+    "Waiting photo pace (s)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待つ間の写真の速さの秒数"
           }
         }
       }

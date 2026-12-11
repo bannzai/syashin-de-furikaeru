@@ -47,8 +47,7 @@ struct TestPhotoLibraryTests {
 
     /// 10 枚のうち 6 枚に位置があり、位置は家と旅行先のいくつかの場所の近く (約 400 m の内側) にまとまる
     @Test func clustersLocationsAroundFewPlaces() {
-        let plans = plans(now: now)
-        let locations = plans.compactMap(\.location)
+        let locations = plans(now: now).compactMap(\.location)
         #expect(locations.count == 12_000)
         // 0.004 度: 緯度で約 440 m。どの位置も、家か旅行先のどれかの緯度と経度からそれぞれ 0.004 度の内側にある
         #expect(
@@ -145,6 +144,22 @@ struct TestPhotoLibraryTests {
         progress.run { await started.increment() }
         await progress.runningTask?.value
         #expect(await started.count == 2)
+    }
+
+    /// 処理がエラーを投げた時は、エラーの説明を出して次の処理を始められる状態に戻り、次の処理を始めた時にエラーの説明を消す
+    @MainActor @Test func runShowsErrorAndAllowsNextOperation() async {
+        /// 処理が投げるエラー
+        struct AddingFailed: Error {}
+        let progress = TestPhotosProgress()
+        progress.run { throw AddingFailed() }
+        await progress.runningTask?.value
+        #expect(progress.errorDescription != nil)
+        #expect(progress.runningTask == nil)
+        let (gate, release) = AsyncStream.makeStream(of: Void.self)
+        progress.run { for await _ in gate { break } }
+        #expect(progress.errorDescription == nil)
+        release.yield()
+        await progress.runningTask?.value
     }
 }
 

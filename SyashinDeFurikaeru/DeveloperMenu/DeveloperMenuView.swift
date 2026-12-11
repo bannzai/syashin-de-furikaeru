@@ -11,7 +11,7 @@ struct DeveloperMenuView: View {
     /// 「使えない時の表示」で、写真へのアクセスが許可されていないことを知らせるアラートを出しているか
     @State private var isShowingPhotoAccessDenied = false
 
-    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと開くまでの時間を測る画面と地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
+    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと開くまでの時間を測る画面とテスト用の写真の画面と地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
     var body: some View {
         Form {
             Section {
@@ -72,8 +72,8 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Count-up (s)", value: $tuning.countUpSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_count_up_seconds", minimum: 0)
                 // ja: 音楽の音量 (0〜1)
                 numberField(titleKey: "Music volume (0-1)", value: $tuning.musicVolume, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_music_volume", minimum: 0)
-                // ja: 待つ間に写真を 1 枚めくる秒数
-                numberField(titleKey: "Waiting flip (s)", value: $tuning.waitingFlipSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_waiting_flip_seconds", minimum: 0)
+                // ja: 待つ間の写真の速さの秒数
+                numberField(titleKey: "Waiting photo pace (s)", value: $tuning.waitingFlipSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_waiting_flip_seconds", minimum: 0)
                 // ja: 待つ間の文を出しておく秒数
                 numberField(titleKey: "Waiting message (s)", value: $tuning.waitingMessageSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_waiting_message_seconds", minimum: 0)
                 // ja: 月ごとに出す場所の数
