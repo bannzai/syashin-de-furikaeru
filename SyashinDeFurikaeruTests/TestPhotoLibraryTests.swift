@@ -64,14 +64,14 @@ struct TestPhotoLibraryTests {
     @Test func convertsHueToSaturatedColor() {
         for (hue, expected) in [
             (0.0, (1.0, 0.0, 0.0)),
-            (1.0 / 12, (1.0, 0.5, 0.0)),
+            (1 / 12, (1, 0.5, 0)),
             (3.0 / 12, (0.5, 1.0, 0.0)),
             (5.0 / 12, (0.0, 1.0, 0.5)),
             (7.0 / 12, (0.0, 0.5, 1.0)),
             (9.0 / 12, (0.5, 0.0, 1.0)),
             (11.0 / 12, (1.0, 0.0, 0.5)),
             (1.25, (0.5, 1.0, 0.0)),
-        ] {
+        ] as [(Double, (Double, Double, Double))] {
             let color = hsbToRGB(hue: hue)
             // 1e-9: 色相を 6 倍して区間に分ける時の浮動小数の誤差の分
             #expect(abs(color.red - expected.0) < 1e-9 && abs(color.green - expected.1) < 1e-9 && abs(color.blue - expected.2) < 1e-9, "hue: \(hue)")
