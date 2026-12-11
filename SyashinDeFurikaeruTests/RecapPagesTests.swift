@@ -92,10 +92,10 @@ struct RecapPagesTests {
         #expect(!pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil).contains { $0 is PeoplePage })
     }
 
-    /// 顔を調べている間の 3 つの点は、どの時刻でも濃い点がちょうど 1 つで、左から順に濃い点が移り、3 つ目の後は 1 つ目に戻る
+    /// 顔を調べている間の 3 つの点は、どの時刻でも濃い点がちょうど 1 つで、左から順に濃い点が移り、3 つ目の後は 1 つ目に戻る。時刻は 0.4 秒の区切りの真ん中で見る (区切りちょうどは浮動小数点の割り算の誤差でどちらの点にもなり得るため)
     @Test func findingDotsLightUpOneAtATimeInOrder() {
         #expect(
-            [0.0, 0.4, 0.8, 1.2, 1.6].map { elapsedSeconds in
+            [0.2, 0.6, 1.0, 1.4, 1.8].map { elapsedSeconds in
                 (0..<3).filter { PeoplePage.findingDotOpacity(dotIndex: $0, elapsedSeconds: elapsedSeconds) == 1 }
             } == [[0], [1], [2], [0], [1]]
         )
