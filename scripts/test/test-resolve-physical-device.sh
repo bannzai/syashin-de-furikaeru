@@ -36,6 +36,7 @@ expect() {
   fi
 }
 
+# 下の 2026-12-11 の実測の組み合わせより前のケースは、実測していない値 (simulator の connected、実機の disconnected・connected) を仮に置いた入力
 write_devices "$work/none.json"
 expect "端末が 1 台も無い時は決められない" "" 1 "$work/none.json"
 
@@ -43,10 +44,17 @@ write_devices "$work/simulator-only.json" SIM-1 simulated connected
 expect "接続中の simulator だけの時は決められない" "" 1 "$work/simulator-only.json"
 
 write_devices "$work/one-disconnected.json" PHONE-1 physical disconnected
-expect "実機が 1 台なら、待機中 (disconnected) でもそれに決まる" "PHONE-1" 0 "$work/one-disconnected.json"
+expect "実機が 1 台なら、connected でない (disconnected) 時もそれに決まる" "PHONE-1" 0 "$work/one-disconnected.json"
 
 write_devices "$work/one-with-simulator.json" SIM-1 simulated connected PHONE-1 physical disconnected
 expect "接続中の simulator があっても、実機 1 台に決まる" "PHONE-1" 0 "$work/one-with-simulator.json"
+
+# 2026-12-11 に devicectl の出力で実測した組み合わせ (resolve-physical-device.sh のヘッダー)
+write_devices "$work/measured-unavailable-with-simulator.json" SIM-1 simulated disconnected PHONE-1 physical unavailable
+expect "つながっていない実機 (unavailable) と起動していない simulator なら、実機に決まる" "PHONE-1" 0 "$work/measured-unavailable-with-simulator.json"
+
+write_devices "$work/simulator-disconnected-only.json" SIM-1 simulated disconnected
+expect "起動していない simulator (disconnected) だけの時は決められない" "" 1 "$work/simulator-disconnected-only.json"
 
 write_devices "$work/two-one-connected.json" PHONE-1 physical disconnected PHONE-2 physical connected
 expect "実機が 2 台で接続中が 1 台なら、接続中の方に決まる" "PHONE-2" 0 "$work/two-one-connected.json"
@@ -55,7 +63,7 @@ write_devices "$work/two-both-connected.json" PHONE-1 physical connected PHONE-2
 expect "実機が 2 台とも接続中なら決められない" "" 1 "$work/two-both-connected.json"
 
 write_devices "$work/two-none-connected.json" PHONE-1 physical disconnected PHONE-2 physical disconnected
-expect "実機が 2 台とも待機中なら決められない" "" 1 "$work/two-none-connected.json"
+expect "実機が 2 台とも connected でないなら決められない" "" 1 "$work/two-none-connected.json"
 
 expect "ファイルが無い時は使い方のエラー (exit 2)" "" 2 "$work/missing.json"
 
