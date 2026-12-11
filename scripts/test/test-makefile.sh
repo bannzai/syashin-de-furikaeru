@@ -85,10 +85,11 @@ check() {
 
 # calls.log に、連続する引数の並びがあるか (例: --device と PHONE-1 が隣り合う)
 calls_have_sequence() {
-  awk -v want="$(printf '%s\n' "$@")" '
+  # awk -v は値の中のバックスラッシュをエスケープとして解釈するため、値をそのまま渡せる環境変数で渡す
+  WANT="$(printf '%s\n' "$@")" awk '
     { lines[NR] = $0 }
     END {
-      n = split(want, w, "\n")
+      n = split(ENVIRON["WANT"], w, "\n")
       for (i = 1; i + n - 1 <= NR; i++) {
         ok = 1
         for (j = 1; j <= n; j++) if (lines[i + j - 1] != w[j]) { ok = 0; break }
