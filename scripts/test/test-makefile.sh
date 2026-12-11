@@ -61,7 +61,7 @@ run_make() {
     cd "$case_dir" || exit 99
     env -u DEVICE -u IOS_DEVICE_UDID -u DESTINATION -u SIMULATOR_UDID -u DEVELOPMENT_TEAM -u FASTLANE_TEAM_ID \
       -u MAKEFLAGS -u MAKELEVEL -u MFLAGS -u FAKE_DEVICES_JSON -u FAKE_SIM_UDID \
-      PATH="$fake_bin:$PATH" FAKE_CALLS="$case_dir/calls.log" "${env_args[@]}" \
+      PATH="$fake_bin:$PATH" FAKE_CALLS="$case_dir/calls.log" ${env_args[@]+"${env_args[@]}"} \
       make "$@" > make.out 2> make.err
   )
   make_code=$?
