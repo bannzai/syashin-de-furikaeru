@@ -60,16 +60,18 @@ nonisolated func recapWaitingFlowCards(elapsedSeconds: Double, flipSeconds: Doub
     }
     return recapWaitingFlowLanes.enumerated().flatMap { laneIndex, lane in
         let spacing = lane.side + recapWaitingFlowGap
-        // 画面の右の外 (1 + 1 辺の半分) から左の外 (-1 辺の半分) までの長さ (1 + 1 辺) を 1 周が覆う、列に並べておく写真の数。
-        // 1 周がこの長さ以上あれば、左の外へ出た写真が右の外へ戻る時に画面の中で消えて見えない
-        let cardCount = Int(((1 + lane.side) / spacing).rounded(.up))
+        // 描いた写真の真ん中から端までのいちばん遠い長さ。1.15: 写真を大きくするいちばん大きい倍率 (下の side)。√2 / 2: どの向きに傾けても、傾けた四角の端は真ん中から 1 辺の √2 / 2 倍の内側にある
+        let margin = lane.side * 1.15 * 2.squareRoot() / 2
+        // 画面の右の外 (1 + margin) から左の外 (-margin) までの長さ (1 + 2 × margin) を 1 周が覆う、列に並べておく写真の数。
+        // 1 周がこの長さ以上あれば、左の外へ出た写真が右の外へ戻る時に画面の中で消えて見えず、戻った写真も画面の外から入ってくる
+        let cardCount = Int(((1 + 2 * margin) / spacing).rounded(.up))
         let loopLength = Double(cardCount) * spacing
         let travel = flipSeconds > 0 ? elapsed * lane.speedFactor / flipSeconds : 0
         return (0..<cardCount).map { cardIndex in
             let position = travel + Double(cardIndex) * spacing
             let sequence = ((Int((position / loopLength).rounded(.down)) * cardCount + cardIndex) * recapWaitingFlowLanes.count) + laneIndex
             return RecapWaitingFlowCard(
-                centerX: 1 + lane.side / 2 - position.truncatingRemainder(dividingBy: loopLength),
+                centerX: 1 + margin - position.truncatingRemainder(dividingBy: loopLength),
                 centerY: lane.centerY,
                 // 0.85〜1.15 倍: 通り過ぎるたびに大きさが変わったと分かり、列の大きさの違いは崩さない幅。0.618: 続く番号の倍率が近い値にならない、黄金比の小数の部分
                 side: lane.side * (0.85 + 0.3 * (Double(sequence) * 0.618).truncatingRemainder(dividingBy: 1)),

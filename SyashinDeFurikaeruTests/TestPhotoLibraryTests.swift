@@ -37,6 +37,14 @@ struct TestPhotoLibraryTests {
         #expect(counts.values.reduce(0, +) == 20_000)
     }
 
+    /// 今が年の初め (2 月 10 日) の時は、写真を 1 月と 2 月だけに分け、来ていない 3 月より後に置かず、撮った日が今に揃わない (今と同じ時刻の写真は 1% より少ない。組の終わりの続きの写真だけが今に揃い得る)
+    @Test func placesPhotosOnlyInMonthsThatHaveCome() {
+        let february = calendar.date(from: DateComponents(year: 2026, month: 2, day: 10, hour: 12))!
+        let earlyPlans = plans(now: february)
+        #expect(Set(earlyPlans.map { calendar.component(.month, from: $0.creationDate) }) == [1, 2])
+        #expect(earlyPlans.filter { $0.creationDate == february }.count < earlyPlans.count / 100)
+    }
+
     /// 5 枚ごとの後ろの 3 枚は 1 秒おきに撮った続きの写真になる (近い写真をまとめる処理が働く)
     @Test func includesBursts() {
         let plans = plans(now: now)
@@ -133,15 +141,15 @@ struct TestPhotoLibraryTests {
         let progress = TestPhotosProgress()
         let started = OperationCounter()
         let (gate, release) = AsyncStream.makeStream(of: Void.self)
-        progress.run {
+        progress.run(isCancellable: true) {
             await started.increment()
             for await _ in gate { break }
         }
-        progress.run { await started.increment() }
+        progress.run(isCancellable: true) { await started.increment() }
         release.yield()
         await progress.runningTask?.value
         #expect(await started.count == 1)
-        progress.run { await started.increment() }
+        progress.run(isCancellable: true) { await started.increment() }
         await progress.runningTask?.value
         #expect(await started.count == 2)
     }
@@ -151,15 +159,24 @@ struct TestPhotoLibraryTests {
         /// 処理が投げるエラー
         struct AddingFailed: Error {}
         let progress = TestPhotosProgress()
-        progress.run { throw AddingFailed() }
+        progress.run(isCancellable: true) { throw AddingFailed() }
         await progress.runningTask?.value
         #expect(progress.errorDescription != nil)
         #expect(progress.runningTask == nil)
         let (gate, release) = AsyncStream.makeStream(of: Void.self)
-        progress.run { for await _ in gate { break } }
+        progress.run(isCancellable: true) { for await _ in gate { break } }
         #expect(progress.errorDescription == nil)
         release.yield()
         await progress.runningTask?.value
+    }
+
+    /// 「やめる」で止めた時 (処理が CancellationError を投げた時) は、エラーの説明を出さずに次の処理を始められる状態に戻る
+    @MainActor @Test func runDoesNotShowErrorWhenStopped() async {
+        let progress = TestPhotosProgress()
+        progress.run(isCancellable: true) { throw CancellationError() }
+        await progress.runningTask?.value
+        #expect(progress.errorDescription == nil)
+        #expect(progress.runningTask == nil)
     }
 }
 

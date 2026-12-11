@@ -79,15 +79,20 @@ nonisolated let testPhotoTrips: [Int: PhotoCoordinate] = [
     12: PhotoCoordinate(latitude: 43.0687, longitude: 141.3508),
 ]
 
-/// 組の index 番目 (0 から) のテスト用の写真の作り方を返す。photoCount 枚を year 年の 1 月 1 日から now (year 年が終わっていればその年の終わり) までに、testPhotoMonthWeights の割合で月に分けて置く。
+/// 組の index 番目 (0 から) のテスト用の写真の作り方を返す。photoCount 枚を year 年の 1 月 1 日から now (year 年が終わっていればその年の終わり) までに、testPhotoMonthWeights の割合で、月の初めが now までに来た月だけに分けて置く。
 /// 5 枚ごとの後ろの 3 枚は 1 秒おきに撮った続きの写真にし、10 枚のうち 6 枚に位置を付ける。samplePhotoCount は元にする見本の写真の数 (1 以上)。
 /// 同じ引数には同じ作り方を返す (足すのを途中で止めて足し直しても、足した写真と同じ並びで続けるため)
 nonisolated func testPhotoPlan(index: Int, photoCount: Int, year: Int, now: Date, calendar: Calendar, samplePhotoCount: Int) -> TestPhotoPlan {
-    let totalWeight = testPhotoMonthWeights.reduce(0, +)
+    // まだ来ていない月 (月の初めが now より後) の重みは 0 にし、写真を来た月の間だけに分ける (来ていない月の写真は撮った日が now に揃い、日付の分かれ方が本物と違ってしまうため)
+    let monthWeights = testPhotoMonthWeights.enumerated().map { monthIndex, weight in
+        // 月の初めの日付を作れない時は来た月として扱う (重みを消すと写真を置く月が無くなり得るため。グレゴリオ暦の 1〜12 月では起きない)
+        (calendar.date(from: DateComponents(year: year, month: monthIndex + 1)).map { $0 <= now } ?? true) ? weight : 0
+    }
+    let totalWeight = monthWeights.reduce(0, +)
     // index を、月の重みの合計のうちのどこに当たるかに置き換え、その位置を含む月を選ぶ
     let weightPosition = Double(index) * Double(totalWeight) / Double(max(photoCount, 1))
-    // 12 月: 丸めの誤差で weightPosition が重みの合計に届いた時の、最後の月
-    let month = (testPhotoMonthWeights.indices.first { weightPosition < Double(testPhotoMonthWeights.prefix($0 + 1).reduce(0, +)) } ?? 11) + 1
+    // 丸めの誤差で weightPosition が重みの合計に届いた時は、写真を置く最後の月にする (12 月: 重みの無い年は無いが、型の上で月を決めるため)
+    let month = (monthWeights.indices.first { weightPosition < Double(monthWeights.prefix($0 + 1).reduce(0, +)) } ?? monthWeights.lastIndex { $0 > 0 } ?? 11) + 1
     // 位置は 10 枚のうち 6 枚に付け、旅行の月はその半分を行った場所にする。中心から約 400 m の内側にずらす (0.004 度)
     let center = testPhotoTrips[month].flatMap { index % 2 == 0 ? $0 : nil } ?? testPhotoHome
     // 7919: 100 と互いに素な素数。続く番号の写真が近くに並ばず、100 枚ごとにしか同じずれに戻らないため
@@ -97,8 +102,8 @@ nonisolated func testPhotoPlan(index: Int, photoCount: Int, year: Int, now: Date
         creationDate: min(
             testPhotoGroupStart(
                 // 1e-9: 割り算の丸めの誤差で、組の境目の番号が前の組に入らないようにする
-                indexInMonth: (weightPosition - Double(testPhotoMonthWeights.prefix(month - 1).reduce(0, +))) * Double(photoCount) / Double(totalWeight) + 1e-9,
-                photosInMonth: Double(photoCount) * Double(testPhotoMonthWeights[month - 1]) / Double(totalWeight),
+                indexInMonth: (weightPosition - Double(monthWeights.prefix(month - 1).reduce(0, +))) * Double(photoCount) / Double(totalWeight) + 1e-9,
+                photosInMonth: Double(photoCount) * Double(monthWeights[month - 1]) / Double(totalWeight),
                 monthStart: calendar.date(from: DateComponents(year: year, month: month)) ?? now,
                 monthEnd: min(calendar.date(from: DateComponents(year: year, month: month + 1)) ?? now, now)
             ).addingTimeInterval([0, 1800, 3600, 3601, 3602][index % 5]),
@@ -251,6 +256,8 @@ nonisolated func addTestPhotos(
     while let currentBatch = pendingBatch {
         try Task.checkCancellation()
         let batch = try await currentBatch.value
+        // 作るのを待つ間に「やめる」が押されても、作るタスクは別のタスクで最後まで進むため、書き込む前にもう一度確かめる
+        try Task.checkCancellation()
         nextIndex += batch.count
         pendingBatch = nextIndex < target ? encodingTask(range: nextIndex..<min(nextIndex + batchSize, target)) : nil
         try await PHPhotoLibrary.shared().performChanges {

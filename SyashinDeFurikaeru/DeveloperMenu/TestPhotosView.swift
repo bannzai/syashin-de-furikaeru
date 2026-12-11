@@ -14,16 +14,22 @@ import SwiftUI
     var availableBytes: Int64?
     /// 進めている足す処理・消す処理。進めている間はほかのボタンを押せなくし、「やめる」で取り消す
     var runningTask: Task<Void, Never>?
+    /// 進めている処理を「やめる」で止められるか。足す処理は止められ、消す処理は 1 回の書き込みで途中で止まらないため止められない
+    var isRunningTaskCancellable = false
     /// 最後に失敗した時のエラーの説明。成功した時は nil
     var errorDescription: String?
 
-    /// operation を runningTask として進め、終わったら枚数と空きを読み直す。失敗した時はエラーの説明を出す。進めている処理がある時は何もしない
-    func run(operation: @escaping @Sendable () async throws -> Void) {
+    /// operation を runningTask として進め、終わったら枚数と空きを読み直す。失敗した時はエラーの説明を出し、「やめる」で止めた時 (CancellationError) は出さない。
+    /// isCancellable は「やめる」を出すか。進めている処理がある時は何もしない
+    func run(isCancellable: Bool, operation: @escaping @Sendable () async throws -> Void) {
         guard runningTask == nil else { return }
         errorDescription = nil
+        isRunningTaskCancellable = isCancellable
         runningTask = Task {
             do {
                 try await operation()
+            } catch is CancellationError {
+                // 「やめる」で止めた時は失敗ではないため、エラーの説明を出さない
             } catch {
                 errorDescription = String(describing: error)
             }
@@ -78,11 +84,11 @@ struct TestPhotosView: View {
                     .accessibilityIdentifier("debug_test_photos_reload")
                 // ja: テスト用の写真を消す
                 Button("Delete test photos", role: .destructive) {
-                    progress.run { try await deleteTestPhotos() }
+                    progress.run(isCancellable: false) { try await deleteTestPhotos() }
                 }
                 .disabled(progress.runningTask != nil)
                 .accessibilityIdentifier("debug_test_photos_delete")
-                if progress.runningTask != nil {
+                if progress.runningTask != nil, progress.isRunningTaskCancellable {
                     // ja: やめる
                     Button("Stop") { progress.runningTask?.cancel() }
                         .accessibilityIdentifier("debug_test_photos_stop")
@@ -102,7 +108,7 @@ struct TestPhotosView: View {
 
     /// set のアルバムの写真が targetCount 枚になるまで足す。写真ライブラリへの書き込みの許可を求めてから足す
     private func add(set: TestPhotoSet, targetCount: Int) {
-        progress.run {
+        progress.run(isCancellable: true) {
             _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
             try await addTestPhotos(
                 set: set,

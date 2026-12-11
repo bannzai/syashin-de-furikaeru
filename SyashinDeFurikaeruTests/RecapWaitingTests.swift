@@ -44,9 +44,9 @@ struct RecapWaitingTests {
         #expect(Set(start.map(\.sequence)).count == start.count)
         #expect(Set(later.map(\.sequence)).count == later.count)
         #expect(Set(later.map(\.sequence)).isDisjoint(with: start.map(\.sequence)))
-        // 写真の真ん中の横の位置は、右の外 (1 + 列の 1 辺の半分) から、そこから 1 周 (間隔 × 列の枚数) 戻った所までに収まる。
-        // 1.31・-0.91: いちばん大きい列 (1 辺 0.6、間隔 0.6 + 0.5、2 枚で 1 周 2.2) の右の端 1.3 と左の端 1.3 - 2.2 = -0.9 に、丸めの誤差の分の 0.01 を足した値
-        #expect(later.allSatisfy { $0.centerX < 1.31 && $0.centerX > -0.91 })
+        // 写真の真ん中の横の位置は、右の外 (1 + 描いた写真の端までの長さ) から、そこから 1 周 (間隔 × 列の枚数) 戻った所までに収まる。
+        // 1.49・-0.72: いちばん大きい列 (1 辺 0.6、端までの長さ 0.6 × 1.15 × √2 / 2 ≒ 0.488、間隔 0.6 + 0.5、2 枚で 1 周 2.2) の右の端 1.488 と左の端 1.488 - 2.2 = -0.712 に、丸めの誤差の分を足した値
+        #expect(later.allSatisfy { $0.centerX < 1.49 && $0.centerX > -0.72 })
     }
 
     /// 動きを控える設定の時は、真ん中に 1 枚だけ止めて置き、flipSeconds ごとに次の写真に切り替わる (位置と大きさは変わらない)
