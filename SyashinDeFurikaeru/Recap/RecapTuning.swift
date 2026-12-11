@@ -123,23 +123,23 @@ extension RecapTuning {
         pageTransitionSeconds: 0.6,
         // 1.2: 数え上がるのが分かり、ページを見せる秒数の 5 分の 1 で止まる見当。根拠になる実測は無い
         countUpSeconds: 1.2,
-        // 0.8: documents/DIRECTION.md「作りながら調整する値」の仮の値。ほかのアプリの音と重なった時に大きすぎない見当で、実機で聴いて決め直す
+        // 0.8: ほかのアプリの音と重なった時に大きすぎない見当で、実機で聴いて決め直す
         musicVolume: 0.8,
         // 1.4: 見本の評価 (1 枚 0.5 秒) より遅く、めくれて飛んでいく四角を目で追える見当。根拠になる実測は無い
         waitingFlipSeconds: 1.4,
         // 3: 短い文を 1 回読み切れる見当。根拠になる実測は無い
         waitingMessageSeconds: 3,
-        // 2: documents/DIRECTION.md「作りながら調整する値」の仮の値。旅行の月に 2 つの街を回った時も出せる数で、24 か所 (2 × 12) が 1 画面に収まる見当
+        // 2: 旅行の月に 2 つの街を回った時も出せる数で、24 か所 (2 × 12) が 1 画面に収まる見当
         placesPerMonth: 2,
         // 2: 約 1.1 km (緯度 0.01 度)。owner の決定「座標を約 1 km に丸めて送る」(documents/DIRECTION.md「決めたこと」2026-12-06)
         coordinateDecimalDigits: 2,
-        // 20: documents/DIRECTION.md「作りながら調整する値」の仮の値。1 つの市の中を動き回った写真を 1 か所にまとめられる見当で、根拠になる実測は無い
+        // 20: 1 つの市の中を動き回った写真を 1 か所にまとめられる見当で、根拠になる実測は無い
         samePlaceDistanceKilometers: 20,
-        // 8: documents/DIRECTION.md「作りながら調整する値」の仮の値。モックの丸 (6 人) に 2 人を足しても 1 画面に収まる見当
+        // 8: モックの丸 (6 人) に 2 人を足しても 1 画面に収まる見当
         peopleCount: 8,
-        // 3: documents/DIRECTION.md「作りながら調整する値」の仮の値。1〜2 枚だけ写り込んだ通りがかりの人を出さない見当で、根拠になる実測は無い
+        // 3: 1〜2 枚だけ写り込んだ通りがかりの人を出さない見当で、根拠になる実測は無い
         minimumPersonPhotoCount: 3,
-        // 300: documents/DIRECTION.md「作りながら調整する値」の仮の値。1 か月に 25 枚で、振り返りを開くたびに調べ直しても待てる枚数の見当。iPhone でかかる時間は実測していない (issue #2)
+        // 300: 1 か月に 25 枚で、振り返りを開くたびに調べ直しても待てる枚数の見当。iPhone でかかる時間は実測していない (issue #2)
         facePhotoLimit: 300,
         // 0.40: 有名人 21 人の写真の顔 (Vision で揃えた 138 顔) で、別の人の組が 1 つもつながらず、同じ人の組の 86% がつながった値 (Vision の目鼻の位置で揃えた Core ML の SFace。https://github.com/bannzai/syashin-de-furikaeru/issues/47#issuecomment-7495510112 )
         sameFaceSimilarity: 0.40,
