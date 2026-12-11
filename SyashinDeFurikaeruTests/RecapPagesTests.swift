@@ -92,6 +92,15 @@ struct RecapPagesTests {
         #expect(!pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil).contains { $0 is PeoplePage })
     }
 
+    /// 顔を調べている間の 3 つの点は、どの時刻でも濃い点がちょうど 1 つで、左から順に濃い点が移り、3 つ目の後は 1 つ目に戻る
+    @Test func findingDotsLightUpOneAtATimeInOrder() {
+        #expect(
+            [0.0, 0.4, 0.8, 1.2, 1.6].map { elapsedSeconds in
+                (0..<3).filter { PeoplePage.findingDotOpacity(dotIndex: $0, elapsedSeconds: elapsedSeconds) == 1 }
+            } == [[0], [1], [2], [0], [1]]
+        )
+    }
+
     /// 顔を調べ終える前に開いた振り返り (keepsPeoplePage が true) は、調べている間 (nil)・誰もいなかった (空)・人がいた、のどれでも
     /// 同じ位置 (行った場所のページの次) に人のページがあり、ページの数が変わらない (開いた後に調べ終えても、再生の時計が数えたページの数とずれないため)
     @Test func peoplePageKeepsItsPlaceWhileFindingFaces() throws {

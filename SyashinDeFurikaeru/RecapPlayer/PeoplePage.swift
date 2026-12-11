@@ -121,7 +121,7 @@ nonisolated struct PeoplePage: RecapPage {
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
         guard let people, !people.isEmpty else {
             return AnyView(
-                statusContent(size: size, isFinding: people == nil)
+                statusContent(size: size, isFinding: people == nil, elapsedSeconds: elapsedSeconds)
                     .foregroundStyle(foregroundColor.color)
                     .frame(width: size.width, height: size.height, alignment: .topLeading)
             )
@@ -169,8 +169,8 @@ nonisolated struct PeoplePage: RecapPage {
     }
 
     /// 顔を調べている間 (isFinding が true) と、調べ終えて誰もいなかった時に、丸の代わりに出す見出しと一言。
-    /// 見出しの位置と大きさは人がいる時の見出しと同じにし、一言は丸を並べる間の上下の中央に置く
-    @MainActor private func statusContent(size: CGSize, isFinding: Bool) -> some View {
+    /// 見出しの位置と大きさは人がいる時の見出しと同じにし、調べている間は、丸を並べる間の上下の中央に、elapsedSeconds で順に濃くなる 3 つの点を置く
+    @MainActor private func statusContent(size: CGSize, isFinding: Bool, elapsedSeconds: Double) -> some View {
         ZStack(alignment: .topLeading) {
             Group {
                 if isFinding {
@@ -211,15 +211,27 @@ nonisolated struct PeoplePage: RecapPage {
             .frame(width: size.width * recapPageContentWidth, height: size.height * Self.bigHeadingHeight, alignment: .topLeading)
             .offset(x: size.width * recapPageSideInset, y: size.height * (Self.smallHeadingTop + Self.smallHeadingHeight))
             if isFinding {
-                ProgressView()
-                    .tint(foregroundColor.color)
-                    // 2: 見出しの大きさに釣り合う見当 (標準の大きさでは緑の画面の中で小さすぎて見落とすため)
-                    .scaleEffect(2)
-                    .frame(width: size.width * recapPageContentWidth, height: Self.circlesBottom(size: size) - Self.circlesTop(size: size))
-                    .offset(x: size.width * recapPageSideInset, y: Self.circlesTop(size: size))
-                    .accessibilityIdentifier("recap_people_finding")
+                // ProgressView は使わず、SwiftUI の図形だけで描く。ProgressView は画像の書き出し (ImageRenderer) で描けず、共有する画像に禁止の印が出たため (CI の画像の書き出しで確かめた)
+                HStack(spacing: recapScaled(mockPoints: 18, size: size)) {
+                    ForEach(0..<3, id: \.self) { dotIndex in
+                        Circle()
+                            // 18: 見出しの文字 (64) の点の大きさに釣り合う見当
+                            .frame(width: recapScaled(mockPoints: 18, size: size), height: recapScaled(mockPoints: 18, size: size))
+                            .opacity(Self.findingDotOpacity(dotIndex: dotIndex, elapsedSeconds: elapsedSeconds))
+                    }
+                }
+                .frame(width: size.width * recapPageContentWidth, height: Self.circlesBottom(size: size) - Self.circlesTop(size: size))
+                .offset(x: size.width * recapPageSideInset, y: Self.circlesTop(size: size))
+                .accessibilityIdentifier("recap_people_finding")
             }
         }
+    }
+
+    /// 顔を調べている間に並べる 3 つの点のうち dotIndex 番目 (0 から) の、elapsedSeconds 秒の時の不透明度 (0.25〜1)。点は左から順に 1 つずつ濃くなる
+    nonisolated static func findingDotOpacity(dotIndex: Int, elapsedSeconds: Double) -> Double {
+        // 0.4: 1 つの点が濃い間の秒数。3 つで 1.2 秒の周期になり、止まって見えない速さの見当
+        // 0.25: 薄い点も緑の地の上で見える見当
+        Int((max(elapsedSeconds, 0) / 0.4).rounded(.down)) % 3 == dotIndex ? 1 : 0.25
     }
 
     /// 写真の多い順で index 番目 (0 から) の人 person の、顔の丸 (切り抜けなかった時は色の丸) と、その下の数え上がる枚数
