@@ -7,9 +7,9 @@ import Testing
 private let startOf2026 = Date(timeIntervalSince1970: 1_767_225_600)
 
 /// identifier の写真に score の点数が付いた評価を作る。撮った日時は東京の 2026 年 month 月 day 日 12 時、評価が返った時刻は起点から secondsAfterStart 秒後
-// month 1: 撮った月を見ないテストでは、全件を同じ月 (年の最初の月) に入れるため
-// day 15: 撮った日を見ないテストで、月の初日・末日の境から離れた月の中ほどの日にするため
-// secondsAfterStart 0: 評価の順序を見ないテストでは、全件を同じ時刻 (起点) にするため
+/// month の既定 1: 撮った月を見ないテストでは、全件を同じ月 (年の最初の月) に入れるため
+/// day の既定 15: 撮った日を見ないテストで、月の初日・末日の境から離れた月の中ほどの日にするため
+/// secondsAfterStart の既定 0: 評価の順序を見ないテストでは、全件を同じ時刻 (起点) にするため
 private func evaluation(identifier: String, score: Int, month: Int = 1, day: Int = 15, secondsAfterStart: TimeInterval = 0) -> PhotoEvaluation {
     PhotoEvaluation(
         assetLocalIdentifier: identifier,
