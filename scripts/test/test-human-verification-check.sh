@@ -15,6 +15,8 @@ fail=0
 sed -n '/^ *run: |$/,$p' "$workflow" | tail -n +2 | sed 's/^          //' > "$check_script"
 [ -s "$check_script" ] || { echo "FAIL: $workflow から run スクリプトを取り出せない"; exit 1; }
 
+# PR_BODY に body を入れて run スクリプトを実行し、終了コードが期待どおりなら PASS、違えば FAIL と出力を出して pass / fail を数える。
+# 引数: 期待する終了コード・テストの説明・PR body。副作用: 出力を $work/out.log に上書きする (直後の expect_output が読む)
 # workflow の run step は shell を指定していないため、GitHub Actions が使う bash -e {0} と同じ形で実行する
 # (出典: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_iddefaultsrunshell の表の「Unspecified」の行)
 expect() {
@@ -30,7 +32,7 @@ expect() {
   fi
 }
 
-# 直前の expect の出力に文言があるか
+# 直前の expect の出力 ($work/out.log) に文言があれば PASS、無ければ FAIL として pass / fail を数える。引数: テストの説明・探す文言
 expect_output() {
   local description="$1" text="$2"
   if grep -qF -- "$text" "$work/out.log"; then

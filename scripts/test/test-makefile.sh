@@ -89,10 +89,10 @@ calls_have_sequence() {
   WANT="$(printf '%s\n' "$@")" awk '
     { lines[NR] = $0 }
     END {
-      n = split(ENVIRON["WANT"], w, "\n")
+      n = split(ENVIRON["WANT"], wanted, "\n")
       for (i = 1; i + n - 1 <= NR; i++) {
         ok = 1
-        for (j = 1; j <= n; j++) if (lines[i + j - 1] != w[j]) { ok = 0; break }
+        for (j = 1; j <= n; j++) if (lines[i + j - 1] != wanted[j]) { ok = 0; break }
         if (ok) exit 0
       }
       exit 1
