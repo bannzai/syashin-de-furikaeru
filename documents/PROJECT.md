@@ -52,6 +52,7 @@
 
 - 第三者のアプリから PCC のモデルへ画像を渡せる。出典: https://developer.apple.com/documentation/foundationmodels/adding-server-side-intelligence-with-private-cloud-compute
 - 利用の条件は、App Store Small Business Program への加入、アプリの初回ダウンロード数が 200 万未満、利用資格 (entitlement) の割り当て。出典: https://developer.apple.com/private-cloud-compute/
-- App ID で Private Cloud Compute の Capability を有効にする操作は、App Store Connect API では拒否された (2026-12-05 に `com.bannzai.syashin-de-furikaeru` で `POST /v1/bundleIdCapabilities` の `PRIVATE_CLOUD_COMPUTE` を試した)。Apple ID でログインした状態から有効にする (別のアプリで 2026-11-25 に通った方法)。新しい App ID ですぐ有効にできるかは、ログインの後に試す
+- App ID で Private Cloud Compute の Capability を有効にする操作は、App Store Connect API では拒否された (2026-12-05 に `com.bannzai.syashin-de-furikaeru` で `POST /v1/bundleIdCapabilities` の `PRIVATE_CLOUD_COMPUTE` を試した)。Apple ID でログインした状態から有効にする (別のアプリで 2026-11-25 に通った方法)。この App ID でも 2026-12-06 にこの方法で有効にした。有効にした後の署名の手順と、PCC の entitlement 付きで署名したビルドを TestFlight に上げた記録は `documents/ios-testflight-distribution.md`「署名」にある
+- Small Business Program への加入と利用資格の割り当てが済んでいるかは、このリポジトリでは確かめていない (署名が通ることは、PCC を呼べることを示さない)。実機で PCC を呼んで確かめる (「ユーザー作業の一覧」 https://github.com/bannzai/syashin-de-furikaeru/issues/2 の「実機で PCC の実測をする」)
 - 1 日に呼べる回数には上限があり、数は公開されていない (同じページの脚注: 「Daily limits may vary by feature, request complexity, system demand, system policies, and other factors. Expanded access to such features will be available for a fee in the future.」)
 - 開発者側の費用は、同じページが「with no cloud API cost」と書いている (条件を満たす開発者について)
