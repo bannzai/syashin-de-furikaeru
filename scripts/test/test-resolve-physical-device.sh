@@ -43,7 +43,7 @@ write_devices "$work/simulator-only.json" SIM-1 simulated connected
 expect "接続中の simulator だけの時は決められない" "" 1 "$work/simulator-only.json"
 
 write_devices "$work/one-disconnected.json" PHONE-1 physical disconnected
-expect "実機が 1 台なら、待機中 (disconnected) でもそれに決まる" "PHONE-1" 0 "$work/one-disconnected.json"
+expect "実機が 1 台なら、connected でない (disconnected) 時もそれに決まる" "PHONE-1" 0 "$work/one-disconnected.json"
 
 write_devices "$work/one-with-simulator.json" SIM-1 simulated connected PHONE-1 physical disconnected
 expect "接続中の simulator があっても、実機 1 台に決まる" "PHONE-1" 0 "$work/one-with-simulator.json"
@@ -62,7 +62,7 @@ write_devices "$work/two-both-connected.json" PHONE-1 physical connected PHONE-2
 expect "実機が 2 台とも接続中なら決められない" "" 1 "$work/two-both-connected.json"
 
 write_devices "$work/two-none-connected.json" PHONE-1 physical disconnected PHONE-2 physical disconnected
-expect "実機が 2 台とも待機中なら決められない" "" 1 "$work/two-none-connected.json"
+expect "実機が 2 台とも connected でないなら決められない" "" 1 "$work/two-none-connected.json"
 
 expect "ファイルが無い時は使い方のエラー (exit 2)" "" 2 "$work/missing.json"
 
