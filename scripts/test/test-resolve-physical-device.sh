@@ -36,6 +36,7 @@ expect() {
   fi
 }
 
+# 下の 2026-12-11 の実測の組み合わせより前のケースは、実測していない値 (simulator の connected、実機の disconnected・connected) を仮に置いた入力
 write_devices "$work/none.json"
 expect "端末が 1 台も無い時は決められない" "" 1 "$work/none.json"
 

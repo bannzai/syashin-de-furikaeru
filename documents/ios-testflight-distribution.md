@@ -35,7 +35,7 @@ Upload to TestFlight まで進んで失敗した実行は Re-run しない (Re-r
 ## 署名
 
 - App ID: `com.bannzai.syashin-de-furikaeru`。Private Cloud Compute の Capability を有効にしてある (2026-12-06。App Store Connect API では拒否されるため、Apple ID でログインした状態から有効にした)
-- 行った順序: App ID で Private Cloud Compute の Capability を有効にする → provisioning profile を `Config/SyashinDeFurikaeru.entitlements` を渡して発行する (下のコマンド) → Secret `IOS_PROVISIONING_PROFILE_BASE64` を更新する → 配布を起動する。entitlements に capability を足す時も、この順で行う
+- entitlements に capability を足す時の手順: App ID でその Capability を有効にする → provisioning profile を `Config/SyashinDeFurikaeru.entitlements` を渡して発行し直す (下のコマンド) → Secret `IOS_PROVISIONING_PROFILE_BASE64` を更新する → 配布を起動する。2026-12-06 の Private Cloud Compute の有効化の時に、profile の発行と Secret の更新をいつどの順で行ったかの記録は無い
 - 署名の結果: 2026-12-10 の配布 (https://github.com/bannzai/syashin-de-furikaeru/actions/runs/48645950471 ) のログで、アーカイブの entitlements に `com.apple.developer.private-cloud-compute` = 1 が入り、この profile で `ARCHIVE SUCCEEDED`・`EXPORT SUCCEEDED`・`UPLOAD SUCCEEDED` まで通った。PR の CI (`ci-test.yml`) は署名しない (`CODE_SIGNING_ALLOWED=NO`) ため、署名が通るかはこの配布でだけ確かめられる
 - App Store Connect のアプリの ID: 6843627604
 - 配布証明書: チームで使い回している Apple Distribution の証明書 (id 68L9PY6PX2)
