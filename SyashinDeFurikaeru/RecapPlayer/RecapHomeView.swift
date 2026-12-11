@@ -164,7 +164,7 @@ struct RecapHomeView: View {
                     }
                     .disabled(isLoadingRecap)
                     .accessibilityIdentifier("open_recap")
-                    // 最初の画面の束が積み終わる頃に弾んで現れ、少し脈打つ (3.3 秒より後は 1 倍で止まるため、それより後は描き直さない)
+                    // 最初の画面の束が積み終わる頃に弾んで現れ、少し脈打つ (recapHomeLaunchButtonMotionSeconds より後は 1 倍で止まるため、それより後は描き直さない)
                     .modifier(RecapHomeLaunchButtonMotion())
                     if hasRemainingCandidates {
                         Button {
@@ -363,7 +363,7 @@ struct RecapHomeView: View {
                     let image = try await measured(recorder: timingRecorder, stage: .candidateImages) {
                         try await imageMemory.value(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
                     }
-                    await MainActor.run { waitingImages = recapWaitingImages(adding: image, images: waitingImages) }
+                    await MainActor.run { waitingImages = recapWaitingImages(image: image, images: waitingImages) }
                     return image
                 },
                 generate: { image, instructions in

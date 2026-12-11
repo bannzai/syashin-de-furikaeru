@@ -96,10 +96,10 @@ nonisolated final class RecapTimingRecorder: Sendable {
         state.withLock { $0 = (clock.now, nil, nil, []) }
     }
 
-    /// 待つ間の画面が出た時刻を今にする。押した時刻が無い時 (start を呼んでいない時) と、この回で既に出た時は何もしない (最初に出た時刻を測るため)
+    /// 待つ間の画面が出た時刻を今にする。この回で既に出た時は何もしない (最初に出た時刻を測るため)。start の前に書いた時刻は start が消し、押した時刻の無い間は snapshot に出ない
     func markWaitingShown() {
         state.withLock { state in
-            guard state.startedAt != nil, state.waitingShownAt == nil else { return }
+            guard state.waitingShownAt == nil else { return }
             state.waitingShownAt = clock.now
         }
     }

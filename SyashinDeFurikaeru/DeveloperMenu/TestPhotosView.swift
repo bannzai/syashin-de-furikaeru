@@ -12,7 +12,7 @@ import SwiftUI
     var counts: [TestPhotoSet: Int] = [:]
     /// 端末の空き (バイト)。読み直すたびに書く
     var availableBytes: Int64?
-    /// 進めている足す処理・消す処理。進めている間はほかのボタンを押せなくし、「止める」で取り消す
+    /// 進めている足す処理・消す処理。進めている間はほかのボタンを押せなくし、「やめる」で取り消す
     var runningTask: Task<Void, Never>?
     /// 最後に失敗した時のエラーの説明。成功した時は nil
     var errorDescription: String?
@@ -110,8 +110,8 @@ struct TestPhotosView: View {
                 year: recapCalendar.component(.year, from: .now),
                 now: .now,
                 calendar: recapCalendar,
-                // 1 回の変更で書く写真のデータと、その間に作る次の回のデータが、メモリに 100 MB ほどで収まる枚数。
-                // 小さい組は 1 枚約 60 KB で 400 枚 (変更の回数を減らす)、実機の画素の数の組は 1 枚 1〜2 MB で 25 枚
+                // 1 回の変更で書く写真のデータと、その間に作る次の回のデータが、メモリに 100 MB ほどで収まる枚数 (1 枚の大きさは TestPhotoSet.photoCount のコメントの実測)。
+                // 小さい組は 400 枚で約 34 MB (変更の回数を減らす)、原寸の組は 25 枚で約 87 MB
                 batchSize: set == .many ? 400 : 25,
                 onProgress: { count in await MainActor.run { TestPhotosProgress.shared.counts[set] = count } }
             )

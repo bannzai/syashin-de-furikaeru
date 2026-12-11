@@ -100,11 +100,11 @@ struct RecapWaitingTests {
 
     /// 流す写真の並びは新しく読んだ写真を後ろに足し、上限の枚数を超えた分は古い方から外す
     @Test func waitingImagesKeepLatest() {
-        #expect(recapWaitingImages(adding: 1, images: []) == [1])
+        #expect(recapWaitingImages(image: 1, images: []) == [1])
         let full = Array(0..<recapWaitingImageLimit)
-        #expect(recapWaitingImages(adding: 99, images: Array(full.dropLast())) == Array(full.dropLast()) + [99])
-        #expect(recapWaitingImages(adding: 99, images: full) == Array(full.dropFirst()) + [99])
-        #expect(recapWaitingImages(adding: 99, images: full).count == recapWaitingImageLimit)
+        #expect(recapWaitingImages(image: 99, images: Array(full.dropLast())) == Array(full.dropLast()) + [99])
+        #expect(recapWaitingImages(image: 99, images: full) == Array(full.dropFirst()) + [99])
+        #expect(recapWaitingImages(image: 99, images: full).count == recapWaitingImageLimit)
     }
 
     /// 写真の色は、地の黄緑を除いた写真の色

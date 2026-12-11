@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りと、振り返りが開くまでの時間を測る画面と、地名の取得の実測の画面と、使えない時の表示を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
+/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りと、振り返りが開くまでの時間を測る画面と、テスト用の写真を足す・消す画面と、地名の取得の実測の画面と、使えない時の表示を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
 struct DeveloperMenuView: View {
     /// 編集中の調整する値。変えるたびに端末に保存する (既定と同じ値になった時は保存した値を消す)
     @State private var tuning = currentRecapTuning()

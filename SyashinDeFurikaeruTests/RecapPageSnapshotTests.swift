@@ -152,6 +152,17 @@ struct RecapPageSnapshotTests {
         }
     }
 
+    /// 人のページの、顔を調べている間 (people が nil) の絵と、調べ終えて誰もいなかった時 (空) の絵は違う (見出しが「顔を探しています」と「顔が見つからなかった」で、調べている間だけ点を描く)
+    @Test func peoplePageDrawsFindingAndNoneDifferently() throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots-compare")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #expect(
+            try Data(contentsOf: writeRecapPageImage(page: PeoplePage(people: nil), tuning: .standard, directory: directory, fileName: "finding.png"))
+                != Data(contentsOf: writeRecapPageImage(page: PeoplePage(people: []), tuning: .standard, directory: directory, fileName: "none.png"))
+        )
+    }
+
     /// 月ごとのハイライトのページの賞の札に、モックより長い賞の名前 (2 行) と講評 (2 文で約 80 字) を載せた画像を、
     /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。文字を縮めて全文が札の中に収まっているかを artifact で見る
     @Test func writesMonthlyHighlightWithLongComment() throws {

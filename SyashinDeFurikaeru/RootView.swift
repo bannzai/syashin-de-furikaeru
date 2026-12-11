@@ -142,7 +142,7 @@ nonisolated func recapHomeHeroCards(elapsedSeconds: Double, reducesMotion: Bool)
     return recapHomeHeroCardPoses.indices.reversed().map { depth in
         let pose = recapHomeHeroCardPoses[depth]
         // 奥の束 (depth の大きい方) から順に落ちる
-        let drop =
+        let dropProgress =
             reducesMotion
             ? 1
             : min(max((elapsed - recapHomeHeroCardDrop.startSeconds - Double(recapHomeHeroCardPoses.count - 1 - depth) * recapHomeHeroCardDrop.intervalSeconds) / recapHomeHeroCardDrop.durationSeconds, 0), 1)
@@ -150,10 +150,10 @@ nonisolated func recapHomeHeroCards(elapsedSeconds: Double, reducesMotion: Bool)
             color: recapWaitingPalette[depth % recapWaitingPalette.count],
             offsetX: pose.offsetX,
             // 3: 束の上の外 (名前の段の上) から落ちてくる距離の見当 (四角の 1 辺の 3 倍)
-            offsetY: pose.offsetY - (1 - recapEaseOutBack(progress: drop)) * 3,
+            offsetY: pose.offsetY - (1 - recapEaseOutBack(progress: dropProgress)) * 3,
             // 3 度・1.2: 止まった絵に見えず、束の形は崩れない揺れの大きさと速さの見当
-            rotationDegrees: pose.rotationDegrees + 3 * sin(elapsed * 1.2 + Double(depth)) * drop,
-            opacity: drop > 0 ? 1 : 0
+            rotationDegrees: pose.rotationDegrees + 3 * sin(elapsed * 1.2 + Double(depth)) * dropProgress,
+            opacity: dropProgress > 0 ? 1 : 0
         )
     }
 }

@@ -90,6 +90,7 @@ nonisolated func testPhotoPlan(index: Int, photoCount: Int, year: Int, now: Date
     let month = (testPhotoMonthWeights.indices.first { weightPosition < Double(testPhotoMonthWeights.prefix($0 + 1).reduce(0, +)) } ?? 11) + 1
     // 位置は 10 枚のうち 6 枚に付け、旅行の月はその半分を行った場所にする。中心から約 400 m の内側にずらす (0.004 度)
     let center = testPhotoTrips[month].flatMap { index % 2 == 0 ? $0 : nil } ?? testPhotoHome
+    // 7919: 100 と互いに素な素数。続く番号の写真が近くに並ばず、100 枚ごとにしか同じずれに戻らないため
     let jitter = Double((index * 7919) % 100) / 100 * 0.004
     return TestPhotoPlan(
         // 組の中では 0 秒・30 分後・1 時間後から 1 秒おきの 3 枚にする
@@ -148,9 +149,12 @@ nonisolated func testPhotoJPEGData(source: CGImage, plan: TestPhotoPlan, pixelWi
     context.fill(CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
     if let pixels = context.data?.bindMemory(to: UInt8.self, capacity: pixelWidth * pixelHeight * 4) {
         // 粒の強さ ±6: 目で見て写真の絵が崩れず、JPEG の大きさが本物の写真に近づく強さの見当
+        // 乱数の種は色相から作り、同じ番号の写真は何度作っても同じ粒にする (足し直しても同じ写真になる)。1_000_000: 色相の小数を 6 桁まで種に使う
         var seed = UInt32(truncatingIfNeeded: Int(plan.tintHue * 1_000_000) &+ 1)
         for offset in stride(from: 0, to: pixelWidth * pixelHeight * 4, by: 4) {
+            // 1_664_525・1_013_904_223: Numerical Recipes の線形合同法の定数。暗号の強さは要らず、速く同じ並びを作れれば足りるため
             seed = seed &* 1_664_525 &+ 1_013_904_223
+            // >> 28: 線形合同法は上の桁ほど偏りが少ないため、上の 4 ビット (0〜15) を使い、8 を引いて -8〜7 にする
             let noise = Int(seed >> 28) - 8
             for channel in 0..<3 {
                 pixels[offset + channel] = UInt8(clamping: Int(pixels[offset + channel]) + noise * 6 / 8)
@@ -158,12 +162,12 @@ nonisolated func testPhotoJPEGData(source: CGImage, plan: TestPhotoPlan, pixelWi
         }
     }
     guard let image = context.makeImage() else { return nil }
-    let data = NSMutableData()
-    guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+    let jpegData = NSMutableData()
+    guard let destination = CGImageDestinationCreateWithData(jpegData, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
     // 0.8: 起票の時の見積もり (Pillow の品質 80) に合わせる
     CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
     guard CGImageDestinationFinalize(destination) else { return nil }
-    return data as Data
+    return jpegData as Data
 }
 
 /// 色相 hue (0〜1) の、彩度と明度が最大の色の赤・緑・青 (0〜1)
@@ -226,9 +230,10 @@ nonisolated func addTestPhotos(
         }
     }
     guard let album = testPhotoAlbum(title: set.albumTitle) else { throw TestPhotoAddingError.albumNotCreated }
-    var nextIndex = PHAsset.fetchAssets(in: album, options: nil).count
+    let indexRange = testPhotoIndexRange(albumCount: PHAsset.fetchAssets(in: album, options: nil).count, targetCount: targetCount, photoCount: set.photoCount)
+    var nextIndex = indexRange.lowerBound
     await onProgress(nextIndex)
-    let target = min(targetCount, set.photoCount)
+    let target = indexRange.upperBound
     /// 番号 range の写真の計画とデータを、別のタスクで作り始める
     func encodingTask(range: Range<Int>) -> Task<[(plan: TestPhotoPlan, data: Data)], any Error> {
         Task {
@@ -261,6 +266,11 @@ nonisolated func addTestPhotos(
         }
         await onProgress(PHAsset.fetchAssets(in: album, options: nil).count)
     }
+}
+
+/// アルバムに albumCount 枚ある組に、targetCount 枚まで足す時の、足す写真の番号の範囲。組の枚数 photoCount を超えては足さず、アルバムが既に目標に届いていれば空の範囲を返す (何度足しても目標より増えないため)
+nonisolated func testPhotoIndexRange(albumCount: Int, targetCount: Int, photoCount: Int) -> Range<Int> {
+    albumCount..<max(albumCount, min(targetCount, photoCount))
 }
 
 /// すべての組のアルバムにある写真と、そのアルバムを写真ライブラリから消す。アルバムが無い時は何もしない (何度実行しても、テスト用の写真以外は消さない)。

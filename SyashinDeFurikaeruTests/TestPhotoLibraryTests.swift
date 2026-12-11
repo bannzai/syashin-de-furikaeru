@@ -119,6 +119,16 @@ struct TestPhotoLibraryTests {
         #expect(image.height == 384)
     }
 
+    /// 足す番号の範囲は、アルバムの枚数の続きから目標の枚数までで、組の枚数を超えず、目標に届いていれば空になる
+    @Test func indexRangeContinuesFromAlbumCountUpToTarget() {
+        #expect(testPhotoIndexRange(albumCount: 0, targetCount: 200, photoCount: 1_000) == 0..<200)
+        #expect(testPhotoIndexRange(albumCount: 150, targetCount: 200, photoCount: 1_000) == 150..<200)
+        #expect(testPhotoIndexRange(albumCount: 200, targetCount: 200, photoCount: 1_000).isEmpty)
+        #expect(testPhotoIndexRange(albumCount: 250, targetCount: 200, photoCount: 1_000).isEmpty)
+        #expect(testPhotoIndexRange(albumCount: 0, targetCount: 1_001, photoCount: 1_000) == 0..<1_000)
+        #expect(testPhotoIndexRange(albumCount: 1_000, targetCount: 1_000, photoCount: 1_000).isEmpty)
+    }
+
     /// 足す処理を進めている間に run をもう一度呼んでも、2 つ目の処理は始まらない (画面を開き直して押しても二重に足さない)。進めていた処理が終わった後は、次の処理を始められる
     @MainActor @Test func runDoesNotStartSecondOperationWhileRunning() async {
         let progress = TestPhotosProgress()

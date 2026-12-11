@@ -12,7 +12,7 @@ nonisolated let recapWaitingFinishSeconds = 0.9
 nonisolated let recapWaitingImageLimit = 24
 
 /// 待つ間の画面に流す写真の並び images に、新しく読んだ写真 image を足した並び。recapWaitingImageLimit 枚を超えた分は古い方から外す
-nonisolated func recapWaitingImages<Image>(adding image: Image, images: [Image]) -> [Image] {
+nonisolated func recapWaitingImages<Image>(image: Image, images: [Image]) -> [Image] {
     Array((images + [image]).suffix(recapWaitingImageLimit))
 }
 

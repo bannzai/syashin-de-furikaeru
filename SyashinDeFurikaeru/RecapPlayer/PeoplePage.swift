@@ -212,6 +212,7 @@ nonisolated struct PeoplePage: RecapPage {
             .offset(x: size.width * recapPageSideInset, y: size.height * (Self.smallHeadingTop + Self.smallHeadingHeight))
             if isFinding {
                 // ProgressView は使わず、SwiftUI の図形だけで描く。ProgressView は画像の書き出し (ImageRenderer) で描けず、共有する画像に禁止の印が出たため (CI の画像の書き出しで確かめた)
+                // 18: 点の直径と同じ間隔にし、3 つの点が 1 つの印にまとまって見える見当
                 HStack(spacing: recapScaled(mockPoints: 18, size: size)) {
                     ForEach(0..<3, id: \.self) { dotIndex in
                         Circle()
