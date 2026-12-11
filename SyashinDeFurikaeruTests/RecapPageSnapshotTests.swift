@@ -43,6 +43,7 @@ struct RecapPageSnapshotTests {
                 detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: .mock) },
                 loadFaceImage: { _ in nil }
             ),
+            keepsPeoplePage: false,
             tuning: .standard
         )
         var tuning = RecapTuning.standard
@@ -125,6 +126,41 @@ struct RecapPageSnapshotTests {
                 )
             )
         }
+    }
+
+    /// 人のページの、顔を調べている間 (people が nil) と、調べ終えて誰もいなかった時 (空) を、
+    /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。見出しがページからはみ出さないかを artifact で見る
+    @Test(arguments: [nil, [RecapPerson]()])
+    func writesPeoplePageWithoutPeople(people: [RecapPerson]?) throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for (pixelWidth, pixelHeight) in [(1206, 2622), (RecapTuning.standard.exportPixelWidth, RecapTuning.standard.exportPixelHeight)] {
+            var tuning = RecapTuning.standard
+            tuning.exportPixelWidth = pixelWidth
+            tuning.exportPixelHeight = pixelHeight
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: try writeRecapPageImage(
+                        page: PeoplePage(people: people),
+                        tuning: tuning,
+                        directory: directory,
+                        fileName: "recap-page-people-\(people == nil ? "finding" : "none")-\(pixelWidth)x\(pixelHeight).png"
+                    ).path()
+                )
+            )
+        }
+    }
+
+    /// 人のページの、顔を調べている間 (people が nil) の絵と、調べ終えて誰もいなかった時 (空) の絵は違う (見出しが「顔を探しています」と「顔が見つからなかった」で、調べている間だけ点を描く)
+    @Test func peoplePageDrawsFindingAndNoneDifferently() throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots-compare")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #expect(
+            try Data(contentsOf: writeRecapPageImage(page: PeoplePage(people: nil), tuning: .standard, directory: directory, fileName: "finding.png"))
+                != Data(contentsOf: writeRecapPageImage(page: PeoplePage(people: []), tuning: .standard, directory: directory, fileName: "none.png"))
+        )
     }
 
     /// 月ごとのハイライトのページの賞の札に、モックより長い賞の名前 (2 行) と講評 (2 文で約 80 字) を載せた画像を、

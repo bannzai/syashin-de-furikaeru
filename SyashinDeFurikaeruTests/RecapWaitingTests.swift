@@ -1,10 +1,12 @@
+import Foundation
+import SwiftUI
 import Testing
 
 @testable import SyashinDeFurikaeru
 
 /// AI が写真を選ぶのを待つ間の画面の絵を決める関数 (RecapWaitingView.swift) のテスト
 struct RecapWaitingTests {
-    /// 束のいちばん上の四角を 1 枚めくる秒数 (アプリが使う値)
+    /// 流れる写真の速さを決める秒数 (アプリが使う値)
     private let flipSeconds = RecapTuning.standard.waitingFlipSeconds
     /// 文を 1 つ出しておく秒数 (アプリが使う値)
     private let messageSeconds = RecapTuning.standard.waitingMessageSeconds
@@ -19,61 +21,108 @@ struct RecapWaitingTests {
         #expect(recapWaitingProgress(evaluatedCount: -1, candidateCount: 60) == 0)
     }
 
-    /// 12 個の枠は、進み具合 0 で 0 個、50% で 6 個、終わる手前で 11 個 (全部は埋めない)、100% で 12 個が埋まる。範囲の外の進み具合は 0〜12 個に収める
-    @Test func filledSlotsFollowProgress() {
-        #expect(recapWaitingFilledSlotCount(progress: 0, slotCount: 12) == 0)
-        #expect(recapWaitingFilledSlotCount(progress: 0.5, slotCount: 12) == 6)
-        #expect(recapWaitingFilledSlotCount(progress: 59.0 / 60, slotCount: 12) == 11)
-        #expect(recapWaitingFilledSlotCount(progress: 1, slotCount: 12) == 12)
-        #expect(recapWaitingFilledSlotCount(progress: 1.5, slotCount: 12) == 12)
-        #expect(recapWaitingFilledSlotCount(progress: -0.5, slotCount: 12) == 0)
-        #expect(recapWaitingFilledSlotCount(progress: 0.5, slotCount: 0) == 0)
+    /// 動かす時は、写真が列ごとに右から左へ流れる (時間がたつと、同じ写真の横の位置が小さくなる)。列ごとに大きさと速さが違う
+    @Test func cardsFlowRightToLeftWithVariedSizeAndSpeed() {
+        let start = recapWaitingFlowCards(elapsedSeconds: 0, flipSeconds: flipSeconds, reducesMotion: false)
+        let later = recapWaitingFlowCards(elapsedSeconds: 0.5, flipSeconds: flipSeconds, reducesMotion: false)
+        #expect(start.count == later.count)
+        #expect(start.count >= 8)
+        let moved = zip(start, later).filter { $0.sequence == $1.sequence }.map { $1.centerX - $0.centerX }
+        #expect(!moved.isEmpty)
+        #expect(moved.allSatisfy { $0 < 0 })
+        // 列ごとの速さが違う (同じ時間で動いた距離が 3 通り以上ある)
+        #expect(Set(moved.map { ($0 * 10_000).rounded() }).count >= 3)
+        // 大きさが 3 通り以上ある
+        #expect(Set(start.map { ($0.side * 100).rounded() }).count >= 3)
     }
 
-    /// 動かす時は、時間がたつといちばん上の四角が右上へ動いて薄くなり、いちばん下に次の四角が現れる
-    @Test func topCardFliesAwayOverTime() {
-        let resting = recapWaitingCards(elapsedSeconds: 0, flipSeconds: flipSeconds, filledSlotCount: 0, reducesMotion: false)
-        // めくる動きの途中 (動いている時間の半分)
-        let flipping = recapWaitingCards(elapsedSeconds: flipSeconds * 0.3, flipSeconds: flipSeconds, filledSlotCount: 0, reducesMotion: false)
-
-        // 描く順は下から。最後がいちばん上、最初がいちばん下に現れる四角
-        #expect(resting.count == 4)
-        #expect(resting.last?.opacity == 1)
-        #expect(resting.first?.opacity == 0)
-        #expect(flipping.last!.offsetX > resting.last!.offsetX)
-        #expect(flipping.last!.offsetY < resting.last!.offsetY)
-        #expect(flipping.last!.opacity < 1)
-        #expect(flipping.first!.opacity > 0)
+    /// 画面を横切り終えた写真は右の外へ戻り、次の番号 (別の写真) に替わる。番号はどの写真も重ならない
+    @Test func cardsWrapAroundWithNewSequence() {
+        // 流れる 1 周の時間より十分に長い時間 (60 秒)
+        let start = recapWaitingFlowCards(elapsedSeconds: 0, flipSeconds: flipSeconds, reducesMotion: false)
+        let later = recapWaitingFlowCards(elapsedSeconds: 60, flipSeconds: flipSeconds, reducesMotion: false)
+        #expect(Set(start.map(\.sequence)).count == start.count)
+        #expect(Set(later.map(\.sequence)).count == later.count)
+        #expect(Set(later.map(\.sequence)).isDisjoint(with: start.map(\.sequence)))
+        // 写真の真ん中の横の位置は、右の外 (1 + 描いた写真の端までの長さ) から、そこから 1 周 (間隔 × 列の枚数) 戻った所までに収まる。
+        // 1.49・-0.72: いちばん大きい列 (1 辺 0.6、端までの長さ 0.6 × 1.15 × √2 / 2 ≒ 0.488、間隔 0.6 + 0.5、2 枚で 1 周 2.2) の右の端 1.488 と左の端 1.488 - 2.2 = -0.712 に、丸めの誤差の分を足した値
+        #expect(later.allSatisfy { $0.centerX < 1.49 && $0.centerX > -0.72 })
     }
 
-    /// 1 枚めくり終えると、前に 2 枚目だった四角の色がいちばん上に来て、止まっている時の置き方に戻る (同じ動きを繰り返しながら、色が進んでいく)
-    @Test func stackAdvancesAfterOneFlip() {
-        let before = recapWaitingCards(elapsedSeconds: 0, flipSeconds: flipSeconds, filledSlotCount: 0, reducesMotion: false)
-        let after = recapWaitingCards(elapsedSeconds: flipSeconds, flipSeconds: flipSeconds, filledSlotCount: 0, reducesMotion: false)
-
-        #expect(after.last?.color == before[before.count - 2].color)
-        #expect(after.last?.color != before.last?.color)
-        #expect(after.map(\.offsetX) == before.map(\.offsetX))
-        #expect(after.map(\.rotationDegrees) == before.map(\.rotationDegrees))
+    /// 右の外へ戻った直後の写真は、大きくして傾けても画面の中に出ていない (画面の外から入ってくる)
+    @Test func wrappedCardStartsOutsideScreen() throws {
+        // 14.68 秒: いちばん大きい列 (真ん中の高さ 0.52、速さの倍率 0.21、1 周 2.2) の写真が右の外へ戻る 14.667 秒 (2.2 × 1.4 / 0.21) の直後
+        let wrapped = try #require(
+            recapWaitingFlowCards(elapsedSeconds: 14.68, flipSeconds: flipSeconds, reducesMotion: false)
+                .filter { $0.centerY == 0.52 }
+                .max { $0.centerX < $1.centerX }
+        )
+        // √2 / 2: どの向きに傾けても、四角の端は真ん中から 1 辺の √2 / 2 倍の内側にある。0.001: 戻ってから 0.013 秒に動く分と丸めの誤差の分
+        #expect(wrapped.centerX - wrapped.side * 2.squareRoot() / 2 >= 1 - 0.001)
     }
 
-    /// 動きを控える設定の時は、時間がたっても四角は動かず同じ絵のまま。進み具合 (埋めた枠の数) が変わった時だけ、いちばん上の四角の色が替わる
-    @Test func reducedMotionChangesOnlyWithProgress() {
-        let start = recapWaitingCards(elapsedSeconds: 0, flipSeconds: flipSeconds, filledSlotCount: 3, reducesMotion: true)
-
-        #expect(recapWaitingCards(elapsedSeconds: flipSeconds * 0.3, flipSeconds: flipSeconds, filledSlotCount: 3, reducesMotion: true) == start)
-        #expect(recapWaitingCards(elapsedSeconds: 100, flipSeconds: flipSeconds, filledSlotCount: 3, reducesMotion: true) == start)
-        #expect(recapWaitingCards(elapsedSeconds: 0, flipSeconds: flipSeconds, filledSlotCount: 4, reducesMotion: true).last?.color != start.last?.color)
-        #expect(recapWaitingCards(elapsedSeconds: 0, flipSeconds: flipSeconds, filledSlotCount: 4, reducesMotion: true).map(\.offsetX) == start.map(\.offsetX))
+    /// 動きを控える設定の時は、真ん中に 1 枚だけ止めて置き、flipSeconds ごとに次の写真に切り替わる (位置と大きさは変わらない)
+    @Test func reducedMotionShowsOneCardSwitching() {
+        let start = recapWaitingFlowCards(elapsedSeconds: 0, flipSeconds: flipSeconds, reducesMotion: true)
+        let next = recapWaitingFlowCards(elapsedSeconds: flipSeconds, flipSeconds: flipSeconds, reducesMotion: true)
+        #expect(start.count == 1)
+        #expect(start == recapWaitingFlowCards(elapsedSeconds: flipSeconds - 0.01, flipSeconds: flipSeconds, reducesMotion: true))
+        #expect(next.first?.sequence == 1)
+        #expect(next.first?.centerX == start.first?.centerX)
+        #expect(next.first?.side == start.first?.side)
     }
 
-    /// 束と枠の色は、地の黄緑を除いた写真の色で、何回めくっても黄緑の四角は出ない
-    @Test func cardsNeverUseBackgroundLime() {
+    /// 開発者メニューで秒数を 0 にした時は、写真を流さず (位置と番号が変わらない。傾きの揺れは続く) 切り替えず、最初の文のままにする (0 で割って止まらない)
+    @Test func zeroSecondsKeepsFirstState() {
+        #expect(
+            recapWaitingFlowCards(elapsedSeconds: 10, flipSeconds: 0, reducesMotion: false).map { [$0.centerX, $0.centerY, $0.side, Double($0.sequence)] }
+                == recapWaitingFlowCards(elapsedSeconds: 0, flipSeconds: 0, reducesMotion: false).map { [$0.centerX, $0.centerY, $0.side, Double($0.sequence)] }
+        )
+        #expect(recapWaitingFlowCards(elapsedSeconds: 10, flipSeconds: 0, reducesMotion: true).first?.sequence == 0)
+        #expect(recapWaitingMessageIndex(elapsedSeconds: 10, messageSeconds: 0, messageCount: 4) == 0)
+    }
+
+    /// 満ちる面の縁は、進み具合 0 で描く場所の下の外 (何も塗らない)、50% で真ん中あたり、100% で上の外 (全部を塗る)。範囲の外の進み具合は 0〜1 に収める
+    @Test func fillRisesWithProgress() {
+        #expect(abs(recapWaitingFillTop(progress: 0, x: 0.3, elapsedSeconds: 1, reducesMotion: false) - (1 + recapWaitingFillOverflow)) < 1e-12)
+        #expect(abs(recapWaitingFillTop(progress: -1, x: 0.3, elapsedSeconds: 1, reducesMotion: false) - (1 + recapWaitingFillOverflow)) < 1e-12)
+        #expect(abs(recapWaitingFillTop(progress: 1, x: 0.3, elapsedSeconds: 1, reducesMotion: false) + recapWaitingFillOverflow) < 1e-12)
+        #expect(abs(recapWaitingFillTop(progress: 2, x: 0.3, elapsedSeconds: 1, reducesMotion: false) + recapWaitingFillOverflow) < 1e-12)
+        // 0.02: 波の揺れ (0.012) を含めた真ん中からのずれの上限
+        #expect(abs(recapWaitingFillTop(progress: 0.5, x: 0.3, elapsedSeconds: 1, reducesMotion: false) - 0.5) < 0.02)
+        #expect(recapWaitingFillTop(progress: 0.75, x: 0.3, elapsedSeconds: 1, reducesMotion: false) < recapWaitingFillTop(progress: 0.5, x: 0.3, elapsedSeconds: 1, reducesMotion: false))
+    }
+
+    /// 満ちる途中の縁は時間で波打ち、動きを控える設定の時は時間がたっても波が動かない
+    @Test func fillWaveMovesOnlyWithMotion() {
+        #expect(recapWaitingFillTop(progress: 0.5, x: 0.3, elapsedSeconds: 0, reducesMotion: false) != recapWaitingFillTop(progress: 0.5, x: 0.3, elapsedSeconds: 0.4, reducesMotion: false))
+        #expect(recapWaitingFillTop(progress: 0.5, x: 0.3, elapsedSeconds: 0, reducesMotion: true) == recapWaitingFillTop(progress: 0.5, x: 0.3, elapsedSeconds: 0.4, reducesMotion: true))
+    }
+
+    /// 見出しは、評価の間はゆっくり脈打ち、終わった瞬間は小さく (0 倍) から行き過ぎて (1 倍を超えて) 1 倍に戻る。動きを控える設定の時は 1 倍のまま
+    @Test func headlineBouncesWhenFinished() {
+        #expect(recapWaitingHeadlineScale(elapsedSeconds: 0.4, finishedElapsedSeconds: nil, reducesMotion: false) != 1)
+        #expect(abs(recapWaitingHeadlineScale(elapsedSeconds: 0.4, finishedElapsedSeconds: nil, reducesMotion: false) - 1) <= 0.04)
+        #expect(abs(recapWaitingHeadlineScale(elapsedSeconds: 3, finishedElapsedSeconds: 0, reducesMotion: false)) < 1e-12)
+        #expect(recapWaitingHeadlineScale(elapsedSeconds: 3, finishedElapsedSeconds: 0.3, reducesMotion: false) > 1)
+        #expect(recapWaitingHeadlineScale(elapsedSeconds: 3, finishedElapsedSeconds: 2, reducesMotion: false) == 1)
+        #expect(recapWaitingHeadlineScale(elapsedSeconds: 0.4, finishedElapsedSeconds: nil, reducesMotion: true) == 1)
+        #expect(recapWaitingHeadlineScale(elapsedSeconds: 3, finishedElapsedSeconds: 0, reducesMotion: true) == 1)
+    }
+
+    /// 流す写真の並びは新しく読んだ写真を後ろに足し、上限の枚数を超えた分は古い方から外す
+    @Test func waitingImagesKeepLatest() {
+        #expect(recapWaitingImages(image: 1, images: []) == [1])
+        let full = Array(0..<recapWaitingImageLimit)
+        #expect(recapWaitingImages(image: 99, images: Array(full.dropLast())) == Array(full.dropLast()) + [99])
+        #expect(recapWaitingImages(image: 99, images: full) == Array(full.dropFirst()) + [99])
+        #expect(recapWaitingImages(image: 99, images: full).count == recapWaitingImageLimit)
+    }
+
+    /// 写真の色は、地の黄緑を除いた写真の色
+    @Test func paletteExcludesBackgroundLime() {
         #expect(!recapWaitingPalette.contains(.lime))
         #expect(recapWaitingPalette.count == RecapColor.photoPlaceholders.count - 1)
-        for filledSlotCount in 0...12 {
-            #expect(!recapWaitingCards(elapsedSeconds: 0, flipSeconds: flipSeconds, filledSlotCount: filledSlotCount, reducesMotion: true).contains { $0.color == .lime })
-        }
     }
 
     /// 文は messageSeconds 秒ごとに次の文へ替わり、最後の次は最初に戻る
@@ -85,10 +134,76 @@ struct RecapWaitingTests {
         #expect(recapWaitingMessageIndex(elapsedSeconds: 5, messageSeconds: messageSeconds, messageCount: 0) == 0)
         #expect(recapWaitingMessages.count == 4)
     }
+}
 
-    /// 開発者メニューで秒数を 0 にした時は、四角をめくらず最初の文のままにする (0 で割って止まらない)
-    @Test func zeroSecondsKeepsFirstState() {
-        #expect(recapWaitingCards(elapsedSeconds: 10, flipSeconds: 0, filledSlotCount: 0, reducesMotion: false) == recapWaitingCards(elapsedSeconds: 0, flipSeconds: flipSeconds, filledSlotCount: 0, reducesMotion: false))
-        #expect(recapWaitingMessageIndex(elapsedSeconds: 10, messageSeconds: 0, messageCount: 4) == 0)
+/// 最初の画面の現れる動きを決める関数 (RootView.swift) のテスト
+struct RecapHomeLaunchTests {
+    /// 束の四角は、画面が出た直前は見えず、下の四角から 1 枚ずつ上の外から落ちてきて、積み終えた後は積んだ置き方の近くで揺れる
+    @Test func heroCardsDropOneByOneThenSway() {
+        let hidden = recapHomeHeroCards(elapsedSeconds: 0, reducesMotion: false)
+        #expect(hidden.count == 3)
+        #expect(hidden.allSatisfy { $0.opacity == 0 })
+        // 0.4 秒: いちばん下の四角だけが落ち始めている
+        let first = recapHomeHeroCards(elapsedSeconds: 0.4, reducesMotion: false)
+        #expect(first.map(\.opacity) == [1, 0, 0])
+        #expect(first[0].offsetY < 0)
+        // 2 秒: 全部が積まれ、縦のずれは積んだ置き方 (0 〜 0.1) のまま
+        let stacked = recapHomeHeroCards(elapsedSeconds: 2, reducesMotion: false)
+        #expect(stacked.allSatisfy { $0.opacity == 1 })
+        #expect(stacked.map(\.offsetY) == [0.1, 0.05, 0])
+        // 揺れる: 時間がたつと傾きが変わる
+        #expect(recapHomeHeroCards(elapsedSeconds: 3, reducesMotion: false).map(\.rotationDegrees) != stacked.map(\.rotationDegrees))
+    }
+
+    /// 動きを控える設定の時は、初めから積み終えた形で、時間がたっても変わらない
+    @Test func heroCardsStayStillWithReducedMotion() {
+        let start = recapHomeHeroCards(elapsedSeconds: 0, reducesMotion: true)
+        #expect(start.allSatisfy { $0.opacity == 1 })
+        #expect(start.map(\.offsetY) == [0.1, 0.05, 0])
+        #expect(recapHomeHeroCards(elapsedSeconds: 5, reducesMotion: true) == start)
+        #expect(!start.contains { $0.color == .lime })
+    }
+
+    /// 年の数字は year - 26 から数え上がり、0.9 秒で year に着いてそのまま。途中で year を超えない。動きを控える時は初めから year
+    @Test func yearCountsUp() {
+        #expect(recapHomeLaunchYear(year: 2026, elapsedSeconds: 0, reducesMotion: false) == 2000)
+        #expect(recapHomeLaunchYear(year: 2026, elapsedSeconds: 0.45, reducesMotion: false) > 2000)
+        #expect(recapHomeLaunchYear(year: 2026, elapsedSeconds: 0.45, reducesMotion: false) < 2026)
+        #expect(recapHomeLaunchYear(year: 2026, elapsedSeconds: 0.9, reducesMotion: false) == 2026)
+        #expect(recapHomeLaunchYear(year: 2026, elapsedSeconds: 10, reducesMotion: false) == 2026)
+        #expect(recapHomeLaunchYear(year: 2026, elapsedSeconds: -1, reducesMotion: false) == 2000)
+        #expect(recapHomeLaunchYear(year: 2026, elapsedSeconds: 0, reducesMotion: true) == 2026)
+    }
+
+    /// 「振り返りを見る」は初めから 0.9 倍で見えていて (押せる)、1 秒から弾んで 1 倍を超え、脈打ってから 1 倍で止まる。動きを控える時は 1 倍のまま
+    @Test func buttonAppearsWithBounceAndPulse() {
+        #expect(recapHomeLaunchButtonScale(elapsedSeconds: 0, reducesMotion: false) == 0.9)
+        #expect(recapHomeLaunchButtonScale(elapsedSeconds: 0.99, reducesMotion: false) == 0.9)
+        #expect(recapHomeLaunchButtonScale(elapsedSeconds: 1.2, reducesMotion: false) > 1)
+        #expect(recapHomeLaunchButtonScale(elapsedSeconds: 1.3 + 1 / 6, reducesMotion: false) > 1)
+        #expect(recapHomeLaunchButtonScale(elapsedSeconds: recapHomeLaunchButtonMotionSeconds, reducesMotion: false) == 1)
+        #expect(recapHomeLaunchButtonScale(elapsedSeconds: 10, reducesMotion: false) == 1)
+        #expect(recapHomeLaunchButtonScale(elapsedSeconds: 0, reducesMotion: true) == 1)
+    }
+
+    /// 最初の画面の動きは、アプリが前に出た (active) 時に数え始め、起動の途中 (inactive) と裏 (background) では数え始めない。一度数え始めたら、裏へ回って戻っても数え直さない
+    @Test func launchMotionStartsWhenSceneBecomesActive() {
+        let started = Date(timeIntervalSince1970: 100)
+        let now = Date(timeIntervalSince1970: 200)
+        #expect(recapHomeLaunchStartDate(current: nil, scenePhase: .inactive, now: now) == nil)
+        #expect(recapHomeLaunchStartDate(current: nil, scenePhase: .background, now: now) == nil)
+        #expect(recapHomeLaunchStartDate(current: nil, scenePhase: .active, now: now) == now)
+        #expect(recapHomeLaunchStartDate(current: started, scenePhase: .active, now: now) == started)
+        #expect(recapHomeLaunchStartDate(current: started, scenePhase: .background, now: now) == started)
+    }
+
+    /// 行き過ぎる動きの進み具合は、0 で 0、1 で 1、途中で 1 を少し (約 10%) 超える。範囲の外は 0〜1 に収める
+    @Test func easeOutBackOvershoots() {
+        #expect(abs(recapEaseOutBack(progress: 0)) < 1e-12)
+        #expect(abs(recapEaseOutBack(progress: 1) - 1) < 1e-12)
+        #expect(recapEaseOutBack(progress: 0.6) > 1)
+        #expect(recapEaseOutBack(progress: 0.6) < 1.11)
+        #expect(abs(recapEaseOutBack(progress: -1)) < 1e-12)
+        #expect(abs(recapEaseOutBack(progress: 2) - 1) < 1e-12)
     }
 }

@@ -1,0 +1,128 @@
+// テスト用の写真を写真ライブラリに足す画面は、App Store の審査に出すビルド (Release 構成) に入れない (TestPhotoLibrary.swift と同じ)
+#if DEBUG
+import Photos
+import SwiftUI
+
+/// テスト用の写真を足す・消す処理の進み具合。画面を離れても足す処理は続くため、画面ではなくアプリに 1 つだけ置き、画面を開き直しても同じ処理を見せ、二重に始めさせない。
+/// SwiftUI の画面から変化を見るために、Observation の class にしている (struct では画面の外で 1 つに保てない)
+@MainActor @Observable final class TestPhotosProgress {
+    /// アプリに 1 つだけの進み具合
+    static let shared = TestPhotosProgress()
+    /// 組ごとのアルバムの枚数。画面に出た時と、足す・消すたびに読み直す
+    var counts: [TestPhotoSet: Int] = [:]
+    /// 端末の空き (バイト)。読み直すたびに書く
+    var availableBytes: Int64?
+    /// 進めている足す処理・消す処理。進めている間はほかのボタンを押せなくし、「やめる」で取り消す
+    var runningTask: Task<Void, Never>?
+    /// 進めている処理を「やめる」で止められるか。足す処理は止められ、消す処理は 1 回の書き込みで途中で止まらないため止められない
+    var isRunningTaskCancellable = false
+    /// 最後に失敗した時のエラーの説明。成功した時は nil
+    var errorDescription: String?
+
+    /// operation を runningTask として進め、終わったら枚数と空きを読み直す。失敗した時はエラーの説明を出し、「やめる」で止めた時 (CancellationError) は出さない。
+    /// isCancellable は「やめる」を出すか。進めている処理がある時は何もしない
+    func run(isCancellable: Bool, operation: @escaping @Sendable () async throws -> Void) {
+        guard runningTask == nil else { return }
+        errorDescription = nil
+        isRunningTaskCancellable = isCancellable
+        runningTask = Task {
+            do {
+                try await operation()
+            } catch is CancellationError {
+                // 「やめる」で止めた時は失敗ではないため、エラーの説明を出さない
+            } catch {
+                errorDescription = String(describing: error)
+            }
+            runningTask = nil
+            reload()
+        }
+    }
+
+    /// 組ごとのアルバムの枚数と端末の空きを読み直す
+    func reload() {
+        counts = Dictionary(uniqueKeysWithValues: TestPhotoSet.allCases.map { ($0, testPhotoCount(set: $0)) })
+        availableBytes = availableDiskBytes()
+    }
+}
+
+/// 開発者メニューの「テスト用の写真」の画面。組 (TestPhotoSet) ごとに、200 枚まで・全部を足すボタンとアルバムの枚数を、全部の組に共通で、テスト用の写真を消すボタンと端末の空きを出す。
+/// 足す処理と消す処理はどちらも何度押しても壊れない (足すのはアルバムの枚数の続きから目標の枚数まで、消すのはテスト用のアルバムの写真だけ。進めている処理がある間は、画面を開き直しても新しく始めない)
+struct TestPhotosView: View {
+    /// 足す・消す処理の進み具合
+    @State private var progress = TestPhotosProgress.shared
+
+    /// 組ごとの枚数と足すボタン、消すボタン、端末の空き、止めるボタン
+    var body: some View {
+        Form {
+            ForEach(TestPhotoSet.allCases, id: \.self) { set in
+                Section {
+                    // ja: アルバムの写真: %1$lld / %2$lld 枚
+                    Text("Photos in album: \(progress.counts[set] ?? 0) / \(set.photoCount)")
+                        .monospacedDigit()
+                        .accessibilityIdentifier("debug_test_photos_count_\(set.rawValue)")
+                    // 200: issue #75 の手順で、全部を足す前に写真ライブラリの増え方を測る枚数 (測るのに足り、検証のマシンのディスクを大きく使わない枚数)
+                    // ja: 200 枚まで足す
+                    Button("Add up to 200") { add(set: set, targetCount: 200) }
+                        .disabled(progress.runningTask != nil)
+                        .accessibilityIdentifier("debug_test_photos_add_200_\(set.rawValue)")
+                    // ja: 全部足す
+                    Button("Add all") { add(set: set, targetCount: set.photoCount) }
+                        .disabled(progress.runningTask != nil)
+                        .accessibilityIdentifier("debug_test_photos_add_all_\(set.rawValue)")
+                } header: {
+                    Text(verbatim: "\(set.pixelWidth) × \(set.pixelHeight)")
+                }
+            }
+            Section {
+                // ja: 端末の空き: %@
+                Text("Free disk: \(progress.availableBytes.map { $0.formatted(.byteCount(style: .file)) } ?? "-")")
+                    .monospacedDigit()
+                    .accessibilityIdentifier("debug_test_photos_free_disk")
+                // ja: 読み直す
+                Button("Reload") { progress.reload() }
+                    .disabled(progress.runningTask != nil)
+                    .accessibilityIdentifier("debug_test_photos_reload")
+                // ja: テスト用の写真を消す
+                Button("Delete test photos", role: .destructive) {
+                    progress.run(isCancellable: false) { try await deleteTestPhotos() }
+                }
+                .disabled(progress.runningTask != nil)
+                .accessibilityIdentifier("debug_test_photos_delete")
+                if progress.runningTask != nil, progress.isRunningTaskCancellable {
+                    // ja: やめる
+                    Button("Stop") { progress.runningTask?.cancel() }
+                        .accessibilityIdentifier("debug_test_photos_stop")
+                }
+            } footer: {
+                if let errorDescription = progress.errorDescription {
+                    Text(errorDescription)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("debug_test_photos_error")
+                }
+            }
+        }
+        // ja: テスト用の写真
+        .navigationTitle("Test photos")
+        .onAppear { progress.reload() }
+    }
+
+    /// set のアルバムの写真が targetCount 枚になるまで足す。写真ライブラリへの書き込みの許可を求めてから足す
+    private func add(set: TestPhotoSet, targetCount: Int) {
+        progress.run(isCancellable: true) {
+            _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+            try await addTestPhotos(
+                set: set,
+                targetCount: targetCount,
+                year: recapCalendar.component(.year, from: .now),
+                now: .now,
+                calendar: recapCalendar,
+                // 1 回の変更で書く写真のデータと、その間に作る次の回のデータが、メモリに 100 MB ほどで収まる枚数 (1 枚の大きさは TestPhotoSet.photoCount のコメントの実測)。
+                // 小さい組は 400 枚で約 34 MB (変更の回数を減らす)、原寸の組は 25 枚で約 87 MB
+                batchSize: set == .many ? 400 : 25,
+                onProgress: { count in await MainActor.run { TestPhotosProgress.shared.counts[set] = count } }
+            )
+        }
+    }
+
+}
+#endif

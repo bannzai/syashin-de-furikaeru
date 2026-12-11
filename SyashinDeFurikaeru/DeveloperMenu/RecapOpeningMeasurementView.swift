@@ -75,8 +75,8 @@ struct RecapOpeningMeasurementView: View {
         .navigationTitle("Recap opening time")
     }
 
-    /// snapshot の、押してから開くまでの秒数と段ごとの秒数の行
-    private func timingRows(snapshot: (openSeconds: Double?, intervals: [RecapStageInterval])) -> some View {
+    /// snapshot の、押してから最初のページが出るまでの秒数・待つ間の画面が出るまでの秒数と段ごとの秒数の行
+    private func timingRows(snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval])) -> some View {
         // 8: 段ごとの行を、Form の行の中で詰まりすぎず 1 画面に収まるように離す間隔
         VStack(alignment: .leading, spacing: 8) {
             if let openSeconds = snapshot.openSeconds {
@@ -87,6 +87,11 @@ struct RecapOpeningMeasurementView: View {
                 // ja: まだ開いていない
                 Text("Not opened yet")
                     .accessibilityIdentifier("debug_recap_opening_measurement_open_seconds")
+            }
+            if let waitingSeconds = snapshot.waitingSeconds {
+                // ja: 押してから待つ間の画面まで: %@ 秒
+                Text("Until waiting screen: \(secondsText(seconds: waitingSeconds)) s")
+                    .accessibilityIdentifier("debug_recap_opening_measurement_waiting_seconds")
             }
             ForEach(recapStageTimings(intervals: snapshot.intervals), id: \.stage) { timing in
                 // ja: %1$@: 実時間 %2$@ 秒・合計 %3$@ 秒・%4$lld 回 (%5$@〜%6$@ 秒)
@@ -107,6 +112,8 @@ struct RecapOpeningMeasurementView: View {
     /// stage の、画面に出す名前
     private func stageName(stage: RecapStage) -> String {
         switch stage {
+        // ja: 写真の許可
+        case .photoAccess: String(localized: "Photo access")
         // ja: 写真の一覧
         case .photoList: String(localized: "Photo list")
         // ja: 候補を選ぶ
@@ -123,6 +130,10 @@ struct RecapOpeningMeasurementView: View {
         case .places: String(localized: "Places")
         // ja: 人
         case .people: String(localized: "People")
+        // ja: 保存した評価
+        case .savedEvaluations: String(localized: "Saved evaluations")
+        // ja: 残りの候補の決め直し
+        case .remainingCandidates: String(localized: "Remaining candidates")
         }
     }
 }

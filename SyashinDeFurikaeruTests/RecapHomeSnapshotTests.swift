@@ -54,7 +54,8 @@ private struct HomeScreenSnapshot: View {
 
     /// RootView と同じ並び (RecapHomeScreenLayout) に、RecapHomeView のボタンの見た目の見本を入れて描く
     var body: some View {
-        RecapHomeScreenLayout(year: 2026, isShowingWaiting: false, waitingMinHeight: 0) {
+        // 5: 最初の画面の動き (年の数え上げ・束の落下・ボタンの弾み) が終わった後の秒数
+        RecapHomeScreenLayout(hero: RecapHomeHero(year: 2026, elapsedSeconds: 5, reducesMotion: false), isShowingWaiting: false, waitingMinHeight: 0) {
             // 12: RecapHomeView のボタンの間隔
             VStack(spacing: 12) {
                 Text("Start recap")
@@ -74,40 +75,87 @@ private struct HomeScreenSnapshot: View {
 /// 最初の画面と、AI が写真を選ぶのを待つ間の画面を画像に書き出すテスト。書き出した画像は CI の artifact で見る
 @MainActor
 struct RecapHomeSnapshotTests {
-    /// 待つ間の画面を、進み具合 0%・50%・100% と、動きを控えた時 (同じ進み具合で、文が入れ替わる前の時間だけ違う 2 枚) で書き出す
+    /// 待つ間の画面を、進み具合 0%・50%・100% で、読んだ写真がまだ無い時 (色の四角) と写真がある時、動かす時と動きを控えた時、読み終えた後 (「できた！」が弾んだ後) で書き出す
     @Test(arguments: [0.0, 0.5, 1.0])
     func writesWaitingScreen(progress: Double) throws {
         registerRecapFonts()
-        for (reducesMotion, elapsedSeconds) in [(false, RecapTuning.standard.waitingFlipSeconds * 0.3), (true, 0), (true, 1)] {
-            // 402 × 874: iPhone 17 の画面。上の 60 と下の 80: 状態の表示と、下の「やめる」の分の見当
+        let photos = samplePhotoURLs().compactMap { url -> CGImage? in
+            guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            return CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+        }
+        // 0.3 と 2.5: 流れる途中の 2 つの時点。1: 動きを控えた時に写真が入れ替わる前。3 と 2.5: 待ち始めて 3 秒、読み終えてから 2.5 秒 (「できた！」が弾み終えた後)
+        for (name, elapsedSeconds, finishedElapsedSeconds, images, reducesMotion) in [
+            ("colors-motion", 0.3, nil, [CGImage](), false),
+            ("photos-motion", 2.5, nil, photos, false),
+            ("photos-reduced", 1, nil, photos, true),
+            ("photos-finished", 3, 2.5, photos, false),
+        ] as [(String, Double, Double?, [CGImage], Bool)] {
+            // 402 × 781: iPhone 17 の画面から状態の表示 (59) と下の余白 (34) を除いた高さ。下の 60: 「やめる」の分の見当
             #expect(
                 FileManager.default.fileExists(
                     atPath: try writeHomeSnapshot(
-                        content: RecapWaitingContent(elapsedSeconds: elapsedSeconds, flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, progress: progress, slotCount: 12, reducesMotion: reducesMotion)
-                            .padding(recapMockSideMargin)
-                            .padding(.top, 60)
-                            .padding(.bottom, 80)
-                            .background(RecapColor.lime.color),
+                        content: RecapWaitingContent(
+                            elapsedSeconds: elapsedSeconds,
+                            finishedElapsedSeconds: finishedElapsedSeconds,
+                            flipSeconds: RecapTuning.standard.waitingFlipSeconds,
+                            messageSeconds: RecapTuning.standard.waitingMessageSeconds,
+                            progress: finishedElapsedSeconds == nil ? progress : 1,
+                            images: images,
+                            reducesMotion: reducesMotion
+                        )
+                        .padding(.bottom, 60)
+                        .background(RecapColor.lime.color),
                         width: 402,
-                        height: 874,
-                        fileName: String(format: "home-waiting-%03d-%@-%02d.png", Int(progress * 100), reducesMotion ? "reduced" : "motion", Int(elapsedSeconds))
+                        height: 781,
+                        fileName: String(format: "home-waiting-%03d-%@.png", Int(progress * 100), name)
                     ).path()
                 )
             )
         }
     }
 
-    /// 待つ間の画面の絵は、動きを控えた時は時間がたっても変わらず (0 秒と 1 秒の画像が同じ。1 秒は文が入れ替わる前)、進み具合 0%・50%・100% で変わる。動かす時は 0 秒と 1 秒で変わる
+    /// 最初の画面の動き (年の数え上げ・束の落下と揺れ・ボタンの弾み) を、時点ごとの絵として書き出す。動きを確かめるコマ送りに使う
+    @Test(arguments: [0.0, 0.3, 0.6, 0.9, 1.2, 2.0])
+    func writesHomeLaunchFrames(elapsedSeconds: Double) throws {
+        registerRecapFonts()
+        #expect(
+            FileManager.default.fileExists(
+                atPath: try writeHomeSnapshot(
+                    content: RecapHomeScreenLayout(hero: RecapHomeHero(year: 2026, elapsedSeconds: elapsedSeconds, reducesMotion: false), isShowingWaiting: false, waitingMinHeight: 0) {
+                        Text("Start recap")
+                            .modifier(RecapCapsuleButtonLabel(style: .filled))
+                            .scaleEffect(recapHomeLaunchButtonScale(elapsedSeconds: elapsedSeconds, reducesMotion: false))
+                    }
+                    .padding(.top, 103)
+                    .foregroundStyle(RecapColor.ink.color)
+                    .background(RecapColor.lime.color),
+                    // 402 × 874 と上の 103: iPhone 17 の画面と、状態の表示とナビゲーションバーの高さ
+                    width: 402,
+                    height: 874,
+                    fileName: String(format: "home-launch-%04d.png", Int(elapsedSeconds * 1000))
+                ).path()
+            )
+        )
+    }
+
+    /// 待つ間の画面の絵は、動きを控えた時は写真が入れ替わる前 (0 秒と 1 秒) は変わらず、進み具合 0%・50%・100% で変わる (下から満ちる色)。動かす時は 0 秒と 1 秒で変わる (写真が流れる)
     @Test func waitingScreenImageFollowsProgressAndReducedMotion() throws {
         registerRecapFonts()
         /// 進み具合 progress・経過の秒数 elapsedSeconds・動きを控えるか reducesMotion の待つ間の画面を PNG に書き出し、その中身を返す
         func image(progress: Double, elapsedSeconds: Double, reducesMotion: Bool) throws -> Data {
             try Data(
                 contentsOf: writeHomeSnapshot(
-                    content: RecapWaitingContent(elapsedSeconds: elapsedSeconds, flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, progress: progress, slotCount: 12, reducesMotion: reducesMotion)
-                        .padding(recapMockSideMargin)
-                        .background(RecapColor.lime.color),
-                    // 402: iPhone 17 の幅。700: 束・枠・文が入り、書き出しの時間を短くする高さの見当 (絵を比べるだけで、画面の大きさに合わせる必要は無い)
+                    content: RecapWaitingContent(
+                        elapsedSeconds: elapsedSeconds,
+                        finishedElapsedSeconds: nil,
+                        flipSeconds: RecapTuning.standard.waitingFlipSeconds,
+                        messageSeconds: RecapTuning.standard.waitingMessageSeconds,
+                        progress: progress,
+                        images: [],
+                        reducesMotion: reducesMotion
+                    )
+                    .background(RecapColor.lime.color),
+                    // 402: iPhone 17 の幅。700: 流れる写真・文が入り、書き出しの時間を短くする高さの見当 (絵を比べるだけで、画面の大きさに合わせる必要は無い)
                     width: 402,
                     height: 700,
                     fileName: "home-waiting-compare-\(Int(progress * 100))-\(Int(elapsedSeconds))-\(reducesMotion).png"
@@ -125,8 +173,8 @@ struct RecapHomeSnapshotTests {
         /// 幅 width・見える高さ visibleHeight・文字の大きさ dynamicTypeSize の時に、待つ間の画面を出した最初の画面の中身が要る高さ
         func height(width: CGFloat, visibleHeight: CGFloat, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
             UIHostingController(
-                rootView: RecapHomeScreenLayout(year: 2026, isShowingWaiting: true, waitingMinHeight: visibleHeight) {
-                    RecapWaitingView(progress: 0.5, slotCount: 12, flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, canStop: true, onStop: {})
+                rootView: RecapHomeScreenLayout(hero: RecapHomeHero(year: 2026, elapsedSeconds: 0, reducesMotion: true), isShowingWaiting: true, waitingMinHeight: visibleHeight) {
+                    RecapWaitingView(progress: 0.5, images: [], flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, isFinished: false, onStop: {})
                 }
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
             )

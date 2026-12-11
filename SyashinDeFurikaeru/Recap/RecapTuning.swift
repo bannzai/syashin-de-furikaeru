@@ -45,7 +45,8 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var countUpSeconds: Double
     /// 振り返りで流す曲の大きさ (0〜1。1 が曲のファイルのままの大きさ)
     var musicVolume: Double
-    /// AI が写真を選ぶのを待つ間の画面で、束のいちばん上の四角を 1 枚めくってから次をめくるまでの秒数
+    /// AI が写真を選ぶのを待つ間の画面の写真の速さを決める秒数。流れる写真は、列の速さの倍率をこの秒数で割った速さ (1 秒に画面の幅の何倍か) で流れる。
+    /// 動きを控える設定の時は、真ん中の 1 枚を次の写真に替えるまでの秒数
     var waitingFlipSeconds: Double
     /// AI が写真を選ぶのを待つ間の画面で、文を 1 つ出しておく秒数
     var waitingMessageSeconds: Double
@@ -125,7 +126,7 @@ extension RecapTuning {
         countUpSeconds: 1.2,
         // 0.8: ほかのアプリの音と重なった時に大きすぎない見当で、実機で聴いて決め直す
         musicVolume: 0.8,
-        // 1.4: 見本の評価 (1 枚 0.5 秒) より遅く、めくれて飛んでいく四角を目で追える見当。根拠になる実測は無い
+        // 1.4: 小さい写真は約 3 秒・大きい写真は約 11 秒で画面を横切り (列の倍率 0.53・0.21 から)、流れる写真を目で追える見当。動きを控える時も 1 枚を見て取れる長さ。根拠になる実測は無い
         waitingFlipSeconds: 1.4,
         // 3: 短い文を 1 回読み切れる見当。根拠になる実測は無い
         waitingMessageSeconds: 3,

@@ -78,8 +78,11 @@ struct OpenedRecap {
     var photoImages: [String: CGImage]
     /// 行った場所のページに並べる地名。振り返りを開く時に 1 回だけ求め、開いている間は使い回す (端末には保存しない)
     let places: [RecapPlace]
-    /// 一緒に写った人のページに並べる人。振り返りを開く時に 1 回だけ端末の中で求め、開いている間は使い回す (顔の数値と切り抜きは端末に保存しない)
-    let people: [RecapPerson]
+    /// 一緒に写った人のページに並べる人。振り返りを開く時に 1 回だけ端末の中で求め、開いている間は使い回す (顔の数値と切り抜きは端末に保存しない)。
+    /// 振り返りは顔を調べ終えるのを待たずに開き、調べている間は nil
+    var people: [RecapPerson]?
+    /// people が空でも人のページを出すか。顔を調べ終える前に開いた時は true (開いた後にページの数を変えないため。RecapPlayerView)
+    let keepsPeoplePage: Bool
 }
 
 /// 振り返りを始める画面の中身。「振り返りを見る」で、評価が保存されていない年は候補を PCC で評価してから、保存されている年はすぐに振り返りを開く。
@@ -103,10 +106,14 @@ struct RecapHomeView: View {
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
+    /// 評価で PCC に渡すために読んだ写真のうち、新しく読んだ recapWaitingImageLimit 枚。待つ間の画面に流す。評価を始めるたびに空にする
+    @State private var waitingImages: [CGImage] = []
     /// 振り返りを開く間に進めている、行った場所の地名を求める処理。画面が消えたら取り消す
     @State private var placesTask: Task<[RecapPlace], Never>?
-    /// 振り返りを開く間に進めている、一緒に写った人を求める処理。画面が消えたら取り消す
-    @State private var peopleTask: Task<[RecapPerson], Never>?
+    /// 振り返りを開く間と、開いた振り返りを閉じるまで進めている、一緒に写った人を求める処理。開く前に画面が消えた時と、振り返りを閉じた時に取り消す
+    @State private var peopleTask: Task<Void, Never>?
+    /// 振り返りを開く前に調べ終えた、一緒に写った人。顔を調べている間と、開き始める前は nil
+    @State private var foundPeople: [RecapPerson]?
     /// 開いている振り返りの読み直し。重なった読み直しのうち最後のものだけを反映する
     @State private var reloadApplier = LatestReloadApplier()
     /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
@@ -130,13 +137,14 @@ struct RecapHomeView: View {
             if let evaluationProgress {
                 RecapWaitingView(
                     progress: recapWaitingProgress(evaluatedCount: evaluationProgress.evaluatedCount, candidateCount: evaluationProgress.candidateCount),
-                    slotCount: tuning.highlightCount,
+                    images: waitingImages,
                     flipSeconds: tuning.waitingFlipSeconds,
                     messageSeconds: tuning.waitingMessageSeconds,
-                    canStop: evaluationTask != nil,
+                    isFinished: evaluationTask == nil,
                     onStop: { evaluationTask?.cancel() }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onAppear { timingRecorder?.markWaitingShown() }
             } else {
                 // 12: 「振り返りを見る」と「残りの写真からも選ぶ」を 1 つのまとまりに見せる間隔の見当
                 VStack(spacing: 12) {
@@ -156,6 +164,8 @@ struct RecapHomeView: View {
                     }
                     .disabled(isLoadingRecap)
                     .accessibilityIdentifier("open_recap")
+                    // 最初の画面の束が積み終わる頃に弾んで現れ、少し脈打つ (recapHomeLaunchButtonMotionSeconds より後は 1 倍で止まるため、それより後は描き直さない)
+                    .modifier(RecapHomeLaunchButtonMotion())
                     if hasRemainingCandidates {
                         Button {
                             Task { await openRecap(continuesEvaluation: true) }
@@ -189,7 +199,10 @@ struct RecapHomeView: View {
             isOnScreen = false
             evaluationTask?.cancel()
             placesTask?.cancel()
-            peopleTask?.cancel()
+            // 振り返りを開いている間は取り消さない (全画面の振り返りを出した時にこの画面の onDisappear が呼ばれても、人のページを埋めるまで続けるため)
+            if openedRecap == nil {
+                peopleTask?.cancel()
+            }
         }
         .photoAccessDeniedAlert(isPresented: $isShowingPhotoAccessDenied)
         // ja: 評価を保存できませんでした
@@ -200,7 +213,7 @@ struct RecapHomeView: View {
         } message: {
             Text(verbatim: evaluationSaveErrorDescription ?? "")
         }
-        .fullScreenCover(isPresented: Binding(get: { openedRecap != nil }, set: { if !$0 { openedRecap = nil } })) {
+        .fullScreenCover(isPresented: Binding(get: { openedRecap != nil }, set: { if !$0 { closeRecap() } })) {
             if let openedRecap {
                 RecapPlayerView(
                     pages: recapPages(
@@ -212,15 +225,18 @@ struct RecapHomeView: View {
                         photoImages: openedRecap.photoImages,
                         places: openedRecap.places,
                         people: openedRecap.people,
+                        keepsPeoplePage: openedRecap.keepsPeoplePage,
                         tuning: tuning
                     ),
                     year: year,
                     tuning: tuning,
-                    onClose: { self.openedRecap = nil },
+                    onClose: { closeRecap() },
                     onSelectYearHighlights: { assetLocalIdentifiers in
                         Task { await saveYearHighlights(assetLocalIdentifiers: assetLocalIdentifiers) }
                     }
                 )
+                // 開いた時刻は、ページの並びを作って最初のページを画面に出した時にする (openedRecap を書いた時ではなく、利用者に見えた時を測るため)
+                .onAppear { timingRecorder?.markOpened() }
             }
         }
     }
@@ -229,6 +245,7 @@ struct RecapHomeView: View {
     /// continuesEvaluation が false で評価が保存されている年は、評価せずに開く。そうでない時は、PCC を使えれば評価していない候補を評価してから開き、使えなければ理由を添えて開く。
     /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせる。
     /// 行った場所と一緒に写った人は、写真を読み出したらすぐ (評価を待たずに) 求め始め、開かずに終わる時は取り消す。
+    /// 一緒に写った人は待たずに開き、開いた後に調べ終えたら開いている振り返りの人のページに入れる (顔を調べる時間が開くまでの時間の大半を占めたため。issue #75 の実測)。
     /// 評価で PCC に渡すために読んだ画像は imageMemory に覚え、同じ大きさで描くページの写真に使い回す
     private func openRecap(continuesEvaluation: Bool) async {
         isLoadingRecap = true
@@ -236,9 +253,11 @@ struct RecapHomeView: View {
         defer {
             isLoadingRecap = false
             evaluationProgress = nil
+            // 待つ間の画面に流した写真は、振り返りを開いた後は使わないため手放す (PCC に渡す大きさの画像を最大 recapWaitingImageLimit 枚持ち続けないため)
+            waitingImages = []
         }
         timingRecorder?.start()
-        await sources.requestPhotoAccess()
+        await measured(recorder: timingRecorder, stage: .photoAccess) { await sources.requestPhotoAccess() }
         guard
             let photos = await measured(recorder: timingRecorder, stage: .photoList, operation: { await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) })
         else {
@@ -252,8 +271,9 @@ struct RecapHomeView: View {
                 await loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
             }
         }
+        foundPeople = nil
         let people = Task { [sources, year, tuning, timingRecorder] in
-            await measured(recorder: timingRecorder, stage: .people) {
+            let found = await measured(recorder: timingRecorder, stage: .people) {
                 await loadRecapPeople(
                     photos: photos,
                     year: year,
@@ -263,6 +283,10 @@ struct RecapHomeView: View {
                     loadFaceImage: sources.loadFaceImage
                 )
             }
+            // 取り消した回 (開かずに終わった・振り返りを閉じた) の、途中で止めた結果は入れない
+            guard !Task.isCancelled else { return }
+            foundPeople = found
+            openedRecap?.people = found
         }
         placesTask = places
         peopleTask = people
@@ -273,16 +297,25 @@ struct RecapHomeView: View {
         }
         defer {
             places.cancel()
-            people.cancel()
             placesTask = nil
-            peopleTask = nil
+            // 開いた回は、人のページを埋めるまで続ける (振り返りを閉じた時に closeRecap が取り消す)
+            if openedRecap == nil {
+                people.cancel()
+                peopleTask = nil
+            }
         }
         let imageMemory = PhotoMemory<CGImage>()
-        // 数えるのは写真ライブラリにある写真の評価だけ (保存した写真が全部消された時は、評価してから開き直すため)
-        let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
-        if opensRecapWithoutEvaluation(
-            continuesEvaluation: continuesEvaluation,
-            savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count
+        if await measured(
+            recorder: timingRecorder,
+            stage: .savedEvaluations,
+            operation: {
+                // 数えるのは写真ライブラリにある写真の評価だけ (保存した写真が全部消された時は、評価してから開き直すため)
+                let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
+                return opensRecapWithoutEvaluation(
+                    continuesEvaluation: continuesEvaluation,
+                    savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count
+                )
+            }
         ) {
             await open(photos: photos, unavailableReason: nil, places: places, people: people, imageMemory: imageMemory)
             return
@@ -294,7 +327,14 @@ struct RecapHomeView: View {
         // 写真の許可と読み出しを待つ間に画面を離れた時は評価を始めない (始めた評価は、画面の外では進み具合も「やめる」も見えず止められないため)
         guard isOnScreen else { return }
         do throws(RecapEvaluationSaveError) {
-            try await open(photos: photos, unavailableReason: await evaluate(photos: photos, imageMemory: imageMemory)?.unavailableReason, places: places, people: people, imageMemory: imageMemory)
+            try await open(
+                photos: photos,
+                unavailableReason: await evaluate(photos: photos, imageMemory: imageMemory)?.unavailableReason,
+                places: places,
+                people: people,
+                imageMemory: imageMemory,
+                evaluationFinishedDate: .now
+            )
         } catch {
             evaluationSaveErrorDescription = error.underlying.localizedDescription
         }
@@ -305,6 +345,7 @@ struct RecapHomeView: View {
     /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる。PCC に渡すために読んだ画像は imageMemory に覚える
     private func evaluate(photos: [LibraryPhoto], imageMemory: PhotoMemory<CGImage>) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
         evaluationProgress = (0, 0)
+        waitingImages = []
         let task = Task { [sources, year, tuning, timingRecorder] in
             try await evaluateRecap(
                 photos: photos,
@@ -321,9 +362,11 @@ struct RecapHomeView: View {
                 tuning: tuning,
                 store: sources.store,
                 loadImage: { identifier, longEdgePixels in
-                    try await measured(recorder: timingRecorder, stage: .candidateImages) {
+                    let image = try await measured(recorder: timingRecorder, stage: .candidateImages) {
                         try await imageMemory.value(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
                     }
+                    await MainActor.run { waitingImages = recapWaitingImages(image: image, images: waitingImages) }
+                    return image
                 },
                 generate: { image, instructions in
                     try await measured(recorder: timingRecorder, stage: .pccResponse) { try await sources.generate(image, instructions) }
@@ -348,20 +391,22 @@ struct RecapHomeView: View {
         }
     }
 
-    /// 保存してある評価を読み、ページに描く写真を読んで、places (行った場所) と people (一緒に写った人) を待ち、振り返りを開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
+    /// 保存してある評価を読み、ページに描く写真を読んで、places (行った場所) を待ち、振り返りを開く。people (一緒に写った人を求める処理) は待たず、開く時に調べ終えていなければ人のページを探している間の絵で開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
     /// 行った場所は unavailableReason によらず開くたびに 1 度求め、丸めた座標を sources.placeName (アプリでは Apple の地図のサービス。アプリが動いている間に求めた地名は PlaceNameMemory が覚えていて問い合わせない) へ送る。求めた地名は端末に保存しない。
     /// 一緒に写った人も unavailableReason によらず開くたびに 1 度、sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
     /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる (開くのを待たせない)。
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かない (画面に出ていない所から全画面の振り返りを出さないため)
     /// ページに描く写真は、評価で同じ大きさに読んだ画像が imageMemory にあればそれを使い、無ければ読む
+    /// 評価してから開く時は、評価が終わった時刻 evaluationFinishedDate から recapWaitingFinishSeconds 経つまで開かない (待つ間の画面の「できた！」の締めの動きを見せてから振り返りへつなぐため)。PCC を使えずに終わった時 (unavailableReason がある時) は待たない
     private func open(
         photos: [LibraryPhoto],
         unavailableReason: RecapUnavailableReason?,
         places: Task<[RecapPlace], Never>,
-        people: Task<[RecapPerson], Never>,
-        imageMemory: PhotoMemory<CGImage>
+        people: Task<Void, Never>,
+        imageMemory: PhotoMemory<CGImage>,
+        evaluationFinishedDate: Date? = nil
     ) async {
-        let yearEvaluations = await loadOrResetYearEvaluations()
+        let yearEvaluations = await measured(recorder: timingRecorder, stage: .savedEvaluations) { await loadOrResetYearEvaluations() }
         let photoImages = await loadRecapPhotoImages(
             photos: photos,
             calendar: recapCalendar,
@@ -376,15 +421,32 @@ struct RecapHomeView: View {
             }
         )
         let openedPlaces = await places.value
-        let openedPeople = await people.value
+        // PCC を使えずに終わった時は「できた！」を見せる間を置かず、理由のページをすぐ開く
+        if let evaluationFinishedDate, unavailableReason == nil {
+            try? await Task.sleep(for: .seconds(max(recapWaitingFinishSeconds - Date.now.timeIntervalSince(evaluationFinishedDate), 0)))
+        }
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)。画面を離れて地名と顔を取り消した回は、戻っていても場所と人のページが欠けるため開かない
         let opening = recapOpeningAfterLoading(isOnScreen: isOnScreen, unavailableReason: unavailableReason)
         guard opening.opens, !places.isCancelled, !people.isCancelled else { return }
-        openedRecap = OpenedRecap(photos: photos, yearEvaluations: yearEvaluations, unavailableReason: unavailableReason, photoImages: photoImages, places: openedPlaces, people: openedPeople)
-        timingRecorder?.markOpened()
+        openedRecap = OpenedRecap(
+            photos: photos,
+            yearEvaluations: yearEvaluations,
+            unavailableReason: unavailableReason,
+            photoImages: photoImages,
+            places: openedPlaces,
+            people: foundPeople,
+            keepsPeoplePage: foundPeople == nil
+        )
         guard opening.requestsYearComment else { return }
         // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)
         Task { await requestYearCommentIfNeeded() }
+    }
+
+    /// 開いている振り返りを閉じ、開いた後も続けていた一緒に写った人を求める処理を取り消す
+    private func closeRecap() {
+        peopleTask?.cancel()
+        peopleTask = nil
+        openedRecap = nil
     }
 
     /// 12 選の並びを assetLocalIdentifiers にして保存し、開いている振り返りに反映する。並びが変わって 1 年のひとことが今の 12 選のものでなくなったら書かせ直す
@@ -447,25 +509,58 @@ struct RecapHomeView: View {
     private func refreshRemainingCandidates() async {
         remainingCandidatesRefreshCount += 1
         let refresh = remainingCandidatesRefreshCount
-        guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else { return }
-        let yearEvaluations = await loadOrResetYearEvaluations()
-        let candidateAssetLocalIdentifiers =
-            yearEvaluations.evaluations.isEmpty
-            ? []
-            : await loadRecapCandidates(
-                photos: photos,
-                year: year,
-                calendar: recapCalendar,
-                tuning: tuning,
-                analyze: sources.analyzePhoto,
-                recorder: nil
-            )
-        guard refresh == remainingCandidatesRefreshCount, !Task.isCancelled else { return }
-        hasRemainingCandidates = hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidateAssetLocalIdentifiers, yearEvaluations: yearEvaluations)
+        await measured(recorder: timingRecorder, stage: .remainingCandidates) {
+            guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else { return }
+            let yearEvaluations = await loadOrResetYearEvaluations()
+            let candidateAssetLocalIdentifiers =
+                yearEvaluations.evaluations.isEmpty
+                ? []
+                : await loadRecapCandidates(
+                    photos: photos,
+                    year: year,
+                    calendar: recapCalendar,
+                    tuning: tuning,
+                    analyze: sources.analyzePhoto,
+                    recorder: nil
+                )
+            guard refresh == remainingCandidatesRefreshCount, !Task.isCancelled else { return }
+            hasRemainingCandidates = hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidateAssetLocalIdentifiers, yearEvaluations: yearEvaluations)
+        }
     }
 
     /// year の保存してある評価を返す。読めないファイルは消して作り直す (loadYearEvaluationsResettingUnreadable)
     private func loadOrResetYearEvaluations() async -> YearEvaluations {
         await loadYearEvaluationsResettingUnreadable(store: sources.store, year: year)
+    }
+}
+
+/// 「振り返りを見る」の現れる動き。画面が見え始めた時刻 (recapHomeLaunchStartDate) からの秒数で recapHomeLaunchButtonScale の倍率を掛ける。
+/// 見え始める前は動きの初めの倍率で止めておき、動きが終わった後 (recapHomeLaunchButtonMotionSeconds より後) と動きを控える設定の時は描き直さない
+struct RecapHomeLaunchButtonMotion: ViewModifier {
+    /// 画面が見え始めた時刻。見え始める前は nil
+    @State private var appearedDate: Date?
+    /// 動きが終わったか
+    @State private var isFinished = false
+    /// 端末の「視差効果を減らす」の設定
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    /// アプリが前に出ているか
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// 時計に合わせて倍率を掛け、動きが終わる時刻に描き直しを止める
+    func body(content: Content) -> some View {
+        TimelineView(.animation(paused: reducesMotion || isFinished || appearedDate == nil)) { context in
+            content.scaleEffect(
+                recapHomeLaunchButtonScale(elapsedSeconds: appearedDate.map { context.date.timeIntervalSince($0) } ?? 0, reducesMotion: reducesMotion)
+            )
+        }
+        .onChange(of: scenePhase, initial: true) { _, scenePhase in
+            appearedDate = recapHomeLaunchStartDate(current: appearedDate, scenePhase: scenePhase, now: .now)
+        }
+        .task(id: appearedDate) {
+            guard let appearedDate else { return }
+            // 取り消された時 (動きの途中で画面を離れた時) は、終わっていないので書かない
+            guard (try? await Task.sleep(for: .seconds(max(recapHomeLaunchButtonMotionSeconds - Date.now.timeIntervalSince(appearedDate), 0)))) != nil else { return }
+            isFinished = true
+        }
     }
 }

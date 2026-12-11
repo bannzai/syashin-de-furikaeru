@@ -1579,22 +1579,22 @@
         }
       }
     },
-    "Waiting flip (s)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "待つ間に写真を 1 枚めくる秒数"
-          }
-        }
-      }
-    },
     "Waiting message (s)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "待つ間の文を出しておく秒数"
+          }
+        }
+      }
+    },
+    "Waiting photo pace (s)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待つ間の写真の速さの秒数"
           }
         }
       }
@@ -1903,6 +1903,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "写真は Apple の外に出ません"
+          }
+        }
+      }
+    },
+    "Until waiting screen: %@ s" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押してから待つ間の画面まで: %@ 秒"
+          }
+        }
+      }
+    },
+    "Photo access" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真の許可"
+          }
+        }
+      }
+    },
+    "Saved evaluations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した評価"
+          }
+        }
+      }
+    },
+    "Remaining candidates" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残りの候補の決め直し"
+          }
+        }
+      }
+    },
+    "Test photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テスト用の写真"
+          }
+        }
+      }
+    },
+    "Photos in album: %lld / %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムの写真: %1$lld / %2$lld 枚"
+          }
+        }
+      }
+    },
+    "Add up to 200" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "200 枚まで足す"
+          }
+        }
+      }
+    },
+    "Add all" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部足す"
+          }
+        }
+      }
+    },
+    "Free disk: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "端末の空き: %@"
+          }
+        }
+      }
+    },
+    "Reload" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み直す"
+          }
+        }
+      }
+    },
+    "Delete test photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テスト用の写真を消す"
+          }
+        }
+      }
+    },
+    "Loading!\nStay tuned!" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込み中！\nお楽しみに！"
+          }
+        }
+      }
+    },
+    "Done!" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "できた！"
+          }
+        }
+      }
+    },
+    "People in your photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に写った人"
+          }
+        }
+      }
+    },
+    "Looking for\nfaces…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を\n探しています"
+          }
+        }
+      }
+    },
+    "No faces\nfound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔が\n見つからなかった"
           }
         }
       }
