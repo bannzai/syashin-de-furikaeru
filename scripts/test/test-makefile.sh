@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makefile の install-device と test の分岐のテスト。xcodebuild・xcrun・sim-boot を偽物に差し替え、
+# Makefile の install-device・device・test・ios の分岐のテスト。xcodebuild・xcrun・sim-boot を偽物に差し替え、
 # 偽物が受け取った引数と make の出力・終了の仕方で、実機・simulator の決め方を確かめる。
 # Usage: bash scripts/test/test-makefile.sh
 # 一時ディレクトリだけに書き、何度実行しても同じ結果になる
@@ -188,6 +188,33 @@ run_make test-destination-given FAKE_SIM_UDID=SIM-UDID-1 -- test "DESTINATION=pl
 check "DESTINATION を指定した時は sim-boot の UDID ではなく指定の destination でテストする" \
   calls_have_sequence -destination "platform=iOS Simulator,name=iPhone 17"
 check "DESTINATION を指定した時は sim-boot の UDID を使わない" calls_lack "platform=iOS Simulator,id=SIM-UDID-1"
+
+# ---- device: 署名の Team ID (install-device の前段) ----
+
+run_make device-team-empty -- device
+check "DEVELOPMENT_TEAM も FASTLANE_TEAM_ID も無い時は Team ID が空のエラーで止まる" stderr_has "Error: DEVELOPMENT_TEAM が空です"
+check "Team ID が空の時は xcodebuild を呼ばない" calls_lack "--- xcodebuild"
+
+run_make install-device-team-empty IOS_DEVICE_UDID=PHONE-ENV -- install-device
+check "Team ID が空の時は install-device もインストールに進まない" not_installed
+
+run_make device-team-from-fastlane FASTLANE_TEAM_ID=TEAM-FASTLANE -- device
+check "DEVELOPMENT_TEAM が無い時は FASTLANE_TEAM_ID の Team ID で署名する" calls_have_sequence DEVELOPMENT_TEAM=TEAM-FASTLANE build
+
+run_make device-team-given FASTLANE_TEAM_ID=TEAM-FASTLANE -- device DEVELOPMENT_TEAM=TEAM-ARG
+check "DEVELOPMENT_TEAM を指定した時は FASTLANE_TEAM_ID より優先する" calls_have_sequence DEVELOPMENT_TEAM=TEAM-ARG build
+
+# ---- ios: simulator の UDID ----
+
+run_make ios-udid-unresolved FAKE_SIM_UDID= -- ios
+check "sim-boot が UDID を出さない時は ios が simulator を解決できないエラーで止まる" stderr_has "Error: sim-boot で Simulator を解決できません"
+check "UDID が無い時は simulator に入れない" calls_lack simctl
+
+run_make ios-udid-from-sim-boot FAKE_SIM_UDID=SIM-UDID-1 -- ios
+check "sim-boot が UDID を出した時はその simulator に入れて起動する" \
+  calls_have_sequence simctl launch SIM-UDID-1 com.bannzai.syashin-de-furikaeru
+check "sim-boot が UDID を出した時は simulator 向けのビルドを入れる" \
+  calls_have_sequence simctl install SIM-UDID-1 tmp/DerivedData/Build/Products/Debug-iphonesimulator/SyashinDeFurikaeru.app
 
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]

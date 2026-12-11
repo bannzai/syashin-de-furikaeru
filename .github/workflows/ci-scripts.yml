@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: 実機を決める処理のテスト
         run: bash scripts/test/test-resolve-physical-device.sh
-      - name: Makefile の install-device と test の分岐のテスト
+      - name: Makefile の install-device・device・test・ios の分岐のテスト
         run: bash scripts/test/test-makefile.sh
       - name: 「## 人間が確認」の判定のテスト
         run: bash scripts/test/test-human-verification-check.sh
