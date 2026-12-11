@@ -327,7 +327,14 @@ struct RecapHomeView: View {
         // 写真の許可と読み出しを待つ間に画面を離れた時は評価を始めない (始めた評価は、画面の外では進み具合も「やめる」も見えず止められないため)
         guard isOnScreen else { return }
         do throws(RecapEvaluationSaveError) {
-            try await open(photos: photos, unavailableReason: await evaluate(photos: photos, imageMemory: imageMemory)?.unavailableReason, places: places, people: people, imageMemory: imageMemory)
+            try await open(
+                photos: photos,
+                unavailableReason: await evaluate(photos: photos, imageMemory: imageMemory)?.unavailableReason,
+                places: places,
+                people: people,
+                imageMemory: imageMemory,
+                evaluationFinishedDate: .now
+            )
         } catch {
             evaluationSaveErrorDescription = error.underlying.localizedDescription
         }
@@ -358,7 +365,7 @@ struct RecapHomeView: View {
                     let image = try await measured(recorder: timingRecorder, stage: .candidateImages) {
                         try await imageMemory.value(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
                     }
-                    await MainActor.run { waitingImages = recapWaitingImages(adding: image, to: waitingImages) }
+                    await MainActor.run { waitingImages = recapWaitingImages(adding: image, images: waitingImages) }
                     return image
                 },
                 generate: { image, instructions in
@@ -390,12 +397,14 @@ struct RecapHomeView: View {
     /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる (開くのを待たせない)。
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かない (画面に出ていない所から全画面の振り返りを出さないため)
     /// ページに描く写真は、評価で同じ大きさに読んだ画像が imageMemory にあればそれを使い、無ければ読む
+    /// 評価してから開く時は、評価が終わった時刻 evaluationFinishedDate から recapWaitingFinishSeconds 経つまで開かない (待つ間の画面の「できた！」の締めの動きを見せてから振り返りへつなぐため)
     private func open(
         photos: [LibraryPhoto],
         unavailableReason: RecapUnavailableReason?,
         places: Task<[RecapPlace], Never>,
         people: Task<Void, Never>,
-        imageMemory: PhotoMemory<CGImage>
+        imageMemory: PhotoMemory<CGImage>,
+        evaluationFinishedDate: Date? = nil
     ) async {
         let yearEvaluations = await measured(recorder: timingRecorder, stage: .savedEvaluations) { await loadOrResetYearEvaluations() }
         let photoImages = await loadRecapPhotoImages(
@@ -412,6 +421,9 @@ struct RecapHomeView: View {
             }
         )
         let openedPlaces = await places.value
+        if let evaluationFinishedDate {
+            try? await Task.sleep(for: .seconds(max(recapWaitingFinishSeconds - Date.now.timeIntervalSince(evaluationFinishedDate), 0)))
+        }
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)。画面を離れて地名と顔を取り消した回は、戻っていても場所と人のページが欠けるため開かない
         let opening = recapOpeningAfterLoading(isOnScreen: isOnScreen, unavailableReason: unavailableReason)
         guard opening.opens, !places.isCancelled, !people.isCancelled else { return }
@@ -537,7 +549,8 @@ struct RecapHomeLaunchButtonMotion: ViewModifier {
             content.scaleEffect(recapHomeLaunchButtonScale(elapsedSeconds: context.date.timeIntervalSince(appearedDate), reducesMotion: reducesMotion))
         }
         .task {
-            try? await Task.sleep(for: .seconds(max(recapHomeLaunchButtonMotionSeconds - Date.now.timeIntervalSince(appearedDate), 0)))
+            // 取り消された時 (動きの途中で画面を離れた時) は、終わっていないので書かない
+            guard (try? await Task.sleep(for: .seconds(max(recapHomeLaunchButtonMotionSeconds - Date.now.timeIntervalSince(appearedDate), 0)))) != nil else { return }
             isFinished = true
         }
     }

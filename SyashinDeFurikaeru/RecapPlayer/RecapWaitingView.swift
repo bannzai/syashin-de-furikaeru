@@ -4,11 +4,15 @@ import SwiftUI
 /// 写真の束と流れる写真に塗る色。写真の色のうち、地の黄緑と同じ色を除く (地に溶けて見えなくなるため)
 nonisolated let recapWaitingPalette = RecapColor.photoPlaceholders.filter { $0 != .lime }
 
+/// 評価が終わってから振り返りを開くまでに、待つ間の画面の「できた！」の締めの動きを見せる秒数。
+/// 0.9: 見出しが弾んで現れ (その半分の 0.45 秒)、止まった「できた！」を読める見当
+nonisolated let recapWaitingFinishSeconds = 0.9
+
 /// 待つ間の画面に流す写真の数の上限。24: 4 つの列に流れる写真が、画面を 1 周する間に同じ写真へ戻らない数の見当 (列ごとに 2〜3 枚 × 4 列 × 2 周)。並びの画像は評価が覚えている画像 (PhotoMemory) と同じものを指すため、並びのためにメモリはほとんど増えない
 nonisolated let recapWaitingImageLimit = 24
 
 /// 待つ間の画面に流す写真の並び images に、新しく読んだ写真 image を足した並び。recapWaitingImageLimit 枚を超えた分は古い方から外す
-nonisolated func recapWaitingImages<Image>(adding image: Image, to images: [Image]) -> [Image] {
+nonisolated func recapWaitingImages<Image>(adding image: Image, images: [Image]) -> [Image] {
     Array((images + [image]).suffix(recapWaitingImageLimit))
 }
 
@@ -99,8 +103,8 @@ nonisolated func recapWaitingHeadlineScale(elapsedSeconds: Double, finishedElaps
         // 0.04・4: 読み込みが進んでいる気分が伝わり、文字は読みやすいままの脈の大きさと速さの見当
         return 1 + 0.04 * sin(max(elapsedSeconds, 0) * 4)
     }
-    // 0.45: 締めの動きの秒数 (RecapTuning.waitingFinishSeconds の既定 0.9) の半分で弾み終える見当
-    return recapEaseOutBack(progress: min(max(finishedElapsedSeconds, 0) / 0.45, 1))
+    // 締めの動きの秒数 (recapWaitingFinishSeconds) の半分で弾み終え、残りの半分で止まった文字を読めるようにする
+    return recapEaseOutBack(progress: min(max(finishedElapsedSeconds, 0) / (recapWaitingFinishSeconds / 2), 1))
 }
 
 /// progress (0〜1) を、終わりで少し行き過ぎてから戻る動きの進み具合にする (0 で 0、1 で 1。途中で 1 を少し超える)

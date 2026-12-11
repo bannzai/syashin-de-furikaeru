@@ -42,9 +42,9 @@ struct RecapWaitingTests {
         #expect(Set(start.map(\.sequence)).count == start.count)
         #expect(Set(later.map(\.sequence)).count == later.count)
         #expect(Set(later.map(\.sequence)).isDisjoint(with: start.map(\.sequence)))
-        // 横の位置は、右の外 (1 + 1 辺の半分) から、左の外の 1 つ先の間隔 (-1 辺の半分 - 間隔) までに収まる。
-        // 1.31・-1.34: いちばん大きい列 (1 辺 0.53 の 1.15 倍、間隔 0.53 + 0.5) での右の端と左の端
-        #expect(later.allSatisfy { $0.centerX < 1.31 && $0.centerX > -1.34 })
+        // 写真の真ん中の横の位置は、右の外 (1 + 列の 1 辺の半分) から、そこから 1 周 (間隔 × 列の枚数) 戻った所までに収まる。
+        // 1.31・-0.91: いちばん大きい列 (1 辺 0.6、間隔 0.6 + 0.5、2 枚で 1 周 2.2) の右の端 1.3 と左の端 1.3 - 2.2 = -0.9 に、丸めの誤差の分の 0.01 を足した値
+        #expect(later.allSatisfy { $0.centerX < 1.31 && $0.centerX > -0.91 })
     }
 
     /// 動きを控える設定の時は、真ん中に 1 枚だけ止めて置き、flipSeconds ごとに次の写真に切り替わる (位置と大きさは変わらない)
@@ -98,11 +98,11 @@ struct RecapWaitingTests {
 
     /// 流す写真の並びは新しく読んだ写真を後ろに足し、上限の枚数を超えた分は古い方から外す
     @Test func waitingImagesKeepLatest() {
-        #expect(recapWaitingImages(adding: 1, to: []) == [1])
+        #expect(recapWaitingImages(adding: 1, images: []) == [1])
         let full = Array(0..<recapWaitingImageLimit)
-        #expect(recapWaitingImages(adding: 99, to: Array(full.dropLast())) == Array(full.dropLast()) + [99])
-        #expect(recapWaitingImages(adding: 99, to: full) == Array(full.dropFirst()) + [99])
-        #expect(recapWaitingImages(adding: 99, to: full).count == recapWaitingImageLimit)
+        #expect(recapWaitingImages(adding: 99, images: Array(full.dropLast())) == Array(full.dropLast()) + [99])
+        #expect(recapWaitingImages(adding: 99, images: full) == Array(full.dropFirst()) + [99])
+        #expect(recapWaitingImages(adding: 99, images: full).count == recapWaitingImageLimit)
     }
 
     /// 写真の色は、地の黄緑を除いた写真の色

@@ -83,7 +83,7 @@ struct RecapHomeSnapshotTests {
             guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
             return CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
         }
-        // 0.3 と 2.5: 流れる途中の 2 つの時点。1: 動きを控えた時に写真が入れ替わる前。0.5: 読み終えてから「できた！」が弾み終えた後
+        // 0.3 と 2.5: 流れる途中の 2 つの時点。1: 動きを控えた時に写真が入れ替わる前。3 と 2.5: 待ち始めて 3 秒、読み終えてから 2.5 秒 (「できた！」が弾み終えた後)
         for (name, elapsedSeconds, finishedElapsedSeconds, images, reducesMotion) in [
             ("colors-motion", 0.3, nil, [CGImage](), false),
             ("photos-motion", 2.5, nil, photos, false),

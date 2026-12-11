@@ -24,6 +24,7 @@ struct TestPhotosView: View {
                     Text("Photos in album: \(counts[set] ?? 0) / \(set.photoCount)")
                         .monospacedDigit()
                         .accessibilityIdentifier("debug_test_photos_count_\(set.rawValue)")
+                    // 200: issue #75 の手順で、全部を足す前に写真ライブラリの増え方を測る枚数 (測るのに足り、検証のマシンのディスクを大きく使わない枚数)
                     // ja: 200 枚まで足す
                     Button("Add up to 200") { add(set: set, targetCount: 200) }
                         .disabled(runningTask != nil)

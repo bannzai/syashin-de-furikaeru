@@ -67,14 +67,6 @@ struct RecapTimingTests {
         #expect(recorder.snapshot.waitingSeconds == nil)
     }
 
-    /// start の前の markWaitingShown は記録しない
-    @Test func ignoresWaitingShownBeforeStart() {
-        let recorder = RecapTimingRecorder()
-        recorder.markWaitingShown()
-        recorder.start()
-        #expect(recorder.snapshot.waitingSeconds == nil)
-    }
-
     /// start の前の measure と markOpened は記録しない
     @Test func ignoresBeforeStart() async {
         let recorder = RecapTimingRecorder()

@@ -34,11 +34,12 @@ nonisolated enum TestPhotoSet: String, CaseIterable, Sendable {
 
     /// 足す枚数。
     /// 20,000: owner の iPhone の今年の写真の枚数 (issue #75)。
-    /// 2,000: 見積もりで約 2〜4 GB になり、検証に使うマシンのディスクに載せられる枚数 (全部を実機の大きさにすると 20〜40 GB になるため)
+    /// 1,000: 2 つの組を合わせて issue #75 の上限の 10 GB に収まる枚数。余った Mac の simulator で測った 1 枚の大きさは、原寸の組が 3.46 MB・小さい組が 85 KB (元の JPEG だけ。2026-12-11 に 880 枚と 20,000 枚で測った)。
+    /// 写真ライブラリの縮小版とデータベースが 20,880 枚で 2.22 GB 増えた分を足すと、原寸の組を 2,000 枚にした時は合わせて約 11 GB になり上限を超える
     var photoCount: Int {
         switch self {
         case .many: 20_000
-        case .fullResolution: 2_000
+        case .fullResolution: 1_000
         }
     }
 
@@ -104,8 +105,10 @@ nonisolated func testPhotoPlan(index: Int, photoCount: Int, year: Int, now: Date
         ),
         location: index % 10 < 6 ? PhotoCoordinate(latitude: center.latitude + jitter, longitude: center.longitude - jitter) : nil,
         samplePhotoIndex: index % max(samplePhotoCount, 1),
+        // 5 段・0.1 刻み: 60% の切り抜きが元の絵の中に収まる (0.4 + 0.6 = 1) 範囲で、見本の写真 1 枚から 5 × 5 = 25 通りの違う絵を作るため
         cropX: Double((index / max(samplePhotoCount, 1)) % 5) * 0.1,
         cropY: Double((index / max(samplePhotoCount * 5, 1)) % 5) * 0.1,
+        // 37: 360 と互いに素で、続く番号の色相が離れ、360 番ごとにしか同じ色相に戻らないため
         tintHue: Double((index * 37) % 360) / 360
     )
 }
@@ -123,6 +126,7 @@ nonisolated func testPhotoGroupStart(indexInMonth: Double, photosInMonth: Double
 nonisolated func testPhotoJPEGData(source: CGImage, plan: TestPhotoPlan, pixelWidth: Int, pixelHeight: Int) -> Data? {
     guard
         let cropped = source.cropping(
+            // 0.6: 切り抜く位置を 5 段ずらしても元の絵の外に出ず (0.4 + 0.6 = 1)、ずらした絵どうしが同じ絵に見えない割合の見当
             to: CGRect(x: Double(source.width) * plan.cropX, y: Double(source.height) * plan.cropY, width: Double(source.width) * 0.6, height: Double(source.height) * 0.6)
         ),
         let context = CGContext(

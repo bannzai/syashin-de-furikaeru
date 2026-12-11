@@ -50,7 +50,32 @@ struct TestPhotoLibraryTests {
         let plans = plans(now: now)
         let locations = plans.compactMap(\.location)
         #expect(locations.count == 12_000)
-        #expect(Set(locations.map { "\(($0.latitude * 10).rounded(.down)),\(($0.longitude * 10).rounded(.up))" }).count <= 4)
+        // 0.004 度: 緯度で約 440 m。どの位置も、家か旅行先のどれかの緯度と経度からそれぞれ 0.004 度の内側にある
+        #expect(
+            locations.allSatisfy { location in
+                ([testPhotoHome] + Array(testPhotoTrips.values)).contains { center in
+                    abs(location.latitude - center.latitude) <= 0.004 && abs(location.longitude - center.longitude) <= 0.004
+                }
+            }
+        )
+    }
+
+    /// 色相 hue (0〜1。1 以上は小数の部分) の 6 つの区間それぞれの真ん中と、区間の始まりの 0、1 を超えた値で、鮮やかな色の赤・緑・青を返す
+    @Test func convertsHueToSaturatedColor() {
+        for (hue, expected) in [
+            (0.0, (1.0, 0.0, 0.0)),
+            (1.0 / 12, (1.0, 0.5, 0.0)),
+            (3.0 / 12, (0.5, 1.0, 0.0)),
+            (5.0 / 12, (0.0, 1.0, 0.5)),
+            (7.0 / 12, (0.0, 0.5, 1.0)),
+            (9.0 / 12, (0.5, 0.0, 1.0)),
+            (11.0 / 12, (1.0, 0.0, 0.5)),
+            (1.25, (0.5, 1.0, 0.0)),
+        ] {
+            let color = hsbToRGB(hue: hue)
+            // 1e-9: 色相を 6 倍して区間に分ける時の浮動小数の誤差の分
+            #expect(abs(color.red - expected.0) < 1e-9 && abs(color.green - expected.1) < 1e-9 && abs(color.blue - expected.2) < 1e-9, "hue: \(hue)")
+        }
     }
 
     /// 同じ番号には同じ作り方を返す (途中で止めて足し直しても続きが同じになる)
