@@ -108,8 +108,6 @@ struct RecapHomeView: View {
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
     /// 評価で PCC に渡すために読んだ写真のうち、新しく読んだ recapWaitingImageLimit 枚。待つ間の画面に流す。評価を始めるたびに空にする
     @State private var waitingImages: [CGImage] = []
-    /// この画面が出た時刻。「振り返りを見る」の現れる動きの起点
-    @State private var appearedDate = Date.now
     /// 振り返りを開く間に進めている、行った場所の地名を求める処理。画面が消えたら取り消す
     @State private var placesTask: Task<[RecapPlace], Never>?
     /// 振り返りを開く間と、開いた振り返りを閉じるまで進めている、一緒に写った人を求める処理。開く前に画面が消えた時と、振り返りを閉じた時に取り消す
@@ -167,7 +165,7 @@ struct RecapHomeView: View {
                     .disabled(isLoadingRecap)
                     .accessibilityIdentifier("open_recap")
                     // 最初の画面の束が積み終わる頃に弾んで現れ、少し脈打つ (3.3 秒より後は 1 倍で止まるため、それより後は描き直さない)
-                    .modifier(RecapHomeLaunchButtonMotion(appearedDate: appearedDate))
+                    .modifier(RecapHomeLaunchButtonMotion())
                     if hasRemainingCandidates {
                         Button {
                             Task { await openRecap(continuesEvaluation: true) }
@@ -533,22 +531,30 @@ struct RecapHomeView: View {
     }
 }
 
-/// 「振り返りを見る」の現れる動き。画面が出た時刻 appearedDate からの秒数で recapHomeLaunchButtonScale の倍率を掛ける。
-/// 動きが終わった後 (recapHomeLaunchButtonMotionSeconds より後) と動きを控える設定の時は描き直さない
+/// 「振り返りを見る」の現れる動き。画面が見え始めた時刻 (recapHomeLaunchStartDate) からの秒数で recapHomeLaunchButtonScale の倍率を掛ける。
+/// 見え始める前は動きの初めの倍率で止めておき、動きが終わった後 (recapHomeLaunchButtonMotionSeconds より後) と動きを控える設定の時は描き直さない
 struct RecapHomeLaunchButtonMotion: ViewModifier {
-    /// 画面が出た時刻
-    let appearedDate: Date
+    /// 画面が見え始めた時刻。見え始める前は nil
+    @State private var appearedDate: Date?
     /// 動きが終わったか
     @State private var isFinished = false
     /// 端末の「視差効果を減らす」の設定
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    /// アプリが前に出ているか
+    @Environment(\.scenePhase) private var scenePhase
 
     /// 時計に合わせて倍率を掛け、動きが終わる時刻に描き直しを止める
     func body(content: Content) -> some View {
-        TimelineView(.animation(paused: reducesMotion || isFinished)) { context in
-            content.scaleEffect(recapHomeLaunchButtonScale(elapsedSeconds: context.date.timeIntervalSince(appearedDate), reducesMotion: reducesMotion))
+        TimelineView(.animation(paused: reducesMotion || isFinished || appearedDate == nil)) { context in
+            content.scaleEffect(
+                recapHomeLaunchButtonScale(elapsedSeconds: appearedDate.map { context.date.timeIntervalSince($0) } ?? 0, reducesMotion: reducesMotion)
+            )
         }
-        .task {
+        .onChange(of: scenePhase, initial: true) { _, scenePhase in
+            appearedDate = recapHomeLaunchStartDate(current: appearedDate, scenePhase: scenePhase, now: .now)
+        }
+        .task(id: appearedDate) {
+            guard let appearedDate else { return }
             // 取り消された時 (動きの途中で画面を離れた時) は、終わっていないので書かない
             guard (try? await Task.sleep(for: .seconds(max(recapHomeLaunchButtonMotionSeconds - Date.now.timeIntervalSince(appearedDate), 0)))) != nil else { return }
             isFinished = true

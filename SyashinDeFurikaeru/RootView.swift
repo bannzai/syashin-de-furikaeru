@@ -252,19 +252,30 @@ struct RecapHomeHero: View {
     }
 }
 
-/// 最初の画面の上の部分 (RecapHomeHero) を、画面が出た時刻からの秒数で描き直し続ける。揺れが続くため、画面に出ている間は描き直す
+/// 最初の画面の動きを数え始める時刻。数え始めた時刻 current があればそのまま返し、無ければアプリが前に出た (scenePhase が active の) 時に now を返す。それ以外は nil (まだ数え始めない)。
+/// 画面ができた時に数え始めると、起動の画面が出ている間に年の数え上げと束が落ちる動きが終わり、利用者に見えなかったため (2026-12-11 に余った Mac の simulator の録画で、最初に見えたコマが動きの終わりの絵だった)
+nonisolated func recapHomeLaunchStartDate(current: Date?, scenePhase: ScenePhase, now: Date) -> Date? {
+    current ?? (scenePhase == .active ? now : nil)
+}
+
+/// 最初の画面の上の部分 (RecapHomeHero) を、画面が見え始めた時刻 (recapHomeLaunchStartDate) からの秒数で描き直し続ける。揺れが続くため、画面に出ている間は描き直す。見え始める前は動きの初めの絵で止めておく
 struct RecapHomeLaunchingHero: View {
     /// 振り返る年
     let year: Int
-    /// 画面が出た時刻
-    @State private var appearedDate = Date.now
+    /// 画面が見え始めた時刻。見え始める前は nil
+    @State private var appearedDate: Date?
     /// 端末の「視差効果を減らす」の設定
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    /// アプリが前に出ているか
+    @Environment(\.scenePhase) private var scenePhase
 
-    /// 動きを控える時は描き直さず、そうでない時は時計に合わせて描き直す
+    /// 動きを控える時と見え始める前は描き直さず、そうでない時は時計に合わせて描き直す
     var body: some View {
-        TimelineView(.animation(paused: reducesMotion)) { context in
-            RecapHomeHero(year: year, elapsedSeconds: context.date.timeIntervalSince(appearedDate), reducesMotion: reducesMotion)
+        TimelineView(.animation(paused: reducesMotion || appearedDate == nil)) { context in
+            RecapHomeHero(year: year, elapsedSeconds: appearedDate.map { context.date.timeIntervalSince($0) } ?? 0, reducesMotion: reducesMotion)
+        }
+        .onChange(of: scenePhase, initial: true) { _, scenePhase in
+            appearedDate = recapHomeLaunchStartDate(current: appearedDate, scenePhase: scenePhase, now: .now)
         }
     }
 }

@@ -1,3 +1,5 @@
+import Foundation
+import SwiftUI
 import Testing
 
 @testable import SyashinDeFurikaeru
@@ -170,6 +172,17 @@ struct RecapHomeLaunchTests {
         #expect(recapHomeLaunchButtonScale(elapsedSeconds: recapHomeLaunchButtonMotionSeconds, reducesMotion: false) == 1)
         #expect(recapHomeLaunchButtonScale(elapsedSeconds: 10, reducesMotion: false) == 1)
         #expect(recapHomeLaunchButtonScale(elapsedSeconds: 0, reducesMotion: true) == 1)
+    }
+
+    /// 最初の画面の動きは、アプリが前に出た (active) 時に数え始め、起動の途中 (inactive) と裏 (background) では数え始めない。一度数え始めたら、裏へ回って戻っても数え直さない
+    @Test func launchMotionStartsWhenSceneBecomesActive() {
+        let started = Date(timeIntervalSince1970: 100)
+        let now = Date(timeIntervalSince1970: 200)
+        #expect(recapHomeLaunchStartDate(current: nil, scenePhase: .inactive, now: now) == nil)
+        #expect(recapHomeLaunchStartDate(current: nil, scenePhase: .background, now: now) == nil)
+        #expect(recapHomeLaunchStartDate(current: nil, scenePhase: .active, now: now) == now)
+        #expect(recapHomeLaunchStartDate(current: started, scenePhase: .active, now: now) == started)
+        #expect(recapHomeLaunchStartDate(current: started, scenePhase: .background, now: now) == started)
     }
 
     /// 行き過ぎる動きの進み具合は、0 で 0、1 で 1、途中で 1 を少し (約 10%) 超える。範囲の外は 0〜1 に収める
