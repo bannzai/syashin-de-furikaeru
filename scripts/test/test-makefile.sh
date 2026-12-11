@@ -13,7 +13,7 @@ fail=0
 
 # 偽のコマンド。呼ばれた引数を 1 行 1 引数で calls.log に書く (空白を含む引数が 1 つで届いたかを見分けるため)
 fake_bin="$work/bin"
-mkdir -p "$fake_bin"
+mkdir -p "$fake_bin" || exit 1
 cat > "$fake_bin/xcodebuild" <<'EOF'
 #!/usr/bin/env bash
 { echo "--- xcodebuild"; printf '%s\n' "$@"; } >> "$FAKE_CALLS"
@@ -31,7 +31,7 @@ cat > "$fake_bin/sim-boot" <<'EOF'
 #!/usr/bin/env bash
 [ -z "${FAKE_SIM_UDID:-}" ] || echo "DEVICE_UDID=$FAKE_SIM_UDID"
 EOF
-chmod +x "$fake_bin"/*
+chmod +x "$fake_bin"/* || exit 1
 
 # devicectl の一覧の JSON (resolve-physical-device.sh が読む形)
 fixtures="$work/fixtures"
