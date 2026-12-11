@@ -118,5 +118,34 @@ struct TestPhotoLibraryTests {
         #expect(image.width == 512)
         #expect(image.height == 384)
     }
+
+    /// 足す処理を進めている間に run をもう一度呼んでも、2 つ目の処理は始まらない (画面を開き直して押しても二重に足さない)。進めていた処理が終わった後は、次の処理を始められる
+    @MainActor @Test func runDoesNotStartSecondOperationWhileRunning() async {
+        let progress = TestPhotosProgress()
+        let started = OperationCounter()
+        let (gate, release) = AsyncStream.makeStream(of: Void.self)
+        progress.run {
+            await started.increment()
+            for await _ in gate { break }
+        }
+        progress.run { await started.increment() }
+        release.yield()
+        await progress.runningTask?.value
+        #expect(await started.count == 1)
+        progress.run { await started.increment() }
+        await progress.runningTask?.value
+        #expect(await started.count == 2)
+    }
+}
+
+/// 始まった処理の数を数える
+actor OperationCounter {
+    /// 始まった処理の数
+    private(set) var count = 0
+
+    /// 数を 1 つ増やす
+    func increment() {
+        count += 1
+    }
 }
 #endif
