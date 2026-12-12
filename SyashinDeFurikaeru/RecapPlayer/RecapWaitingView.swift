@@ -8,8 +8,64 @@ nonisolated let recapWaitingPalette = RecapColor.photoPlaceholders.filter { $0 !
 /// 0.9: 見出しが弾んで現れ (その半分の 0.45 秒)、止まった「できた！」を読める見当
 nonisolated let recapWaitingFinishSeconds = 0.9
 
-/// 待つ間の画面に流す写真の数の上限。24: 4 つの列に流れる写真が、画面を 1 周する間に同じ写真へ戻らない数の見当 (列ごとに 2〜3 枚 × 4 列 × 2 周)。並びの画像は評価が覚えている画像 (PhotoMemory) と同じものを指すため、並びのためにメモリはほとんど増えない
+/// 待つ間の画面に流す写真の数の上限。24: 4 つの列に流れる写真が、画面を 1 周する間に同じ写真へ戻らない数の見当 (列ごとに 2〜3 枚 × 4 列 × 2 周)。
+/// 候補の画像は評価が覚えている画像 (PhotoMemory) と同じものを指すため並びのためにメモリはほとんど増えず、増えるのは先に読む小さい写真 (recapWaitingPreviewCount 枚) の分だけ
 nonisolated let recapWaitingImageLimit = 24
+
+/// 評価を始めた時に、待つ間の画面のためだけに先に読む写真の枚数。
+/// 12: 流す写真 8 枚 (4 列 × 2 枚) より多く、8 の倍数でない数 (流れる写真の番号は 4 列で振るため、8 の倍数枚だと同じ位置のカードにいつも同じ写真が来る)。
+/// recapWaitingImageLimit より少なく、候補の画像が届くと古い方から入れ替わる
+nonisolated let recapWaitingPreviewCount = 12
+
+/// 待つ間の画面のために先に読む写真の長辺 (ピクセル)。
+/// 512: いちばん大きい列の写真 (流す場所の幅の 0.6 × 1.15 倍。幅 393 ポイントの 3 倍の画素で約 810 ピクセル) の 6 割ほどで、流れている写真ならぼやけが目立たない見当。読む画素を PCC に渡す画像 (長辺 1024) の 4 分の 1 にする
+nonisolated let recapWaitingPreviewLongEdgePixels = 512
+
+/// photos (振り返る年の写真) から、待つ間の画面のために先に読む写真の識別子を、撮影日時の順に等間隔に count 枚返す (1 年の色々な時期の写真を流すため)。
+/// excludesScreenshots が true ならスクリーンショットを除く。写真が count 枚に満たない時は全部を返す
+nonisolated func recapWaitingPreviewAssetLocalIdentifiers(photos: [LibraryPhoto], count: Int, excludesScreenshots: Bool) -> [String] {
+    evenlySpaced(
+        photos: photos.filter { !(excludesScreenshots && $0.isScreenshot) }.sorted { ($0.creationDate, $0.localIdentifier) < ($1.creationDate, $1.localIdentifier) },
+        count: count
+    )
+    .map(\.localIdentifier)
+}
+
+/// photos から recapWaitingPreviewAssetLocalIdentifiers で選んだ recapWaitingPreviewCount 枚を、1 枚ずつ長辺 recapWaitingPreviewLongEdgePixels で loadImage で読み、読めた写真ごとに onImage に渡す。
+/// 読めない写真は飛ばす。取り消された後は、残りの写真を読まず onImage も呼ばない。読んだ写真は onImage に渡すだけで、保存せず端末の外へ送らない。
+/// @concurrent: 年の写真 (2 万枚ほど) を撮影日時で並べる計算を、呼んだ側 (振り返りを開く画面、MainActor) で動かすと待つ間の画面の動きが止まるため
+@concurrent nonisolated func loadRecapWaitingPreviewImages(
+    photos: [LibraryPhoto],
+    excludesScreenshots: Bool,
+    loadImage: @Sendable (String, Int) async throws -> CGImage,
+    onImage: @Sendable (CGImage) async -> Void
+) async {
+    for assetLocalIdentifier in recapWaitingPreviewAssetLocalIdentifiers(photos: photos, count: recapWaitingPreviewCount, excludesScreenshots: excludesScreenshots) {
+        guard !Task.isCancelled else { return }
+        guard let image = try? await loadImage(assetLocalIdentifier, recapWaitingPreviewLongEdgePixels), !Task.isCancelled else { continue }
+        await onImage(image)
+    }
+}
+
+/// 流れる写真に、写真が少ない間も色の四角を混ぜて数える中身の種類の数。読んだ写真がこれより少ない間は、足りない種類を色の四角にする。
+/// 5: 写真が 1 枚の時も、その写真が出るのを流す写真 8 枚のうちほぼ 2 枚以下 (多くて 4 枚) に抑え、4 列のどの列にも出す数。
+/// 4 の約数・倍数だと、流れる写真の番号を 4 列で振るため、写真が決まった列にしか出ない
+nonisolated let recapWaitingMinimumCardKinds = 5
+
+/// 流れる写真 1 枚に描く中身
+nonisolated enum RecapWaitingCardFill: Equatable, Sendable {
+    /// 読んだ写真の並びの index 番目の写真
+    case image(index: Int)
+    /// recapWaitingPalette の index 番目の色の四角
+    case color(index: Int)
+}
+
+/// 何枚目に流れてきた写真か sequence (0 以上) のカードに、読んだ写真が imageCount 枚ある時に描く中身を返す。
+/// sequence を max(imageCount, recapWaitingMinimumCardKinds) で割った余りが imageCount 未満ならその番号の写真、そうでなければ sequence を色の数で割った余りの色の四角
+nonisolated func recapWaitingCardFill(sequence: Int, imageCount: Int) -> RecapWaitingCardFill {
+    let slot = sequence % max(imageCount, recapWaitingMinimumCardKinds)
+    return slot < imageCount ? .image(index: slot) : .color(index: sequence % recapWaitingPalette.count)
+}
 
 /// 待つ間の画面に流す写真の並び images に、新しく読んだ写真 image を足した並び。recapWaitingImageLimit 枚を超えた分は古い方から外す
 nonisolated func recapWaitingImages<Image>(image: Image, images: [Image]) -> [Image] {
@@ -32,7 +88,7 @@ nonisolated struct RecapWaitingFlowCard: Equatable, Sendable {
     let side: Double
     /// 傾き (度。時計回りが正)
     let rotationDegrees: Double
-    /// 何枚目に流れてきた写真か。読んだ写真の並びのどれを描くか (まだ 1 枚も読めていない時はどの色を塗るか) をこの番号で決める
+    /// 何枚目に流れてきた写真か。読んだ写真の並びのどれを描くか、色の四角ならどの色を塗るかを、この番号で決める (recapWaitingCardFill)
     let sequence: Int
 }
 
@@ -150,7 +206,7 @@ struct RecapWaitingContent: View {
     let messageSeconds: Double
     /// 評価の進み具合 (0〜1)
     let progress: Double
-    /// 振り返りを作る流れが読んだ写真 (新しい順でなくてよい)。空の時は色の四角を流す
+    /// 振り返りを作る流れが読んだ写真 (新しい順でなくてよい)。recapWaitingMinimumCardKinds 枚より少ない間 (空の時を含む) は色の四角を混ぜて流す
     let images: [CGImage]
     /// 端末の「視差効果を減らす」の設定が入っているか
     let reducesMotion: Bool
@@ -195,20 +251,21 @@ struct RecapWaitingContent: View {
         .accessibilityIdentifier("recap_evaluation_progress")
     }
 
-    /// 流れる写真 1 枚。読んだ写真があれば card.sequence 番目 (読んだ枚数で割った余り) の写真を、無ければ色の四角を、白い縁の角の丸い四角に入れる
+    /// 流れる写真 1 枚。recapWaitingCardFill が決めた写真か色の四角を、白い縁の角の丸い四角に入れる
     private func flowCard(card: RecapWaitingFlowCard, width: CGFloat) -> some View {
         let side = card.side * width
         // 0.12: 写真が角の丸い四角に見え、写真の中身は削りすぎない丸み (モックの 12 選の写真の割合に近い値)
         let shape = RoundedRectangle(cornerRadius: side * 0.12)
         return Group {
-            if images.isEmpty {
-                shape.fill(recapWaitingPalette[card.sequence % recapWaitingPalette.count].color)
-            } else {
-                Image(decorative: images[card.sequence % images.count], scale: 1)
+            switch recapWaitingCardFill(sequence: card.sequence, imageCount: images.count) {
+            case .image(let index):
+                Image(decorative: images[index], scale: 1)
                     .resizable()
                     .scaledToFill()
                     .frame(width: side, height: side)
                     .clipShape(shape)
+            case .color(let index):
+                shape.fill(recapWaitingPalette[index].color)
             }
         }
         .frame(width: side, height: side)

@@ -106,7 +106,7 @@ struct RecapHomeView: View {
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
-    /// 評価で PCC に渡すために読んだ写真のうち、新しく読んだ recapWaitingImageLimit 枚。待つ間の画面に流す。評価を始めるたびに空にする
+    /// 評価を始めた時に待つ間の画面のために先に読んだ小さい写真と、評価で PCC に渡すために読んだ写真のうち、新しく読んだ recapWaitingImageLimit 枚。待つ間の画面に流す。評価を始めるたびに空にする
     @State private var waitingImages: [CGImage] = []
     /// 振り返りを開く間に進めている、行った場所の地名を求める処理。画面が消えたら取り消す
     @State private var placesTask: Task<[RecapPlace], Never>?
@@ -342,10 +342,22 @@ struct RecapHomeView: View {
 
     /// photos から loadRecapCandidates で候補を選び (写真の中身を端末の中で見る)、そのうち評価していないものを PCC で評価し、終わり方を返す。候補を選び始めた時から進み具合 (evaluationProgress) を出す (消すのは振り返りを開き終えた openRecap)。
     /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す。
-    /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる。PCC に渡すために読んだ画像は imageMemory に覚える
+    /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる。PCC に渡すために読んだ画像は imageMemory に覚える。
+    /// 評価と並べて、待つ間の画面のためだけに小さい写真を数枚読んで流し (loadRecapWaitingPreviewImages)、評価が終わったら (やめた時を含む) 読むのをやめる
     private func evaluate(photos: [LibraryPhoto], imageMemory: PhotoMemory<CGImage>) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
         evaluationProgress = (0, 0)
         waitingImages = []
+        // 候補の画像は、写真の中身を見る段の後に PCC の応答を待ちながら 1 枚ずつ届くため、それまでの間も違う写真を流せるよう先に読む
+        let previewTask = Task { [sources, tuning] in
+            await loadRecapWaitingPreviewImages(photos: photos, excludesScreenshots: tuning.excludesScreenshots, loadImage: sources.loadImage) { image in
+                await MainActor.run {
+                    // 取り消した後 (評価が終わった後) に届いた写真は、空にした並びや次の回の並びに混ぜない
+                    guard !Task.isCancelled else { return }
+                    waitingImages = recapWaitingImages(image: image, images: waitingImages)
+                }
+            }
+        }
+        defer { previewTask.cancel() }
         let task = Task { [sources, year, tuning, timingRecorder] in
             try await evaluateRecap(
                 photos: photos,

@@ -1,5 +1,7 @@
+import CoreGraphics
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
 
 @testable import SyashinDeFurikaeru
@@ -117,6 +119,126 @@ struct RecapWaitingTests {
         #expect(recapWaitingImages(image: 99, images: Array(full.dropLast())) == Array(full.dropLast()) + [99])
         #expect(recapWaitingImages(image: 99, images: full) == Array(full.dropFirst()) + [99])
         #expect(recapWaitingImages(image: 99, images: full).count == recapWaitingImageLimit)
+    }
+
+    /// 読んだ写真が 0 枚の時は、全部のカードが色の四角で、色は番号を色の数で割った余り
+    @Test func cardFillIsColorWithoutImages() {
+        for sequence in 0..<20 {
+            #expect(recapWaitingCardFill(sequence: sequence, imageCount: 0) == .color(index: sequence % recapWaitingPalette.count))
+        }
+    }
+
+    /// 読んだ写真が 1 枚の時は、全部のカードが同じ写真にならず、色の四角と混ざる。写真は 4 列のどの列にも出る
+    @Test func cardFillMixesColorsWithSingleImage() {
+        let fills = (0..<20).map { recapWaitingCardFill(sequence: $0, imageCount: 1) }
+        // 番号を 5 (recapWaitingMinimumCardKinds) で割った余りが 0 のカードだけが写真で、残りは番号を色の数で割った余りの色
+        #expect((0..<20).filter { fills[$0] == .image(index: 0) } == [0, 5, 10, 15])
+        #expect((0..<20).filter { $0 % 5 != 0 }.allSatisfy { fills[$0] == .color(index: $0 % recapWaitingPalette.count) })
+        // 流れる写真の番号は 4 列で振るため、番号を 4 で割った余りが列の番号
+        #expect(Set((0..<20).filter { fills[$0] == .image(index: 0) }.map { $0 % 4 }) == [0, 1, 2, 3])
+    }
+
+    /// 読んだ写真が 1〜4 枚の間は、流れているどの時点でも、同じ写真のカードは流す写真の半分以下。写真は 4 列のどの列にも出る
+    @Test(arguments: 1...4) func cardFillSpreadsFewImages(imageCount: Int) {
+        var lanesWithImage = Set<Double>()
+        // 0〜60 秒を 0.5 秒ごと: 4 つの列がそれぞれ何周かする長さ
+        for step in 0...120 {
+            let cards = recapWaitingFlowCards(elapsedSeconds: Double(step) * 0.5, flipSeconds: flipSeconds, reducesMotion: false)
+            let fills = cards.map { recapWaitingCardFill(sequence: $0.sequence, imageCount: imageCount) }
+            #expect(Dictionary(grouping: fills.filter { !isColor($0) }) { $0 }.values.allSatisfy { $0.count <= cards.count / 2 })
+            lanesWithImage.formUnion(zip(cards, fills).filter { !isColor($1) }.map { $0.0.centerY })
+        }
+        #expect(lanesWithImage.count == 4)
+    }
+
+    /// 読んだ写真が recapWaitingMinimumCardKinds 枚以上の時は、色の四角を混ぜず、番号を写真の枚数で割った余りの写真を描く
+    @Test func cardFillUsesOnlyImagesWhenEnough() {
+        #expect(recapWaitingCardFill(sequence: 4, imageCount: recapWaitingMinimumCardKinds) == .image(index: 4))
+        #expect(recapWaitingCardFill(sequence: 5, imageCount: recapWaitingMinimumCardKinds) == .image(index: 0))
+        #expect(recapWaitingCardFill(sequence: 29, imageCount: 12) == .image(index: 5))
+        #expect((0..<100).allSatisfy { !isColor(recapWaitingCardFill(sequence: $0, imageCount: recapWaitingPreviewCount)) })
+    }
+
+    /// fill が色の四角か
+    private func isColor(_ fill: RecapWaitingCardFill) -> Bool {
+        if case .color = fill { true } else { false }
+    }
+
+    /// 先に読む写真は、スクリーンショットを除いた写真から、撮影日時の順に等間隔に選ぶ。写真が足りない時は全部、0 枚なら空
+    @Test func previewIdentifiersAreEvenlySpacedByDate() {
+        let start = Date(timeIntervalSince1970: 1_767_225_600)
+        // 撮影日時と逆の順に並べた 24 枚。3 枚目ごと (2, 5, 8, …) がスクリーンショット
+        let photos = (0..<24).reversed().map { index in
+            LibraryPhoto(localIdentifier: "photo-\(index)", creationDate: start.addingTimeInterval(Double(index) * 86_400), isFavorite: false, isScreenshot: index % 3 == 2)
+        }
+        // スクリーンショットを除いた 16 枚 (0,1,3,4,6,7,9,10,12,13,15,16,18,19,21,22) から 3 枚を、3 つに分けた区間の真ん中で取る (16 枚の 2・8・13 番目)
+        #expect(recapWaitingPreviewAssetLocalIdentifiers(photos: photos, count: 3, excludesScreenshots: true) == ["photo-3", "photo-12", "photo-19"])
+        // スクリーンショットも含めた 24 枚から 3 枚 (24 枚の 4・12・20 番目。photo-20 はスクリーンショット)
+        #expect(recapWaitingPreviewAssetLocalIdentifiers(photos: photos, count: 3, excludesScreenshots: false) == ["photo-4", "photo-12", "photo-20"])
+        #expect(recapWaitingPreviewAssetLocalIdentifiers(photos: Array(photos.prefix(2)), count: 4, excludesScreenshots: false) == ["photo-22", "photo-23"])
+        #expect(recapWaitingPreviewAssetLocalIdentifiers(photos: [], count: 4, excludesScreenshots: true).isEmpty)
+        #expect(recapWaitingPreviewAssetLocalIdentifiers(photos: photos, count: 0, excludesScreenshots: true).isEmpty)
+    }
+
+    /// 先に読む写真は recapWaitingPreviewCount 枚を長辺 recapWaitingPreviewLongEdgePixels で読み、読めた写真だけを順に渡す
+    @Test func previewImagesSkipUnreadablePhotos() async throws {
+        let start = Date(timeIntervalSince1970: 1_767_225_600)
+        let photos = (0..<100).map { index in
+            LibraryPhoto(localIdentifier: "photo-\(index)", creationDate: start.addingTimeInterval(Double(index) * 3_600), isFavorite: false, isScreenshot: false)
+        }
+        let image = try #require(solidImage())
+        let requests = Mutex<[(String, Int)]>([])
+        let received = Mutex<Int>(0)
+        await loadRecapWaitingPreviewImages(
+            photos: photos,
+            excludesScreenshots: true,
+            loadImage: { assetLocalIdentifier, longEdgePixels in
+                requests.withLock { $0.append((assetLocalIdentifier, longEdgePixels)) }
+                // 1 枚目は読めない写真
+                guard requests.withLock({ $0.count }) > 1 else { throw CancellationError() }
+                return image
+            },
+            onImage: { _ in received.withLock { $0 += 1 } }
+        )
+        #expect(requests.withLock { $0.map(\.0) } == recapWaitingPreviewAssetLocalIdentifiers(photos: photos, count: recapWaitingPreviewCount, excludesScreenshots: true))
+        #expect(requests.withLock { $0.allSatisfy { $0.1 == recapWaitingPreviewLongEdgePixels } })
+        #expect(received.withLock { $0 } == recapWaitingPreviewCount - 1)
+    }
+
+    /// 取り消した後は、残りの写真を読まず、写真も渡さない
+    @Test func previewImagesStopWhenCancelled() async throws {
+        let start = Date(timeIntervalSince1970: 1_767_225_600)
+        let photos = (0..<100).map { index in
+            LibraryPhoto(localIdentifier: "photo-\(index)", creationDate: start.addingTimeInterval(Double(index) * 3_600), isFavorite: false, isScreenshot: false)
+        }
+        let image = try #require(solidImage())
+        let requestCount = Mutex<Int>(0)
+        let received = Mutex<Int>(0)
+        await Task {
+            await loadRecapWaitingPreviewImages(
+                photos: photos,
+                excludesScreenshots: true,
+                loadImage: { _, _ in
+                    // 2 枚目を読んでいる間に取り消す
+                    if requestCount.withLock({ count in
+                        count += 1
+                        return count
+                    }) == 2 {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                    return image
+                },
+                onImage: { _ in received.withLock { $0 += 1 } }
+            )
+        }
+        .value
+        #expect(requestCount.withLock { $0 } == 2)
+        #expect(received.withLock { $0 } == 1)
+    }
+
+    /// 1x1 の塗りつぶした画像 (読み込んだ写真の代わり)
+    private func solidImage() -> CGImage? {
+        CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
     }
 
     /// 写真の色は、地の黄緑を除いた写真の色
