@@ -219,8 +219,17 @@ enum FaceDetectionError: Error {
 nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model: SFaceModel) async throws -> [DetectedFace] {
     guard await model.canLoad() else { throw FaceDetectionError.unavailableFeature }
     guard let pixels = rgbaPixels(image: image) else { throw FaceDetectionError.unreadablePixels }
+    return try await detectedFaces(
+        visionFaces: try detectVisionFaces(image: image), image: image, pixels: pixels, assetLocalIdentifier: assetLocalIdentifier, model: model)
+}
+
+/// visionFaces (image の中に Vision が見つけた顔) ごとに、pixels (image の画素) から model で SFace の数値を出し、DetectedFace にして返す。
+/// 目鼻の点が揃わず向きを揃えられない顔は飛ばす。顔の数値を計算できなかった時は FaceDetectionError.unavailableFeature を投げる
+nonisolated func detectedFaces(
+    visionFaces: [VisionFace], image: CGImage, pixels: RGBAPixels, assetLocalIdentifier: String, model: SFaceModel
+) async throws -> [DetectedFace] {
     var faces: [DetectedFace] = []
-    for face in try detectVisionFaces(image: image) {
+    for face in visionFaces {
         guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks) else { continue }
         guard let feature = await model.feature(input: input) else { throw FaceDetectionError.unavailableFeature }
         faces.append(

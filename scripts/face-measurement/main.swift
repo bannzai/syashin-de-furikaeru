@@ -425,16 +425,7 @@ func measure(arguments: [String]) async throws {
             guard let image, let pixels = rgbaPixels(image: image) else { continue }
             let (visionFaces, detectSeconds) = await timed { (try? detectVisionFaces(image: image)) ?? [] }
             let (detected, featureSeconds) = await timed {
-                var detected: [DetectedFace] = []
-                for face in visionFaces {
-                    guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks), let feature = await model.feature(input: input) else { continue }
-                    // アプリの detectFaces と同じ顔を作る (顔を見つける段と顔の数値を出す段の時間を分けて測るため、ここに同じ処理を書いている)
-                    detected.append(
-                        DetectedFace(
-                            assetLocalIdentifier: identifier, feature: feature, boundingBox: face.boundingBox,
-                            sidePixels: faceSidePixels(boundingBox: face.boundingBox, imageWidth: image.width, imageHeight: image.height)))
-                }
-                return detected
+                (try? await detectedFaces(visionFaces: visionFaces, image: image, pixels: pixels, assetLocalIdentifier: identifier, model: model)) ?? []
             }
             for face in detected {
                 faces.append(
