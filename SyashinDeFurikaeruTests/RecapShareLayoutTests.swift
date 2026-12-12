@@ -263,14 +263,14 @@ struct YearHighlightSlotTests {
     }
 
     /// 最後のページの札は、iPhone 17 (402×874 ポイント) で正方形と 4:5 の形が画面の幅の 9 割を、縦長 9:16 の形も 4 分の 3 を使う
-    /// (owner の指摘「まだ真ん中が狭い」。9:16 は見出しと名前の行とボタンを残した高さで決まる)。どの形も形を見せる場所からはみ出さず、比を保つ
+    /// (owner の指摘「まだ真ん中が狭い」。9:16 は見出しと名前の行とボタンを残した高さで決まる)。どの形も、札とずらした影を合わせた塊が形を見せる場所からはみ出さず、比を保つ
     @Test(arguments: RecapShareLayout.allCases)
     func previewCardUsesMostOfScreenWidth(layout: RecapShareLayout) {
         let screenSize = CGSize(width: 402, height: 874)
         let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
         #expect(cardSize.width / screenSize.width >= (layout.aspectRatio.height / layout.aspectRatio.width > 1.5 ? 0.75 : 0.9))
-        #expect(cardSize.width <= ShareSummaryPage.previewFrame.width * screenSize.width)
-        #expect(cardSize.height <= ShareSummaryPage.previewFrame.height * screenSize.height)
+        #expect(cardSize.width + recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize) <= ShareSummaryPage.previewFrame.width * screenSize.width + 0.001)
+        #expect(cardSize.height + recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize) <= ShareSummaryPage.previewFrame.height * screenSize.height + 0.001)
         #expect(abs(cardSize.width / cardSize.height - layout.aspectRatio.width / layout.aspectRatio.height) < 0.001)
     }
 
