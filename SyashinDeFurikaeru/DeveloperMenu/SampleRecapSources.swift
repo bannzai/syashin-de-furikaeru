@@ -52,6 +52,8 @@ nonisolated func sampleRecapSources(
         },
         unavailableReason: { unavailableReason },
         placeName: { sampleRecapPlaceName(coordinate: $0, placeSet: placeSet) },
+        // 陸地の形はアプリに同梱したものを使う (読むのは端末の中だけで、通信しないため。見本でも本物と同じ地図を確かめられる)
+        loadLandRings: { bundledLandRings() },
         detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: peopleSet) },
         loadFaceImage: { sampleRecapFaceImage(face: $0) }
     )

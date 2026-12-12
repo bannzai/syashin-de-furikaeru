@@ -4,15 +4,18 @@ import SwiftUI
 nonisolated private let placeNameMockPoints: CGFloat = 52
 
 /// 振り返りのページ 3。今年行った場所 (places) を月の順に地名で縦に並べ、いくつの場所で撮ったかの数を数え上げる。見た目はモックの「03 行った場所」。
+/// 地図 (map) がある時は、見出しの下に撮った場所を塗った地図を出し、地名の行はその下に並べる (issue #93)。
 /// モックの下の行「いちばん遠くは」は出さない (どこから遠いかの基準になる自宅の場所を、アプリは持たないため)
 nonisolated struct PlacesPage: RecapPage {
     /// 月の順の、地名を付けた場所 (1 つ以上)
     let places: [RecapPlace]
+    /// 撮った場所を塗った地図。陸地の形を読めなかった時は nil で、地図なしのページ (地名の行だけ) にする
+    let map: RecapPlacesMap?
 
     /// 見出しの上の端 (画面の高さに対する割合)。0.13: ページ 2 の見出しと同じ、上の進み具合の線とページの名前の行の下
-    private static let headingTop = 0.13
+    static let headingTop = 0.13
     /// 見出しの高さ (画面の高さに対する割合)。0.09: 26 ポイントの見出しの 2 行 (行の高さ 1.3 倍) が入る高さ
-    private static let headingHeight = 0.09
+    static let headingHeight = 0.09
     /// 右下の四角の位置と大きさ。モックの右下の 72 ポイントの四角 (右の余白 22。下の端はページ 1 の四角と同じ)。幅 402・高さ 874 の画面 (iPhone 17) に対する割合
     private static let panelFrame = CGRect(x: 0.759, y: 0.876, width: 0.185, height: 0.085)
     /// 地名の文字の大きさに対する、地名の 1 行の高さの比。1.08: モックの地名の行の高さ (line-height 1.08)
@@ -21,6 +24,45 @@ nonisolated struct PlacesPage: RecapPage {
     private static let monthLabelMockWidth: CGFloat = 40
     /// 月の印と地名の間 (モックのポイント)。12: モックの gap
     private static let monthLabelMockGap: CGFloat = 12
+    /// 地図の高さの上限 (画面の高さに対する割合)。0.36: 縦長の画面 (iPhone) では地図の幅が画面の幅いっぱいになり、共有の画像 (9:16) では地図の下にモックの半分の大きさの地名の行が 6 行入る高さが残る見当
+    private static let mapMaximumHeight = 0.36
+    /// 地図と地名の行の間 (画面の高さに対する割合)。0.02: 見出しと地名の行の間 (rowsTop の 0.02) と同じ
+    private static let mapRowsGap = 0.02
+    /// 地名の行を 2 列・3 列に分ける前の、1 行の高さの下限 (モックのポイント)。30: 1 列のままではこれより小さくなる時に列を分ける。地名が 30 ポイントより小さいと、地図の円より目に入らなくなる見当
+    private static let minimumSingleColumnRowMockPoints: CGFloat = 30
+    /// 地名の行を分ける列の数の上限。3: 3 列で地名の幅が画面の幅の 4 分の 1 ほどになり、それより細くすると長い地名が読めない大きさまで縮むため
+    private static let maximumColumnCount = 3
+
+    /// size の画面に描く地図の位置と大きさ (ポイント)。見出しの下に、地図の幅と高さの比 (recapPlacesMapAspectRatio) で、ページの中身の幅いっぱいか、高さの上限 (mapMaximumHeight) まで
+    static func mapFrame(size: CGSize) -> CGRect {
+        let height = min(size.width * recapPageContentWidth / recapPlacesMapAspectRatio, size.height * mapMaximumHeight)
+        return CGRect(x: size.width * recapPageSideInset, y: size.height * (headingTop + headingHeight + 0.02), width: height * recapPlacesMapAspectRatio, height: height)
+    }
+
+    /// size の画面で、地名の行を並べる間の上の端 (ポイント)。地図がある時 (hasMap) は地図の下
+    static func rowsTop(size: CGSize, hasMap: Bool) -> CGFloat {
+        hasMap ? mapFrame(size: size).maxY + size.height * mapRowsGap : rowsTop(size: size)
+    }
+
+    /// size の画面に rowCount 行を並べる時の列の数。地図が無い時は 1 列 (地図を足す前のページと同じ)。
+    /// 地図がある時は、1 行の高さが minimumSingleColumnRowMockPoints 以上になるいちばん少ない列の数で、maximumColumnCount 列でも足りない時は maximumColumnCount
+    static func columnCount(rowCount: Int, size: CGSize, hasMap: Bool) -> Int {
+        guard hasMap else { return 1 }
+        let height = rowsBottom(size: size) - rowsTop(size: size, hasMap: true)
+        return (1...maximumColumnCount).first { columnCount in
+            height / Double((max(rowCount, 1) + columnCount - 1) / columnCount) >= recapScaled(mockPoints: minimumSingleColumnRowMockPoints, size: size)
+        } ?? maximumColumnCount
+    }
+
+    /// size の画面に rowCount 行を columnCount (columnCount(rowCount:size:hasMap:)) 列に分けて並べる時の 1 行の高さ (ポイント)。
+    /// モックの大きさ (52 ポイントの地名) の行を上限にし、それでは収まらない時は、全部の行が収まる高さにする
+    static func rowHeight(rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        let columnCount = columnCount(rowCount: rowCount, size: size, hasMap: hasMap)
+        return min(
+            recapScaled(mockPoints: placeNameMockPoints, size: size) * placeLineHeightRatio,
+            (rowsBottom(size: size) - rowsTop(size: size, hasMap: hasMap)) / Double((max(rowCount, 1) + columnCount - 1) / columnCount)
+        )
+    }
 
     /// size の画面で、地名の行を並べる間の上の端 (ポイント)。0.02: 見出しの 2 行目と 1 行目の地名がくっついて見えない間の見当
     static func rowsTop(size: CGSize) -> CGFloat {
@@ -30,15 +72,6 @@ nonisolated struct PlacesPage: RecapPage {
     /// size の画面で、地名の行を並べる間の下の端 (ポイント)。0.015: 右下の四角を傾けた時に上の角が四角の枠より上に出る分 (画面の高さの約 0.007) に、行と四角の間の隙間を足した値。重ならないことは placesPageRowsFitBetweenHeadingAndPanel が確かめる
     static func rowsBottom(size: CGSize) -> CGFloat {
         size.height * (panelFrame.minY - 0.015)
-    }
-
-    /// size の画面に rowCount 行を並べる時の 1 行の高さ (ポイント)。モックの大きさ (52 ポイントの地名) の行を上限にし、
-    /// それでは rowsTop から rowsBottom の間に収まらない時は、全部の行が収まる高さにする
-    static func rowHeight(rowCount: Int, size: CGSize) -> CGFloat {
-        min(
-            recapScaled(mockPoints: placeNameMockPoints, size: size) * placeLineHeightRatio,
-            (rowsBottom(size: size) - rowsTop(size: size)) / Double(max(rowCount, 1))
-        )
     }
 
     /// 薄い紫
@@ -72,17 +105,23 @@ nonisolated struct PlacesPage: RecapPage {
         ]
     }
 
-    /// 数え上がる場所の数の見出しと、月の印と地名の行。行は見出しの下から四角の上までの間に、上下の中央に置く。
-    /// 行が多くてモックの大きさ (52 ポイント) では収まらない時は、全部の行が収まるまで地名の文字を小さくする。
-    /// 地名が長くて幅に収まらない時は、その行だけ幅に収まるまで小さくする
+    /// 数え上がる場所の数の見出しと、地図 (map がある時) と、月の印と地名の行。行は見出しか地図の下から四角の上までの間に、上下の中央に置く。
+    /// 行が多くてモックの大きさ (52 ポイント) では収まらない時は、地図がある時は列を分け (columnCount)、それでも収まらない時は全部の行が収まるまで地名の文字を小さくする。
+    /// 列を分けた時は、月の順に 1 列目の上から下へ、次の列へと並べる。地名が長くて幅に収まらない時は、その行だけ幅に収まるまで小さくする
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
-        let rowsTop = Self.rowsTop(size: size)
+        let rowsTop = Self.rowsTop(size: size, hasMap: map != nil)
         let rowsBottom = Self.rowsBottom(size: size)
-        let rowHeight = Self.rowHeight(rowCount: places.count, size: size)
+        let columnCount = Self.columnCount(rowCount: places.count, size: size, hasMap: map != nil)
+        let rowCountPerColumn = (places.count + columnCount - 1) / columnCount
+        let rowHeight = Self.rowHeight(rowCount: places.count, size: size, hasMap: map != nil)
         let nameFontSize = rowHeight / Self.placeLineHeightRatio
-        let monthLabelWidth = recapScaled(mockPoints: Self.monthLabelMockWidth, size: size)
-        let nameWidth = size.width * recapPageContentWidth - monthLabelWidth - recapScaled(mockPoints: Self.monthLabelMockGap, size: size)
+        let columnGap = recapScaled(mockPoints: Self.monthLabelMockGap, size: size)
+        let columnWidth = (size.width * recapPageContentWidth - columnGap * Double(columnCount - 1)) / Double(columnCount)
+        // 列を分けた時は、月の印の幅を列の幅の 4 分の 1 までにする (地名の幅を残すため)
+        let monthLabelWidth = min(recapScaled(mockPoints: Self.monthLabelMockWidth, size: size), columnWidth / 4)
+        let nameWidth = columnWidth - monthLabelWidth - columnGap
         let countedUpPlaceCount = recapCountedUpValue(target: recapPlaceCount(places: places), elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
+        let mapFrame = Self.mapFrame(size: size)
         return AnyView(
             ZStack(alignment: .topLeading) {
                 // ja: 今年は %lld の街で
@@ -96,21 +135,30 @@ nonisolated struct PlacesPage: RecapPage {
                     .minimumScaleFactor(0.6)
                     .frame(width: size.width * recapPageContentWidth, height: size.height * Self.headingHeight, alignment: .topLeading)
                     .offset(x: size.width * recapPageSideInset, y: size.height * Self.headingTop)
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(places.enumerated()), id: \.offset) { index, place in
-                        HStack(alignment: .firstTextBaseline, spacing: recapScaled(mockPoints: Self.monthLabelMockGap, size: size)) {
-                            Text(verbatim: recapCalendar.shortMonthSymbols[place.month - 1])
-                                // 12: モックの月の印の大きさ。地名がそれより小さくなる時は地名に合わせる
-                                .font(RecapFont.unboundedBlack.font(size: min(recapScaled(mockPoints: 12, size: size), nameFontSize)))
-                                .lineLimit(1)
-                                // 0.5: 長い月の名前 (英語の省略形等) も幅に収める
-                                .minimumScaleFactor(0.5)
-                                .frame(width: monthLabelWidth, alignment: .leading)
-                            // モックのとおり、2 行目から 1 行おきに縁取りの文字にする
-                            RecapPlaceName(name: place.name, fontSize: nameFontSize, color: foregroundColor, backgroundColor: backgroundColor, isOutlined: index % 2 == 1)
-                                .frame(width: nameWidth, alignment: .leading)
+                if let map {
+                    RecapPlacesMapView(map: map, size: mapFrame.size, elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
+                        .offset(x: mapFrame.minX, y: mapFrame.minY)
+                }
+                HStack(alignment: .top, spacing: columnGap) {
+                    ForEach(0..<columnCount, id: \.self) { column in
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(places.enumerated().dropFirst(column * rowCountPerColumn).prefix(rowCountPerColumn)), id: \.offset) { index, place in
+                                HStack(alignment: .firstTextBaseline, spacing: columnGap) {
+                                    Text(verbatim: recapCalendar.shortMonthSymbols[place.month - 1])
+                                        // 12: モックの月の印の大きさ。地名がそれより小さくなる時は地名に合わせる
+                                        .font(RecapFont.unboundedBlack.font(size: min(recapScaled(mockPoints: 12, size: size), nameFontSize)))
+                                        .lineLimit(1)
+                                        // 0.5: 長い月の名前 (英語の省略形等) も幅に収める
+                                        .minimumScaleFactor(0.5)
+                                        .frame(width: monthLabelWidth, alignment: .leading)
+                                    // モックのとおり、2 行目から 1 行おきに縁取りの文字にする
+                                    RecapPlaceName(name: place.name, fontSize: nameFontSize, color: foregroundColor, backgroundColor: backgroundColor, isOutlined: index % 2 == 1)
+                                        .frame(width: nameWidth, alignment: .leading)
+                                }
+                                .frame(height: rowHeight)
+                            }
                         }
-                        .frame(height: rowHeight)
+                        .frame(width: columnWidth, alignment: .topLeading)
                     }
                 }
                 .frame(width: size.width * recapPageContentWidth, height: rowsBottom - rowsTop, alignment: .leading)

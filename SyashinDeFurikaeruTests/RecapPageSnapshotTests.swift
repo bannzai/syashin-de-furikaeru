@@ -35,6 +35,7 @@ struct RecapPageSnapshotTests {
                 uniqueKeysWithValues: try evaluations.map { ($0.assetLocalIdentifier, try sampleRecapPhotoImage(assetLocalIdentifier: $0.assetLocalIdentifier, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: 600)) }
             ),
             places: await loadRecapPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { sampleRecapPlaceName(coordinate: $0, placeSet: .mock) },
+            placesMap: await loadRecapPlacesMap(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { bundledLandRings() },
             people: await loadRecapPeople(
                 photos: photos,
                 year: 2026,
@@ -64,26 +65,30 @@ struct RecapPageSnapshotTests {
         }
     }
 
-    /// 行った場所のページに、いちばん多い 24 か所 (月ごとに 2 か所。長い地名を含む) を並べた画像を、
-    /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。どの行も画面からはみ出していないかを artifact で見る
-    @Test func writesPlacesPageWithMaximumPlaces() async throws {
+    /// 行った場所のページを、地図つきで、見本の場所の組 (1 つの街・国内・海外を含むモック・いちばん多い 24 か所) ごとに、
+    /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。地図と行が画面からはみ出していないかを artifact で見る。
+    /// 地図の陸地はアプリに同梱した形 (bundledLandRings) で描くため、書き出した画像は利用者の端末で出る地図と同じ。数え上がりと塗りが終わった後 (countUpSeconds 秒後) の絵にする
+    @Test(arguments: [(SampleRecapPlaceSet.singleCity, 1), (.domestic, 6), (.mock, 6), (.maximum, 24)])
+    func writesPlacesPageWithMap(placeSet: SampleRecapPlaceSet, placeCount: Int) async throws {
         registerRecapFonts()
         let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let places = await loadRecapPlaces(
-            photos: await SampleRecapPhotoLibrary(placeSet: .maximum).photos(year: 2026, calendar: tokyoCalendar),
-            year: 2026,
-            calendar: tokyoCalendar,
-            tuning: .standard
-        ) { sampleRecapPlaceName(coordinate: $0, placeSet: .maximum) }
-        #expect(places.count == 24)
+        let photos = await SampleRecapPhotoLibrary(placeSet: placeSet).photos(year: 2026, calendar: tokyoCalendar)
+        let places = await loadRecapPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { sampleRecapPlaceName(coordinate: $0, placeSet: placeSet) }
+        let map = try #require(await loadRecapPlacesMap(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { bundledLandRings() })
+        #expect(recapPlaceCount(places: places) == placeCount)
         for (pixelWidth, pixelHeight) in [(1206, 2622), (RecapTuning.standard.exportPixelWidth, RecapTuning.standard.exportPixelHeight)] {
             var tuning = RecapTuning.standard
             tuning.exportPixelWidth = pixelWidth
             tuning.exportPixelHeight = pixelHeight
             #expect(
                 FileManager.default.fileExists(
-                    atPath: try writeRecapPageImage(page: PlacesPage(places: places), tuning: tuning, directory: directory, fileName: "recap-page-places-24-\(pixelWidth)x\(pixelHeight).png").path()
+                    atPath: try writeRecapPageImage(
+                        page: PlacesPage(places: places, map: map),
+                        tuning: tuning,
+                        directory: directory,
+                        fileName: "recap-page-places-map-\(placeSet)-\(pixelWidth)x\(pixelHeight).png"
+                    ).path()
                 )
             )
         }

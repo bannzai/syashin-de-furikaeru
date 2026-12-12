@@ -25,3 +25,5 @@ jobs:
         run: bash scripts/test/test-makefile.sh
       - name: 「## 人間が確認」の判定のテスト
         run: bash scripts/test/test-human-verification-check.sh
+      - name: 地図の陸地の形を同梱する形に変換する処理のテスト
+        run: bash scripts/test/test-convert-natural-earth-land.sh

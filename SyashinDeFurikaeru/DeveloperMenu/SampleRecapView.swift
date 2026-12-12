@@ -46,6 +46,10 @@ struct SampleRecapView: View {
                         Picker("Sample places", selection: $placeSet) {
                             // ja: モックの 6 か所
                             Text("6 places (mock)").tag(SampleRecapPlaceSet.mock)
+                            // ja: 1 つの街だけ
+                            Text("1 city only").tag(SampleRecapPlaceSet.singleCity)
+                            // ja: 国内の 6 か所
+                            Text("6 domestic places").tag(SampleRecapPlaceSet.domestic)
                             // ja: 24 か所 (いちばん多い時)
                             Text("24 places (maximum)").tag(SampleRecapPlaceSet.maximum)
                             // ja: 位置情報なし

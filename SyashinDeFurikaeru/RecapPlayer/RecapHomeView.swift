@@ -23,6 +23,8 @@ nonisolated struct RecapSources: Sendable {
     let unavailableReason: @Sendable () -> RecapUnavailableReason?
     /// 丸めた座標から地名 (市区町村) を求める。求められない時は nil
     let placeName: @Sendable (RoundedCoordinate) async -> String?
+    /// 行った場所のページの地図に描く陸地の形を読む。読めない時は nil (地図なしでページを出す)
+    let loadLandRings: @Sendable () async -> [LandRing]?
     /// 写真ライブラリの識別子の写真から、顔と人を見分けるための顔の数値を端末の中で求める。読めない写真は空
     let detectFaces: @Sendable (String) async -> [DetectedFace]
     /// 顔が写っている写真から、その顔を丸に入れるために切り抜く。読めない時は nil
@@ -46,6 +48,7 @@ nonisolated struct RecapSources: Sendable {
         generateYearComment: { try await generateYearCommentWithPrivateCloudCompute(prompt: $0, instructions: $1) },
         unavailableReason: { privateCloudComputeUnavailableReason() },
         placeName: { await RecapSources.appleMapsPlaceNameMemory.name(coordinate: $0) { await cityNameWithAppleMaps(coordinate: $0) } },
+        loadLandRings: { bundledLandRings() },
         detectFaces: { assetLocalIdentifier in
             guard let image = try? await loadPhotoImage(localIdentifier: assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) else { return [] }
             return await SyashinDeFurikaeru.detectFaces(image: image, assetLocalIdentifier: assetLocalIdentifier, model: RecapSources.faceModel)
@@ -78,6 +81,8 @@ struct OpenedRecap {
     var photoImages: [String: CGImage]
     /// 行った場所のページに並べる地名。振り返りを開く時に 1 回だけ求め、開いている間は使い回す (端末には保存しない)
     let places: [RecapPlace]
+    /// 行った場所のページに描く地図。振り返りを開く時に 1 回だけ端末の中で作り、開いている間は使い回す (端末には保存しない)。陸地の形を読めない時は nil
+    let placesMap: RecapPlacesMap?
     /// 一緒に写った人のページに並べる人。振り返りを開く時に 1 回だけ端末の中で求め、開いている間は使い回す (顔の数値と切り抜きは端末に保存しない)。
     /// 振り返りは顔を調べ終えるのを待たずに開き、調べている間は nil
     var people: [RecapPerson]?
@@ -109,7 +114,7 @@ struct RecapHomeView: View {
     /// 評価で PCC に渡すために読んだ写真のうち、新しく読んだ recapWaitingImageLimit 枚。待つ間の画面に流す。評価を始めるたびに空にする
     @State private var waitingImages: [CGImage] = []
     /// 振り返りを開く間に進めている、行った場所の地名を求める処理。画面が消えたら取り消す
-    @State private var placesTask: Task<[RecapPlace], Never>?
+    @State private var placesTask: Task<(places: [RecapPlace], map: RecapPlacesMap?), Never>?
     /// 振り返りを開く間と、開いた振り返りを閉じるまで進めている、一緒に写った人を求める処理。開く前に画面が消えた時と、振り返りを閉じた時に取り消す
     @State private var peopleTask: Task<Void, Never>?
     /// 振り返りを開く前に調べ終えた、一緒に写った人。顔を調べている間と、開き始める前は nil
@@ -224,6 +229,7 @@ struct RecapHomeView: View {
                         unavailableReason: openedRecap.unavailableReason,
                         photoImages: openedRecap.photoImages,
                         places: openedRecap.places,
+                        placesMap: openedRecap.placesMap,
                         people: openedRecap.people,
                         keepsPeoplePage: openedRecap.keepsPeoplePage,
                         tuning: tuning
@@ -268,7 +274,10 @@ struct RecapHomeView: View {
         // 別のタスクにするのは、画面が消えた時と開かずに終わる時にこれだけを取り消すため (開く処理の全体を取り消すと、保存した評価の読み出しまで取り消すことになる)
         let places = Task { [sources, year, tuning, timingRecorder] in
             await measured(recorder: timingRecorder, stage: .places) {
-                await loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
+                (
+                    places: await loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName),
+                    map: await loadRecapPlacesMap(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, loadLandRings: sources.loadLandRings)
+                )
             }
         }
         foundPeople = nil
@@ -391,7 +400,7 @@ struct RecapHomeView: View {
         }
     }
 
-    /// 保存してある評価を読み、ページに描く写真を読んで、places (行った場所) を待ち、振り返りを開く。people (一緒に写った人を求める処理) は待たず、開く時に調べ終えていなければ人のページを探している間の絵で開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
+    /// 保存してある評価を読み、ページに描く写真を読んで、places (行った場所と、その地図) を待ち、振り返りを開く。people (一緒に写った人を求める処理) は待たず、開く時に調べ終えていなければ人のページを探している間の絵で開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
     /// 行った場所は unavailableReason によらず開くたびに 1 度求め、丸めた座標を sources.placeName (アプリでは Apple の地図のサービス。アプリが動いている間に求めた地名は PlaceNameMemory が覚えていて問い合わせない) へ送る。求めた地名は端末に保存しない。
     /// 一緒に写った人も unavailableReason によらず開くたびに 1 度、sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
     /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる (開くのを待たせない)。
@@ -401,7 +410,7 @@ struct RecapHomeView: View {
     private func open(
         photos: [LibraryPhoto],
         unavailableReason: RecapUnavailableReason?,
-        places: Task<[RecapPlace], Never>,
+        places: Task<(places: [RecapPlace], map: RecapPlacesMap?), Never>,
         people: Task<Void, Never>,
         imageMemory: PhotoMemory<CGImage>,
         evaluationFinishedDate: Date? = nil
@@ -433,7 +442,8 @@ struct RecapHomeView: View {
             yearEvaluations: yearEvaluations,
             unavailableReason: unavailableReason,
             photoImages: photoImages,
-            places: openedPlaces,
+            places: openedPlaces.places,
+            placesMap: openedPlaces.map,
             people: foundPeople,
             keepsPeoplePage: foundPeople == nil
         )

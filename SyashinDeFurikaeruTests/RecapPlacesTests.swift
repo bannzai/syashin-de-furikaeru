@@ -293,12 +293,15 @@ struct RecapPlacesTests {
         // 402 × 874: iPhone 17 の画面 (ポイント)
         let size = CGSize(width: 402, height: 874)
         let mockRowHeight = recapScaled(mockPoints: 52, size: size) * 1.08
-        #expect(PlacesPage.rowHeight(rowCount: 6, size: size) == mockRowHeight)
-        #expect(PlacesPage.rowHeight(rowCount: 24, size: size) < mockRowHeight)
-        #expect(PlacesPage.rowHeight(rowCount: 24, size: size) * 24 <= PlacesPage.rowsBottom(size: size) - PlacesPage.rowsTop(size: size) + 0.001)
+        #expect(PlacesPage.rowHeight(rowCount: 6, size: size, hasMap: false) == mockRowHeight)
+        #expect(PlacesPage.rowHeight(rowCount: 24, size: size, hasMap: false) < mockRowHeight)
+        #expect(PlacesPage.rowHeight(rowCount: 24, size: size, hasMap: false) * 24 <= PlacesPage.rowsBottom(size: size) - PlacesPage.rowsTop(size: size) + 0.001)
         #expect(PlacesPage.rowsTop(size: size) < PlacesPage.rowsBottom(size: size))
+        // 地図が無い時は地図を足す前のページと同じで、列を分けない
+        #expect(PlacesPage.columnCount(rowCount: 24, size: size, hasMap: false) == 1)
+        #expect(PlacesPage.rowsTop(size: size, hasMap: false) == PlacesPage.rowsTop(size: size))
         // 右下の四角を傾けた時のいちばん上の端 (frame の中心から、傾けた四角の外接する四角の高さの半分だけ上) より、行の下の端が上にある
-        let panel = PlacesPage(places: []).heroElements(elapsedSeconds: 0, tuning: .standard)[0]
+        let panel = PlacesPage(places: [], map: nil).heroElements(elapsedSeconds: 0, tuning: .standard)[0]
         let radians = abs(panel.rotationDegrees) * .pi / 180
         #expect(
             PlacesPage.rowsBottom(size: size)
@@ -406,6 +409,36 @@ private final class PlaceNameRecorder: Sendable {
         { coordinate in
             self.coordinates.withLock { $0.append(coordinate) }
             return names[coordinate]
+        }
+    }
+
+    /// 地図がある時は、地図が見出しの下・地名の行の上にあり、ページの中身の幅に収まる。iPhone 17 の画面と共有の画像 (9:16) の両方で見る
+    @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 1080, height: 1920)])
+    func placesMapSitsBetweenHeadingAndRows(size: CGSize) {
+        let mapFrame = PlacesPage.mapFrame(size: size)
+        #expect(mapFrame.minY >= size.height * (PlacesPage.headingTop + PlacesPage.headingHeight))
+        #expect(mapFrame.minX >= size.width * recapPageSideInset - 0.001)
+        #expect(mapFrame.maxX <= size.width * (recapPageSideInset + recapPageContentWidth) + 0.001)
+        #expect(abs(mapFrame.width / mapFrame.height - recapPlacesMapAspectRatio) < 0.001)
+        #expect(PlacesPage.rowsTop(size: size, hasMap: true) > mapFrame.maxY)
+        #expect(PlacesPage.rowsTop(size: size, hasMap: true) < PlacesPage.rowsBottom(size: size))
+    }
+
+    /// 地図がある時の地名の行: 6 行なら 1 列、24 行なら列を分け、どちらも全部の行が地図の下から右下の四角の上までに収まり、
+    /// 1 行の高さは列を分けたことで、1 列に詰めた時より高い (地名が小さくなりすぎない)
+    @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 1080, height: 1920)])
+    func placesRowsWithMapSplitIntoColumns(size: CGSize) {
+        let height = PlacesPage.rowsBottom(size: size) - PlacesPage.rowsTop(size: size, hasMap: true)
+        #expect(PlacesPage.columnCount(rowCount: 1, size: size, hasMap: true) == 1)
+        let columnCount = PlacesPage.columnCount(rowCount: 24, size: size, hasMap: true)
+        #expect(columnCount > 1)
+        #expect(columnCount <= 3)
+        let rowHeight = PlacesPage.rowHeight(rowCount: 24, size: size, hasMap: true)
+        #expect(rowHeight * Double((24 + columnCount - 1) / columnCount) <= height + 0.001)
+        #expect(rowHeight > height / 24)
+        for rowCount in [1, 6] {
+            let columnCount = PlacesPage.columnCount(rowCount: rowCount, size: size, hasMap: true)
+            #expect(PlacesPage.rowHeight(rowCount: rowCount, size: size, hasMap: true) * Double((rowCount + columnCount - 1) / columnCount) <= height + 0.001)
         }
     }
 }

@@ -69,12 +69,32 @@
         }
       }
     },
+    "1 city only" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 つの街だけ"
+          }
+        }
+      }
+    },
     "24 places (maximum)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "24 か所 (いちばん多い時)"
+          }
+        }
+      }
+    },
+    "6 domestic places" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "国内の 6 か所"
           }
         }
       }
@@ -115,6 +135,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ハイライトを出せません"
+          }
+        }
+      }
+    },
+    "Map frame maximum span (°)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地図の 1 つの枠に入れる範囲の上限 (度)"
+          }
+        }
+      }
+    },
+    "Map frame minimum span (°)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地図の 1 つの枠の範囲の下限 (度)"
           }
         }
       }

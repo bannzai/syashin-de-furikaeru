@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import SyashinDeFurikaeru
@@ -27,12 +28,13 @@ struct RecapPagesTests {
         )
     }
 
-    /// yearEvaluations・unavailableReason・places (既定は地名が 1 つも得られなかった時の空)・people (既定は束ねた人がいなかった時の空)・
+    /// yearEvaluations・unavailableReason・places (既定は地名が 1 つも得られなかった時の空)・placesMap (既定は陸地の形を読めなかった時の nil)・people (既定は束ねた人がいなかった時の空)・
     /// keepsPeoplePage (既定は顔を調べ終えてから開いた時の false) でページを作る
     private func pages(
         yearEvaluations: YearEvaluations,
         unavailableReason: RecapUnavailableReason?,
         places: [RecapPlace] = [],
+        placesMap: RecapPlacesMap? = nil,
         people: [RecapPerson]? = [],
         keepsPeoplePage: Bool = false
     ) -> [any RecapPage] {
@@ -44,6 +46,7 @@ struct RecapPagesTests {
             unavailableReason: unavailableReason,
             photoImages: [:],
             places: places,
+            placesMap: placesMap,
             people: people,
             keepsPeoplePage: keepsPeoplePage,
             tuning: .standard
@@ -56,7 +59,31 @@ struct RecapPagesTests {
         let result = pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]), unavailableReason: nil, places: places)
         #expect(result[1] is MonthlyPhotoCountPage)
         #expect(try #require(result[2] as? PlacesPage).places == places)
+        #expect(try #require(result[2] as? PlacesPage).map == nil)
         #expect(result[3] is MonthlyHighlightPage)
+    }
+
+    /// 地図がある時は、行った場所のページにその地図が渡る。地図が無い時 (陸地の形を読めなかった時) も、地名があればページは出る (上の placesPageFollowsMonthlyCountPage)
+    @Test func placesPageCarriesMap() throws {
+        let map = RecapPlacesMap(frames: [RecapMapFrame(rect: CGRect(x: 0, y: 0, width: 1, height: 1), region: RecapMapRegion(west: 139, east: 140, south: 35, north: 36), land: Path(), marks: [])])
+        #expect(
+            try #require(
+                pages(
+                    yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]),
+                    unavailableReason: nil,
+                    places: [RecapPlace(month: 1, name: "鎌倉市")],
+                    placesMap: map
+                )[2] as? PlacesPage
+            ).map == map
+        )
+    }
+
+    /// 地名が 1 つも無い時は、地図があっても行った場所のページを出さない (見出しの数が 0 のページになるため)
+    @Test func placesPageIsSkippedWithoutPlacesEvenWithMap() {
+        #expect(
+            !pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]), unavailableReason: nil, places: [], placesMap: RecapPlacesMap(frames: []))
+                .contains { $0 is PlacesPage }
+        )
     }
 
     /// 地名が 1 つも得られなかった時は、行った場所のページを出さない
@@ -233,6 +260,7 @@ struct RecapPagesTests {
                 unavailableReason: nil,
                 photoImages: [:],
                 places: [],
+                placesMap: nil,
                 people: [],
                 keepsPeoplePage: false,
                 tuning: tuning

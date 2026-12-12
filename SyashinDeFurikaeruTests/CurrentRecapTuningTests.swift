@@ -36,6 +36,8 @@ struct CurrentRecapTuningTests {
         placesPerMonth: 3,
         coordinateDecimalDigits: 1,
         samePlaceDistanceKilometers: 5,
+        placesMapMaximumSpanDegrees: 10,
+        placesMapMinimumSpanDegrees: 3,
         peopleCount: 4,
         minimumPersonPhotoCount: 2,
         facePhotoLimit: 50,
@@ -71,6 +73,8 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.placesPerMonth != RecapTuning.standard.placesPerMonth)
         #expect(changedTuning.coordinateDecimalDigits != RecapTuning.standard.coordinateDecimalDigits)
         #expect(changedTuning.samePlaceDistanceKilometers != RecapTuning.standard.samePlaceDistanceKilometers)
+        #expect(changedTuning.placesMapMaximumSpanDegrees != RecapTuning.standard.placesMapMaximumSpanDegrees)
+        #expect(changedTuning.placesMapMinimumSpanDegrees != RecapTuning.standard.placesMapMinimumSpanDegrees)
         #expect(changedTuning.peopleCount != RecapTuning.standard.peopleCount)
         #expect(changedTuning.minimumPersonPhotoCount != RecapTuning.standard.minimumPersonPhotoCount)
         #expect(changedTuning.facePhotoLimit != RecapTuning.standard.facePhotoLimit)

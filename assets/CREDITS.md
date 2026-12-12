@@ -1,6 +1,6 @@
 # 同梱した素材の出どころとライセンス
 
-アプリに同梱した書体と、振り返りで流す曲と、人のページで顔を見分けるモデルと、開発者メニューの見本の振り返りに使う写真の一覧。
+アプリに同梱した書体と、振り返りで流す曲と、人のページで顔を見分けるモデルと、行った場所のページの地図の陸地の形と、開発者メニューの見本の振り返りに使う写真の一覧。
 
 ## 書体
 
@@ -31,6 +31,18 @@ OpenGameArt で CC0 1.0 (Creative Commons Zero) と示されている曲。配�
 - 変換: `scripts/convert-sface-to-coreml.py` で、ONNX を onnx2torch で PyTorch に読み、coremltools 9.0 で fp16 の mlprogram にした。入力の名前は `input` (1 × 3 × 112 × 112。赤・緑・青の順、値は 0〜255)、出力の名前は `feature` (128 個)。重みの値は変えていない (fp16 に丸めただけ)。作者・ライセンス・変換した旨をモデルの説明 (author・license・version) に書き込んだ。同じスクリプトで変換し直したモデルは、同じ入力に同じ 128 個の数値を返す (2026-12-10 に coremltools の predict で確かめた)
 - 学習データ: 配布元 (OpenCV Zoo の README・LICENSE と Hugging Face のページ) には、このモデルを何の写真で学習したかの記載が無い。論文 (SFace: Sigmoid-Constrained Hypersphere Loss for Robust Face Recognition) の実験は CASIA-WebFace・VGGFace2・MS-Celeb-1M で学習しているが、配布された重みがそのどれで学習したものかは確かめていない (issue #47 で owner に報告済み)
 - 使い方: 写真と顔の数値は端末の中だけで扱い、端末の外へ送らず、端末に保存しない
+
+## 地図の陸地の形
+
+行った場所のページの地図に描く陸地の形。Natural Earth の 1:10m の陸地 (land) を、同梱する形に変換して置いた。ライセンス: パブリックドメイン (配布元の LICENSE.md: 「All versions of Natural Earth raster + vector map data found on this website are in the public domain.」「No permission is needed to use Natural Earth. Crediting the authors is unnecessary.」。 https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/LICENSE.md 、2026-12-12 に確認)。クレジット表記の要否: 不要 (上の文のとおり。下の作者は出どころの記録として書く)。
+
+| ファイル | データ | 作者 | ライセンス | 出どころ |
+| --- | --- | --- | --- | --- |
+| `SyashinDeFurikaeru/Maps/natural-earth-land-10m.bin` | Natural Earth 1:10m Physical Vectors, Land | Natural Earth (Tom Patterson, Nathaniel Vaughn Kelso ほか) | パブリックドメイン | https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson (ファイル: `ne_10m_land.geojson`。タグ v5.1.2 は commit `f1890d9f152c896d250a77557a5751a93d494776`。sha256 `1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416`) |
+
+- 変換: `scripts/convert-natural-earth-land.py` で、陸地の輪ごとに点を 1/100 度 (約 1 km) に丸め、続けて同じ値になった点を 1 つにし、面にならない輪 (点が 3 つ未満) を外した。形は変えていない。変換したファイルは 1,671,516 バイト (sha256 `9c9a84fd17bee8406009ef5201f42a49d7c6d5d86e3ccdeb7fed779e891d5ddb`)、gzip で約 1.07 MB
+- 1:50m の陸地 (同じ変換で約 0.24 MB) は採らなかった。1 つの街だけの年は 1 度四方ほどの範囲を出し、1:50m は同じ変換で数えた点が 60,645 点と 1:10m (411,773 点) の約 7 分の 1 で、その範囲では海岸線が数本の線になる見込みのため (1:50m で描いた絵は見比べていない)
+- 使い方: 端末の中で読んで描くだけで、端末の外と通信しない
 
 ## 見本の写真
 
