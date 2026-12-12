@@ -47,8 +47,6 @@ nonisolated struct MeasuredPhoto {
     let longEdgePixels: Double
     /// 顔の枠だけを探す検出 (長辺 1024) が見つけた顔の数
     let rectangles1024: Int
-    /// 顔の枠だけを探す検出 (長辺 2048) が見つけた顔の数
-    let rectangles2048: Int
 }
 
 /// 見つけた顔 1 つ
@@ -137,12 +135,10 @@ nonisolated struct DetectionMetrics: Encodable {
     let appFaces: Int
     /// 顔の枠だけを探す検出 (長辺 1024) が見つけた顔の数
     let rectangles1024Faces: Int
-    /// 顔の枠だけを探す検出 (長辺 2048) が見つけた顔の数
-    let rectangles2048Faces: Int
     /// アプリの顔の検出で顔が 0 の写真の数
     let photosWithoutAppFaces: Int
-    /// そのうち、長辺 2048 の顔の枠の検出では顔が見つかった写真の数
-    let photosWithoutAppFacesButRectangles2048: Int
+    /// そのうち、長辺 1024 の顔の枠の検出では顔が見つかった写真の数
+    let photosWithoutAppFacesButRectangles1024: Int
     /// アプリの顔の検出の顔のうち、枠の長い辺が 64 ピクセル未満の顔の数
     let appFacesSmallerThan64: Int
 }
@@ -440,9 +436,7 @@ func measure(arguments: [String]) async throws {
                 MeasuredPhoto(
                     identifier: identifier, personIndex: personIndex, loadSeconds: loadSeconds, detectSeconds: detectSeconds, featureSeconds: featureSeconds,
                     longEdgePixels: Double(max(image.width, image.height)),
-                    rectangles1024: faceRectangleCount(image: image),
-                    // 2048: アプリの長辺 (1024) の 2 倍。大きく読めば見つかる顔があるかを見る
-                    rectangles2048: loadImage(url: imageDirectory.appendingPathComponent(identifier), longEdgePixels: 2048).map { faceRectangleCount(image: $0) } ?? 0))
+                    rectangles1024: faceRectangleCount(image: image)))
         }
     }
     let similarities = similarityMatrix(faces: faces)
@@ -672,9 +666,8 @@ func measure(arguments: [String]) async throws {
         detection: DetectionMetrics(
             appFaces: faces.count,
             rectangles1024Faces: photos.map(\.rectangles1024).reduce(0, +),
-            rectangles2048Faces: photos.map(\.rectangles2048).reduce(0, +),
             photosWithoutAppFaces: photos.indices.filter { facesByPhoto[$0] == nil }.count,
-            photosWithoutAppFacesButRectangles2048: photos.indices.filter { facesByPhoto[$0] == nil && photos[$0].rectangles2048 > 0 }.count,
+            photosWithoutAppFacesButRectangles1024: photos.indices.filter { facesByPhoto[$0] == nil && photos[$0].rectangles1024 > 0 }.count,
             appFacesSmallerThan64: faces.filter { $0.face.sidePixels < 64 }.count
         )
     )
@@ -688,7 +681,7 @@ func measure(arguments: [String]) async throws {
         "写真 \(summary.photoCount) 枚 / 顔のある写真 \(summary.photosWithFaces) / 顔が 1 つの写真 \(summary.singleFacePhotos) / 顔 \(summary.faceCount) / 正解の付いた顔 \(summary.labeledFaceCount) (外した正解 \(droppedLabelCount))",
         String(format: "1 枚の中央値: 読む %.4f 秒 / 顔を見つける %.4f 秒 / 顔の数値 %.4f 秒", summary.medianLoadSeconds, summary.medianDetectSeconds, summary.medianFeatureSeconds),
         "アプリの groupFaces と同じ結果: \(appGroupFacesMatches)",
-        "見落とし: アプリの顔 \(summary.detection.appFaces) (64 px 未満 \(summary.detection.appFacesSmallerThan64)) / 枠だけ 1024 \(summary.detection.rectangles1024Faces) / 枠だけ 2048 \(summary.detection.rectangles2048Faces) / アプリで顔 0 の写真 \(summary.detection.photosWithoutAppFaces) (うち枠だけ 2048 で見つかる \(summary.detection.photosWithoutAppFacesButRectangles2048))",
+        "見落とし: アプリの顔 \(summary.detection.appFaces) (64 px 未満 \(summary.detection.appFacesSmallerThan64)) / 枠だけ 1024 \(summary.detection.rectangles1024Faces) / アプリで顔 0 の写真 \(summary.detection.photosWithoutAppFaces) (うち枠だけ 1024 で見つかる \(summary.detection.photosWithoutAppFacesButRectangles1024))",
         "",
         "最少 3 枚。各組: 出た人/出るべき人 混ざった束 同じ写真の顔が入った束 割れた余分な束",
         "",
