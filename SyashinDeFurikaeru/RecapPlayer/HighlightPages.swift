@@ -5,15 +5,11 @@ import SwiftUI
 nonisolated let recapHighlightMonthHeroElementID = "highlightMonth"
 /// 振り返りの動く要素の id: ページ 6 の 12 選の枚数の数字
 nonisolated let recapYearHighlightCountHeroElementID = "yearHighlightCount"
-/// 振り返りの動く要素の id: ページ 8 の左の傾いた黒い板
-nonisolated let recapShareLeftPlateHeroElementID = "shareLeftPlate"
-/// 振り返りの動く要素の id: ページ 8 の右の傾いた青い板
-nonisolated let recapShareRightPlateHeroElementID = "shareRightPlate"
 
 /// 賞の札の角の丸み (画面の幅を 1 とした割合)。18: モックの賞の札の border-radius
 nonisolated let recapAwardCardCornerRadius = 18 / recapMockScreenWidth
 
-/// 写真の角の丸み (画面の幅を 1 とした割合)。共有のページの左右の板も同じ丸み。14: モックの写真の場所と左右の板の border-radius
+/// 写真の角の丸み (画面の幅を 1 とした割合)。14: モックの写真の場所の border-radius
 nonisolated let recapPhotoCornerRadius = 14 / recapMockScreenWidth
 
 /// 振り返りのページ 5 の 1 か月分。month 月の月ごとのハイライト (highlights。点数の高い順) の写真と、いちばん点数の高い 1 枚の賞の名前と講評を見せる。
@@ -137,7 +133,7 @@ nonisolated let recapAwardTextScales: [CGFloat] = [1, 0.9, 0.8, 0.7, 0.6, 0.5, r
 
 /// 賞の札の中の文字のいちばん小さい倍率。
 /// 0.4: PCC の指示文は賞の名前と講評の字数を決めていないため、モックより長い賞の名前 (22 字) と講評 (2 文で約 80 字) を
-/// 札がいちばん低くなる共有の画像 (1080 × 1920) でも収められる倍率に、それより少し長い文のための余りを足した下限。
+/// 札がいちばん低くなる縦横比 9:16 の絵 (値を決めた時に、ページの画像を共有していた 1080 × 1920 の大きさ) でも収められる倍率に、それより少し長い文のための余りを足した下限。
 /// これでも収まらない時は末尾を … で切る (0.4 倍で収まることはテスト longAwardTextFitsAtMinimumScale で確かめる)
 nonisolated let recapAwardTextMinimumScale: CGFloat = 0.4
 
@@ -161,17 +157,28 @@ nonisolated let recapAwardTextMinimumScale: CGFloat = 0.4
     .frame(width: MonthlyHighlightPage.awardTextArea(size: size).width, alignment: .leading)
 }
 
-/// 振り返りのページ 6。year 年の 1 年のハイライト (12 選。highlights の並びのまま) を正方形の格子に並べる。入れ物がページの下に「写真を入れ替える」のボタンを出す。
-/// 見た目はモックの「06 1 年のハイライト」
+/// 振り返りのページ 6。year 年の 1 年のハイライト (12 選。highlights の並びのまま) を正方形の格子に並べる。入れ物がページの下に「写真を入れ替える」のボタンを出し、
+/// 写真の枠のタップでその枠の写真を選び直すシートを開く。見た目はモックの「06 1 年のハイライト」
 nonisolated struct YearHighlightsPage: RecapPage {
     /// 振り返る年
     let year: Int
     /// 今の 1 年のハイライト (yearHighlights が返した並び)
     let highlights: [PhotoEvaluation]
-    /// 12 選の 1 枚と入れ替えられる写真。月ごとのハイライトのうち 12 選に入っていないもの (1 月から 12 月の順、月の中は点数の高い順)
-    let replacementCandidates: [PhotoEvaluation]
+    /// 1 月から 12 月の順の、その月の評価済みの写真 (写真ライブラリにある写真の評価すべてを撮った月で分け、点数の高い順に並べたもの。12 選に入っている写真も含む)。
+    /// 枠を選び直す時に、その月の写真から選ぶ
+    let monthlyEvaluations: [[PhotoEvaluation]]
+    /// 評価済みの写真を月に分けた暦。12 選の写真の月を、monthlyEvaluations と同じ暦で数えるために持つ
+    let calendar: Calendar
     /// 写真ライブラリの識別子ごとの、画面に描く写真。読めなかった写真は入れない (色の四角で描く)
     let photoImages: [String: CGImage]
+
+    /// count 枚の 12 選の index 番目 (0 から) の写真の枠 (画面の幅と高さを 1 とした割合)。size は画面の大きさ。
+    /// 写真を描く時と、枠のタップを見分ける時 (yearHighlightSlotIndex) の両方がこの枠を使う
+    static func photoFrame(index: Int, count: Int, size: CGSize) -> CGRect {
+        // 3: モックの 3 列。8: モックの写真の間。0.3: 一文の下 (画面の高さの 30%) から並べる。
+        // 0.575: 入れ物の「写真を入れ替える」のボタンの上 (画面の高さの 88% の手前) まで。12 枚の 4 段はこの高さに収まり、幅いっぱいの大きさのまま
+        recapSquareGridCellFrame(index: index, count: count, columnCount: 3, originX: recapPageSideInset, originY: 0.3, width: recapPageContentWidth, height: 0.575, gap: 8, size: size)
+    }
 
     /// 12 選の枚数の数字の位置と大きさ。上の進み具合の線とページの名前の行の下に、モックの数字の高さ (96 × 0.9) で置く
     private static let countFrame = CGRect(x: recapPageSideInset, y: 0.137, width: 0.5, height: 0.099)
@@ -251,9 +258,7 @@ nonisolated struct YearHighlightsPage: RecapPage {
                     recapPhotoTile(
                         image: photoImages[evaluation.assetLocalIdentifier],
                         placeholderIndex: index,
-                        // 3: モックの 3 列。8: モックの写真の間。0.3: 一文の下 (画面の高さの 30%) から並べる。
-                        // 0.575: 入れ物の「写真を入れ替える」のボタンの上 (画面の高さの 88% の手前) まで。12 枚の 4 段はこの高さに収まり、幅いっぱいの大きさのまま
-                        unitFrame: recapSquareGridCellFrame(index: index, count: highlights.count, columnCount: 3, originX: recapPageSideInset, originY: 0.3, width: recapPageContentWidth, height: 0.575, gap: 8, size: size),
+                        unitFrame: Self.photoFrame(index: index, count: highlights.count, size: size),
                         size: size
                     )
                 }
@@ -264,8 +269,16 @@ nonisolated struct YearHighlightsPage: RecapPage {
     }
 }
 
+/// 大きさ size の画面の location (ポイント) が、count 枚の 12 選のページ (YearHighlightsPage) のどの写真の枠の上かを返す (0 から)。どの枠の上でもない時 (枠の間を含む) は nil
+nonisolated func yearHighlightSlotIndex(location: CGPoint, count: Int, size: CGSize) -> Int? {
+    (0..<max(count, 0)).first { index in
+        let frame = YearHighlightsPage.photoFrame(index: index, count: count, size: size)
+        return CGRect(x: frame.minX * size.width, y: frame.minY * size.height, width: frame.width * size.width, height: frame.height * size.height).contains(location)
+    }
+}
+
 /// 振り返りのページ 7。year 年の 1 年のハイライト (highlights) を 1 枚に並べ、写真の枚数 (photoCount)・いちばん撮った月 (busiestMonth) と、1 年のひとこと (yearComment) を添える。
-/// このページの画像が、ページ 8 で共有するまとめの画像になる。見た目はモックの「07 1 年のまとめ」
+/// 見た目はモックの「07 1 年のまとめ」
 nonisolated struct YearSummaryPage: RecapPage {
     /// 振り返る年
     let year: Int
@@ -433,29 +446,31 @@ nonisolated struct YearSummaryPage: RecapPage {
     }
 }
 
-/// 振り返りのページ 8。最後のページで、まとめの画像 (summaryPage の画像) を共有するボタンを入れ物が出す。自動では先へ進まない (入れ物の時計が最後のページで止まるため)。
-/// 見た目はモックの「08 共有」
+/// 振り返りのページ 8。最後のページで、まとめの画像の形 (RecapShareLayout) を選んで共有する。形を横に送って選ぶ一覧と共有するボタンは、入れ物 (RecapPlayerView) がページの絵の上に重ねる。
+/// ページの絵は、見出しと、形を見せる場所 (previewFrame) に置いた最初の形 (spotlight) の画像。自動では先へ進まない (入れ物の時計が最後のページで止まるため)。
+/// 共有する画像には 1 年のひとことを入れない (owner の指定。https://github.com/bannzai/syashin-de-furikaeru/issues/88 )。見た目は documents/design/2026-12-12-share/ の案 A
 nonisolated struct ShareSummaryPage: RecapPage {
-    /// 共有するまとめの画像のページ (ページ 7)
-    let summaryPage: YearSummaryPage
+    /// 振り返る年
+    let year: Int
+    /// year 年に撮った写真の枚数
+    let photoCount: Int
+    /// 1 月から 12 月の順の、月ごとの写真の枚数
+    let monthlyCounts: [Int]
+    /// 行った場所の数 (地名を付けた場所の数)
+    let placeCount: Int
+    /// 1 年のハイライト (12 選。yearHighlights が返した並び)
+    let highlights: [PhotoEvaluation]
+    /// 写真ライブラリの識別子ごとの、画面に描く写真。読めなかった写真は入れない (色の四角で描く)
+    let photoImages: [String: CGImage]
 
-    /// まん中の白い板 (中にまとめの画像の縮図を描く) の位置と大きさ。モックの 118 × 210 の板を、見出しの下と入れ物のボタンの上の間のまん中に置く
-    private static let centerPlateFrame = CGRect(x: 0.349, y: 0.455, width: 0.303, height: 0.249)
-    /// まん中の板の角の丸み (モックの幅 390 の画面でのポイント)。16: モックのまん中の板の border-radius
-    private static let centerPlateCornerRadius: CGFloat = 16
-    /// 左右の傾いた板の大きさ (画面の幅と高さを 1 とした割合)。モックの 96 × 170 の板 (96 / 390・170 / 844)
-    private static let sidePlateSize = CGSize(width: 0.246, height: 0.201)
-    /// まん中の板と左右の板の間 (画面の幅を 1 とした割合)。14 / 390: モックの板の間
-    private static let sidePlateGap = 14 / recapMockScreenWidth
-    /// 左右の板の位置と大きさ。isLeft なら左の板。上下はまん中の板の中ほどに揃える
-    private static func sidePlateFrame(isLeft: Bool) -> CGRect {
-        CGRect(
-            x: isLeft ? centerPlateFrame.minX - sidePlateGap - sidePlateSize.width : centerPlateFrame.maxX + sidePlateGap,
-            y: centerPlateFrame.midY - sidePlateSize.height / 2,
-            width: sidePlateSize.width,
-            height: sidePlateSize.height
-        )
-    }
+    /// 形の画像を見せる場所 (画面の幅と高さを 1 とした割合)。見出しの下から、形の名前の行と入れ物の共有のボタンの上まで。
+    /// x 0.04・幅 0.92: 画面の幅をほぼ使い、札の縁と影が画面の端に付かない余白 (owner の指摘「まだ真ん中が狭い」)。
+    /// y 0.175: 見出しの 1 行 (0.11〜0.17) の下。高さ 0.64: 札の下の名前と点の行 (約 45 ポイント) と、共有のボタン (iPhone 17 で画面の高さの約 88% から) を残した高さ。
+    /// 縦長 9:16 の形は高さで決まり、iPhone 17 で画面の幅の約 77% になる (見出しと名前の行とボタンを残すと、これより高くできない)
+    static let previewFrame = CGRect(x: 0.04, y: 0.175, width: 0.92, height: 0.64)
+
+    /// 最後のページを開いた時に見せる形。spotlight: 正方形の grid より画面を大きく使い、開いた時に寂しく見えないため (Carbon の見た目のレビューの指摘)
+    static let firstLayout = RecapShareLayout.spotlight
 
     /// 橙
     var backgroundColor: RecapColor {
@@ -473,90 +488,78 @@ nonisolated struct ShareSummaryPage: RecapPage {
         "Share"
     }
 
-    /// まとめの画像を共有するボタンを出す
+    /// 選んだ形の画像を共有するボタンを出す
     var action: RecapPageAction? {
         .shareSummaryImage
     }
 
-    /// 共有するのはまとめの画像 (ページ 7)
-    var sharedImagePage: any RecapPage {
-        summaryPage
-    }
-
-    /// 共有する画像に見立てた 3 枚の板。まん中の白い板と、その左右の傾いた黒い板と青い板
+    /// 動く要素は無い (形の画像は入れ物が重ねる一覧で入れ替わるため、ページの間で形を変えて動かす要素を置かない)
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
-        [
-            RecapHeroElement(
-                id: recapShareLeftPlateHeroElementID,
-                kind: .roundedRectangle(cornerRadius: recapPhotoCornerRadius),
-                frame: Self.sidePlateFrame(isLeft: true),
-                color: .ink,
-                // -8: モックの左の板の傾き (rotate(-8deg))
-                rotationDegrees: -8
-            ),
-            RecapHeroElement(
-                id: recapShareRightPlateHeroElementID,
-                kind: .roundedRectangle(cornerRadius: recapPhotoCornerRadius),
-                frame: Self.sidePlateFrame(isLeft: false),
-                color: .blue,
-                // 8: モックの右の板の傾き (rotate(8deg))
-                rotationDegrees: 8
-            ),
-            RecapHeroElement(
-                id: recapPanelHeroElementID,
-                kind: .roundedRectangle(cornerRadius: Self.centerPlateCornerRadius / recapMockScreenWidth),
-                frame: Self.centerPlateFrame,
-                color: .white
-            ),
-        ]
+        []
     }
 
-    /// 上の見出しと、白い板の中に描いたまとめの画像の縮図と板の黒い縁
+    /// 上の見出しと、形を見せる場所に置いた最初の形 (firstLayout) の札
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
-        let plate = CGRect(
-            x: Self.centerPlateFrame.minX * size.width,
-            y: Self.centerPlateFrame.minY * size.height,
-            width: Self.centerPlateFrame.width * size.width,
-            height: Self.centerPlateFrame.height * size.height
-        )
-        // 3: モックのまん中の板の縁の太さ
-        let borderWidth = recapScaled(mockPoints: 3, size: size)
-        let thumbnail = plate.insetBy(dx: borderWidth * 2, dy: borderWidth * 2)
-        return AnyView(
+        AnyView(
             ZStack(alignment: .topLeading) {
-                // ja: この 1 年を
-                //
-                // 見せびらかす
-                Text("Show off your year")
-                    // 56: モックの見出しの大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 56, size: size)))
+                // ja: 好きな形で見せびらかす
+                Text("Pick a look and show it off")
+                    // 32: 見出しを 1 行のまま画面の幅いっぱいの太い塊にし、上の空きを締める大きさ (Carbon の見た目のレビューの指摘「見出しが小さく、上の空きを支えられていない」)
+                    .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 32, size: size)))
                     .foregroundStyle(foregroundColor.color)
-                    .lineLimit(2)
-                    // 0.6: 長い言語でも 2 行に収まるまで縮められる見当
-                    .minimumScaleFactor(0.6)
-                    // 幅は左右の余白 を除いた幅。高さ 0.17: 大きい見出しの 2 行が収まる高さ
-                    .frame(width: size.width * recapPageContentWidth, height: size.height * 0.17, alignment: .topLeading)
-                    // 上の進み具合の線とページの名前の行の下 (画面の高さの 17% から)
-                    .offset(x: size.width * recapPageSideInset, y: size.height * 0.17)
-                RecapFrameView(
-                    pages: [summaryPage],
-                    position: RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: recapMotionFinishedSeconds(tuning: tuning)),
-                    tuning: tuning,
-                    size: size
-                )
-                .scaleEffect(x: thumbnail.width / max(size.width, 1), y: thumbnail.height / max(size.height, 1), anchor: .topLeading)
-                .frame(width: thumbnail.width, height: thumbnail.height, alignment: .topLeading)
-                // 10: 板の角の丸みより少し小さい丸み
-                .clipShape(RoundedRectangle(cornerRadius: recapScaled(mockPoints: 10, size: size)))
-                .offset(x: thumbnail.minX, y: thumbnail.minY)
-                RoundedRectangle(cornerRadius: recapScaled(mockPoints: Self.centerPlateCornerRadius, size: size))
-                    .strokeBorder(RecapColor.ink.color, lineWidth: borderWidth)
-                    .frame(width: plate.width, height: plate.height)
-                    .offset(x: plate.minX, y: plate.minY)
+                    .lineLimit(1)
+                    // 0.5: 長い言語でも 1 行に収まるまで縮められる見当
+                    .minimumScaleFactor(0.5)
+                    // 幅は左右の余白を除いた幅。0.11〜0.17: 上の進み具合の線とページの名前の行の下の 1 行
+                    .frame(width: size.width * recapPageContentWidth, height: size.height * 0.06, alignment: .leading)
+                    .offset(x: size.width * recapPageSideInset, y: size.height * 0.11)
+                recapSharePreviewCard(layout: Self.firstLayout, page: self, screenSize: size)
+                    .frame(width: Self.previewFrame.width * size.width, height: Self.previewFrame.height * size.height)
+                    .offset(x: Self.previewFrame.minX * size.width, y: Self.previewFrame.minY * size.height)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         )
     }
+}
+
+/// 最後のページで見せる形の画像の角の丸み (モックの幅 390 の画面でのポイント)。16: モックの共有のページの板の丸み
+nonisolated let recapSharePreviewCornerRadius: CGFloat = 16
+
+/// 最後のページの札の、ぼかさない黒い影のずれ (モックの幅 390 の画面でのポイント)。4・6: ほかのページの傾けた黒い四角の影と同じずれ
+nonisolated let recapSharePreviewShadowOffset = CGSize(width: 4, height: 6)
+
+/// 最後のページで、layout の形の画像を 1 枚の札として見せる大きさ。画面の大きさ screenSize の形を見せる場所 (ShareSummaryPage.previewFrame) に、影のずれの分を残して比を保ったまま収める
+nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize: CGSize) -> CGSize {
+    recapShareLayoutFittedSize(
+        layout: layout,
+        areaSize: CGSize(
+            width: ShareSummaryPage.previewFrame.width * screenSize.width - recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize),
+            height: ShareSummaryPage.previewFrame.height * screenSize.height - recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize)
+        )
+    )
+}
+
+/// 最後のページで、layout の形の画像を 1 枚の札として見せる絵。札と影を合わせた塊を、置いた場所の真ん中に置く (呼ぶ側が形を見せる場所の大きさの frame を付ける)。
+/// ページの絵 (ShareSummaryPage) と、入れ物が重ねる形の一覧 (RecapShareLayoutPicker) が同じ見た目で描く。
+/// 黒い縁と、ぼかさない黒い影を付ける。橙の地の形 (film・poster) の縁がページの橙に溶けて細く見え、札がぽつんと浮いて見えたため (Carbon の見た目のレビューの指摘)。共有する画像には縁と影を入れない
+@MainActor func recapSharePreviewCard(layout: RecapShareLayout, page: ShareSummaryPage, screenSize: CGSize) -> some View {
+    let cornerRadius = recapScaled(mockPoints: recapSharePreviewCornerRadius, size: screenSize)
+    let shadowOffset = CGSize(
+        width: recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize),
+        height: recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize)
+    )
+    return recapShareLayoutView(layout: layout, page: page, size: recapSharePreviewCardSize(layout: layout, screenSize: screenSize))
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        // 2.5: モックの札の黒い縁の太さ
+        .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(RecapColor.ink.color, lineWidth: recapScaled(mockPoints: 2.5, size: screenSize)))
+        .background(RoundedRectangle(cornerRadius: cornerRadius).fill(RecapColor.ink.color).offset(shadowOffset))
+        .offset(x: -shadowOffset.width / 2, y: -shadowOffset.height / 2)
+}
+
+/// layout の形の画像を、大きさ areaSize の場所に比を保ったまま収めた時の大きさ
+nonisolated func recapShareLayoutFittedSize(layout: RecapShareLayout, areaSize: CGSize) -> CGSize {
+    let scale = min(areaSize.width / layout.aspectRatio.width, areaSize.height / layout.aspectRatio.height)
+    return CGSize(width: max(layout.aspectRatio.width * scale, 0), height: max(layout.aspectRatio.height * scale, 0))
 }
 
 /// PCC を使えず、ページ 5〜7 の代わりに出す振り返りのページ。理由 (reason) と、利用者が次にすることを伝える。
@@ -675,7 +678,7 @@ nonisolated func monthlyHighlightPhotoFrames(count: Int) -> [CGRect] {
 /// 格子は画面の (originX, originY) から幅 width・高さ height (画面の幅・高さを 1 とした割合) の範囲に並べ、写真の間はモックの幅 390 の画面での gap ポイント空ける。size は画面の大きさ。
 /// 写真の 1 辺は、幅いっぱいに並べた大きさにし、段の数が多くて高さに収まらない時だけ高さに収まる大きさまで小さくする (開発者メニューで 12 選の枚数を増やした時にページからはみ出さないため)。
 /// 段が多い時は、段の間の合計が高さの 20% を超えないよう写真の間を狭める (写真の 1 辺が 0 になっても間だけで高さを超えないようにするため)。
-/// 高さに合わせて小さくした時は、格子を幅のまん中に寄せる (縦横比が画面と違う共有の画像 (1080 × 1920) で、右にだけ空きができないようにするため)
+/// 高さに合わせて小さくした時は、格子を幅のまん中に寄せる (縦横比が画面と違う絵 (値を決めた時に、ページの画像を共有していた 1080 × 1920 の大きさ) で、右にだけ空きができないようにするため)
 nonisolated func recapSquareGridCellFrame(index: Int, count: Int, columnCount: Int, originX: Double, originY: Double, width: Double, height: Double, gap: Double, size: CGSize) -> CGRect {
     let columns = max(columnCount, 1)
     let rows = max((count + columns - 1) / columns, 1)
