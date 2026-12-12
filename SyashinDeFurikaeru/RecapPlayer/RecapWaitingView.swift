@@ -32,6 +32,17 @@ nonisolated func recapWaitingPreviewAssetLocalIdentifiers(photos: [LibraryPhoto]
     .map(\.localIdentifier)
 }
 
+/// operation (評価) を動かすタスクを作って返す。operation が終わった時 (値を返した時と投げた時) と、返したタスクが取り消された時 (「やめる」) に、
+/// 待つ間の写真を読む previewTask を取り消す。取り消された時は、operation が止まり終わるのを待たずに previewTask を取り消す
+func recapEvaluationTask<Success: Sendable>(previewTask: Task<Void, Never>, operation: @escaping @MainActor () async throws -> Success) -> Task<Success, any Error> {
+    Task {
+        defer { previewTask.cancel() }
+        return try await withTaskCancellationHandler(operation: operation) {
+            previewTask.cancel()
+        }
+    }
+}
+
 /// photos から recapWaitingPreviewAssetLocalIdentifiers で選んだ recapWaitingPreviewCount 枚を、1 枚ずつ長辺 recapWaitingPreviewLongEdgePixels で loadThumbnail (写真の縮めた画像を読む関数) で読み、読めた写真ごとに onImage に渡す。
 /// 読めない写真は飛ばす。取り消された後は、残りの写真を読まず onImage も呼ばない。読んだ写真は onImage に渡すだけで、保存せず端末の外へ送らない。
 /// @concurrent: 年の写真 (2 万枚ほど) を撮影日時で並べる計算を、呼んだ側 (振り返りを開く画面、MainActor) で動かすと待つ間の画面の動きが止まるため

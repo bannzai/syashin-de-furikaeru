@@ -236,6 +236,35 @@ struct RecapWaitingTests {
         #expect(received.withLock { $0 } == 1)
     }
 
+    /// 評価のタスクを取り消すと (「やめる」)、評価が止まり終わるのを待たずに、待つ間の写真を読むタスクも取り消す
+    @MainActor @Test func evaluationTaskCancelsPreviewWhenCancelled() async throws {
+        let preview = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        let evaluation = recapEvaluationTask(previewTask: preview) {
+            // 取り消しに気づかず動き続ける評価の代わり。待つ間の写真を読むタスクが取り消されるまで待ち、取り消されたかを返す
+            // 5 秒: 取り消しは即座に届くため、届かない時だけ待ち切る長さで、CI の runner の遅さにも余裕を持たせる
+            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+            while !preview.isCancelled && ContinuousClock.now < deadline {
+                await Task.yield()
+            }
+            return preview.isCancelled
+        }
+        evaluation.cancel()
+        #expect(try await evaluation.value)
+    }
+
+    /// 評価が終わるまでは待つ間の写真を読み続け、評価が値を返した時と投げた時に読むのをやめる
+    @MainActor @Test func evaluationTaskCancelsPreviewWhenFinished() async throws {
+        let returningPreview = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        #expect(try await !recapEvaluationTask(previewTask: returningPreview) { returningPreview.isCancelled }.value)
+        #expect(returningPreview.isCancelled)
+
+        let throwingPreview = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        await #expect(throws: CancellationError.self) {
+            try await recapEvaluationTask(previewTask: throwingPreview) { () throws -> Bool in throw CancellationError() }.value
+        }
+        #expect(throwingPreview.isCancelled)
+    }
+
     /// 1x1 の塗りつぶした画像 (読み込んだ写真の代わり)
     private func solidImage() -> CGImage? {
         CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
