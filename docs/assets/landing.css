@@ -140,17 +140,18 @@ a {
 
 .hero-phones .phone {
   position: absolute;
-  width: 58%;
+  width: 52%;
 }
 
+/* 傾けた画面の絵の角がページの幅からはみ出さないよう、左右に 6% の余白を空ける */
 .phone-back {
-  right: 0;
+  right: 6%;
   top: 0;
   transform: rotate(6deg);
 }
 
 .phone-front {
-  left: 0;
+  left: 6%;
   top: 8%;
   transform: rotate(-5deg);
 }
@@ -170,7 +171,7 @@ a {
   margin: 0;
   font-family: var(--heading-font);
   font-weight: 900;
-  font-size: clamp(26px, 6.4vw, 40px);
+  font-size: clamp(22px, 6vw, 40px);
   line-height: 1.3;
 }
 
@@ -197,10 +198,11 @@ a {
   gap: 10px;
 }
 
+/* iPhone の幅では番号の下に名前を置き、名前が途中で折り返さないようにする */
 .page-card-head {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .page-card-number {
@@ -396,6 +398,12 @@ a {
   .page-card {
     border-radius: 28px;
     padding: 24px 24px 28px;
+  }
+
+  .page-card-head {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
   }
 
   .page-card-number {
