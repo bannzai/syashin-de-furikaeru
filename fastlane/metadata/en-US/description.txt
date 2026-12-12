@@ -1,15 +1,15 @@
-Photo Recap turns the photos you took this year into a set of bold animated pages. AI picks your highlights and tells you why each one made the cut. Show the screen at your year-end party and share it as an image.
+Photo Recap turns the photos you took this year into a set of bold animated pages. It picks your highlights and tells you why each one made the cut. Show the screen at your year-end party and share it as an image.
 
 - What it does
 ・Shows how many photos you took this year and month by month
 ・Picks monthly highlights and your top 12 of the year automatically
 ・Gives each photo an award name and a short review
 ・Lets you swap photos in your top 12
-・Puts your top 12 and an AI one-liner into a single image you can share
+・Puts your top 12 and the judges' verdict into a single image you can share
 ・Saves your recap so it opens instantly next time
 
 - How your photos are handled
-・The only AI that reads your photos is Apple's Private Cloud Compute
+・Outside your iPhone, only Apple's Private Cloud Compute reads your photos
 ・Only the candidate photos are sent (a few per month)
 ・There is no developer server. Reviews are stored on your device
 ・No account and no ads

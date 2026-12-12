@@ -12,8 +12,8 @@ nonisolated func recapUnavailableTexts(reason: RecapUnavailableReason) -> (reaso
         return (
             // ja: この iPhone では「%@」を使えません
             String(localized: "This iPhone can't use '\(privateCloudComputeName)'"),
-            // ja: AI のハイライトは「%@」に対応した iPhone で見られます
-            String(localized: "See AI highlights on an iPhone that supports '\(appleIntelligenceName)'")
+            // ja: ハイライトは「%@」に対応した iPhone で見られます
+            String(localized: "See highlights on an iPhone that supports '\(appleIntelligenceName)'")
         )
     case .systemNotReady:
         return (

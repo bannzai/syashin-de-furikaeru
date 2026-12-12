@@ -21,14 +21,15 @@ protocol RecapMusicPlaying: AnyObject {
 }
 
 /// 振り返りの曲を musicPlayer で、振り返りの今の状態に合わせて鳴らす・止める。何度呼んでも、同じ状態なら同じ結果になる。
-/// isMusicEnabled は設定の「音楽」、isRecapShowing は振り返りの画面が出ているか、isPaused は振り返りのページの進み方の時計 (RecapPlaybackClock) が止まっているか、volume は調整する値の音楽の音量。
-/// 音楽を切っている時と画面が消えた時は頭に戻して止め、時計が止まっている間は今の所で止め、それ以外は volume を 0〜1 に収めて鳴らす
-func updateRecapMusic(musicPlayer: any RecapMusicPlaying, isMusicEnabled: Bool, isRecapShowing: Bool, isPaused: Bool, volume: Double) {
+/// isMusicEnabled は設定の「音楽」、isRecapShowing は振り返りの画面が出ているか、isSceneInactive はアプリが前に出ていないか (RecapPlaybackClock.isSceneInactive)、volume は調整する値の音楽の音量。
+/// 音楽を切っている時と画面が消えた時は頭に戻して止め、アプリが前に出ていない間は今の所で止め、それ以外は volume を 0〜1 に収めて鳴らす。
+/// 指を置いている間・長押しの間・共有と入れ替えのシートを開いている間 (ページの進み方の時計だけを止める理由) は曲を止めない (owner の指定「通してBGMを流す」。issue #87)
+func updateRecapMusic(musicPlayer: any RecapMusicPlaying, isMusicEnabled: Bool, isRecapShowing: Bool, isSceneInactive: Bool, volume: Double) {
     guard isMusicEnabled && isRecapShowing else {
         musicPlayer.stop()
         return
     }
-    guard !isPaused else {
+    guard !isSceneInactive else {
         musicPlayer.pause()
         return
     }

@@ -236,8 +236,8 @@ nonisolated struct YearHighlightsPage: RecapPage {
                     .minimumScaleFactor(0.5)
                     .frame(width: max(size.width * (1 - recapPageSideInset) - unitX, 0), height: countFrame.height, alignment: .bottomLeading)
                     .offset(x: unitX, y: countFrame.minY)
-                // ja: AI が選んだ %2$@ 年の %1$lld 枚
-                Text("AI picked your \(highlights.count) best photos of \(String(year))")
+                // ja: %@ 年の殿堂入り
+                Text("Your \(String(year)) Hall of Fame")
                     // 18: モックの数字の下の一文の大きさ
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 18, size: size)))
                     .lineLimit(1)
@@ -382,8 +382,8 @@ nonisolated struct YearSummaryPage: RecapPage {
                 if let yearComment {
                     // 4: 札の名前とひとことの間
                     VStack(alignment: .leading, spacing: recapScaled(mockPoints: 4, size: size)) {
-                        // ja: AI のひとこと
-                        Text("AI's take")
+                        // ja: 審査員の総評
+                        Text("The judges' verdict")
                             // 11: モックの札の名前の大きさ
                             .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 11, size: size)))
                         Text(verbatim: yearComment)
@@ -578,10 +578,10 @@ nonisolated struct RecapUnavailablePage: RecapPage {
         .white
     }
 
-    /// AI のハイライト
+    /// ハイライト
     var pageName: LocalizedStringResource {
-        // ja: AI のハイライト
-        "AI highlights"
+        // ja: ハイライト
+        "Highlights"
     }
 
     /// 理由を載せる台
@@ -602,8 +602,8 @@ nonisolated struct RecapUnavailablePage: RecapPage {
         let texts = recapUnavailableTexts(reason: reason)
         return AnyView(
             ZStack(alignment: .topLeading) {
-                // ja: AI のハイライトを出せません
-                Text("AI highlights aren't available")
+                // ja: ハイライトを出せません
+                Text("Highlights aren't available")
                     // 30: ページ 7 の見出しと同じ大きさ
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 30, size: size)))
                     .foregroundStyle(foregroundColor.color)
