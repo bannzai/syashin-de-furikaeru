@@ -40,6 +40,25 @@ private final class RecordingRecapMusicPlayer: RecapMusicPlaying {
 /// 見せ始めた時刻
 private let startDate = Date(timeIntervalSinceReferenceDate: 1_000_000)
 
+/// テストから変えるアプリの前後の状態。ScenePhaseOverridingView が読み、中の画面の scenePhase に渡す
+@Observable
+private final class ScenePhaseSource {
+    /// 中の画面に渡す前後の状態。既定の .active は、画面を出した直後のアプリが前に出ている状態に合わせる
+    var scenePhase: ScenePhase = .active
+}
+
+/// content の scenePhase を scenePhaseSource の値に差し替えて出す画面。simulator のアプリを本当に裏へ回さずに、画面の scenePhase の配線を確かめるため
+private struct ScenePhaseOverridingView<Content: View>: View {
+    /// 差し替える前後の状態
+    let scenePhaseSource: ScenePhaseSource
+    /// 中に出す画面
+    let content: Content
+
+    var body: some View {
+        content.environment(\.scenePhase, scenePhaseSource.scenePhase)
+    }
+}
+
 /// 振り返りの曲を、画面の開閉・設定の「音楽」・アプリが前に出ているかに合わせて鳴らす処理 (updateRecapMusic) のテスト。
 /// 振り返りの画面 (RecapPlayerView) と同じく、開いた時と閉じた時と、本物の時計の isSceneInactive が変わった時 (onChange) にだけ呼ぶ。
 /// 指・長押し・シートでは時計だけが止まり、曲を鳴らすものは一度も呼ばれない (issue #87 の owner の指定「通してBGMを流す」)。
@@ -55,7 +74,8 @@ struct RecapMusicTests {
         updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: isRecapShowing, isSceneInactive: clock.isSceneInactive, volume: volume)
     }
 
-    /// clock を operation で変え、振り返りの画面の onChange(of: clock.isSceneInactive) と同じく、isSceneInactive が変わった時だけ updateRecapMusic を呼ぶ
+    /// clock を operation で変え、振り返りの画面の onChange(of: clock.isSceneInactive) と同じく、isSceneInactive が変わった時だけ updateRecapMusic を呼ぶ。
+    /// isMusicEnabled の既定 true は update と同じく、設定の「音楽」を一度も変えていない時の値 (recapMusicEnabledByDefault) に合わせる
     private func change(clock: inout RecapPlaybackClock, isMusicEnabled: Bool = true, operation: (inout RecapPlaybackClock) -> Void) {
         let wasSceneInactive = clock.isSceneInactive
         operation(&clock)
@@ -185,6 +205,20 @@ struct RecapMusicTests {
         try await waitUntil { musicPlayer.operations.last == .stop }
     }
 
+    /// 振り返りの画面を出したままアプリが裏に回ると今の所で止め、前に戻ると続きから鳴らす (画面の onChange(of: scenePhase) から時計を止め、onChange(of: clock.isSceneInactive) から updateRecapMusic を呼ぶ配線の確認)
+    @Test func recapPlayerViewPausesInBackgroundAndResumesInForeground() async throws {
+        UserDefaults.standard.removeObject(forKey: recapMusicEnabledUserDefaultsKey)
+        let scenePhaseSource = ScenePhaseSource()
+        let window = try showRecapPlayerView(scenePhaseSource: scenePhaseSource)
+        try await waitUntil { musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume)] }
+        scenePhaseSource.scenePhase = .background
+        try await waitUntil { musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .pause] }
+        scenePhaseSource.scenePhase = .active
+        try await waitUntil { musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .pause, .play(volume: RecapTuning.standard.musicVolume)] }
+        window.rootViewController = nil
+        window.isHidden = true
+    }
+
     /// 設定の「音楽」を切って保存してある時は、振り返りの画面を出しても鳴らさない (画面が保存した設定を読んで updateRecapMusic に渡す配線の確認)
     @Test func recapPlayerViewStaysSilentWhenMusicIsTurnedOff() async throws {
         UserDefaults.standard.set(false, forKey: recapMusicEnabledUserDefaultsKey)
@@ -197,19 +231,23 @@ struct RecapMusicTests {
         #expect(!musicPlayer.operations.contains { if case .play = $0 { true } else { false } })
     }
 
-    /// 曲を鳴らす見本を渡した振り返りの画面を window に出し、その window を返す
-    private func showRecapPlayerView() throws -> UIWindow {
+    /// 曲を鳴らす見本を渡した振り返りの画面を window に出し、その window を返す。
+    /// scenePhaseSource を渡した時は、画面が読むアプリの前後の状態 (scenePhase) をその値に差し替える。nil の時は window の本物の状態のまま
+    private func showRecapPlayerView(scenePhaseSource: ScenePhaseSource? = nil) throws -> UIWindow {
         let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
-        window.rootViewController = UIHostingController(
-            rootView: RecapPlayerView(
-                pages: [PhotoCountPage(year: 2026, photoCount: 3_482)],
-                year: 2026,
-                tuning: .standard,
-                musicPlayer: musicPlayer,
-                onClose: {},
-                onSelectYearHighlights: { _ in }
-            )
+        let recapPlayerView = RecapPlayerView(
+            pages: [PhotoCountPage(year: 2026, photoCount: 3_482)],
+            year: 2026,
+            tuning: .standard,
+            musicPlayer: musicPlayer,
+            onClose: {},
+            onSelectYearHighlights: { _ in }
         )
+        if let scenePhaseSource {
+            window.rootViewController = UIHostingController(rootView: ScenePhaseOverridingView(scenePhaseSource: scenePhaseSource, content: recapPlayerView))
+        } else {
+            window.rootViewController = UIHostingController(rootView: recapPlayerView)
+        }
         window.makeKeyAndVisible()
         return window
     }
