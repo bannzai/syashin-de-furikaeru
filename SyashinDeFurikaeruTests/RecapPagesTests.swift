@@ -144,7 +144,10 @@ struct RecapPagesTests {
         #expect(summary.busiestMonth == 1)
         let share = try #require(result[6] as? ShareSummaryPage)
         #expect(share.action == .shareSummaryImage)
-        #expect((share.sharedImagePage as? YearSummaryPage)?.highlights == summary.highlights)
+        #expect(share.highlights == summary.highlights)
+        #expect(share.photoCount == 3)
+        #expect(share.monthlyCounts == [2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        #expect(share.placeCount == 0)
     }
 
     /// 写真ライブラリに無い写真 (消された写真) の評価は、どのページにも出ない
@@ -216,8 +219,8 @@ struct RecapPagesTests {
         )
     }
 
-    /// 入れ替えた並びの 12 選がページ 6・7 に出て、入れ替えられる写真には月ごとのハイライトのうち 12 選に無い写真が並ぶ
-    @Test func selectionIsUsedAndReplacementCandidatesExcludeHighlights() throws {
+    /// 入れ替えた並びの 12 選がページ 6・7 に出て、ページ 6 は選び直しに使う月ごとのハイライト (12 選の写真も含む、月ごとのページと同じもの) を持つ
+    @Test func selectionIsUsedAndYearPageHasMonthlyHighlights() throws {
         var tuning = RecapTuning.standard
         tuning.highlightCount = 1
         let yearPage = try #require(
@@ -239,7 +242,7 @@ struct RecapPagesTests {
             ).first { $0 is YearHighlightsPage } as? YearHighlightsPage
         )
         #expect(yearPage.highlights.map(\.assetLocalIdentifier) == ["photo-1-10"])
-        #expect(yearPage.replacementCandidates.map(\.assetLocalIdentifier) == ["photo-3-10"])
+        #expect(yearPage.monthlyHighlights.map { $0.map(\.assetLocalIdentifier) } == [["photo-1-10"], [], ["photo-3-10"], [], [], [], [], [], [], [], [], []])
         #expect(yearPage.action == .swapYearHighlight)
     }
 

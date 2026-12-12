@@ -219,6 +219,16 @@
         }
       }
     },
+    "Big year" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "でっかい年"
+          }
+        }
+      }
+    },
     "Burst merge interval (s)" : {
       "localizations" : {
         "ja" : {
@@ -235,6 +245,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "月ごと"
+          }
+        }
+      }
+    },
+    "By the numbers" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数字で振り返る"
           }
         }
       }
@@ -549,6 +569,16 @@
         }
       }
     },
+    "Film" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルム"
+          }
+        }
+      }
+    },
     "Finished" : {
       "localizations" : {
         "ja" : {
@@ -565,6 +595,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 月から 12 月までめくっています"
+          }
+        }
+      }
+    },
+    "Grid" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グリッド"
           }
         }
       }
@@ -669,12 +709,32 @@
         }
       }
     },
+    "Month by month" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月めくり"
+          }
+        }
+      }
+    },
     "Monthly highlight count" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "月ごとのハイライトの枚数"
+          }
+        }
+      }
+    },
+    "Mosaic" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モザイク"
           }
         }
       }
@@ -749,12 +809,12 @@
         }
       }
     },
-    "No other photos to swap in" : {
+    "No other photos from this month" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入れ替えられる写真がありません"
+            "value" : "この月はほかに選べる写真がありません"
           }
         }
       }
@@ -999,22 +1059,32 @@
         }
       }
     },
-    "Pick a photo to swap" : {
+    "Pick a look and show it off" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入れ替える写真を選ぶ"
+            "value" : "好きな形で見せびらかす"
           }
         }
       }
     },
-    "Pick a replacement" : {
+    "Pick a photo from %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "代わりの写真を選ぶ"
+            "value" : "%@の 1 枚を選ぶ"
+          }
+        }
+      }
+    },
+    "Pick a photo to change" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選び直す 1 枚を選ぶ"
           }
         }
       }
@@ -1079,12 +1149,32 @@
         }
       }
     },
+    "Poster" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポスター"
+          }
+        }
+      }
+    },
     "Prefer favorites" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "お気に入りを優先する"
+          }
+        }
+      }
+    },
+    "Print pile" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プリントの山"
           }
         }
       }
@@ -1329,16 +1419,6 @@
         }
       }
     },
-    "Share this page" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このページを共有"
-          }
-        }
-      }
-    },
     "Share your recap image" : {
       "localizations" : {
         "ja" : {
@@ -1349,12 +1429,12 @@
         }
       }
     },
-    "Show off your year" : {
+    "Spotlight" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この 1 年を\n見せびらかす"
+            "value" : "主役の 1 枚"
           }
         }
       }

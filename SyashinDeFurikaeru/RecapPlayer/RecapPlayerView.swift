@@ -6,8 +6,8 @@ import UIKit
 nonisolated let recapTapMaximumSeconds = 0.3
 
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
-/// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。
-/// 今のページを画像にして共有シートに渡せる。ページが求めるボタン (RecapPage.action) を画面の下に出す。pages は 1 ページ以上を渡す。
+/// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。12 選のページでは、写真の枠のタップでその枠を選び直すシートを開く。
+/// ページが求めるボタン (RecapPage.action) を画面の下に出し、最後のページでは形を選んだまとめの画像を共有シートに渡す。pages は 1 ページ以上を渡す。
 /// 設定の「音楽」が入の時は、画面が出ている間に曲を流し、ページの進み方の時計が止まっている間は曲も止める
 struct RecapPlayerView: View {
     /// 振り返りのページの並び
@@ -20,10 +20,14 @@ struct RecapPlayerView: View {
     @State private var clock: RecapPlaybackClock
     /// 指を置いた時刻。指が離れている時は nil
     @State private var touchStartDate: Date?
-    /// 共有シートに渡しているページの画像のファイル。共有シートを開いている間だけ値があり、閉じると nil に戻す
+    /// 共有シートに渡しているまとめの画像のファイル。共有シートを開いている間だけ値があり、閉じると nil に戻す
     @State private var sharedPageImageURL: URL?
+    /// 最後のページで選んでいる、まとめの画像の形
+    @State private var selectedShareLayout: RecapShareLayout = .grid
     /// 12 選の写真を入れ替えるシートに渡しているページ。シートを開いている間だけ値があり、閉じると nil に戻す
     @State private var swappingYearHighlightsPage: YearHighlightsPage?
+    /// 入れ替えるシートを開いた時に選び直す枠 (12 選の中の位置。0 から)。枠のタップで開いた時はその枠、「写真を入れ替える」のボタンで開いた時は nil (先に枠を選ぶ)
+    @State private var swappingYearHighlightSlotIndex: Int?
     /// 閉じるボタンを押した時に呼ぶ。呼び出し側が振り返りを閉じる
     let onClose: () -> Void
     /// 12 選の写真を入れ替えた時に、入れ替えた後の 12 選の並び (写真ライブラリの識別子) を渡して呼ぶ。呼び出し側が並びを保存し、pages を作り直す
@@ -56,7 +60,7 @@ struct RecapPlayerView: View {
         _musicPlayer = State(initialValue: musicPlayer)
     }
 
-    /// 毎コマの時刻から今のページと秒数を決めて描き、その上に進み具合の線・閉じるボタン・共有のボタンを重ねる
+    /// 毎コマの時刻から今のページと秒数を決めて描き、その上に進み具合の線・閉じるボタン・ページのボタンを重ねる。最後のページでは形を選ぶ一覧も重ねる
     var body: some View {
         TimelineView(.animation(minimumInterval: nil, paused: clock.isPaused)) { context in
             let position = clock.position(now: context.date, pageDurationSeconds: tuning.pageDurationSeconds)
@@ -66,11 +70,18 @@ struct RecapPlayerView: View {
                     if pages.indices.contains(position.pageIndex) {
                         RecapFrameView(pages: pages, position: position, tuning: tuning, size: geometry.size)
                             .contentShape(Rectangle())
-                            .gesture(pageGesture(width: geometry.size.width))
+                            .gesture(pageGesture(size: geometry.size, pageIndex: position.pageIndex))
                             .accessibilityIdentifier("recap_page_\(position.pageIndex + 1)")
                     }
                 }
                 .ignoresSafeArea()
+                if pages.indices.contains(position.pageIndex), let sharePage = pages[position.pageIndex] as? ShareSummaryPage {
+                    GeometryReader { geometry in
+                        RecapShareLayoutPicker(page: sharePage, screenSize: geometry.size, selectedLayout: $selectedShareLayout)
+                    }
+                    .ignoresSafeArea()
+                    .opacity(recapPageActionOpacity(pages: pages, position: position, tuning: tuning))
+                }
                 if pages.indices.contains(position.pageIndex) {
                     let page = pages[position.pageIndex]
                     // 14: モックの進み具合の線とページの名前の行の間
@@ -83,17 +94,6 @@ struct RecapPlayerView: View {
                             Spacer(minLength: 8)
                             // ページの番号 (2 桁。モックの「01 枚数」) とページの名前。名前は pageName で訳す
                             Text(verbatim: "\(String(format: "%02d", position.pageIndex + 1)) \(String(localized: page.pageName))")
-                            Button {
-                                shareCurrentPage(pageIndex: position.pageIndex)
-                            } label: {
-                                // ja: このページを共有
-                                Label("Share this page", systemImage: "square.and.arrow.up")
-                                    .labelStyle(.iconOnly)
-                                    // 44: 押せる範囲を Apple の Human Interface Guidelines の最小 (44 × 44 ポイント) にする
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .accessibilityIdentifier("recap_share_page")
                             Button {
                                 onClose()
                             } label: {
@@ -164,7 +164,7 @@ struct RecapPlayerView: View {
             }
         ) {
             if let swappingYearHighlightsPage {
-                YearHighlightSwapView(page: swappingYearHighlightsPage) { assetLocalIdentifiers in
+                YearHighlightSwapView(page: swappingYearHighlightsPage, initialSlotIndex: swappingYearHighlightSlotIndex) { assetLocalIdentifiers in
                     onSelectYearHighlights(assetLocalIdentifiers)
                     self.swappingYearHighlightsPage = nil
                 } onCancel: {
@@ -189,24 +189,30 @@ struct RecapPlayerView: View {
         }
     }
 
-    /// pageIndex のページの絵を画像に書き出し、時計を止めて共有シートを開く。共有シートを閉じると共有の理由を外す (sheet の onDismiss)。
-    /// 押した時に書き出すのは、共有シートに渡す画像を押した時のページに固定し、開いている間に裏でページが進んで別のページの画像に変わらないようにするため。書き出せない時は何もしない
-    /// 共有する絵はそのページの sharedImagePage (ページ 8 ではまとめの画像のページ 7)
-    private func shareCurrentPage(pageIndex: Int) {
-        guard pages.indices.contains(pageIndex) else { return }
+    /// page の、最後のページで選んでいる形 (selectedShareLayout) のまとめの画像を書き出し、時計を止めて共有シートを開く。共有シートを閉じると共有の理由を外す (sheet の onDismiss)。
+    /// 押した時に書き出すのは、共有シートに渡す画像を押した時の形に固定するため。書き出せない時は何もしない
+    private func shareSummaryImage(page: ShareSummaryPage) {
         guard
-            let fileURL = try? writeRecapPageImage(
-                page: pages[pageIndex].sharedImagePage,
+            let fileURL = try? writeRecapShareImage(
+                layout: selectedShareLayout,
+                page: page,
                 tuning: tuning,
                 directory: .temporaryDirectory,
-                fileName: "\(sharedRecapPageImagePrefix)\(pageIndex + 1).png"
+                fileName: "\(sharedRecapPageImagePrefix)\(selectedShareLayout.rawValue).png"
             )
         else { return }
         clock.pause(reason: .sharing, now: .now)
         sharedPageImageURL = fileURL
     }
 
-    /// 共有シートに渡した画像のファイルを消し、共有シートを閉じる。共有しても取りやめても消す (人のページの画像には顔の切り抜きが入り、顔の切り抜きは端末に残さないため。documents/adr/0004-keep-photo-data-within-apple.md)。
+    /// page の 12 選を選び直すシートを、slotIndex の枠 (nil の時は先に枠を選ぶ画面) から開き、開いている間は時計を止める (シートを閉じると sheet の onDismiss が理由を外す)
+    private func openYearHighlightSwap(page: YearHighlightsPage, slotIndex: Int?) {
+        clock.pause(reason: .swappingYearHighlights, now: .now)
+        swappingYearHighlightSlotIndex = slotIndex
+        swappingYearHighlightsPage = page
+    }
+
+    /// 共有シートに渡した画像のファイルを消し、共有シートを閉じる。共有しても取りやめても消す (共有に渡した画像のファイルは共有シートを閉じたら消す決まり。.claude/rules/keep-photo-data-within-apple.md)。
     /// ファイルが既に無い時も共有シートを閉じる
     private func removeSharedPageImage() {
         if let sharedPageImageURL {
@@ -222,8 +228,7 @@ struct RecapPlayerView: View {
             case .swapYearHighlight:
                 Button {
                     guard let page = pages[pageIndex] as? YearHighlightsPage else { return }
-                    clock.pause(reason: .swappingYearHighlights, now: .now)
-                    swappingYearHighlightsPage = page
+                    openYearHighlightSwap(page: page, slotIndex: nil)
                 } label: {
                     // ja: 写真を入れ替える
                     Text("Swap a photo")
@@ -232,7 +237,8 @@ struct RecapPlayerView: View {
                 .accessibilityIdentifier("recap_swap_year_highlight")
             case .shareSummaryImage:
                 Button {
-                    shareCurrentPage(pageIndex: pageIndex)
+                    guard let page = pages[pageIndex] as? ShareSummaryPage else { return }
+                    shareSummaryImage(page: page)
                 } label: {
                     // ja: まとめの画像を共有
                     Label("Share your recap image", systemImage: "square.and.arrow.up")
@@ -267,9 +273,10 @@ struct RecapPlayerView: View {
         }
     }
 
-    /// 指を置いた時に止め、離した時に指の理由を外す。置いてから離すまでが短い時は、画面の幅 width の右半分なら次へ、左半分なら前へ進む (RecapPlaybackClock.endTouch)。
+    /// 指を置いた時に止め、離した時に指の理由を外す。置いてから離すまでが短い時は、画面 (大きさ size) の右半分なら次へ、左半分なら前へ進む (RecapPlaybackClock.endTouch)。
+    /// pageIndex のページが 12 選のページで、短いタップが写真の枠の上 (yearHighlightSlotIndex) の時は、ページを送らずにその枠を選び直すシートを開く。
     /// 指を置いたままアプリが後ろへ回った時は onChange(of: scenePhase) が置いた時刻を捨てていて、その後に届く離した通知では何もしない
-    private func pageGesture(width: Double) -> some Gesture {
+    private func pageGesture(size: CGSize, pageIndex: Int) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { _ in
                 guard touchStartDate == nil else { return }
@@ -279,12 +286,20 @@ struct RecapPlayerView: View {
             .onEnded { value in
                 let now = Date.now
                 guard let touchStartDate else { return }
+                let pressedSeconds = now.timeIntervalSince(touchStartDate)
+                self.touchStartDate = nil
+                if pressedSeconds < recapTapMaximumSeconds, pages.indices.contains(pageIndex), let page = pages[pageIndex] as? YearHighlightsPage,
+                    let slotIndex = yearHighlightSlotIndex(location: value.location, count: page.highlights.count, size: size)
+                {
+                    clock.endTouch(action: .none, now: now, pageDurationSeconds: tuning.pageDurationSeconds)
+                    openYearHighlightSwap(page: page, slotIndex: slotIndex)
+                    return
+                }
                 clock.endTouch(
-                    action: recapTouchAction(touchX: value.location.x, width: width, pressedSeconds: now.timeIntervalSince(touchStartDate)),
+                    action: recapTouchAction(touchX: value.location.x, width: size.width, pressedSeconds: pressedSeconds),
                     now: now,
                     pageDurationSeconds: tuning.pageDurationSeconds
                 )
-                self.touchStartDate = nil
             }
     }
 }

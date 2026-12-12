@@ -6,9 +6,9 @@ import Testing
 /// まとめのページ (ページ 7)
 private let summaryPage = YearSummaryPage(year: 2026, photoCount: 1_234, busiestMonth: 8, highlights: [], photoImages: [:], yearComment: nil)
 /// 共有のページ (ページ 8)。「まとめの画像を共有」のボタンを出す
-private let sharePage = ShareSummaryPage(summaryPage: summaryPage)
+private let sharePage = ShareSummaryPage(year: 2026, photoCount: 1_234, monthlyCounts: Array(repeating: 0, count: 12), placeCount: 0, highlights: [], photoImages: [:])
 /// 12 選のページ (ページ 6)。「写真を入れ替える」のボタンを出す
-private let yearHighlightsPage = YearHighlightsPage(year: 2026, highlights: [], replacementCandidates: [], photoImages: [:])
+private let yearHighlightsPage = YearHighlightsPage(year: 2026, highlights: [], monthlyHighlights: [], calendar: tokyoCalendar, photoImages: [:])
 
 /// 切り替わりの秒数が 1 秒の調整する値
 private let oneSecondTransitionTuning = {

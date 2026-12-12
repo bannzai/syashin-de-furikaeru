@@ -46,26 +46,25 @@ nonisolated func recapPages(
     guard !evaluations.isEmpty else { return pages }
     let monthly = monthlyHighlights(evaluations: evaluations, monthlyHighlightCount: tuning.monthlyHighlightCount, calendar: calendar)
     let highlights = libraryYearHighlights(photos: photos, yearEvaluations: yearEvaluations, highlightCount: tuning.highlightCount)
-    let highlightIdentifiers = Set(highlights.map(\.assetLocalIdentifier))
-    let summaryPage = YearSummaryPage(
-        year: year,
-        photoCount: photoCount,
-        busiestMonth: busiestMonth(monthlyCounts: monthlyCounts),
-        highlights: highlights,
-        photoImages: photoImages,
-        yearComment: isYearCommentCurrent(yearComment: yearEvaluations.yearComment, highlights: highlights) ? yearEvaluations.yearComment?.text : nil
-    )
     return pages
         + monthly.enumerated().filter { !$0.element.isEmpty }.map { MonthlyHighlightPage(year: year, month: $0.offset + 1, highlights: $0.element, photoImages: photoImages) }
         + [
             YearHighlightsPage(
                 year: year,
                 highlights: highlights,
-                replacementCandidates: monthly.flatMap { $0 }.filter { !highlightIdentifiers.contains($0.assetLocalIdentifier) },
+                monthlyHighlights: monthly,
+                calendar: calendar,
                 photoImages: photoImages
             ),
-            summaryPage,
-            ShareSummaryPage(summaryPage: summaryPage),
+            YearSummaryPage(
+                year: year,
+                photoCount: photoCount,
+                busiestMonth: busiestMonth(monthlyCounts: monthlyCounts),
+                highlights: highlights,
+                photoImages: photoImages,
+                yearComment: isYearCommentCurrent(yearComment: yearEvaluations.yearComment, highlights: highlights) ? yearEvaluations.yearComment?.text : nil
+            ),
+            ShareSummaryPage(year: year, photoCount: photoCount, monthlyCounts: monthlyCounts, placeCount: places.count, highlights: highlights, photoImages: photoImages),
         ]
 }
 
