@@ -54,6 +54,7 @@ private struct ScenePhaseOverridingView<Content: View>: View {
     /// 中に出す画面
     let content: Content
 
+    /// content に、scenePhase を scenePhaseSource の今の値に差し替えた環境を渡して出す
     var body: some View {
         content.environment(\.scenePhase, scenePhaseSource.scenePhase)
     }
