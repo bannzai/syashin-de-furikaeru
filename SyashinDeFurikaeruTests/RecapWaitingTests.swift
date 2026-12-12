@@ -23,6 +23,25 @@ struct RecapWaitingTests {
         #expect(recapWaitingProgress(evaluatedCount: -1, candidateCount: 60) == 0)
     }
 
+    /// 候補を渡し終え PCC を使えた時だけ「できた！」の締めを出して振り返りを開く。「やめる」を押した時と評価が取り消されて終わった時は、締めを出さず振り返りも開かない (nil。最初の画面へ戻る)。
+    /// 「やめる」が押された後に評価が最後まで終わった (取り消しが間に合わなかった) 時も開かない
+    @Test func waitingShowsFinishOnlyWhenEvaluationRanToTheEnd() {
+        let finished = RecapEvaluationResult(end: .finished, unavailableReason: nil)
+        #expect(recapWaitingPhaseAfterEvaluation(evaluationResult: finished, isStopped: false) == .finished)
+        #expect(recapWaitingPhaseAfterEvaluation(evaluationResult: finished, isStopped: true) == nil)
+        #expect(recapWaitingPhaseAfterEvaluation(evaluationResult: RecapEvaluationResult(end: .cancelled, unavailableReason: nil), isStopped: true) == nil)
+        // 画面を離れて取り消された時 (「やめる」は押していない) も開かない
+        #expect(recapWaitingPhaseAfterEvaluation(evaluationResult: RecapEvaluationResult(end: .cancelled, unavailableReason: nil), isStopped: false) == nil)
+    }
+
+    /// 最後まで終えずに振り返りを開く時 (上限に達した・1 枚も評価できず通信できなかった・保存してある評価を読めなかった) は、締めを出さずに開く
+    @Test func waitingOpensWithoutFinishWhenEvaluationDidNotComplete() {
+        #expect(recapWaitingPhaseAfterEvaluation(evaluationResult: RecapEvaluationResult(end: .quotaLimitReached(resetDate: nil), unavailableReason: .quotaLimitReached(resetDate: nil)), isStopped: false) == .opening)
+        #expect(recapWaitingPhaseAfterEvaluation(evaluationResult: RecapEvaluationResult(end: .finished, unavailableReason: .networkFailure), isStopped: false) == .opening)
+        #expect(recapWaitingPhaseAfterEvaluation(evaluationResult: nil, isStopped: false) == .opening)
+        #expect(recapWaitingPhaseAfterEvaluation(evaluationResult: nil, isStopped: true) == nil)
+    }
+
     /// 動かす時は、写真が列ごとに右から左へ流れる (時間がたつと、同じ写真の横の位置が小さくなる)。列ごとに大きさと速さが違う
     @Test func cardsFlowRightToLeftWithVariedSizeAndSpeed() {
         let start = recapWaitingFlowCards(elapsedSeconds: 0, flipSeconds: flipSeconds, reducesMotion: false)
