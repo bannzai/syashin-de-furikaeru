@@ -11,7 +11,7 @@ struct RecapUnavailableTextsTests {
         let texts = recapUnavailableTexts(reason: .deviceNotEligible)
 
         #expect(texts.reason == "This iPhone can't use 'Private Cloud Compute'")
-        #expect(texts.nextStep == "See AI highlights on an iPhone that supports 'Apple Intelligence'")
+        #expect(texts.nextStep == "See highlights on an iPhone that supports 'Apple Intelligence'")
     }
 
     /// 上限に達した・解除の時刻が取れた: 次にすることにその時刻を出す
