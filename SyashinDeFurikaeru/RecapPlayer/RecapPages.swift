@@ -46,30 +46,31 @@ nonisolated func recapPages(
     guard !evaluations.isEmpty else { return pages }
     let monthly = monthlyHighlights(evaluations: evaluations, monthlyHighlightCount: tuning.monthlyHighlightCount, calendar: calendar)
     let highlights = libraryYearHighlights(photos: photos, yearEvaluations: yearEvaluations, highlightCount: tuning.highlightCount)
-    let highlightIdentifiers = Set(highlights.map(\.assetLocalIdentifier))
-    let summaryPage = YearSummaryPage(
-        year: year,
-        photoCount: photoCount,
-        busiestMonth: busiestMonth(monthlyCounts: monthlyCounts),
-        highlights: highlights,
-        photoImages: photoImages,
-        yearComment: isYearCommentCurrent(yearComment: yearEvaluations.yearComment, highlights: highlights) ? yearEvaluations.yearComment?.text : nil
-    )
     return pages
         + monthly.enumerated().filter { !$0.element.isEmpty }.map { MonthlyHighlightPage(year: year, month: $0.offset + 1, highlights: $0.element, photoImages: photoImages) }
         + [
             YearHighlightsPage(
                 year: year,
                 highlights: highlights,
-                replacementCandidates: monthly.flatMap { $0 }.filter { !highlightIdentifiers.contains($0.assetLocalIdentifier) },
+                // evaluations.count: 枚数で切らず、その月の評価済みの写真をすべて選び直しに並べる (issue #88 の「その月の評価済みの写真」)
+                monthlyEvaluations: monthlyHighlights(evaluations: evaluations, monthlyHighlightCount: evaluations.count, calendar: calendar),
+                calendar: calendar,
                 photoImages: photoImages
             ),
-            summaryPage,
-            ShareSummaryPage(summaryPage: summaryPage),
+            YearSummaryPage(
+                year: year,
+                photoCount: photoCount,
+                busiestMonth: busiestMonth(monthlyCounts: monthlyCounts),
+                highlights: highlights,
+                photoImages: photoImages,
+                yearComment: isYearCommentCurrent(yearComment: yearEvaluations.yearComment, highlights: highlights) ? yearEvaluations.yearComment?.text : nil
+            ),
+            ShareSummaryPage(year: year, photoCount: photoCount, monthlyCounts: monthlyCounts, placeCount: recapPlaceCount(places: places), highlights: highlights, photoImages: photoImages),
         ]
 }
 
 /// recapPages がページに描く写真 (月ごとのハイライトと 12 選) の、写真ライブラリの識別子を返す。
+/// 12 選の選び直しの画面にだけ出る写真 (月ごとのハイライトに入らない評価済みの写真) は含めない (選び直しの画面を開いた時に、その画面が読む)。
 /// yearEvaluations の評価のうち photos にある写真の評価だけから作る (recapPages と同じ)。
 /// unavailableReason (PCC を使えなかった理由) がある時は、recapPages が写真を描くページを出さないため空を返す
 nonisolated func recapPhotoAssetLocalIdentifiers(
@@ -122,6 +123,15 @@ nonisolated func recapPhotoAssetLocalIdentifiers(
         }
         .compactMap { $0 }
     ) { first, _ in first }
+}
+
+/// 12 選の選び直しの画面に出す、ページに無い写真 assetLocalIdentifier を loadImage で長辺 recapPagePhotoLongEdgePixels ピクセルに読んで返す。読めなかった時は nil を返す。
+/// @concurrent: 写真の縮小は重い同期の処理で、呼んだ側 (選び直しの画面、MainActor) で動くと読む間の格子のスクロールと操作が止まるため、呼んだ側の外で動かす
+@concurrent nonisolated func loadRecapSwapChoiceImage(
+    assetLocalIdentifier: String,
+    loadImage: @Sendable (String, Int) async throws -> CGImage
+) async -> CGImage? {
+    try? await loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)
 }
 
 /// 開発者メニューの見本の月ごとの写真の枚数 (1 月から 12 月の順)。いちばん多い月 (8 月) が 1 つに決まり、少ない月と多い月の差が棒で見分けられる枚数にした
