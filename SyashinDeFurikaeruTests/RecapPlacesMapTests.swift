@@ -120,6 +120,16 @@ struct RecapPlacesMapTests {
         #expect(abs(center.y - 0.5) < 0.0001)
     }
 
+    /// 範囲の下限に 0 を渡しても (開発者メニューの入力は止めるが、呼ぶ側が渡しても)、1 つの街だけの範囲は幅が 0 にならず、場所が枠の真ん中に置ける
+    @Test func regionWithZeroMinimumSpanKeepsWidth() {
+        let region = recapMapRegion(spots: [spot(latitude: 35.32, longitude: 139.55)], aspectRatio: 1.2, minimumSpanDegrees: 0)
+        #expect(abs((region.north - region.south) - recapMapSmallestSpanDegrees * (1 + 2 * recapPlacesMapPaddingRatio)) < 0.0001)
+        #expect(region.east > region.west)
+        let center = region.unitPoint(longitude: 139.55, latitude: 35.32)
+        #expect(abs(center.x - 0.5) < 0.0001)
+        #expect(abs(center.y - 0.5) < 0.0001)
+    }
+
     /// 極に近い緯度でも、経度の幅は東西の 1 度の縮み (cos) を 0.1 で止めた分までしか広げない
     @Test func regionNearPoleLimitsLongitudeSpan() {
         let region = recapMapRegion(spots: [spot(latitude: 89, longitude: 0)], aspectRatio: 1.2, minimumSpanDegrees: 2)

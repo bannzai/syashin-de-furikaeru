@@ -169,8 +169,11 @@ nonisolated func recapMapRegionGroups(spots: [RecapMapSpot], maximumSpanDegrees:
         .map(\.element)
 }
 
+/// 地図の 1 つの枠の範囲の幅の下限 (度)。0.01: 同梱した陸地の形と座標の刻み (1/100 度)。幅が 0 の範囲では、地図の座標を幅で割れない
+nonisolated let recapMapSmallestSpanDegrees = 0.01
+
 /// spots がすべて入る範囲を、幅と高さの比 aspectRatio (幅 / 高さ。地図の上の見かけの比) の枠に合わせて返す。
-/// 範囲は、場所を囲む四角 (経度・緯度とも最低 minimumSpanDegrees 度) の周りに recapPlacesMapPaddingRatio の余白を足し、短い側を広げて枠の比に合わせる。
+/// 範囲は、場所を囲む四角 (経度・緯度とも最低 minimumSpanDegrees 度。minimumSpanDegrees が recapMapSmallestSpanDegrees より小さい時は recapMapSmallestSpanDegrees 度) の周りに recapPlacesMapPaddingRatio の余白を足し、短い側を広げて枠の比に合わせる。
 /// 経度の幅は、中心の緯度で東西の 1 度が縮む分 (cos) を足して比べる (高緯度の地域が横に伸びて見えないため)
 nonisolated func recapMapRegion(spots: [RecapMapSpot], aspectRatio: Double, minimumSpanDegrees: Double) -> RecapMapRegion {
     let longitudes = spots.map { normalizedLongitude($0.coordinate.longitude, around: spots[0].coordinate.longitude) }
@@ -180,8 +183,8 @@ nonisolated func recapMapRegion(spots: [RecapMapSpot], aspectRatio: Double, mini
     // 0.1: 極の近く (緯度 84 度より上) で経度の幅が際限なく広がらないための下限
     let longitudeScale = max(cos(centerLatitude * .pi / 180), 0.1)
     let paddingScale = 1 + 2 * recapPlacesMapPaddingRatio
-    var latitudeSpan = max(latitudes.max()! - latitudes.min()!, minimumSpanDegrees) * paddingScale
-    var longitudeSpan = max((longitudes.max()! - longitudes.min()!) * longitudeScale, minimumSpanDegrees) * paddingScale
+    var latitudeSpan = max(latitudes.max()! - latitudes.min()!, minimumSpanDegrees, recapMapSmallestSpanDegrees) * paddingScale
+    var longitudeSpan = max((longitudes.max()! - longitudes.min()!) * longitudeScale, minimumSpanDegrees, recapMapSmallestSpanDegrees) * paddingScale
     if longitudeSpan / latitudeSpan < aspectRatio {
         longitudeSpan = latitudeSpan * aspectRatio
     } else {
