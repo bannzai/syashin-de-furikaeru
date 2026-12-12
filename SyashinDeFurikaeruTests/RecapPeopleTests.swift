@@ -375,6 +375,48 @@ struct RecapPeopleTests {
         }
     }
 
+    /// 写真を読めなかった時は顔が無い扱いにし、その結果を覚えずに次は読み直す (一時的に読めなかった写真の人を、アプリを動かしている間ずっと落とさないため)
+    @Test func libraryPhotoFacesRetriesWhenImageIsUnreadable() async throws {
+        let memory = PhotoMemory<[DetectedFace]>()
+        let recorder = CallRecorder()
+        for _ in 0..<2 {
+            #expect(
+                await libraryPhotoFaces(assetLocalIdentifier: "a", model: SFaceModel(), memory: memory) { assetLocalIdentifier, _ in
+                    recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                    throw CocoaError(.fileReadUnknown)
+                }.isEmpty)
+        }
+        #expect(recorder.recorded == ["a", "a"])
+    }
+
+    /// 顔のモデルを使えない時は顔が無い扱いにし、その結果を覚えずに次は調べ直す
+    @Test func libraryPhotoFacesRetriesWhenModelIsUnavailable() async throws {
+        let memory = PhotoMemory<[DetectedFace]>()
+        let recorder = CallRecorder()
+        for _ in 0..<2 {
+            #expect(
+                await libraryPhotoFaces(assetLocalIdentifier: "a", model: SFaceModel(modelURL: nil), memory: memory) { assetLocalIdentifier, _ in
+                    recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                    return try blankImage(side: 200)
+                }.isEmpty)
+        }
+        #expect(recorder.recorded == ["a", "a"])
+    }
+
+    /// 顔を調べ終えた写真は、顔が無かった結果も覚えて 2 回目は読まない
+    @Test func libraryPhotoFacesRemembersDetectedResult() async throws {
+        let memory = PhotoMemory<[DetectedFace]>()
+        let recorder = CallRecorder()
+        for _ in 0..<2 {
+            #expect(
+                await libraryPhotoFaces(assetLocalIdentifier: "a", model: SFaceModel(), memory: memory) { assetLocalIdentifier, _ in
+                    recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                    return try blankImage(side: 200)
+                }.isEmpty)
+        }
+        #expect(recorder.recorded == ["a"])
+    }
+
     /// 顔の切り抜きは、faceCropRect の正方形の大きさの画像になる
     @Test func croppedFaceImageHasCropRectSize() throws {
         let image = try #require(croppedFaceImage(image: try blankImage(side: 1000), face: face(assetLocalIdentifier: "p1", feature: feature(degrees: 0))))

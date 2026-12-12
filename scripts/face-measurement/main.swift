@@ -492,19 +492,18 @@ func measure(arguments: [String]) async throws {
         }
     }
 
-    // 人の組: 全員と、人の番号の偶数 (A) と奇数 (B)。A で値を選び、B で確かめる (値を選んだ写真と確かめる写真を分けるため)
-    let splits: [(name: String, members: [Int])] = [
-        ("all", allFaces),
-        ("A", allFaces.filter { photos[faces[$0].photoIndex].personIndex % 2 == 0 }),
-        ("B", allFaces.filter { photos[faces[$0].photoIndex].personIndex % 2 == 1 }),
-    ]
     // 混ざった束の顔を確かめる束ね方 (混ざりが 0 と 1 の境目にあるもの)
     let inspectedMethods: Set<String> = [
         "single t=0.48 side>=48", "single t=0.50 side>=48", "single t=0.52 side>=64", "single t=0.56 side>=64", "average t=0.35 side>=0", "average t=0.40 side>=0",
     ]
     var clusteringMetrics: [ClusteringMetrics] = []
     for method in methods {
-        for split in splits {
+        // 人の組: 全員と、人の番号の偶数 (A) と奇数 (B)。A で値を選び、B で確かめる (値を選んだ写真と確かめる写真を分けるため)
+        for split: (name: String, members: [Int]) in [
+            ("all", allFaces),
+            ("A", allFaces.filter { photos[faces[$0].photoIndex].personIndex % 2 == 0 }),
+            ("B", allFaces.filter { photos[faces[$0].photoIndex].personIndex % 2 == 1 }),
+        ] {
             let clusters = method.cluster(split.members.filter { faces[$0].face.sidePixels >= method.minimumFaceSide })
             for minimumPhotoCount in [2, 3] {
                 clusteringMetrics.append(

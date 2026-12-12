@@ -92,7 +92,8 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
                 await libraryPhotoFaces(
                     assetLocalIdentifier: assetLocalIdentifier,
                     model: RecapSources.faceModel,
-                    memory: recapOpeningMeasurementMemories(generation: generation).faces
+                    memory: recapOpeningMeasurementMemories(generation: generation).faces,
+                    loadImage: base.loadImage
                 )
             }
             : base.detectFaces,

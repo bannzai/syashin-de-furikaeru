@@ -53,7 +53,11 @@ nonisolated struct RecapSources: Sendable {
         generateYearComment: { try await generateYearCommentWithPrivateCloudCompute(prompt: $0, instructions: $1) },
         unavailableReason: { privateCloudComputeUnavailableReason() },
         placeName: { await RecapSources.appleMapsPlaceNameMemory.name(coordinate: $0) { await cityNameWithAppleMaps(coordinate: $0) } },
-        detectFaces: { await libraryPhotoFaces(assetLocalIdentifier: $0, model: RecapSources.faceModel, memory: RecapSources.photoFacesMemory) },
+        detectFaces: {
+            await libraryPhotoFaces(
+                assetLocalIdentifier: $0, model: RecapSources.faceModel, memory: RecapSources.photoFacesMemory,
+                loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) })
+        },
         loadFaceImage: { face in
             guard let image = try? await loadPhotoImage(localIdentifier: face.assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) else { return nil }
             return croppedFaceImage(image: image, face: face)
@@ -70,11 +74,14 @@ nonisolated let recapPagePhotoLongEdgePixels = 1024
 /// 人のページの丸 (いちばん大きくて画面の幅の 34%) に入れる切り抜きにも同じ大きさで読む。iPhone で 1 枚を読んで調べる時間は実測していない
 nonisolated let facePhotoLongEdgePixels = 1024
 
-/// 写真ライブラリの assetLocalIdentifier の写真を長辺 facePhotoLongEdgePixels で読み、model で顔を見つけて返す。memory に覚えていればそれを返し、無ければ調べて memory に覚える。
+/// 写真ライブラリの assetLocalIdentifier の写真を loadImage (識別子と長辺のピクセル数から画像を読む) で長辺 facePhotoLongEdgePixels で読み、model で顔を見つけて返す。
+/// memory に覚えていればそれを返し、無ければ調べて memory に覚える。
 /// 読めない時 (取り消された時を含む) と顔を調べ損ねた時は空を返し、memory には覚えない (次に頼まれた時に調べ直すため)
-nonisolated func libraryPhotoFaces(assetLocalIdentifier: String, model: SFaceModel, memory: PhotoMemory<[DetectedFace]>) async -> [DetectedFace] {
+nonisolated func libraryPhotoFaces(
+    assetLocalIdentifier: String, model: SFaceModel, memory: PhotoMemory<[DetectedFace]>, loadImage: @Sendable (String, Int) async throws -> CGImage
+) async -> [DetectedFace] {
     (try? await memory.value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) {
-        try await detectFaces(image: try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1), assetLocalIdentifier: $0, model: model)
+        try await detectFaces(image: try await loadImage($0, $1), assetLocalIdentifier: $0, model: model)
     }) ?? []
 }
 

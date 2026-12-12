@@ -170,6 +170,7 @@ def category_files(category):
     """category の中の写真 (jpg) のファイル名と、1 段下のカテゴリの中の写真のファイル名"""
     titles = []
     subcategories = []
+    # 500: ボットの権限の無い利用者が 1 回の問い合わせで取れる上限 (MediaWiki の list=categorymembers の cmlimit)。残りは continue で取る
     params = {"action": "query", "list": "categorymembers", "cmtitle": category, "cmtype": "file|subcat", "cmlimit": "500"}
     while True:
         result = api(params)
@@ -183,6 +184,7 @@ def category_files(category):
         params = {**params, **result["continue"]}
     # 30: 年ごと・行事ごとの下のカテゴリが多い人でも、問い合わせの数 (1 秒に 1 回) を抑える見当
     for subcategory in subcategories[:30]:
+        # 100: 下のカテゴリ 1 つから取る数。1 人に要る枚数 (PEOPLE の値。多くて 40) の 2 倍以上、1 つの行事の写真に偏らない見当
         result = api({"action": "query", "list": "categorymembers", "cmtitle": subcategory, "cmtype": "file", "cmlimit": "100"})
         titles += [member["title"] for member in result["query"]["categorymembers"] if member["title"].lower().endswith((".jpg", ".jpeg"))]
     return sorted(set(titles))
@@ -207,6 +209,7 @@ def main():
         titles = category_files("Category:" + name)
         # 名前の SHA-1 の順に並べ、年ごとのカテゴリに偏らずに毎回同じものを選ぶ
         titles.sort(key=lambda title: hashlib.sha1(title.encode()).hexdigest())
+        # count * 4: ライセンスと大きさで外れる写真を見込んで、欲しい枚数の 4 倍まで調べる (外れた写真の割合を測ってはいない見当)
         infos = file_infos(titles[: count * 4])
         files = []
         for title in titles[: count * 4]:
@@ -217,6 +220,7 @@ def main():
             if len(files) == count:
                 break
         print(f"{name}: {len(files)} / {count} ({len(titles)} files in category)", file=sys.stderr)
+        # 3: アプリが人として数える最少の枚数 (RecapTuning の minimumPersonPhotoCount の既定) より少ない人は、測っても人のページに出ないため
         if len(files) >= 3:
             people.append({"name": name, "files": files})
     with open(sys.argv[1], "w") as output:
