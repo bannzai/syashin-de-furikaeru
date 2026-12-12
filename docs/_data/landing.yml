@@ -13,7 +13,7 @@ ja:
   share_text: 殿堂入りの 12 枚と審査員の総評を 1 枚の画像にまとめて、友だちや家族に送れます。忘年会で画面を見せるのにも向いています。
   privacy_heading: 写真は Apple の外に出ません
   privacy_items:
-    - 写真の中身を端末の外で読むのは、Apple の Private Cloud Compute だけです。送るのは候補に選んだ写真を縮めた画像だけで (月ごとに数枚まで)、開発者のサーバーや Apple 以外の会社には送りません
+    - 写真の中身を端末の外で読むのは、Apple の Private Cloud Compute だけです。送るのは、候補に選んだ写真を縮めた画像 (月ごとに数枚まで) と、1 年をまとめる文を書かせるための、選ばれた写真の賞の名前と講評の文です。開発者のサーバーや Apple 以外の会社には送りません
     - 行った場所の地名は、約 1 km に丸めた位置だけを Apple の地図のサービスに送って調べます
     - 一緒に写った人の顔は、端末の中だけでまとめます。名前は付けません
     - アカウント登録も広告もありません。開発者のサーバーもありません
@@ -70,7 +70,7 @@ en:
   share_text: Put your Hall of Fame 12 and the judges' verdict into a single image and send it to friends and family. It is made for passing your phone around at a year-end party.
   privacy_heading: Your photos stay with Apple
   privacy_items:
-    - Outside your iPhone, only Apple's Private Cloud Compute looks at what is in your photos. Only reduced-size images of the candidate photos are sent (a few per month), and your photos never go to the developer or to any company other than Apple
+    - Outside your iPhone, only Apple's Private Cloud Compute looks at what is in your photos. It receives reduced-size images of the candidate photos (a few per month), and the award names and reviews of the chosen photos to write the summary of your year. Nothing goes to the developer or to any company other than Apple
     - To show place names, only locations rounded to about 1 km are sent to Apple's map service
     - Faces of the people you were with are grouped on your iPhone only, and are never given names
     - No account and no ads. There is no developer server
