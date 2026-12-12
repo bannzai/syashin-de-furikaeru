@@ -260,7 +260,8 @@ struct RecapMusicTests {
             musicPlayer: musicPlayer,
             initialPauseReasons: initialPauseReasons,
             onClose: {},
-            onSelectYearHighlights: { _ in }
+            onSelectYearHighlights: { _ in },
+            loadSwapChoiceImage: { _ in nil }
         )
         if let scenePhaseSource {
             window.rootViewController = UIHostingController(rootView: ScenePhaseOverridingView(scenePhaseSource: scenePhaseSource, content: recapPlayerView))

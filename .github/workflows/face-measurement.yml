@@ -1,0 +1,59 @@
+# 一緒に写った人のページの顔の束ね方 (FaceRecognition.swift・RecapPeople.swift) の精度と速さを、
+# 再配布の条件が明らかな公開の写真 (Wikimedia Commons) で測る。測るのはアプリと同じソースを macOS の
+# コマンドとしてビルドしたもの。写真は runner と GitHub Actions の cache にだけ置き、顔の数値は runner の中だけで扱い、artifact には測った数字だけを上げる。
+# macOS の runner を 5 分以上使うため、PR の push では起動しない。手で起動する時: gh workflow run face-measurement.yml --ref <ブランチ>
+name: Face Measurement
+
+on:
+  workflow_dispatch:
+    inputs:
+      options:
+        description: scripts/face-measurement/run.sh に渡す引数 (空なら既定の測り方)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# 手で起動する測定で、同じブランチで引数だけ変えて続けて起動した run を取り消さないため、待たせるだけにする
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    # Xcode 27 (Swift 6.2 以降の nonisolated・@concurrent を含むアプリのソースをビルドできる) が入っている GitHub-hosted runner
+    runs-on: xcode-27
+    # 60: 写真を取り直す回 (Wikimedia の負荷を避けて 1 枚ごとに待つ) でも終わる見当。未実測で、最初の run の所要時間で見直す
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 測る写真を前回の取得から戻す
+        id: restore-images
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: tmp/face-measurement/images
+          key: face-measurement-images-${{ hashFiles('scripts/face-measurement/dataset.json', 'scripts/face-measurement/download-dataset.py') }}
+      - name: 測る写真を取得する
+        run: python3 scripts/face-measurement/download-dataset.py scripts/face-measurement/dataset.json tmp/face-measurement/images
+      # 測る step が失敗した run でも取得した写真を残し、次の run で Wikimedia から取り直さないよう、取得の直後に保存する
+      # (actions/cache は job が成功した時にだけ保存するため、restore と save に分ける)
+      - name: 取得した写真を保存する
+        if: steps.restore-images.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: tmp/face-measurement/images
+          key: ${{ steps.restore-images.outputs.cache-primary-key }}
+      - name: 測る
+        env:
+          OPTIONS: ${{ inputs.options }}
+        # OPTIONS は空白で区切った引数として渡す (引数の中に空白を含めない)
+        run: bash scripts/face-measurement/run.sh tmp/face-measurement $OPTIONS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: face-measurement-results
+          path: tmp/face-measurement/results
+          if-no-files-found: ignore
+          # 7: 測った数字を PR に書き写すまでの間だけあればよい
+          retention-days: 7
