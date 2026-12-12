@@ -36,6 +36,17 @@ jobs:
           xcodebuild test -project "SyashinDeFurikaeru.xcodeproj" -scheme "SyashinDeFurikaeru" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             CODE_SIGNING_ALLOWED=NO
+      - name: 紹介ページに載せる振り返りの画面の絵を、日本語と英語で書き出す
+        # LandingPageScreenTests をアプリの画面の言語を変えて流す。docs/ の紹介ページの画面の絵 (docs/assets/screens/<言語>/) の元にする
+        if: always()
+        run: |
+          for language in ja en; do
+            xcodebuild test-without-building -project "SyashinDeFurikaeru.xcodeproj" -scheme "SyashinDeFurikaeru" \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+              -only-testing:SyashinDeFurikaeruTests/LandingPageScreenTests \
+              -testLanguage "$language" \
+              CODE_SIGNING_ALLOWED=NO
+          done
       - name: 振り返りのページの画像を集める
         # RecapPageSnapshotTests が simulator の一時フォルダに書き出した見本の振り返りのページの画像を、見た目の確認のために artifact に上げる
         if: always()
@@ -43,6 +54,13 @@ jobs:
           mkdir -p recap-page-snapshots
           find "$HOME/Library/Developer/CoreSimulator/Devices/$SIMULATOR_UDID" -path '*recap-page-snapshots/*.png' -exec cp {} recap-page-snapshots/ \;
           ls recap-page-snapshots | wc -l
+          # LandingPageScreenTests が書き出した紹介ページの画面の絵は、言語のフォルダのまま別の artifact に上げる (振り返りのページの画像の artifact は 100 MB を超え、取り出すのに時間がかかるため)
+          mkdir -p landing-page-screens
+          for language_directory in $(find "$HOME/Library/Developer/CoreSimulator/Devices/$SIMULATOR_UDID" -type d -path '*landing-page-screens/*'); do
+            mkdir -p "landing-page-screens/$(basename "$language_directory")"
+            cp "$language_directory"/*.png "landing-page-screens/$(basename "$language_directory")/"
+          done
+          ls -R landing-page-screens
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -50,4 +68,12 @@ jobs:
           path: recap-page-snapshots
           if-no-files-found: ignore
           # 7: 見た目を見比べるための一時的な画像で、PR のレビューの間だけあればよい
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: landing-page-screens
+          path: landing-page-screens
+          if-no-files-found: ignore
+          # 7: 紹介ページの画面の絵を docs/ に置き直す時に取り出す一時的な画像で、PR のレビューの間だけあればよい
           retention-days: 7

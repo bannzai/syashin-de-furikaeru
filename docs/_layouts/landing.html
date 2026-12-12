@@ -1,0 +1,87 @@
+<!doctype html>
+{%- assign copy = site.data.landing[page.lang] -%}
+{%- if page.lang == "ja" -%}{%- assign app_name = site.title -%}{%- else -%}{%- assign app_name = site.title_en -%}{%- endif -%}
+<html lang="{{ page.lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ app_name }}</title>
+<meta name="description" content="{{ copy.lead | escape }}">
+<link rel="stylesheet" href="{{ '/assets/landing.css' | relative_url }}">
+</head>
+<body>
+<header class="hero">
+  <nav class="hero-nav">
+    <span class="hero-nav-name">{{ app_name }}</span>
+    <a class="hero-nav-language" href="{{ copy.other_language_url }}" hreflang="{% if page.lang == 'ja' %}en{% else %}ja{% endif %}">{{ copy.other_language_label }}</a>
+  </nav>
+  <div class="hero-body">
+    <div class="hero-text">
+      <p class="hero-eyebrow">{{ copy.eyebrow }}</p>
+      <h1 class="hero-name">{{ app_name }}</h1>
+      <p class="hero-catch">{% for line in copy.catch_lines %}<span>{{ line }}</span>{% endfor %}</p>
+      <p class="hero-lead">{{ copy.lead }}</p>
+    </div>
+    <div class="hero-phones">
+      <img class="phone phone-back" src="{{ '/assets/screens/' | append: page.lang | append: '/monthly.jpg' | relative_url }}" alt="{{ copy.screens_alt_prefix }}: {{ copy.pages[1].title }}" width="402" height="874">
+      <img class="phone phone-front" src="{{ '/assets/screens/' | append: page.lang | append: '/photo-count.jpg' | relative_url }}" alt="{{ copy.screens_alt_prefix }}: {{ copy.pages[0].title }}" width="402" height="874">
+      <div class="hero-square" aria-hidden="true"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="pages">
+    <h2 class="section-heading">{{ copy.pages_heading }}</h2>
+    <ol class="page-list">
+      {%- for recap_page in copy.pages %}
+      <li class="page-card page-card-{{ recap_page.color }}">
+        <div class="page-card-head">
+          <span class="page-card-number">{{ recap_page.number }}</span>
+          <span class="page-card-title">{{ recap_page.title }}</span>
+        </div>
+        <p class="page-card-text">{{ recap_page.text }}</p>
+        <img class="phone" src="{{ '/assets/screens/' | append: page.lang | append: '/' | append: recap_page.image | append: '.jpg' | relative_url }}" alt="{{ copy.screens_alt_prefix }}: {{ recap_page.title }}" width="402" height="874" loading="lazy">
+      </li>
+      {%- endfor %}
+    </ol>
+  </section>
+
+  <section class="share">
+    <div class="share-text">
+      <h2 class="section-heading">{{ copy.share_heading }}</h2>
+      <p>{{ copy.share_text }}</p>
+    </div>
+    <img class="phone share-image" src="{{ '/assets/screens/' | append: page.lang | append: '/share.jpg' | relative_url }}" alt="{{ copy.screens_alt_prefix }}: {{ copy.share_heading }}" width="402" height="874" loading="lazy">
+  </section>
+
+  <section class="privacy">
+    <h2 class="section-heading">{{ copy.privacy_heading }}</h2>
+    <ul class="privacy-list">
+      {%- for item in copy.privacy_items %}
+      <li>{{ item }}</li>
+      {%- endfor %}
+    </ul>
+  </section>
+
+  <section class="facts">
+    <div class="fact">
+      <h2 class="fact-heading">{{ copy.device_heading }}</h2>
+      <p>{{ copy.device_text }}</p>
+    </div>
+    <div class="fact">
+      <h2 class="fact-heading">{{ copy.support_heading }}</h2>
+      <p>{{ copy.support_text }}</p>
+      <p><a class="fact-mail" href="mailto:bannzai.app@gmail.com">bannzai.app@gmail.com</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span class="footer-name">{{ app_name }}</span>
+  <a href="{{ copy.terms_url }}">{{ copy.terms_label }}</a>
+  <a href="{{ copy.privacy_url }}">{{ copy.privacy_label }}</a>
+  <a href="{{ copy.other_language_url }}">{{ copy.other_language_label }}</a>
+</footer>
+</body>
+</html>
