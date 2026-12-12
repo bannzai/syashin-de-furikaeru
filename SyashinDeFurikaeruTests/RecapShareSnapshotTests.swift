@@ -68,17 +68,17 @@ struct RecapShareSnapshotTests {
         }
     }
 
-    /// 案 A。ページの絵 (見出しと、選んでいる形 grid の画像) に、入れ物が重ねる形の名前と点、共有のボタンの見た目を足した絵
+    /// 案 A。ページの絵 (見出しと、最初に見せる形 ShareSummaryPage.firstLayout の札) に、入れ物が重ねる形の名前と点、共有のボタンの見た目を足した絵
     private func proposalA(page: ShareSummaryPage, size: CGSize, scale: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             page.backgroundColor.color
             page.content(size: size, elapsedSeconds: 0, tuning: .standard)
             VStack(spacing: 8 * scale) {
-                Text(RecapShareLayout.grid.name)
+                Text(ShareSummaryPage.firstLayout.name)
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: 18 * scale))
                 HStack(spacing: 6 * scale) {
                     ForEach(RecapShareLayout.allCases) { layout in
-                        Circle().fill(page.foregroundColor.color.opacity(layout == .grid ? 1 : 0.3)).frame(width: 7 * scale, height: 7 * scale)
+                        Circle().fill(page.foregroundColor.color.opacity(layout == ShareSummaryPage.firstLayout ? 1 : 0.3)).frame(width: 7 * scale, height: 7 * scale)
                     }
                 }
             }
@@ -121,14 +121,12 @@ struct RecapShareSnapshotTests {
         .frame(width: size.width, height: size.height)
     }
 
-    /// 入れ物が出す「まとめの画像を共有」のボタンの見た目 (白い台に黒い丸い札)
+    /// 入れ物が出す「まとめの画像を共有」のボタンの見た目 (黒い丸い札)
     private func shareButtonLook(scale: CGFloat) -> some View {
         Label("Share your recap image", systemImage: "square.and.arrow.up")
             .font(RecapFont.zenKakuGothicNewBlack.font(size: 16 * scale))
             .foregroundStyle(RecapColor.white.color)
             .frame(width: 330 * scale, height: 52 * scale)
             .background(RecapColor.ink.color, in: Capsule())
-            .padding(16 * scale)
-            .background(RecapColor.white.color, in: RoundedRectangle(cornerRadius: 22 * scale))
     }
 }

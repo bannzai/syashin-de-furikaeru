@@ -261,4 +261,22 @@ struct YearHighlightSlotTests {
         #expect(recapSharePlaceCountText(placeCount: 1) == 1.formatted())
         #expect(recapSharePlaceCountText(placeCount: 1_234) == 1_234.formatted())
     }
+
+    /// 最後のページの札は、iPhone 17 (402×874 ポイント) で正方形と 4:5 の形が画面の幅の 9 割を、縦長 9:16 の形も 4 分の 3 を使う
+    /// (owner の指摘「まだ真ん中が狭い」。9:16 は見出しと名前の行とボタンを残した高さで決まる)。どの形も形を見せる場所からはみ出さず、比を保つ
+    @Test(arguments: RecapShareLayout.allCases)
+    func previewCardUsesMostOfScreenWidth(layout: RecapShareLayout) {
+        let screenSize = CGSize(width: 402, height: 874)
+        let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
+        #expect(cardSize.width / screenSize.width >= (layout.aspectRatio.height / layout.aspectRatio.width > 1.5 ? 0.75 : 0.9))
+        #expect(cardSize.width <= ShareSummaryPage.previewFrame.width * screenSize.width)
+        #expect(cardSize.height <= ShareSummaryPage.previewFrame.height * screenSize.height)
+        #expect(abs(cardSize.width / cardSize.height - layout.aspectRatio.width / layout.aspectRatio.height) < 0.001)
+    }
+
+    /// 最後のページを開いた時に見せる形は点の並びの先頭で、正方形より画面を大きく使う 4:5 の spotlight (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
+    @Test func firstLayoutIsSpotlightAtFirstDot() {
+        #expect(ShareSummaryPage.firstLayout == .spotlight)
+        #expect(RecapShareLayout.allCases.first == ShareSummaryPage.firstLayout)
+    }
 }

@@ -27,7 +27,7 @@ struct RecapPlayerView: View {
     /// 共有シートに渡しているまとめの画像のファイル。共有シートを開いている間だけ値があり、閉じると nil に戻す
     @State private var sharedPageImageURL: URL?
     /// 最後のページで選んでいる、まとめの画像の形
-    @State private var selectedShareLayout: RecapShareLayout = .grid
+    @State private var selectedShareLayout = ShareSummaryPage.firstLayout
     /// 12 選の写真を入れ替えるシートに渡しているページ。シートを開いている間だけ値があり、閉じると nil に戻す
     @State private var swappingYearHighlightsPage: YearHighlightsPage?
     /// 入れ替えるシートを開いた時に選び直す枠 (12 選の中の位置。0 から)。枠のタップで開いた時はその枠、「写真を入れ替える」のボタンで開いた時は nil (先に枠を選ぶ)
@@ -263,11 +263,9 @@ struct RecapPlayerView: View {
                     .accessibilityIdentifier("recap_swap_year_highlight")
             case .shareSummaryImage:
                 // ja: まとめの画像を共有
+                // モックの白い台は載せない。台が画面の下に重い白い塊を作り、上の札が浮いて寂しく見えたため (Carbon の見た目のレビューの指摘)
                 Label("Share your recap image", systemImage: "square.and.arrow.up")
                     .modifier(RecapCapsuleButtonLabel(style: .filled))
-                    // 16: モックの共有のページの白い台の内側の余白。22: 台の角の丸み
-                    .padding(16)
-                    .background(RecapColor.white.color, in: RoundedRectangle(cornerRadius: 22))
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("recap_share_summary_image")
             }

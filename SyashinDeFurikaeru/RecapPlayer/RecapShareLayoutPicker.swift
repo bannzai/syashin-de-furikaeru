@@ -20,12 +20,13 @@ struct RecapShareLayoutPicker: View {
             height: ShareSummaryPage.previewFrame.height * screenSize.height
         )
         ZStack(alignment: .topLeading) {
+            // 一覧は画面の幅いっぱいにし、1 つの形を画面の幅の 1 枚にする。札の影が一覧の端で切れず、止まっている時に隣の形が見えないため (owner の指摘「両脇の四角いらない」)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(RecapShareLayout.allCases) { layout in
-                        recapShareLayoutView(layout: layout, page: page, size: recapShareLayoutFittedSize(layout: layout, areaSize: area.size))
-                            .clipShape(RoundedRectangle(cornerRadius: recapScaled(mockPoints: recapSharePreviewCornerRadius, size: screenSize)))
+                        recapSharePreviewCard(layout: layout, page: page, screenSize: screenSize)
                             .frame(width: area.width, height: area.height)
+                            .frame(width: screenSize.width)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text(layout.name))
                             .accessibilityIdentifier("recap_share_layout_\(layout.rawValue)")
@@ -37,10 +38,10 @@ struct RecapShareLayoutPicker: View {
             .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
             .scrollPosition(id: Binding(get: { selectedLayout }, set: { selectedLayout = $0 ?? selectedLayout }))
-            .frame(width: area.width, height: area.height)
-            // ページの絵が同じ場所に描いた最初の形の画像を隠し、細い形の左右から見えないようにする
+            .frame(width: screenSize.width, height: area.height)
+            // ページの絵が同じ場所に描いた最初の形の札を隠し、細い形の左右から見えないようにする
             .background(page.backgroundColor.color)
-            .offset(x: area.minX, y: area.minY)
+            .offset(y: area.minY)
             // 8: 名前と点を 1 つのまとまりに見せる間隔
             VStack(spacing: 8) {
                 Text(selectedLayout.name)
