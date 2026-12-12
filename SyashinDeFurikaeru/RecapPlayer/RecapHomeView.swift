@@ -13,6 +13,8 @@ nonisolated struct RecapSources: Sendable {
     let requestPhotoAccess: @Sendable () async -> Void
     /// 識別子と長辺のピクセル数から写真の画像を読む
     let loadImage: @Sendable (String, Int) async throws -> CGImage
+    /// 識別子と長辺のピクセル数から、写真の縮めた画像を、元の写真のデータ全体を読まずに読む (待つ間の画面が流す写真に使う)
+    let loadThumbnail: @Sendable (String, Int) async throws -> CGImage
     /// 識別子の写真を長辺のピクセル数で読み、中身 (写りの点と画像の特徴の数値) を端末の中で見る。読めない・見られない時は nil
     let analyzePhoto: @Sendable (String, Int) async -> PhotoContentAnalysis?
     /// 画像と指示文から評価の中身を書かせる
@@ -41,6 +43,7 @@ nonisolated struct RecapSources: Sendable {
         store: .applicationSupport(),
         requestPhotoAccess: { _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite) },
         loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
+        loadThumbnail: { try await loadPhotoThumbnail(localIdentifier: $0, longEdgePixels: $1) },
         analyzePhoto: { await photoContentAnalysis(assetLocalIdentifier: $0, longEdgePixels: $1, memory: RecapSources.photoContentAnalysisMemory) },
         generate: { try await generatePhotoEvaluationWithPrivateCloudCompute(image: $0, instructions: $1) },
         generateYearComment: { try await generateYearCommentWithPrivateCloudCompute(prompt: $0, instructions: $1) },
@@ -349,7 +352,7 @@ struct RecapHomeView: View {
         waitingImages = []
         // 候補の画像は、写真の中身を見る段の後に PCC の応答を待ちながら 1 枚ずつ届くため、それまでの間も違う写真を流せるよう先に読む
         let previewTask = Task { [sources, tuning] in
-            await loadRecapWaitingPreviewImages(photos: photos, excludesScreenshots: tuning.excludesScreenshots, loadImage: sources.loadImage) { image in
+            await loadRecapWaitingPreviewImages(photos: photos, excludesScreenshots: tuning.excludesScreenshots, loadThumbnail: sources.loadThumbnail) { image in
                 await MainActor.run {
                     // 取り消した後 (評価が終わった後) に届いた写真は、空にした並びや次の回の並びに混ぜない
                     guard !Task.isCancelled else { return }

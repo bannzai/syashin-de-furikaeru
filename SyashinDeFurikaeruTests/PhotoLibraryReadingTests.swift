@@ -4,12 +4,13 @@ import ImageIO
 import Photos
 import Synchronization
 import Testing
+import UIKit
 import UniformTypeIdentifiers
 
 @testable import SyashinDeFurikaeru
 
 /// 写真の画像を PCC に渡す大きさに縮める処理 (downsampledImage(imageData:longEdgePixels:)・decodedPhotoImage(imageData:longEdgePixels:))、
-/// 写真のデータの取得の結果を分ける処理 (photoImageDataResult(imageData:info:)) と、今年の写真の識別子を取る処理のテスト
+/// 写真のデータと縮めた画像の取得の結果を分ける処理 (photoImageDataResult(imageData:info:)・photoThumbnailResult(image:info:)) と、今年の写真の識別子を取る処理のテスト
 struct PhotoLibraryReadingTests {
     /// width × height の PNG のデータ
     private func pngData(width: Int, height: Int) throws -> Data {
@@ -83,6 +84,30 @@ struct PhotoLibraryReadingTests {
     }
 
     /// 画像として読めるデータは、長い辺を longEdgePixels に縮めた画像にする
+    /// 縮めた画像が無い時は、写真のデータが無い時と同じく、info のエラーの domain と code を入れた dataUnavailable を返す
+    @Test func photoThumbnailResultReportsErrorDomainAndCodeWhenImageIsMissing() {
+        #expect(throws: PhotoImageLoadingError.dataUnavailable(errorDomain: "CloudPhotoLibraryErrorDomain", errorCode: 81)) {
+            try photoThumbnailResult(image: nil, info: [PHImageErrorKey: NSError(domain: "CloudPhotoLibraryErrorDomain", code: 81)]).get()
+        }
+        #expect(throws: PhotoImageLoadingError.dataUnavailable(errorDomain: nil, errorCode: nil)) {
+            try photoThumbnailResult(image: nil, info: nil).get()
+        }
+    }
+
+    /// 縮めた画像が上向きの時は、中の画像の縦横をそのまま返す
+    @Test func photoThumbnailResultKeepsUprightImage() throws {
+        let image = try photoThumbnailResult(image: UIImage(data: try pngData(width: 4, height: 2)), info: nil).get()
+        #expect((image.width, image.height) == (4, 2))
+    }
+
+    /// 縮めた画像が横に倒れた向き (right) の時は、向きを反映して縦横を入れ替えた画像を返す
+    @Test func uprightImageRotatesSidewaysImage() throws {
+        let image = try #require(
+            uprightImage(image: UIImage(cgImage: try #require(UIImage(data: try pngData(width: 4, height: 2))?.cgImage), scale: 1, orientation: .right))
+        )
+        #expect((image.width, image.height) == (2, 4))
+    }
+
     @Test func decodedPhotoImageShrinksReadableData() throws {
         let image = try decodedPhotoImage(imageData: try pngData(width: 2000, height: 1000), longEdgePixels: 1024)
         #expect((image.width, image.height) == (1024, 512))

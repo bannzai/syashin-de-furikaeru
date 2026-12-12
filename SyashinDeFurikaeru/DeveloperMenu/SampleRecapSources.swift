@@ -31,6 +31,8 @@ nonisolated func sampleRecapSources(
         store: rejectsSaving ? sampleRecapUnwritableStore() : sampleRecapStore(generation: generation),
         requestPhotoAccess: {},
         loadImage: { try sampleRecapPhotoImage(assetLocalIdentifier: $0, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: $1) },
+        // 見本の写真はアプリに同梱した小さい画像のため、縮めた画像も同じ読み方で読む
+        loadThumbnail: { try sampleRecapPhotoImage(assetLocalIdentifier: $0, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: $1) },
         analyzePhoto: { assetLocalIdentifier, _ in
             sampleRecapPhotoContentAnalysis(
                 assetLocalIdentifier: assetLocalIdentifier,

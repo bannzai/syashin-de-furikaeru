@@ -192,7 +192,7 @@ struct RecapWaitingTests {
         await loadRecapWaitingPreviewImages(
             photos: photos,
             excludesScreenshots: true,
-            loadImage: { assetLocalIdentifier, longEdgePixels in
+            loadThumbnail: { assetLocalIdentifier, longEdgePixels in
                 requests.withLock { $0.append((assetLocalIdentifier, longEdgePixels)) }
                 // 1 枚目は読めない写真
                 guard requests.withLock({ $0.count }) > 1 else { throw CancellationError() }
@@ -218,7 +218,7 @@ struct RecapWaitingTests {
             await loadRecapWaitingPreviewImages(
                 photos: photos,
                 excludesScreenshots: true,
-                loadImage: { _, _ in
+                loadThumbnail: { _, _ in
                     // 2 枚目を読んでいる間に取り消す
                     if requestCount.withLock({ count in
                         count += 1

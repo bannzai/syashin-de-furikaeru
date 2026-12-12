@@ -32,18 +32,18 @@ nonisolated func recapWaitingPreviewAssetLocalIdentifiers(photos: [LibraryPhoto]
     .map(\.localIdentifier)
 }
 
-/// photos から recapWaitingPreviewAssetLocalIdentifiers で選んだ recapWaitingPreviewCount 枚を、1 枚ずつ長辺 recapWaitingPreviewLongEdgePixels で loadImage で読み、読めた写真ごとに onImage に渡す。
+/// photos から recapWaitingPreviewAssetLocalIdentifiers で選んだ recapWaitingPreviewCount 枚を、1 枚ずつ長辺 recapWaitingPreviewLongEdgePixels で loadThumbnail (写真の縮めた画像を読む関数) で読み、読めた写真ごとに onImage に渡す。
 /// 読めない写真は飛ばす。取り消された後は、残りの写真を読まず onImage も呼ばない。読んだ写真は onImage に渡すだけで、保存せず端末の外へ送らない。
 /// @concurrent: 年の写真 (2 万枚ほど) を撮影日時で並べる計算を、呼んだ側 (振り返りを開く画面、MainActor) で動かすと待つ間の画面の動きが止まるため
 @concurrent nonisolated func loadRecapWaitingPreviewImages(
     photos: [LibraryPhoto],
     excludesScreenshots: Bool,
-    loadImage: @Sendable (String, Int) async throws -> CGImage,
+    loadThumbnail: @Sendable (String, Int) async throws -> CGImage,
     onImage: @Sendable (CGImage) async -> Void
 ) async {
     for assetLocalIdentifier in recapWaitingPreviewAssetLocalIdentifiers(photos: photos, count: recapWaitingPreviewCount, excludesScreenshots: excludesScreenshots) {
         guard !Task.isCancelled else { return }
-        guard let image = try? await loadImage(assetLocalIdentifier, recapWaitingPreviewLongEdgePixels), !Task.isCancelled else { continue }
+        guard let image = try? await loadThumbnail(assetLocalIdentifier, recapWaitingPreviewLongEdgePixels), !Task.isCancelled else { continue }
         await onImage(image)
     }
 }
