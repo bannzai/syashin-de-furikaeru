@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dataset.json の写真を Wikimedia Commons から長辺 1024 の縮小で取得し、<出力のディレクトリ>/<人の番号>-<写真の番号>.jpg に置く。
+"""dataset.json の写真を Wikimedia Commons から幅 1024 の縮小で取得し (縦長の写真は長辺が 1024 を超える。計測のコマンドが長辺 1024 以下に縮め直す)、<出力のディレクトリ>/<人の番号>-<写真の番号>.jpg に置く。
 
 使い方: download-dataset.py <dataset.json> <出力のディレクトリ>
 冪等: 既にあるファイルは取り直さない。取得に失敗した写真は飛ばし、失敗した数を最後に出す (Commons から消えた写真で測定を止めないため)。
