@@ -41,7 +41,7 @@ OpenGameArt で CC0 1.0 (Creative Commons Zero) と示されている曲。配�
 | `SyashinDeFurikaeru/Maps/natural-earth-land-10m.bin` | Natural Earth 1:10m Physical Vectors, Land | Natural Earth (Tom Patterson, Nathaniel Vaughn Kelso ほか) | パブリックドメイン | https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson (ファイル: `ne_10m_land.geojson`。タグ v5.1.2 は commit `f1890d9f152c896d250a77557a5751a93d494776`。sha256 `1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416`) |
 
 - 変換: `scripts/convert-natural-earth-land.py` で、陸地の輪ごとに点を 1/100 度 (約 1 km) に丸め、続けて同じ値になった点を 1 つにし、面にならない輪 (点が 3 つ未満) を外した。形は変えていない。変換したファイルは 1,671,516 バイト (sha256 `9c9a84fd17bee8406009ef5201f42a49d7c6d5d86e3ccdeb7fed779e891d5ddb`)、gzip で約 1.07 MB
-- 1:50m の陸地 (同じ変換で約 0.24 MB) は採らなかった。1 つの街だけの年は 1 度四方ほどの範囲を出し、1:50m は同じ変換で数えた点が 60,645 点と 1:10m (411,773 点) の約 7 分の 1 で、その範囲では海岸線が数本の線になる見込みのため (1:50m で描いた絵は見比べていない)
+- 1:50m の陸地 (同じ変換で約 0.24 MB) は採らなかった。1 つの街だけの年は 2 度四方ほどの範囲を出し、1:50m は同じ変換で数えた点が 60,645 点と 1:10m (411,773 点) の約 7 分の 1 で、その範囲では海岸線が数本の線になる見込みのため (1:50m で描いた絵は見比べていない)
 - 使い方: 端末の中で読んで描くだけで、端末の外と通信しない
 
 ## 見本の写真
