@@ -144,7 +144,7 @@ extension RecapTuning {
         facePhotoLimit: 300,
         // 0.40: 有名人 21 人の写真の顔 (Vision で揃えた 138 顔) で、別の人の組が 1 つもつながらず、同じ人の組の 86% がつながった値 (Vision の目鼻の位置で揃えた Core ML の SFace。https://github.com/bannzai/syashin-de-furikaeru/issues/47#issuecomment-7495510112 )
         sameFaceSimilarity: 0.40,
-        // 1080 × 1920: 縦長の画面 (9:16) をそのまま共有でき、SNS の縦長の動画と画像でよく使われる大きさ
+        // 1080: SNS の縦長の画像でよく使われる幅。1920: 1080 の幅で縦長の画面 (9:16) と同じ形にし、ページの見た目を画面と同じ比で確かめる
         exportPixelWidth: 1080,
         exportPixelHeight: 1920
     )

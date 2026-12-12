@@ -441,6 +441,12 @@ nonisolated private let mosaicCells: [(column: Int, row: Int, columnSpan: Int, r
     }
 }
 
+/// numbers の形の「場所」の札に書く値。地名を付けた場所が 1 つも無い時 (位置の付いた写真が無い時と、地名を得られなかった時) は、行った場所が 0 か所だと読めないよう "-" にする
+/// ("-": いちばん撮った月が無い時の札と同じ記号)
+nonisolated func recapSharePlaceCountText(placeCount: Int) -> String {
+    placeCount > 0 ? placeCount.formatted() : "-"
+}
+
 /// numbers の形 (1080 × 1920)。1 年のまとめのページに近い説明的な形。黒い地の台に、見出し・12 選の 4 列 3 段・撮った写真の枚数・いちばん撮った月・行った場所の数・12 選の枚数の札と、
 /// 月ごとの枚数の棒を並べる
 @MainActor private func numbersShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
@@ -476,7 +482,7 @@ nonisolated private let mosaicCells: [(column: Int, row: Int, columnSpan: Int, r
             size: size
         )
         // ja: 場所
-        numbersTile(title: Text("Places"), value: Text(verbatim: page.placeCount.formatted()), valueFont: .unboundedBlack, color: .yellow, frame: recapShareFrame(x: 88, y: 1150, width: 444, height: 190, size: size), size: size)
+        numbersTile(title: Text("Places"), value: Text(verbatim: recapSharePlaceCountText(placeCount: page.placeCount)), valueFont: .unboundedBlack, color: .yellow, frame: recapShareFrame(x: 88, y: 1150, width: 444, height: 190, size: size), size: size)
         // ja: 12 選
         numbersTile(title: Text("Top picks"), value: Text(verbatim: page.highlights.count.formatted()), valueFont: .unboundedBlack, color: .teal, frame: recapShareFrame(x: 548, y: 1150, width: 444, height: 190, size: size), size: size)
         // 月ごとの枚数の棒。いちばん撮った月の棒を桃色にする (月ごとの枚数のページと同じ強調)

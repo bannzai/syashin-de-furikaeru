@@ -254,4 +254,11 @@ struct YearHighlightSlotTests {
         #expect(yearHighlightSlotIndex(location: CGPoint(x: 200, y: 860), count: 12, size: size) == nil)
         #expect(yearHighlightSlotIndex(location: CGPoint(x: first.midX * size.width, y: first.midY * size.height), count: 0, size: size) == nil)
     }
+
+    /// numbers の形の「場所」の札は、地名を付けた場所が無い時に 0 ではなく "-" を書き、1 か所以上ならその数を書く
+    @Test func placeCountTextUsesDashWithoutPlaces() {
+        #expect(recapSharePlaceCountText(placeCount: 0) == "-")
+        #expect(recapSharePlaceCountText(placeCount: 1) == 1.formatted())
+        #expect(recapSharePlaceCountText(placeCount: 1_234) == 1_234.formatted())
+    }
 }
