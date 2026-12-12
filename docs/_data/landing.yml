@@ -1,0 +1,116 @@
+# 紹介ページ (_layouts/landing.html) の文言。キーはページの言語 (index.md の lang: ja と en.md の lang: en)。
+# アプリの名前は書かず、_config.yml の title・title_en から出す
+ja:
+  other_language_label: English
+  other_language_url: ./en
+  eyebrow: iPhone のアプリ
+  catch_lines:
+    - 撮りためた 1 年を
+    - 音楽つきで振り返る
+  lead: 今年撮った写真から、撮った枚数・月ごとの移り変わり・行った場所・一緒に写った人・月のハイライト・1 年のいちばんの 12 枚を、数字と写真が大きく動くページで順に見せます。選ばれた 1 枚には、なぜその写真なのかの賞の名前と講評が付きます。
+  pages_heading: めくるたびに 1 年がよみがえる
+  share_heading: 1 枚の画像にして送れる
+  share_text: 殿堂入りの 12 枚と審査員の総評を 1 枚の画像にまとめて、友だちや家族に送れます。忘年会で画面を見せるのにも向いています。
+  privacy_heading: 写真は Apple の外に出ません
+  privacy_items:
+    - 写真の中身を端末の外で読むのは、Apple の Private Cloud Compute だけです。送るのは候補に選んだ写真を縮めた画像だけで (月ごとに数枚まで)、開発者のサーバーや Apple 以外の会社には送りません
+    - 行った場所の地名は、約 1 km に丸めた位置だけを Apple の地図のサービスに送って調べます
+    - 一緒に写った人の顔は、端末の中だけでまとめます。名前は付けません
+    - アカウント登録も広告もありません。開発者のサーバーもありません
+  device_heading: 使える端末
+  device_text: Apple Intelligence に対応した iPhone (iOS 27 以降)
+  support_heading: お問い合わせ
+  support_text: ご質問・不具合のご報告は、次のメールアドレスへお送りください。アプリの設定の画面にも、同じ問い合わせ先への案内があります。
+  terms_label: 利用規約
+  terms_url: ./Terms-ja
+  privacy_label: プライバシーポリシー
+  privacy_url: ./PrivacyPolicy-ja
+  screens_alt_prefix: 振り返りの画面
+  pages:
+    - number: "01"
+      title: 撮った枚数
+      text: 1 年で撮った写真の枚数が数え上がる
+      image: photo-count
+      color: lime
+    - number: "02"
+      title: 月ごと
+      text: いちばん撮った月がひと目で分かる
+      image: monthly
+      color: blue
+    - number: "03"
+      title: 行った場所
+      text: 写真を撮った町を月ごとにたどる
+      image: places
+      color: orange
+    - number: "04"
+      title: 一緒に写った人
+      text: よく一緒に写った顔が並ぶ
+      image: people
+      color: lavender
+    - number: "05"
+      title: 月のハイライト
+      text: その月のいちばんに賞の名前と講評が付く
+      image: highlight
+      color: pink
+    - number: "06"
+      title: 殿堂入り
+      text: 1 年のいちばんの 12 枚と審査員の総評
+      image: hall-of-fame
+      color: ink
+en:
+  other_language_label: 日本語
+  other_language_url: ./
+  eyebrow: An iPhone app
+  catch_lines:
+    - Your year in photos
+    - set to music
+  lead: Photo Recap walks you through the photos you took this year on bold pages full of moving numbers and pictures, set to music. See how many photos you took, how the months went, the places you visited, the people you were with, each month's highlights and your top 12 of the year. Every pick comes with an award and a short review saying why it made the cut.
+  pages_heading: Relive your year page by page
+  share_heading: Share it as one image
+  share_text: Put your Hall of Fame 12 and the judges' verdict into a single image and send it to friends and family. It is made for passing your phone around at a year-end party.
+  privacy_heading: Your photos stay with Apple
+  privacy_items:
+    - Outside your iPhone, only Apple's Private Cloud Compute looks at what is in your photos. Only reduced-size images of the candidate photos are sent (a few per month), and your photos never go to the developer or to any company other than Apple
+    - To show place names, only locations rounded to about 1 km are sent to Apple's map service
+    - Faces of the people you were with are grouped on your iPhone only, and are never given names
+    - No account and no ads. There is no developer server
+  device_heading: Supported devices
+  device_text: iPhone models that support Apple Intelligence (iOS 27 or later)
+  support_heading: Contact
+  support_text: For questions or bug reports, email the address below. You can write in English. The app's settings screen links to the same address.
+  terms_label: Terms of Service
+  terms_url: ./Terms-en
+  privacy_label: Privacy Policy
+  privacy_url: ./PrivacyPolicy-en
+  screens_alt_prefix: Recap screen
+  pages:
+    - number: "01"
+      title: Photos taken
+      text: Watch this year's photo count roll up
+      image: photo-count
+      color: lime
+    - number: "02"
+      title: By month
+      text: See which month you shot the most
+      image: monthly
+      color: blue
+    - number: "03"
+      title: Places
+      text: Retrace the towns you visited month by month
+      image: places
+      color: orange
+    - number: "04"
+      title: People
+      text: See the faces that showed up most
+      image: people
+      color: lavender
+    - number: "05"
+      title: Picks of the month
+      text: Each month's best shot gets an award and a review
+      image: highlight
+      color: pink
+    - number: "06"
+      title: Hall of Fame
+      text: Your top 12 of the year and the judges' verdict
+      image: hall-of-fame
+      color: ink

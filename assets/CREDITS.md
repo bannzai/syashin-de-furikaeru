@@ -12,6 +12,13 @@ SIL Open Font License 1.1。ライセンスの全文は書体と同じフォル�
 | `SyashinDeFurikaeru/Fonts/ZenKakuGothicNew-Black.ttf` | Zen Kaku Gothic New Black | The Zen Kaku Gothic Project Authors | https://github.com/google/fonts/blob/ba225958c40ae6268a256861d80355a84b26e535/ofl/zenkakugothicnew/ZenKakuGothicNew-Black.ttf |
 | `SyashinDeFurikaeru/Fonts/ZenKakuGothicNew-Medium.ttf` | Zen Kaku Gothic New Medium | The Zen Kaku Gothic Project Authors | https://github.com/google/fonts/blob/ba225958c40ae6268a256861d80355a84b26e535/ofl/zenkakugothicnew/ZenKakuGothicNew-Medium.ttf |
 
+紹介ページ (`docs/`) でも、上の 2 つの書体を改変せずに使う。ページの外から書体を読み込まないため、同じファイルを `docs/assets/fonts/` に置き、OFL の全文 (`Unbounded-OFL.txt`・`ZenKakuGothicNew-OFL.txt`) も同じディレクトリに置く。
+
+| ファイル | 元のファイル |
+| --- | --- |
+| `docs/assets/fonts/Unbounded-Black.ttf` | `SyashinDeFurikaeru/Fonts/Unbounded-Black.ttf` (同じ中身) |
+| `docs/assets/fonts/ZenKakuGothicNew-Black.ttf` | `SyashinDeFurikaeru/Fonts/ZenKakuGothicNew-Black.ttf` (同じ中身) |
+
 ## 振り返りの曲
 
 OpenGameArt で CC0 1.0 (Creative Commons Zero) と示されている曲。配布元の FLAC (44.1 kHz・ステレオ・133 秒) を、afconvert で AAC (96 kbps) の `.m4a` に再エンコードし、ファイル名を変えた (曲の長さと中身は切り貼りしていない)。どこで鳴らすかは `SyashinDeFurikaeru/RecapPlayer/RecapMusic.swift` が正。クレジット表記の要否: 不要 (CC0 は表記を求めない。下の作者は出どころの記録として書く)。

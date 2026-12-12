@@ -24,7 +24,7 @@ concurrency:
 jobs:
   docs-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: GitHub Pages と同じ Jekyll でビルドする
@@ -35,6 +35,45 @@ jobs:
       - name: ストアに登録する URL が指すページがあることを確かめる
         run: |
           test -f _site/index.html
+          test -f _site/en.html
           test -f _site/Terms-ja.html
+          test -f _site/Terms-en.html
           test -f _site/PrivacyPolicy-ja.html
+          test -f _site/PrivacyPolicy-en.html
           grep -q "bannzai.app@gmail.com" _site/index.html
+          grep -q "bannzai.app@gmail.com" _site/en.html
+          # アプリの名前を _config.yml の title・title_en から出せていること (空のまま出ていないこと)
+          grep -q "<title>写真で振り返る</title>" _site/index.html
+          grep -q "<title>Photo Recap</title>" _site/en.html
+          grep -q "Photo Recap" _site/PrivacyPolicy-en.html
+          grep -q "Photo Recap" _site/Terms-en.html
+      - name: 紹介ページがページの外の画像・書体・スクリプト・スタイルを読み込まないことを確かめる
+        # 利用者の閲覧の情報を GitHub 以外へ出さないため (issue #91)。読み込む URL を一覧に出し、外の URL (スキームか // で始まるもの) があれば失敗する
+        run: |
+          grep -ohE '<(img|script|link|source|iframe)[^>]*(src|href)="[^"]*"' _site/index.html _site/en.html | grep -oE '(src|href)="[^"]*"' | sort -u > loaded-urls.txt
+          grep -ohE 'url\([^)]*\)' _site/assets/landing.css | sort -u >> loaded-urls.txt
+          cat loaded-urls.txt
+          if grep -E '(src|href)="([a-z]+:|//)|url\("?([a-z]+:|//)' loaded-urls.txt; then
+            echo "紹介ページが外の URL を読み込んでいる"
+            exit 1
+          fi
+      - name: 日本語の文字を描ける書体を入れる
+        # ubuntu の runner には日本語の書体が無く、本文 (端末の書体で描く) が豆腐になるため。利用者の端末 (iPhone・Mac・Windows・Android) には日本語の書体がある
+        run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: 紹介ページをパソコンの幅と iPhone の幅で撮る
+        # 1280: パソコンの画面の幅の見当。390: iPhone (iPhone 12〜16 の標準の大きさ) の幅。高さはページの全体が入る見当で、下の余りは背景の色になる
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory _site &
+          sleep 2
+          mkdir -p landing-screenshots
+          for page in index en; do
+            google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size=1280,4200 --screenshot="landing-screenshots/${page}-desktop.png" "http://127.0.0.1:8000/${page}.html"
+            google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size=390,8600 --screenshot="landing-screenshots/${page}-iphone.png" "http://127.0.0.1:8000/${page}.html"
+          done
+          ls -la landing-screenshots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: landing-screenshots
+          path: |
+            landing-screenshots
+            loaded-urls.txt
