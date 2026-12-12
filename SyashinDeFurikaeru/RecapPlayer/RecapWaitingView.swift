@@ -25,7 +25,7 @@ nonisolated let recapWaitingPreviewLongEdgePixels = 512
 /// excludesScreenshots が true ならスクリーンショットを除く。写真が count 枚に満たない時は全部を返す
 nonisolated func recapWaitingPreviewAssetLocalIdentifiers(photos: [LibraryPhoto], count: Int, excludesScreenshots: Bool) -> [String] {
     evenlySpaced(
-        photos: photos.filter { !(excludesScreenshots && $0.isScreenshot) }.sorted { ($0.creationDate, $0.localIdentifier) < ($1.creationDate, $1.localIdentifier) },
+        photos: photos.sorted { ($0.creationDate, $0.localIdentifier) < ($1.creationDate, $1.localIdentifier) },
         count: count
     )
     .map(\.localIdentifier)
@@ -41,8 +41,7 @@ nonisolated func recapWaitingPreviewAssetLocalIdentifiers(photos: [LibraryPhoto]
     onImage: @Sendable (CGImage) async -> Void
 ) async {
     for assetLocalIdentifier in recapWaitingPreviewAssetLocalIdentifiers(photos: photos, count: recapWaitingPreviewCount, excludesScreenshots: excludesScreenshots) {
-        guard !Task.isCancelled else { return }
-        guard let image = try? await loadImage(assetLocalIdentifier, recapWaitingPreviewLongEdgePixels), !Task.isCancelled else { continue }
+        guard let image = try? await loadImage(assetLocalIdentifier, recapWaitingPreviewLongEdgePixels) else { continue }
         await onImage(image)
     }
 }
@@ -63,7 +62,7 @@ nonisolated enum RecapWaitingCardFill: Equatable, Sendable {
 /// 何枚目に流れてきた写真か sequence (0 以上) のカードに、読んだ写真が imageCount 枚ある時に描く中身を返す。
 /// sequence を max(imageCount, recapWaitingMinimumCardKinds) で割った余りが imageCount 未満ならその番号の写真、そうでなければ sequence を色の数で割った余りの色の四角
 nonisolated func recapWaitingCardFill(sequence: Int, imageCount: Int) -> RecapWaitingCardFill {
-    let slot = sequence % max(imageCount, recapWaitingMinimumCardKinds)
+    let slot = sequence % max(imageCount, 1)
     return slot < imageCount ? .image(index: slot) : .color(index: sequence % recapWaitingPalette.count)
 }
 

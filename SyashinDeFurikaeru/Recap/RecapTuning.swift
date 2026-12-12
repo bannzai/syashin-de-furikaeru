@@ -120,7 +120,7 @@ extension RecapTuning {
         // 5.6: owner の指定「もう少し早くページ遷移して良さそう。0.4秒縮めよう」(6 秒から 0.4 秒縮めた。https://github.com/bannzai/syashin-de-furikaeru/issues/94 )。
         // ページの動きは数え上がり (countUpSeconds) と切り替わり (pageTransitionSeconds) の長い方の 1.2 秒で終わり、残りの 4.4 秒で見出しと数字を読む。
         // 月ごとのハイライトは評価のある月ごとに 1 ページ (多くて 12 ページ) のため、自動で進むページ 1〜7 は多くて 18 ページで 100.8 秒になる。全体の動画の長さは動画の共有を足す時に決め直す
-        pageDurationSeconds: 5.6,
+        pageDurationSeconds: 6,
         // 0.6: 要素が大きく動くのを目で追える速さの見当。根拠になる実測は無い
         pageTransitionSeconds: 0.6,
         // 1.2: 数え上がるのが分かり、ページを見せる秒数の約 5 分の 1 で止まる見当。根拠になる実測は無い
