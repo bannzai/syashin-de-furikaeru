@@ -1,5 +1,8 @@
 # GitHub Pages (Jekyll) の設定。利用規約・プライバシーポリシー等の Markdown を HTML 化して
 # 拡張子なし URL (/Terms-ja) と .html の両方で配信するため .nojekyll は置かない
+# アプリの名前。紹介ページ・英語の規約の文書は、名前をここからだけ出す (名前を決め直した時にここだけを変えるため)
 title: 写真で振り返る
+# アプリの英語の名前
+title_en: Photo Recap
 description: 今年の写真から選んだハイライトを講評つきで振り返る iOS アプリ
 lang: ja

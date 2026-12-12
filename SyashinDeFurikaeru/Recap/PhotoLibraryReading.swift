@@ -3,6 +3,7 @@ import Foundation
 import ImageIO
 import Photos
 import Synchronization
+import UIKit
 
 /// 写真ライブラリから写真の画像を読めなかった理由。写真ライブラリの識別子を持たない (PCC の実測の記録に書き出すため)
 nonisolated enum PhotoImageLoadingError: Error, Equatable, Sendable {
@@ -46,6 +47,53 @@ nonisolated func loadPhotoImage(localIdentifier: String, longEdgePixels: Int) as
         },
         longEdgePixels: longEdgePixels
     )
+}
+
+/// 写真ライブラリの識別子 (localIdentifier) の写真を、写真ライブラリが持つ縮めた画像から、長辺がおよそ longEdgePixels の上向きの画像にして返す。
+/// 元の写真のデータ全体は読まず、iCloud にだけある写真も取りに行かない (待つ間の画面のように、流して見せるだけの写真に使う)。読めない時は PhotoImageLoadingError を投げる
+nonisolated func loadPhotoThumbnail(localIdentifier: String, longEdgePixels: Int) async throws -> CGImage {
+    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: nil).firstObject else {
+        throw PhotoImageLoadingError.assetNotFound
+    }
+    let options = PHImageRequestOptions()
+    options.isNetworkAccessAllowed = false
+    // highQualityFormat: callback を 1 回だけにする (opportunistic は粗い画像と仕上がった画像の 2 回呼ぶ)。resizeMode の fast: 大きさを targetSize にぴったり合わせず、持っている縮めた画像をそのまま使えるようにする
+    options.deliveryMode = .highQualityFormat
+    options.resizeMode = .fast
+    return try await cancellableCallbackResult { finish in
+        let requestID = PHImageManager.default().requestImage(
+            for: asset,
+            targetSize: CGSize(width: longEdgePixels, height: longEdgePixels),
+            contentMode: .aspectFit,
+            options: options
+        ) { image, info in
+            finish(photoThumbnailResult(image: image, info: info))
+        }
+        return { PHImageManager.default().cancelImageRequest(requestID) }
+    }
+}
+
+/// 写真ライブラリが縮めた画像の取得の callback に渡した image と info を、上向きの画像 (uprightImage(image:)) か、取れなかった理由にする。
+/// image が無い時は info の PHImageErrorKey のエラーの domain と code を入れた PhotoImageLoadingError.dataUnavailable、上向きにできない時は undecodable
+nonisolated func photoThumbnailResult(image: UIImage?, info: [AnyHashable: Any]?) -> Result<CGImage, any Error> {
+    guard let image else {
+        let error = info?[PHImageErrorKey] as? NSError
+        return .failure(PhotoImageLoadingError.dataUnavailable(errorDomain: error?.domain, errorCode: error?.code))
+    }
+    guard let uprightImage = uprightImage(image: image) else {
+        return .failure(PhotoImageLoadingError.undecodable)
+    }
+    return .success(uprightImage)
+}
+
+/// image を、向き (imageOrientation) を反映して上向きにした画像にして返す。もとから上向きの時は中の画像をそのまま返す。画像を持たない時は nil
+nonisolated func uprightImage(image: UIImage) -> CGImage? {
+    guard image.imageOrientation != .up else {
+        return image.cgImage
+    }
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = image.scale
+    return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(at: .zero) }.cgImage
 }
 
 /// 写真ライブラリが写真のデータの取得の callback に渡した imageData と info を、取れたデータか、取れなかった理由 (PhotoImageLoadingError.dataUnavailable) にする。

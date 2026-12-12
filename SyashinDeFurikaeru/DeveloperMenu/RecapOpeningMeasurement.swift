@@ -63,6 +63,7 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
         store: recapOpeningMeasurementStore(generation: generation, usesPhotoLibrary: usesPhotoLibrary, skipsPCC: skipsPCC),
         requestPhotoAccess: base.requestPhotoAccess,
         loadImage: base.loadImage,
+        loadThumbnail: base.loadThumbnail,
         analyzePhoto: usesPhotoLibrary
             ? { @Sendable (assetLocalIdentifier: String, longEdgePixels: Int) async -> PhotoContentAnalysis? in
                 await photoContentAnalysis(

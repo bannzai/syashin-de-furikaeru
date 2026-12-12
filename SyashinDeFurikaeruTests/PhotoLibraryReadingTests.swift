@@ -4,12 +4,13 @@ import ImageIO
 import Photos
 import Synchronization
 import Testing
+import UIKit
 import UniformTypeIdentifiers
 
 @testable import SyashinDeFurikaeru
 
 /// 写真の画像を PCC に渡す大きさに縮める処理 (downsampledImage(imageData:longEdgePixels:)・decodedPhotoImage(imageData:longEdgePixels:))、
-/// 写真のデータの取得の結果を分ける処理 (photoImageDataResult(imageData:info:)) と、今年の写真の識別子を取る処理のテスト
+/// 写真のデータと縮めた画像の取得の結果を分ける処理 (photoImageDataResult(imageData:info:)・photoThumbnailResult(image:info:)) と、今年の写真の識別子を取る処理のテスト
 struct PhotoLibraryReadingTests {
     /// width × height の PNG のデータ
     private func pngData(width: Int, height: Int) throws -> Data {
@@ -55,6 +56,11 @@ struct PhotoLibraryReadingTests {
         #expect(downsampledImage(imageData: Data("not an image".utf8), longEdgePixels: 1024) == nil)
     }
 
+    /// width × height の画像を、横に倒れた向き (right) として持つ UIImage
+    private func sidewaysImage(width: Int, height: Int) throws -> UIImage {
+        UIImage(cgImage: try #require(UIImage(data: try pngData(width: width, height: height))?.cgImage), scale: 1, orientation: .right)
+    }
+
     /// 写真のデータが渡された時は、そのデータを返す
     @Test func photoImageDataResultReturnsDataWhenProvided() throws {
         let data = Data([1, 2, 3])
@@ -80,6 +86,28 @@ struct PhotoLibraryReadingTests {
         #expect(throws: PhotoImageLoadingError.dataUnavailable(errorDomain: nil, errorCode: nil)) {
             try photoImageDataResult(imageData: nil, info: [PHImageCancelledKey: true]).get()
         }
+    }
+
+    /// 縮めた画像が無い時は、写真のデータが無い時と同じく、info のエラーの domain と code を入れた dataUnavailable を返す
+    @Test func photoThumbnailResultReportsErrorDomainAndCodeWhenImageIsMissing() {
+        #expect(throws: PhotoImageLoadingError.dataUnavailable(errorDomain: "CloudPhotoLibraryErrorDomain", errorCode: 81)) {
+            try photoThumbnailResult(image: nil, info: [PHImageErrorKey: NSError(domain: "CloudPhotoLibraryErrorDomain", code: 81)]).get()
+        }
+        #expect(throws: PhotoImageLoadingError.dataUnavailable(errorDomain: nil, errorCode: nil)) {
+            try photoThumbnailResult(image: nil, info: nil).get()
+        }
+    }
+
+    /// 縮めた画像が上向きの時は、中の画像の縦横をそのまま返す
+    @Test func photoThumbnailResultKeepsUprightImage() throws {
+        let image = try photoThumbnailResult(image: UIImage(data: try pngData(width: 4, height: 2)), info: nil).get()
+        #expect((image.width, image.height) == (4, 2))
+    }
+
+    /// 縮めた画像が横に倒れた向き (right) の時は、向きを反映して縦横を入れ替えた画像を返す
+    @Test func uprightImageRotatesSidewaysImage() throws {
+        let image = try #require(uprightImage(image: try sidewaysImage(width: 4, height: 2)))
+        #expect((image.width, image.height) == (2, 4))
     }
 
     /// 画像として読めるデータは、長い辺を longEdgePixels に縮めた画像にする
