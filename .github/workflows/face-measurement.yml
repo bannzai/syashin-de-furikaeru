@@ -23,7 +23,7 @@ jobs:
   measure:
     # Xcode 27 (Swift 6.2 以降の nonisolated・@concurrent を含むアプリのソースをビルドできる) が入っている GitHub-hosted runner
     runs-on: xcode-27
-    # 60: 写真を取り直す回 (Wikimedia の負荷を避けて 1 枚ごとに待つため数十分かかる) でも終わる見当
+    # 60: 写真を取り直す回 (Wikimedia の負荷を避けて 1 枚ごとに待つ) でも終わる見当。未実測で、最初の run の所要時間で見直す
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
