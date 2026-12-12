@@ -24,7 +24,7 @@ nonisolated func resetRecapOpeningMeasurementStores(generation: Int) -> Int {
 }
 
 /// 「開くまでの時間を測る」で写真ライブラリの写真から求めた結果を覚える置き場の組 (保存先の番号ごとに 1 組)
-nonisolated final class RecapOpeningMeasurementMemories: Sendable {
+nonisolated struct RecapOpeningMeasurementMemories: Sendable {
     /// 写真の中身を見た結果
     let photoContentAnalyses = PhotoMemory<PhotoContentAnalysis>()
     /// 写真から見つけた顔

@@ -423,7 +423,7 @@ func measure(arguments: [String]) async throws {
             let identifier = String(format: "%03d-%03d.jpg", personIndex, fileIndex)
             let (image, loadSeconds) = await timed { loadImage(url: imageDirectory.appendingPathComponent(identifier), longEdgePixels: longEdgePixels) }
             guard let image, let pixels = rgbaPixels(image: image) else { continue }
-            let (visionFaces, detectSeconds) = await timed { detectVisionFaces(image: image) }
+            let (visionFaces, detectSeconds) = await timed { (try? detectVisionFaces(image: image)) ?? [] }
             let (detected, featureSeconds) = await timed {
                 var detected: [DetectedFace] = []
                 for face in visionFaces {
@@ -432,7 +432,7 @@ func measure(arguments: [String]) async throws {
                     detected.append(
                         DetectedFace(
                             assetLocalIdentifier: identifier, feature: feature, boundingBox: face.boundingBox,
-                            sidePixels: max(face.boundingBox.width * Double(image.width), face.boundingBox.height * Double(image.height))))
+                            sidePixels: faceSidePixels(boundingBox: face.boundingBox, imageWidth: image.width, imageHeight: image.height)))
                 }
                 return detected
             }

@@ -96,9 +96,10 @@ struct RecapOpeningMeasurementTests {
             PhotoContentAnalysis(overallScore: 1, isUtility: false, featurePrint: [1])
         }
         _ = try await memories.faces.value(assetLocalIdentifier: "p0", longEdgePixels: 1024) { _, _ in [] }
-        #expect(recapOpeningMeasurementMemories(generation: generation) === memories)
+        #expect(isSameMemories(memories: recapOpeningMeasurementMemories(generation: generation), otherMemories: memories))
         let renewed = recapOpeningMeasurementMemories(generation: generation + 1)
-        #expect(renewed !== memories)
+        #expect(renewed.photoContentAnalyses !== memories.photoContentAnalyses)
+        #expect(renewed.faces !== memories.faces)
         let analysisLoads = Mutex(0)
         _ = try await renewed.photoContentAnalyses.value(assetLocalIdentifier: "p0", longEdgePixels: 512) { _, _ in
             analysisLoads.withLock { $0 += 1 }
@@ -113,10 +114,15 @@ struct RecapOpeningMeasurementTests {
         #expect(faceLoads.withLock { $0 } == 1)
     }
 
+    /// memories と otherMemories が、中身を見た結果と見つけた顔のどちらも同じ置き場を指しているか
+    private nonisolated func isSameMemories(memories: RecapOpeningMeasurementMemories, otherMemories: RecapOpeningMeasurementMemories) -> Bool {
+        memories.photoContentAnalyses === otherMemories.photoContentAnalyses && memories.faces === otherMemories.faces
+    }
+
     /// 消す前の番号 (今より古い番号) で頼まれた時は、今の置き場の組を入れ替えず、今の組とも違う組を返す (消す前に始めた処理が、測り直した回の置き場を作り直さないため)
     @Test func olderGenerationDoesNotReplaceCurrentMemories() {
         let current = recapOpeningMeasurementMemories(generation: generation + 1)
-        #expect(recapOpeningMeasurementMemories(generation: generation) !== current)
-        #expect(recapOpeningMeasurementMemories(generation: generation + 1) === current)
+        #expect(recapOpeningMeasurementMemories(generation: generation).faces !== current.faces)
+        #expect(isSameMemories(memories: recapOpeningMeasurementMemories(generation: generation + 1), otherMemories: current))
     }
 }

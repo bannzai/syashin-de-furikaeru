@@ -119,6 +119,23 @@ struct RecapPeopleTests {
             ).map(\.photoCount) == expectedPhotoCounts)
     }
 
+    /// 類似度を 512 行ずつ求める時も、前の 512 行の顔と後ろの顔、後ろの 512 行の中の顔どうしを、ほかの顔と混ぜずにつなぐ。
+    /// 600 個のうち 6 個だけが 3 人の顔で、ほかは数値が 0 の顔 (どの顔とも類似度 0)。100 番と 560 番は前と後ろにまたがり、520 番と 590 番・530 番と 580 番は後ろの中にある
+    @Test func facesAreGroupedAcrossSimilarityBlocks() {
+        #expect(
+            groupFaces(
+                faces: (0..<600).map { index in
+                    face(
+                        assetLocalIdentifier: "p\(index)",
+                        feature: [100: feature(degrees: 0), 560: feature(degrees: 0), 520: feature(degrees: 90), 590: feature(degrees: 90), 530: feature(degrees: 180), 580: feature(degrees: 180)][index] ?? [0, 0])
+                },
+                minimumFaceSidePixels: 0,
+                sameFaceSimilarity: 0.52,
+                minimumPhotoCount: 2,
+                peopleCount: 8
+            ).map { $0.photoCount } == [2, 2, 2])
+    }
+
     /// 直接は似ていない顔 (0 度と 100 度) も、間の顔 (50 度) を通してつながれば 1 人にする
     @Test func facesJoinThroughIntermediateFace() {
         #expect(
@@ -331,8 +348,31 @@ struct RecapPeopleTests {
     /// 顔の写っていない画像 (一色の画像) からは顔を見つけない
     @Test func noFacesInBlankImage() async throws {
         let image = try blankImage(side: 200)
-        #expect(detectVisionFaces(image: image).isEmpty)
-        #expect(await detectFaces(image: image, assetLocalIdentifier: "blank", model: SFaceModel()).isEmpty)
+        #expect(try detectVisionFaces(image: image).isEmpty)
+        #expect(try await detectFaces(image: image, assetLocalIdentifier: "blank", model: SFaceModel()).isEmpty)
+    }
+
+    /// 顔の大きさは、画像の上での顔の枠の長い辺のピクセル数 (縦長の画像で枠の縦が長い時は縦、横長の画像で枠の横が長い時は横)
+    @Test func faceSidePixelsIsLongerSideOfBoundingBox() {
+        #expect(faceSidePixels(boundingBox: CGRect(x: 0, y: 0, width: 0.1, height: 0.1), imageWidth: 768, imageHeight: 1024) == 102.4)
+        #expect(faceSidePixels(boundingBox: CGRect(x: 0, y: 0, width: 0.2, height: 0.1), imageWidth: 1024, imageHeight: 768) == 204.8)
+        #expect(faceSidePixels(boundingBox: CGRect(x: 0, y: 0, width: 0.1, height: 0.05), imageWidth: 400, imageHeight: 1024) == 51.2)
+    }
+
+    /// 見本の顔は、どの組でも小さい顔として外す大きさ (RecapTuning.standard.minimumFaceSidePixels) より大きい (人のページの見本が出なくならないため)
+    @Test func sampleFacesAreLargerThanMinimumFaceSide() {
+        for peopleSet in SampleRecapPeopleSet.allCases {
+            for face in sampleRecapFaces(assetLocalIdentifier: "sample-1-0", peopleSet: peopleSet) {
+                #expect(face.sidePixels > RecapTuning.standard.minimumFaceSidePixels)
+            }
+        }
+    }
+
+    /// 顔のモデルを使えない時は、顔が無かった時の空を返さずに投げる (調べ損ねた結果を覚えないため)
+    @Test func detectFacesThrowsWhenModelIsUnavailable() async throws {
+        await #expect(throws: FaceDetectionError.unavailableFeature) {
+            try await detectFaces(image: try blankImage(side: 200), assetLocalIdentifier: "blank", model: SFaceModel(modelURL: nil))
+        }
     }
 
     /// 顔の切り抜きは、faceCropRect の正方形の大きさの画像になる

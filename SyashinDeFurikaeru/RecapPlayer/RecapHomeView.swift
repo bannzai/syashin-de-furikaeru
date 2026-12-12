@@ -68,10 +68,10 @@ nonisolated let recapPagePhotoLongEdgePixels = 1024
 nonisolated let facePhotoLongEdgePixels = 1024
 
 /// 写真ライブラリの assetLocalIdentifier の写真を長辺 facePhotoLongEdgePixels で読み、model で顔を見つけて返す。memory に覚えていればそれを返し、無ければ調べて memory に覚える。
-/// 読めない時 (取り消された時を含む) は空を返し、memory には覚えない (次に頼まれた時に読み直すため)
+/// 読めない時 (取り消された時を含む) と顔を調べ損ねた時は空を返し、memory には覚えない (次に頼まれた時に調べ直すため)
 nonisolated func libraryPhotoFaces(assetLocalIdentifier: String, model: SFaceModel, memory: PhotoMemory<[DetectedFace]>) async -> [DetectedFace] {
     (try? await memory.value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) {
-        await detectFaces(image: try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1), assetLocalIdentifier: $0, model: model)
+        try await detectFaces(image: try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1), assetLocalIdentifier: $0, model: model)
     }) ?? []
 }
 
