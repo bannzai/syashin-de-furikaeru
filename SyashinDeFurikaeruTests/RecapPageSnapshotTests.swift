@@ -13,7 +13,7 @@ struct RecapPageSnapshotTests {
     @Test(arguments: [1, 3_482, 123_456])
     func writesEverySamplePage(photoCount: Int) async throws {
         registerRecapFonts()
-        let pages = try await sampleRecapPages(photoCount: photoCount)
+        let pages = try await sampleRecapPages(photoCount: photoCount, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 })
         var tuning = RecapTuning.standard
         // 1206 × 2622: iPhone 17 の画面 (402 × 874 ポイント) を 3 倍のピクセルにした大きさ。simtunnel の simulator と同じ機種
         tuning.exportPixelWidth = 1206
@@ -169,10 +169,16 @@ struct RecapPageSnapshotTests {
     }
 }
 
-/// photoCount 枚の見本の振り返り (見本の写真ライブラリ・見本の評価・同梱した見本の写真) の 2026 年の全部のページを、振り返りの画面と同じ順で返す
-@MainActor func sampleRecapPages(photoCount: Int) async throws -> [any RecapPage] {
+/// photoCount 枚の見本の振り返り (見本の写真ライブラリ・見本の評価・同梱した見本の写真) の 2026 年の全部のページを、振り返りの画面と同じ順で返す。
+/// 見本の評価は rewriteEvaluation で書き換えたもの、審査員の総評は yearCommentText、行った場所の地名は見本の地名を placeName で書き換えたものを出す
+@MainActor func sampleRecapPages(
+    photoCount: Int,
+    rewriteEvaluation: (PhotoEvaluation) -> PhotoEvaluation,
+    yearCommentText: String,
+    placeName: @escaping @Sendable (String) -> String
+) async throws -> [any RecapPage] {
     let photos = await SampleRecapPhotoLibrary(photoCount: photoCount).photos(year: 2026, calendar: tokyoCalendar)
-    let evaluations = try sampleRecapEvaluations(photos: photos)
+    let evaluations = try sampleRecapEvaluations(photos: photos).map(rewriteEvaluation)
     return recapPages(
         year: 2026,
         photos: photos,
@@ -182,7 +188,7 @@ struct RecapPageSnapshotTests {
             evaluations: evaluations,
             selectedHighlightAssetLocalIdentifiers: nil,
             yearComment: YearComment(
-                text: sampleRecapYearComment,
+                text: yearCommentText,
                 highlightAssetLocalIdentifiers: yearHighlights(evaluations: evaluations, selectedAssetLocalIdentifiers: nil, highlightCount: RecapTuning.standard.highlightCount).map(\.assetLocalIdentifier),
                 requestedAt: .now
             )
@@ -192,7 +198,7 @@ struct RecapPageSnapshotTests {
         photoImages: Dictionary(
             uniqueKeysWithValues: try evaluations.map { ($0.assetLocalIdentifier, try sampleRecapPhotoImage(assetLocalIdentifier: $0.assetLocalIdentifier, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: 600)) }
         ),
-        places: await loadRecapPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { sampleRecapPlaceName(coordinate: $0, placeSet: .mock) },
+        places: await loadRecapPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { sampleRecapPlaceName(coordinate: $0, placeSet: .mock).map(placeName) },
         people: await loadRecapPeople(
             photos: photos,
             year: 2026,

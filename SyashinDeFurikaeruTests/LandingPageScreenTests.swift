@@ -12,7 +12,32 @@ struct LandingPageScreenTests {
     @Test func writesLandingPageScreens() async throws {
         registerRecapFonts()
         // 3,482: 見本の振り返りの大きさの 1 つ (RecapPageSnapshotTests) で、12 か月すべてに写真があり、全部の種類のページが出る
-        let pages = try await sampleRecapPages(photoCount: 3_482)
+        let isJapanese = Bundle.main.preferredLocalizations.first == "ja"
+        // 賞の名前・講評・総評は PCC が返す文で、アプリは訳さない。紹介ページには、開発者メニューの見本の文 (「見本の賞」) ではなく、ページの言語で書いた例の文を出す
+        let pages = try await sampleRecapPages(
+            photoCount: 3_482,
+            rewriteEvaluation: { evaluation in
+                PhotoEvaluation(
+                    assetLocalIdentifier: evaluation.assetLocalIdentifier,
+                    score: evaluation.score,
+                    awardTitle: isJapanese ? "空までまっすぐ賞" : "Straight to the Sky Award",
+                    comment: isJapanese
+                        ? "見上げた先の青と、まっすぐ伸びる塔。夏のいちばん暑い日を 1 枚で言い切っている"
+                        : "Blue sky overhead and a tower rising straight into it. The hottest day of summer, said in one shot",
+                    evaluatedAt: evaluation.evaluatedAt,
+                    capturedAt: evaluation.capturedAt
+                )
+            },
+            yearCommentText: isJapanese
+                ? sampleRecapYearComment
+                : "A year built on detours and late nights. Not one photo went to plan, and every one of them looks like fun",
+            // 見本の地名は日本語で書いてあるため、英語のページには英語の地名を出す
+            placeName: { name in
+                isJapanese
+                    ? name
+                    : ["鎌倉市": "Kamakura", "金沢市": "Kanazawa", "札幌市": "Sapporo", "台北市": "Taipei", "那覇市": "Naha", "京都市": "Kyoto"][name] ?? name
+            }
+        )
         var tuning = RecapTuning.standard
         // 1206 × 2622: iPhone 17 の画面 (402 × 874 ポイント) を 3 倍のピクセルにした大きさ。紹介ページの画面の絵の縦横の比 (402:874) と同じ
         tuning.exportPixelWidth = 1206
