@@ -57,6 +57,11 @@ struct PhotoLibraryReadingTests {
     }
 
     /// 写真のデータが渡された時は、そのデータを返す
+    /// width × height の画像を、横に倒れた向き (right) として持つ UIImage
+    private func sidewaysImage(width: Int, height: Int) throws -> UIImage {
+        UIImage(cgImage: try #require(UIImage(data: try pngData(width: width, height: height))?.cgImage), scale: 1, orientation: .right)
+    }
+
     @Test func photoImageDataResultReturnsDataWhenProvided() throws {
         let data = Data([1, 2, 3])
         #expect(try photoImageDataResult(imageData: data, info: nil).get() == data)
@@ -102,9 +107,7 @@ struct PhotoLibraryReadingTests {
 
     /// 縮めた画像が横に倒れた向き (right) の時は、向きを反映して縦横を入れ替えた画像を返す
     @Test func uprightImageRotatesSidewaysImage() throws {
-        let image = try #require(
-            uprightImage(image: UIImage(cgImage: try #require(UIImage(data: try pngData(width: 4, height: 2))?.cgImage), scale: 1, orientation: .right))
-        )
+        let image = try #require(uprightImage(image: try sidewaysImage(width: 4, height: 2)))
         #expect((image.width, image.height) == (2, 4))
     }
 
