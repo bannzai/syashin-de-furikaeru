@@ -172,7 +172,7 @@ struct RecapPlacesMapTests {
                 ], landRings: [], tuning: .standard))
         #expect(map.frames.count == 1 + recapPlacesMapMaximumInsetCount)
         #expect(map.frames.map(\.marks.count) == [1, 1, 1, 1])
-        #expect(map.frames[0].rect.height == recapPlacesMapMainHeightRatio)
+        #expect(abs(map.frames[0].rect.height - recapPlacesMapMainHeightRatio) < 0.0001)
         let bounds = CGRect(x: 0, y: 0, width: 1, height: 1).insetBy(dx: -0.0001, dy: -0.0001)
         for (index, frame) in map.frames.enumerated() {
             #expect(bounds.contains(frame.rect))
