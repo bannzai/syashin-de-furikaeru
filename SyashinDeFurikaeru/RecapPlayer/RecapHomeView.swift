@@ -346,7 +346,7 @@ struct RecapHomeView: View {
     /// photos から loadRecapCandidates で候補を選び (写真の中身を端末の中で見る)、そのうち評価していないものを PCC で評価し、終わり方を返す。候補を選び始めた時から進み具合 (evaluationProgress) を出す (消すのは振り返りを開き終えた openRecap)。
     /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す。
     /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる。PCC に渡すために読んだ画像は imageMemory に覚える。
-    /// 評価と並べて、待つ間の画面のためだけに小さい写真を数枚読んで流し (loadRecapWaitingPreviewImages)、評価が終わったら (やめた時を含む) 読むのをやめる
+    /// 評価と並べて、待つ間の画面のためだけに小さい写真を数枚読んで流し (loadRecapWaitingPreviewImages)、評価が終わった時と、評価を「やめる」で取り消した時に読むのをやめる
     private func evaluate(photos: [LibraryPhoto], imageMemory: PhotoMemory<CGImage>) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
         evaluationProgress = (0, 0)
         waitingImages = []
@@ -363,41 +363,46 @@ struct RecapHomeView: View {
         }
         defer { previewTask.cancel() }
         let task = Task { [sources, year, tuning, timingRecorder] in
-            try await evaluateRecap(
-                photos: photos,
-                candidateAssetLocalIdentifiers: await loadRecapCandidates(
+            // 「やめる」で評価を取り消した時は、評価が止まり終わるのを待たずに、待つ間の写真を読むのもやめる
+            try await withTaskCancellationHandler {
+                try await evaluateRecap(
                     photos: photos,
+                    candidateAssetLocalIdentifiers: await loadRecapCandidates(
+                        photos: photos,
+                        year: year,
+                        calendar: recapCalendar,
+                        tuning: tuning,
+                        analyze: sources.analyzePhoto,
+                        recorder: timingRecorder
+                    ),
                     year: year,
                     calendar: recapCalendar,
                     tuning: tuning,
-                    analyze: sources.analyzePhoto,
-                    recorder: timingRecorder
-                ),
-                year: year,
-                calendar: recapCalendar,
-                tuning: tuning,
-                store: sources.store,
-                loadImage: { identifier, longEdgePixels in
-                    let image = try await measured(recorder: timingRecorder, stage: .candidateImages) {
-                        try await imageMemory.value(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
+                    store: sources.store,
+                    loadImage: { identifier, longEdgePixels in
+                        let image = try await measured(recorder: timingRecorder, stage: .candidateImages) {
+                            try await imageMemory.value(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
+                        }
+                        await MainActor.run {
+                            waitingImages = recapWaitingImages(image: image, images: waitingImages)
+                            timingRecorder?.markWaitingPhotoAdded()
+                        }
+                        return image
+                    },
+                    generate: { image, instructions in
+                        try await measured(recorder: timingRecorder, stage: .pccResponse) { try await sources.generate(image, instructions) }
+                    },
+                    generateYearComment: { prompt, instructions in
+                        try await measured(recorder: timingRecorder, stage: .pccResponse) { try await sources.generateYearComment(prompt, instructions) }
+                    },
+                    now: { .now },
+                    onProgress: { evaluatedCount, candidateCount in
+                        await MainActor.run { evaluationProgress = (evaluatedCount, candidateCount) }
                     }
-                    await MainActor.run {
-                        waitingImages = recapWaitingImages(image: image, images: waitingImages)
-                        timingRecorder?.markWaitingPhotoAdded()
-                    }
-                    return image
-                },
-                generate: { image, instructions in
-                    try await measured(recorder: timingRecorder, stage: .pccResponse) { try await sources.generate(image, instructions) }
-                },
-                generateYearComment: { prompt, instructions in
-                    try await measured(recorder: timingRecorder, stage: .pccResponse) { try await sources.generateYearComment(prompt, instructions) }
-                },
-                now: { .now },
-                onProgress: { evaluatedCount, candidateCount in
-                    await MainActor.run { evaluationProgress = (evaluatedCount, candidateCount) }
-                }
-            )
+                )
+            } onCancel: {
+                previewTask.cancel()
+            }
         }
         evaluationTask = task
         defer { evaluationTask = nil }
