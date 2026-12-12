@@ -260,7 +260,7 @@ extension View {
     }
 }
 
-/// months の形 (1080 × 1920)。白い地に、上に年、その下に 12 選 (12 枚まで) を撮った日時の順に、撮った月の名前を添えた横長の帯で並べる
+/// months の形 (1080 × 1920)。白い地に、上に年、その下に 12 選 (12 枚まで) を撮った日時の順に、撮った月の名前を添えた横長の帯で並べる。12 選が 0 枚の時は帯の場所を写真の代わりの色で埋める
 @MainActor private func monthsShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
     let ordered = Array(page.highlights.enumerated().sorted { $0.element.capturedAt < $1.element.capturedAt }.prefix(12))
     // 1600: 帯を並べる高さ (240 から 1840 まで)。10: 帯の間
@@ -280,6 +280,10 @@ extension View {
                 .minimumScaleFactor(0.4)
                 .recapSharePlaced(frame: recapShareFrame(x: 48, y: y, width: 170, height: bandHeight, size: size), alignment: .leading)
             recapSharePhoto(page: page, index: item.offset, frame: recapShareFrame(x: 230, y: y, width: 802, height: bandHeight, size: size), cornerRadiusPixels: 14, size: size)
+        }
+        // 12 選が 0 枚の時も、ほかの形が写真の代わりの色の枠を出すのと同じに、帯を並べる場所を代わりの色で埋め、年の文字だけの白い画像にしない
+        if ordered.isEmpty {
+            recapSharePhoto(page: page, index: 0, frame: recapShareFrame(x: 48, y: 240, width: 984, height: 1600, size: size), cornerRadiusPixels: 14, size: size)
         }
         recapShareAppMark(color: .ink, designPixels: 28, size: size)
             .recapSharePlaced(frame: recapShareFrame(x: 48, y: 1852, width: 984, height: 50, size: size), alignment: .trailing)
