@@ -354,6 +354,7 @@ struct RecapHomeView: View {
                     // 取り消した後 (評価が終わった後) に届いた写真は、空にした並びや次の回の並びに混ぜない
                     guard !Task.isCancelled else { return }
                     waitingImages = recapWaitingImages(image: image, images: waitingImages)
+                    timingRecorder?.markWaitingPhotoAdded()
                 }
             }
         }
@@ -377,7 +378,10 @@ struct RecapHomeView: View {
                     let image = try await measured(recorder: timingRecorder, stage: .candidateImages) {
                         try await imageMemory.value(assetLocalIdentifier: identifier, longEdgePixels: longEdgePixels, load: sources.loadImage)
                     }
-                    await MainActor.run { waitingImages = recapWaitingImages(image: image, images: waitingImages) }
+                    await MainActor.run {
+                        waitingImages = recapWaitingImages(image: image, images: waitingImages)
+                        timingRecorder?.markWaitingPhotoAdded()
+                    }
                     return image
                 },
                 generate: { image, instructions in

@@ -1907,6 +1907,16 @@
         }
       }
     },
+    "Waiting photos added at: %@ s" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待つ間の写真を足した時刻: %@ 秒"
+          }
+        }
+      }
+    },
     "Until waiting screen: %@ s" : {
       "localizations" : {
         "ja" : {
