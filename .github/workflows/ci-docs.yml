@@ -62,13 +62,17 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - name: 紹介ページをパソコンの幅と iPhone の幅で撮る
         # 1280: パソコンの画面の幅の見当。390: iPhone (iPhone 12〜16 の標準の大きさ) の幅。高さはページの全体が入る見当で、下の余りは背景の色になる
+        # ページは画像・スタイルを GitHub Pages の配信先のパス (/syashin-de-furikaeru/...) で指すため、同じパスで配る。
+        # --virtual-time-budget 5000: 遅れて読み込む画面の絵 (loading="lazy") と書体を読み終えてから撮るための待ち (ページが読み込むのは同じ runner の中のファイルだけで、5 秒あれば足りる見当)
         run: |
-          python3 -m http.server 8000 --bind 127.0.0.1 --directory _site &
+          mkdir -p serve
+          ln -s "$PWD/_site" serve/syashin-de-furikaeru
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory serve &
           sleep 2
           mkdir -p landing-screenshots
           for page in index en; do
-            google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size=1280,4200 --screenshot="landing-screenshots/${page}-desktop.png" "http://127.0.0.1:8000/${page}.html"
-            google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size=390,8600 --screenshot="landing-screenshots/${page}-iphone.png" "http://127.0.0.1:8000/${page}.html"
+            google-chrome --headless=new --disable-gpu --hide-scrollbars --virtual-time-budget=5000 --window-size=1280,4200 --screenshot="landing-screenshots/${page}-desktop.png" "http://127.0.0.1:8000/syashin-de-furikaeru/${page}.html"
+            google-chrome --headless=new --disable-gpu --hide-scrollbars --virtual-time-budget=5000 --window-size=390,8600 --screenshot="landing-screenshots/${page}-iphone.png" "http://127.0.0.1:8000/syashin-de-furikaeru/${page}.html"
           done
           ls -la landing-screenshots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
