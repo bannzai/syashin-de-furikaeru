@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """紹介ページ (Jekyll でビルドした HTML と、ページが使う CSS) が開いた時に読み込む URL を一覧に出し、
-ページの外の URL (スキームで始まるか // で始まるもの) を読み込んでいれば exit 1 にする。
+ページの中を指すと言い切れない URL を読み込んでいれば exit 1 にする。
 
 利用者の閲覧の情報を GitHub Pages の外へ出さないため (issue #91)。リンク (<a href>) は押した時だけ開くもので、
 開いた時に読み込むものではないため数えない。
@@ -32,13 +32,17 @@ LOADING_ATTRIBUTES = {
     "input": {"src"},
     "image": {"href", "xlink:href"},
     "use": {"href", "xlink:href"},
+    # base の href は、ページの中の相対 URL すべての向き先を変える
+    "base": {"href"},
 }
 
 # CSS の url(...) と @import "..." の中の URL。引用符 (" か ' か無し) と前後の空白を許す
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)""", re.IGNORECASE)
 CSS_IMPORT = re.compile(r"""@import\s+(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
-# スキーム (https: data: 等) か、スキームを省いた // で始まる URL
-OUTSIDE_URL = re.compile(r"^\s*([a-z][a-z0-9+.\-]*:|//|\\\\)", re.IGNORECASE)
+# ページの中を指すと言い切れる URL: 1 つのスラッシュで始まるパスか、英数字・「.」で始まる相対パスで、
+# スキームの区切り (:)・バックスラッシュ (ブラウザはスラッシュと読み、CSS ではエスケープになる)・空白を含まないもの。
+# 外を指す形 (スキーム・//・/\・エスケープ) を数え上げると見逃しが残るため、ページの中の形だけを通す
+SAME_SITE_URL = re.compile(r"^(?:/(?![/\\])|[A-Za-z0-9_.])[^:\\\s]*$")
 
 
 def css_urls(text):
@@ -102,9 +106,9 @@ def main(paths):
     found = [(path, url) for path in paths for url in loaded_urls(path)]
     for url in sorted({url for _, url in found}):
         print(url)
-    outside = [(path, url) for path, url in found if OUTSIDE_URL.match(url)]
+    outside = [(path, url) for path, url in found if not SAME_SITE_URL.match(url)]
     for path, url in outside:
-        print(f"ページの外の URL を読み込んでいる: {url} ({path})", file=sys.stderr)
+        print(f"ページの中を指すと言い切れない URL を読み込んでいる: {url} ({path})", file=sys.stderr)
     return 1 if outside else 0
 
 

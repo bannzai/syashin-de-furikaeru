@@ -35,9 +35,20 @@ expect "srcset の 2 つ目の外の画像で落ちる" 1 page.html '<img src="/
 expect "文字参照で書いた外の画像で落ちる" 1 page.html '<img src="&#104;ttps://example.com/x.png">'
 expect "style 属性の外の背景画像で落ちる" 1 page.html '<div style="background: url(https://example.com/x.png)"></div>'
 expect "<style> の中の外の書体で落ちる" 1 page.html "<style>@font-face{src:url('https://example.com/f.ttf')}</style>"
+expect "外のスタイルシートの link で落ちる" 1 page.html '<link rel="stylesheet" href="https://example.com/x.css">'
+expect "スキームを省いた外の書体の link で落ちる" 1 page.html '<link rel="preload" as="font" href="//example.com/f.woff2">'
+expect "ブラウザが // と読む /\\ で始まる外の画像で落ちる" 1 page.html '<img src="/\example.com/x.png">'
+expect "\\/ で始まる外の画像で落ちる" 1 page.html '<img src="\/example.com/x.png">'
+expect "タブを挟んだ / / で始まる外の画像で落ちる" 1 page.html '<img src="/&#9;/example.com/x.png">'
+expect "base で相対 URL の向き先を外に変えると落ちる" 1 page.html '<base href="https://example.com/"><img src="x.png">'
+expect "data: の画像で落ちる (ページの中を指すと言い切れないため)" 1 page.html '<img src="data:image/png;base64,AAAA">'
+expect "source の外の画像で落ちる" 1 page.html '<picture><source srcset="https://example.com/x.webp"><img src="/x.png"></picture>'
+expect "video の poster の外の画像で落ちる" 1 page.html '<video poster="https://example.com/p.jpg"></video>'
+expect "ページの中の相対パス (./ と ../) は通る" 0 page.html '<img src="./a.jpg"><img src="../b.jpg">'
 expect "ページの中の書体だけを読み込む CSS は通る" 0 page.css '@font-face{src:url("fonts/Unbounded-Black.ttf")}'
 expect "CSS の単引用符の外の書体で落ちる" 1 page.css "@font-face{src:url('https://example.com/f.ttf')}"
 expect "CSS の空白を挟んだ外の書体で落ちる" 1 page.css '@font-face{src:url( "//example.com/f.ttf" )}'
+expect "CSS のエスケープで書いたスキームの外の書体で落ちる" 1 page.css '@font-face{src:url("htt\70s://example.com/f.ttf")}'
 expect "CSS の @import の外のスタイルで落ちる" 1 page.css '@import "https://example.com/x.css";'
 
 python3 "$script" > /dev/null 2>&1
