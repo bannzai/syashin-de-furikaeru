@@ -64,9 +64,9 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var facePhotoLimit: Int
     /// 同じ人とみなす近さ。2 つの顔の数値のコサイン類似度 (-1〜1) がこの値以上なら同じ人の顔としてつなぐ
     var sameFaceSimilarity: Double
-    /// 書き出す画像と動画の幅 (ピクセル)
+    /// 書き出す画像の幅 (ピクセル)。共有するまとめの画像の縦は、形の縦横の比から決める
     var exportPixelWidth: Int
-    /// 書き出す画像と動画の高さ (ピクセル)
+    /// 振り返りのページ 1 枚を画像に描く時の高さ (ピクセル)。共有する画像には使わず、ページの見た目を確かめるテストの画像だけに使うため、開発者メニューでは変えない
     var exportPixelHeight: Int
 }
 

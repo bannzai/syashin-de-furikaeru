@@ -509,16 +509,6 @@
         }
       }
     },
-    "Export height (px)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "書き出す高さ (px)"
-          }
-        }
-      }
-    },
     "Export record as JSON" : {
       "localizations" : {
         "ja" : {

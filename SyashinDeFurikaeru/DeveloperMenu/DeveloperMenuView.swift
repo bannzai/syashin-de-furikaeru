@@ -92,8 +92,6 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Same face similarity (-1 to 1)", value: $tuning.sameFaceSimilarity, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_same_face_similarity", minimum: -1)
                 // ja: 書き出す幅 (px)
                 numberField(titleKey: "Export width (px)", value: $tuning.exportPixelWidth, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_export_pixel_width", minimum: 1)
-                // ja: 書き出す高さ (px)
-                numberField(titleKey: "Export height (px)", value: $tuning.exportPixelHeight, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_export_pixel_height", minimum: 1)
                 // ja: 既定に戻す
                 Button("Reset to defaults", role: .destructive) {
                     removeSavedRecapTuning(userDefaults: .standard)
