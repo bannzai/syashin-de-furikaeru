@@ -8,7 +8,7 @@ struct SampleRecapView: View {
     /// 見本で PCC を使えないものとして扱う理由。使えるものとして扱う時は nil
     @State private var unavailableReason: RecapUnavailableReason?
     /// 見本の評価の保存先の番号 (sampleRecapStore(generation:))。「見本の評価を消す」を押すたびに変え、
-    /// RecapHomeView を作り直して (前の画面が進めていた評価は取り消される)「残りの写真からも選ぶ」の表示を決め直させる。
+    /// RecapHomeView を作り直して (前の画面が進めていた評価は取り消される)「残りも選んでから見る」の表示を決め直させる。
     /// この画面を離れて戻っても同じ保存先を使うよう、画面の状態ではなく UserDefaults に置く (0: まだ一度も消していない時の番号)
     @AppStorage("debug_sample_recap_generation") private var generation = 0
     /// 見本の写真ライブラリの 1 年の写真の枚数。既定は sampleRecapDefaultPhotoCount。この画面を離れて戻っても同じ枚数で開くよう UserDefaults に置く
@@ -96,7 +96,7 @@ struct SampleRecapView: View {
                 isShowingWaiting: $isShowingWaiting
             )
             .padding()
-            // 保存先を切り替えたら作り直し、「残りの写真からも選ぶ」の表示を切り替えた保存先で決め直させる
+            // 保存先を切り替えたら作り直し、「残りも選んでから見る」の表示を切り替えた保存先で決め直させる
             .id("\(generation)-\(rejectsSaving)")
             // 待つ間は、待つ間の画面が残りの高さを全部使う
             if !isShowingWaiting {

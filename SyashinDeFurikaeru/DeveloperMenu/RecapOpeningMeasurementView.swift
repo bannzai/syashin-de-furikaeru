@@ -66,7 +66,7 @@ struct RecapOpeningMeasurementView: View {
                 isShowingWaiting: $isShowingWaiting
             )
             .padding()
-            // 保存先と写真の選択を切り替えたら作り直し、「残りの写真からも選ぶ」の表示を決め直させる
+            // 保存先と写真の選択を切り替えたら作り直し、「残りも選んでから見る」の表示を決め直させる
             .id(measurementSetting)
             // 作り直す前の画面の振り返りを開く処理は、作り直した後もしばらく続いて時刻を記録するため、記録先も新しくして前の回の記録を混ぜない
             .onChange(of: measurementSetting) { recorder = RecapTimingRecorder() }
