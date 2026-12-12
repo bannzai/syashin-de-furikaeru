@@ -174,7 +174,7 @@ private nonisolated func mergeBursts(sortedPhotos: [LibraryPhoto], intervalSecon
 }
 
 /// photos から count 枚を、並び順の上で等間隔に選ぶ (各区間の真ん中を取る)。count が photos の数以上なら全部を返す
-private nonisolated func evenlySpaced(photos: [LibraryPhoto], count: Int) -> [LibraryPhoto] {
+nonisolated func evenlySpaced(photos: [LibraryPhoto], count: Int) -> [LibraryPhoto] {
     guard count > 0 else { return [] }
     guard photos.count > count else { return photos }
     return (0..<count).map { photos[(2 * $0 + 1) * photos.count / (2 * count)] }
