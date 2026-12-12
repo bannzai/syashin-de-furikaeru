@@ -8,7 +8,7 @@ nonisolated let recapTapMaximumSeconds = 0.3
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
 /// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。
 /// 今のページを画像にして共有シートに渡せる。ページが求めるボタン (RecapPage.action) を画面の下に出す。pages は 1 ページ以上を渡す。
-/// 設定の「音楽」が入の時は、画面が出ている間に曲を流し、ページの進み方の時計が止まっている間は曲も止める
+/// 設定の「音楽」が入の時は、画面が出ている間に曲を流し続け、アプリが前に出ていない間だけ曲を止める (指・長押し・シートでページの進み方を止めている間も流す)
 struct RecapPlayerView: View {
     /// 振り返りのページの並び
     let pages: [any RecapPage]
@@ -172,15 +172,15 @@ struct RecapPlayerView: View {
                 }
             }
         }
-        // 曲は時計に合わせて止める・続ける (長押し・アプリが裏に回った時・共有と入れ替えのシートを開いている間は、どれも時計を止めるため)
+        // 曲はアプリが前に出ているかだけに合わせて止める・続ける。時計が止まっているか (clock.isPaused) を見ないのは、指を置くたびに曲を止め・鳴らし直さないため
         .onAppear {
-            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isPaused: clock.isPaused, volume: tuning.musicVolume)
+            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isSceneInactive: clock.isSceneInactive, volume: tuning.musicVolume)
         }
-        .onChange(of: clock.isPaused) { _, isPaused in
-            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isPaused: isPaused, volume: tuning.musicVolume)
+        .onChange(of: clock.isSceneInactive) { _, isSceneInactive in
+            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isSceneInactive: isSceneInactive, volume: tuning.musicVolume)
         }
         .onDisappear {
-            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: false, isPaused: clock.isPaused, volume: tuning.musicVolume)
+            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: false, isSceneInactive: clock.isSceneInactive, volume: tuning.musicVolume)
         }
         .onChange(of: scenePhase) { _, newScenePhase in
             // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻もここで捨てる (指の理由は changeScene が外す)

@@ -40,18 +40,27 @@ private final class RecordingRecapMusicPlayer: RecapMusicPlaying {
 /// 見せ始めた時刻
 private let startDate = Date(timeIntervalSinceReferenceDate: 1_000_000)
 
-/// 振り返りの曲を、画面の開閉・設定の「音楽」・ページの進み方の時計 (RecapPlaybackClock) の一時停止に合わせて鳴らす処理 (updateRecapMusic) のテスト。
-/// 振り返りの画面 (RecapPlayerView) が呼ぶのと同じ順に、本物の時計を止めた・動かし直した状態を渡す。
+/// 振り返りの曲を、画面の開閉・設定の「音楽」・アプリが前に出ているかに合わせて鳴らす処理 (updateRecapMusic) のテスト。
+/// 振り返りの画面 (RecapPlayerView) と同じく、開いた時と閉じた時と、本物の時計の isSceneInactive が変わった時 (onChange) にだけ呼ぶ。
+/// 指・長押し・シートでは時計だけが止まり、曲を鳴らすものは一度も呼ばれない (issue #87 の owner の指定「通してBGMを流す」)。
 /// 順に流す: 画面を出すテストが、設定の「音楽」を保存する同じ UserDefaults のキーを書き換えるため
 @Suite(.serialized)
 struct RecapMusicTests {
     /// 曲を鳴らす見本
     private let musicPlayer = RecordingRecapMusicPlayer()
 
-    /// 振り返りの画面が開いた時・時計が止まった時と動き出した時・閉じた時に呼ぶのと同じ形で updateRecapMusic を呼ぶ。
+    /// 振り返りの画面が開いた時・閉じた時に呼ぶのと同じ形で updateRecapMusic を呼ぶ。
     /// isMusicEnabled の既定 true は設定の「音楽」を一度も変えていない時の値 (recapMusicEnabledByDefault)、volume の既定は調整する値の標準の音量で、どちらも利用者が何も変えていない時に合わせる
     private func update(clock: RecapPlaybackClock, isRecapShowing: Bool, isMusicEnabled: Bool = true, volume: Double = RecapTuning.standard.musicVolume) {
-        updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: isRecapShowing, isPaused: clock.isPaused, volume: volume)
+        updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: isRecapShowing, isSceneInactive: clock.isSceneInactive, volume: volume)
+    }
+
+    /// clock を operation で変え、振り返りの画面の onChange(of: clock.isSceneInactive) と同じく、isSceneInactive が変わった時だけ updateRecapMusic を呼ぶ
+    private func change(clock: inout RecapPlaybackClock, isMusicEnabled: Bool = true, operation: (inout RecapPlaybackClock) -> Void) {
+        let wasSceneInactive = clock.isSceneInactive
+        operation(&clock)
+        guard clock.isSceneInactive != wasSceneInactive else { return }
+        update(clock: clock, isRecapShowing: true, isMusicEnabled: isMusicEnabled)
     }
 
     /// 開いた時は、調整する値の音量で鳴らす
@@ -68,33 +77,83 @@ struct RecapMusicTests {
         #expect(musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .stop])
     }
 
-    /// 長押し・アプリが裏に回った時と同じく時計を止めると曲も止まり、時計を動かし直すと曲も続きから鳴る
-    @Test func followsClockPauseAndResume() {
+    /// タップでページを送る・長押しで止めてから離す間、曲を鳴らすものは一度も呼ばれず、開いた時のまま鳴り続ける
+    @Test(arguments: [RecapTouchAction.showNextPage, .showPreviousPage, .none])
+    func touchingKeepsMusicPlaying(action: RecapTouchAction) {
         var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
         update(clock: clock, isRecapShowing: true)
-        clock.pause(reason: .touching, now: startDate.addingTimeInterval(2))
+        change(clock: &clock) { $0.pause(reason: .touching, now: startDate.addingTimeInterval(2)) }
+        #expect(clock.isPaused)
+        change(clock: &clock) { $0.endTouch(action: action, now: startDate.addingTimeInterval(4), pageDurationSeconds: 3) }
+        #expect(musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume)])
+    }
+
+    /// 指を置いて時計が止まっている時に updateRecapMusic を呼んでも、止めずに鳴らす (画面が別の理由で呼んだ時も、指の理由では止めない)
+    @Test func touchingClockStillPlaysWhenUpdated() {
+        var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
+        clock.pause(reason: .touching, now: startDate)
         update(clock: clock, isRecapShowing: true)
-        clock.resume(reason: .touching, now: startDate.addingTimeInterval(5))
+        #expect(musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume)])
+    }
+
+    /// 共有シート・12 選の入れ替えのシートを開いてから閉じるまで、曲を鳴らすものは一度も呼ばれず、鳴り続ける
+    @Test(arguments: [RecapPlaybackPauseReason.sharing, .swappingYearHighlights])
+    func sheetKeepsMusicPlaying(reason: RecapPlaybackPauseReason) {
+        var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
         update(clock: clock, isRecapShowing: true)
+        change(clock: &clock) { $0.pause(reason: reason, now: startDate.addingTimeInterval(2)) }
+        #expect(clock.isPaused)
+        change(clock: &clock) { $0.resume(reason: reason, now: startDate.addingTimeInterval(10)) }
+        #expect(musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume)])
+    }
+
+    /// アプリが裏に回ると今の所で止め、前に戻ると続きから鳴らす
+    @Test func backgroundPausesAndForegroundResumes() {
+        var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
+        update(clock: clock, isRecapShowing: true)
+        change(clock: &clock) { $0.changeScene(isActive: false, now: startDate.addingTimeInterval(2)) }
+        #expect(musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .pause])
+        change(clock: &clock) { $0.changeScene(isActive: true, now: startDate.addingTimeInterval(5)) }
         #expect(musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .pause, .play(volume: RecapTuning.standard.musicVolume)])
     }
 
-    /// 止めたまま閉じた時は、続きからではなく頭に戻して止める
-    @Test func closingWhilePausedStopsMusic() {
+    /// 指を置いたまま裏に回っても止め、前に戻ると続きから鳴らす (指を離した通知が来なくても鳴り直す)
+    @Test func backgroundWhileTouchingPausesAndForegroundResumes() {
         var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
-        clock.pause(reason: .touching, now: startDate)
+        update(clock: clock, isRecapShowing: true)
+        change(clock: &clock) { $0.pause(reason: .touching, now: startDate.addingTimeInterval(1)) }
+        change(clock: &clock) { $0.changeScene(isActive: false, now: startDate.addingTimeInterval(2)) }
+        change(clock: &clock) { $0.changeScene(isActive: true, now: startDate.addingTimeInterval(5)) }
+        #expect(musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .pause, .play(volume: RecapTuning.standard.musicVolume)])
+    }
+
+    /// シートを開いたまま裏に回ると止め、前に戻るとシートが開いたままでも続きから鳴らし、シートを閉じても呼ばれない
+    @Test func backgroundWhileSheetIsOpenPausesAndForegroundResumes() {
+        var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
+        update(clock: clock, isRecapShowing: true)
+        change(clock: &clock) { $0.pause(reason: .sharing, now: startDate.addingTimeInterval(1)) }
+        change(clock: &clock) { $0.changeScene(isActive: false, now: startDate.addingTimeInterval(2)) }
+        change(clock: &clock) { $0.changeScene(isActive: true, now: startDate.addingTimeInterval(5)) }
+        #expect(clock.isPaused)
+        change(clock: &clock) { $0.resume(reason: .sharing, now: startDate.addingTimeInterval(8)) }
+        #expect(musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .pause, .play(volume: RecapTuning.standard.musicVolume)])
+    }
+
+    /// 裏に回って止めたまま閉じた時は、続きからではなく頭に戻して止める
+    @Test func closingWhileInBackgroundStopsMusic() {
+        var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
+        clock.changeScene(isActive: false, now: startDate)
         update(clock: clock, isRecapShowing: false)
         #expect(musicPlayer.operations == [.stop])
     }
 
-    /// 設定の「音楽」を切っている時は、開いても時計を動かし直しても鳴らさない
+    /// 設定の「音楽」を切っている時は、開いても裏から前に戻っても鳴らさない
     @Test func musicDisabledNeverPlays() {
         var clock = RecapPlaybackClock(pageCount: 3, startDate: startDate)
         update(clock: clock, isRecapShowing: true, isMusicEnabled: false)
-        clock.pause(reason: .touching, now: startDate.addingTimeInterval(1))
-        update(clock: clock, isRecapShowing: true, isMusicEnabled: false)
-        clock.resume(reason: .touching, now: startDate.addingTimeInterval(2))
-        update(clock: clock, isRecapShowing: true, isMusicEnabled: false)
+        change(clock: &clock, isMusicEnabled: false) { $0.changeScene(isActive: false, now: startDate.addingTimeInterval(1)) }
+        change(clock: &clock, isMusicEnabled: false) { $0.changeScene(isActive: true, now: startDate.addingTimeInterval(2)) }
+        #expect(!musicPlayer.operations.isEmpty)
         #expect(!musicPlayer.operations.contains { if case .play = $0 { true } else { false } })
     }
 
