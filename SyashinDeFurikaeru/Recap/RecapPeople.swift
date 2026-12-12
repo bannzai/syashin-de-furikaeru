@@ -68,10 +68,26 @@ nonisolated func groupFaces(
         }
         return current
     }
-    for first in faces.indices {
-        for second in faces.indices where second > first && normalized[first].count == normalized[second].count {
-            if Double(vDSP.dot(normalized[first], normalized[second])) >= sameFaceSimilarity {
-                parents[root(index: first)] = root(index: second)
+    // 顔の数値の長さが同じ顔どうしだけを比べる。類似度は行列の積でまとめて求める (今年の写真を全部調べると顔が数万になり、1 組ずつの内積では遅いため)
+    for (dimension, members) in Dictionary(grouping: faces.indices, by: { normalized[$0].count }) where dimension > 0 {
+        let rows = members.flatMap { normalized[$0] }
+        var columns = [Float](repeating: 0, count: rows.count)
+        vDSP_mtrans(rows, 1, &columns, 1, vDSP_Length(dimension), vDSP_Length(members.count))
+        // 512: 1 回の積で求める顔の行の数。512 × 顔の数の類似度 (顔 50,000 で約 100 MB) に収め、iPhone のメモリを使いすぎない見当
+        let blockRowCount = 512
+        var similarities = [Float](repeating: 0, count: blockRowCount * members.count)
+        for blockStart in stride(from: 0, to: members.count, by: blockRowCount) {
+            let blockRows = min(blockRowCount, members.count - blockStart)
+            rows.withUnsafeBufferPointer { rowPointer in
+                vDSP_mmul(
+                    rowPointer.baseAddress! + blockStart * dimension, 1, columns, 1, &similarities, 1, vDSP_Length(blockRows), vDSP_Length(members.count), vDSP_Length(dimension))
+            }
+            similarities.withUnsafeBufferPointer { similarityPointer in
+                for row in 0..<blockRows {
+                    for column in (blockStart + row + 1)..<members.count where Double(similarityPointer[row * members.count + column]) >= sameFaceSimilarity {
+                        parents[root(index: members[blockStart + row])] = root(index: members[column])
+                    }
+                }
             }
         }
     }
