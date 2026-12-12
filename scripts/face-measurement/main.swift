@@ -2,10 +2,12 @@ import Accelerate
 import CoreGraphics
 import Foundation
 import ImageIO
+import Vision
 
 // 一緒に写った人のページの顔の束ね方を、人ごとの正解が分かる写真の組で測るコマンド。
 // アプリの FaceRecognition.swift・RecapPeople.swift などと一緒にビルドし (run.sh)、アプリと同じ顔の検出・顔の数値・写真の選び方を使う。
-// 写真と顔の数値はこのプロセスの中だけで扱い、書き出すのは測った数字だけ (人の名前・写真・顔の数値を書かない)。
+// 写真と顔の数値はこのプロセスの中だけで扱い、書き出すのは測った数字だけ (写真・顔の数値を書かない)。
+// 例外として、混ざった束の顔が正解の誤りかを Commons のページで確かめるため、標準出力にだけ Commons のファイル名と人の名前 (どちらも dataset.json にある公開の情報) を出す。
 //
 // 使い方: face-measurement <写真のディレクトリ> <dataset.json> <SFace.mlmodelc> <結果のディレクトリ> [--max-photos-per-person <n>]
 
@@ -17,6 +19,8 @@ nonisolated struct MeasurementDataset: Decodable {
 
 /// 測る写真の組の 1 人
 nonisolated struct MeasurementPerson: Decodable {
+    /// Commons のその人のカテゴリの名前
+    let name: String
     /// その人として取った写真 (Commons のその人のカテゴリにあった写真)
     let files: [MeasurementFile]
 }
@@ -41,6 +45,10 @@ nonisolated struct MeasuredPhoto {
     let featureSeconds: Double
     /// 写真の長い辺 (ピクセル)
     let longEdgePixels: Double
+    /// 顔の枠だけを探す検出 (長辺 1024) が見つけた顔の数
+    let rectangles1024: Int
+    /// 顔の枠だけを探す検出 (長辺 2048) が見つけた顔の数
+    let rectangles2048: Int
 }
 
 /// 見つけた顔 1 つ
@@ -61,6 +69,8 @@ nonisolated struct MeasuredFace {
 nonisolated struct ClusteringMetrics: Encodable {
     /// 束ね方の名前と値
     let method: String
+    /// 測った人の組。all は全員、A は番号が偶数の人、B は奇数の人 (A で値を選び B で確かめるため)
+    let split: String
     /// 人として数える最少の写真の枚数
     let minimumPhotoCount: Int
     /// 出るべき人 (正解の付いた写真が minimumPhotoCount 枚以上の人) の数
@@ -85,6 +95,58 @@ nonisolated struct ClusteringMetrics: Encodable {
     let pageFrequentTotal: Int
     /// ページに出る束のうち、正解の人が 2 人以上入った束の数
     let pageMixedClusters: Int
+    /// 枚数が minimumPhotoCount 以上の束のうち、同じ写真の顔が 2 つ以上入った束の数 (1 枚の写真に同じ人は 1 人だけのため、正解の無い顔も含めた混ざりの印)
+    let samePhotoClusters: Int
+}
+
+/// 測る写真の一部だけで束ねた結果 (顔の数が増えると混ざりやすくなるかを見る。乱数の種を変えて繰り返した平均)
+nonisolated struct ScalingMetrics: Encodable {
+    /// 使った写真の割合
+    let fraction: Double
+    /// 束ねる近さ
+    let threshold: Double
+    /// 束ねる前に外す顔の大きさ (顔の枠の長い辺のピクセル数がこれより小さい顔を外す)
+    let minimumFaceSide: Double
+    /// 束ねた顔の数の平均
+    let faceCount: Double
+    /// 出るべき人のうち出た人の割合の平均
+    let foundRatio: Double
+    /// 正解の人が 2 人以上入った束の数の平均
+    let mixedClusters: Double
+    /// 同じ写真の顔が 2 つ以上入った束の数の平均
+    let samePhotoClusters: Double
+}
+
+/// 正解の付いた顔どうしの類似度の分布
+nonisolated struct SimilarityMetrics: Encodable {
+    /// 数える前に外す顔の大きさ
+    let minimumFaceSide: Double
+    /// 別の人の組の数
+    let differentPairs: Int
+    /// 別の人の組の類似度の最大
+    let maximumDifferentSimilarity: Double
+    /// 近さごとの、別の人の組でその近さ以上の組の数
+    let differentPairsAbove: [String: Int]
+    /// 同じ人の組の数
+    let samePairs: Int
+    /// 近さごとの、同じ人の組でその近さ以上の組の割合
+    let samePairRatioAbove: [String: Double]
+}
+
+/// 顔の見落としの測り方ごとの、見つけた顔の数
+nonisolated struct DetectionMetrics: Encodable {
+    /// アプリの顔の検出 (長辺 1024・顔の 5 点が取れた顔だけ) が見つけた顔の数
+    let appFaces: Int
+    /// 顔の枠だけを探す検出 (長辺 1024) が見つけた顔の数
+    let rectangles1024Faces: Int
+    /// 顔の枠だけを探す検出 (長辺 2048) が見つけた顔の数
+    let rectangles2048Faces: Int
+    /// アプリの顔の検出で顔が 0 の写真の数
+    let photosWithoutAppFaces: Int
+    /// そのうち、長辺 2048 の顔の枠の検出では顔が見つかった写真の数
+    let photosWithoutAppFacesButRectangles2048: Int
+    /// アプリの顔の検出の顔のうち、枠の長い辺が 64 ピクセル未満の顔の数
+    let appFacesSmallerThan64: Int
 }
 
 /// 写真ライブラリの大きさと顔を調べる上限ごとに、ページに出る人を測った結果 (乱数の種を変えて繰り返した平均)
@@ -143,6 +205,12 @@ nonisolated struct MeasurementSummary: Encodable {
     let library: [LibraryMetrics]
     /// 束ねる計算の時間
     let scale: [ScaleMetrics]
+    /// 写真の一部だけで束ねた結果
+    let scaling: [ScalingMetrics]
+    /// 正解の付いた顔どうしの類似度の分布
+    let similarity: [SimilarityMetrics]
+    /// 顔の見落とし
+    let detection: DetectionMetrics
 }
 
 /// 乱数の種から同じ並びを返す乱数 (SplitMix64)。測るたびに同じ結果にするため
@@ -179,6 +247,13 @@ nonisolated func timed<Value>(operation: () async -> Value) async -> (Value, Dou
     return (await operation(), (ContinuousClock.now - start) / .seconds(1))
 }
 
+/// image の中の顔の数を、顔の枠だけを探す Vision の検出で数える (アプリの検出が顔を見落としているかを比べるため)。検出できない時は 0
+nonisolated func faceRectangleCount(image: CGImage) -> Int {
+    let request = VNDetectFaceRectanglesRequest()
+    guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil else { return 0 }
+    return request.results?.count ?? 0
+}
+
 /// values の中央値。空の時は 0
 nonisolated func median(values: [Double]) -> Double {
     guard !values.isEmpty else { return 0 }
@@ -189,13 +264,6 @@ nonisolated func median(values: [Double]) -> Double {
 nonisolated func unitVector(feature: [Float]) -> [Float] {
     let length = sqrt(feature.reduce(0) { $0 + $1 * $1 })
     return length > 0 ? feature.map { $0 / length } : feature
-}
-
-/// 2 つの長さ 1 の数値のコサイン類似度
-nonisolated func cosine(first: [Float], second: [Float]) -> Float {
-    var result: Float = 0
-    vDSP_dotpr(first, 1, second, 1, &result, vDSP_Length(min(first.count, second.count)))
-    return result
 }
 
 /// faces の全部の組のコサイン類似度 (faces.count × faces.count。行ごとに並ぶ)
@@ -229,30 +297,6 @@ nonisolated func singleLinkage(members: [Int], threshold: Float, similarities: [
         }
     }
     return Dictionary(grouping: members.indices) { root(parents: &parents, index: $0) }.values.map { $0.map { members[$0] } }
-}
-
-/// clusters の束の中心 (長さ 1 の数値の平均を長さ 1 にしたもの) どうしの類似度が threshold 以上の束をつなぐことを、つなぐ束が無くなるまで繰り返す
-nonisolated func centroidMerge(clusters: [[Int]], threshold: Float, faces: [MeasuredFace]) -> [[Int]] {
-    var current = clusters
-    while true {
-        let centroids = current.map { members in
-            unitVector(feature: members.dropFirst().reduce(faces[members[0]].unit) { sum, index in vDSP.add(sum, faces[index].unit) })
-        }
-        var parents = Array(current.indices)
-        var merged = false
-        for first in current.indices {
-            for second in current.indices where second > first && cosine(first: centroids[first], second: centroids[second]) >= threshold {
-                let firstRoot = root(parents: &parents, index: first)
-                let secondRoot = root(parents: &parents, index: second)
-                if firstRoot != secondRoot {
-                    parents[firstRoot] = secondRoot
-                    merged = true
-                }
-            }
-        }
-        guard merged else { return current }
-        current = Dictionary(grouping: current.indices) { root(parents: &parents, index: $0) }.values.map { $0.flatMap { current[$0] } }
-    }
 }
 
 /// members を、束どうしの全部の顔の組の類似度の平均が threshold 以上の間、平均の最も高い 2 つの束をつなぐことを繰り返した束にする (平均でつなぐ束ね方。比べるためだけに測る)
@@ -293,6 +337,7 @@ nonisolated func averageLinkage(members: [Int], threshold: Float, similarities: 
 /// clusters を、出るべき人・出た人・割れた束・混ざった束で測る。ページに出る束は、枚数の多い順 (同じなら顔の大きい順) に peopleCount 個
 nonisolated func evaluate(
     method: String,
+    split: String,
     clusters: [[Int]],
     faces: [MeasuredFace],
     expectedIdentities: Set<Int>,
@@ -319,6 +364,7 @@ nonisolated func evaluate(
     let page = majorities.prefix(peopleCount)
     return ClusteringMetrics(
         method: method,
+        split: split,
         minimumPhotoCount: minimumPhotoCount,
         expectedPeople: expectedIdentities.count,
         foundPeople: found.count,
@@ -330,7 +376,8 @@ nonisolated func evaluate(
         unlabeledClusters: majorities.filter { $0.identity == nil }.count,
         pageFrequentFound: Set(page.compactMap(\.identity)).intersection(frequentIdentities).count,
         pageFrequentTotal: frequentIdentities.count,
-        pageMixedClusters: page.filter(\.mixed).count
+        pageMixedClusters: page.filter(\.mixed).count,
+        samePhotoClusters: shown.filter { $0.members.count > $0.photoCount }.count
     )
 }
 
@@ -400,7 +447,10 @@ func measure(arguments: [String]) async throws {
             photos.append(
                 MeasuredPhoto(
                     identifier: identifier, personIndex: personIndex, loadSeconds: loadSeconds, detectSeconds: detectSeconds, featureSeconds: featureSeconds,
-                    longEdgePixels: Double(max(image.width, image.height))))
+                    longEdgePixels: Double(max(image.width, image.height)),
+                    rectangles1024: faceRectangleCount(image: image),
+                    // 2048: アプリの長辺 (1024) の 2 倍。大きく読めば見つかる顔があるかを見る
+                    rectangles2048: loadImage(url: imageDirectory.appendingPathComponent(identifier), longEdgePixels: 2048).map { faceRectangleCount(image: $0) } ?? 0))
         }
     }
     let similarities = similarityMatrix(faces: faces)
@@ -423,41 +473,59 @@ func measure(arguments: [String]) async throws {
 
     // 束ね方の候補。今の作り (single 0.40、顔の大きさで外さない) が基準
     var methods: [ClusteringMethod] = []
-    for hundredths in stride(from: 30, through: 50, by: 2) {
+    for hundredths in stride(from: 40, through: 64, by: 2) {
         let threshold = Float(hundredths) / 100
-        for minimumFaceSide in [0.0, 32, 48, 64] {
+        for minimumFaceSide in [0.0, 48, 64, 80, 96] {
             methods.append(
                 ClusteringMethod(name: String(format: "single t=%.2f side>=%.0f", threshold, minimumFaceSide), minimumFaceSide: minimumFaceSide) {
                     singleLinkage(members: $0, threshold: threshold, similarities: similarities, faceCount: faces.count)
                 })
         }
     }
-    for coreThreshold in [Float(0.40), 0.45, 0.50] {
-        for mergeThreshold in [Float(0.35), 0.40, 0.45, 0.50, 0.55, 0.60] {
-            for minimumFaceSide in [0.0, 48] {
-                methods.append(
-                    ClusteringMethod(name: String(format: "core t=%.2f + centroid t=%.2f side>=%.0f", coreThreshold, mergeThreshold, minimumFaceSide), minimumFaceSide: minimumFaceSide) {
-                        centroidMerge(clusters: singleLinkage(members: $0, threshold: coreThreshold, similarities: similarities, faceCount: faces.count), threshold: mergeThreshold, faces: faces)
-                    })
-            }
+    for threshold in [Float(0.30), 0.35, 0.40, 0.45] {
+        for minimumFaceSide in [0.0, 64] {
+            methods.append(
+                ClusteringMethod(name: String(format: "average t=%.2f side>=%.0f", threshold, minimumFaceSide), minimumFaceSide: minimumFaceSide) {
+                    averageLinkage(members: $0, threshold: threshold, similarities: similarities, faceCount: faces.count)
+                })
         }
     }
-    for threshold in [Float(0.20), 0.25, 0.30, 0.35, 0.40] {
-        methods.append(
-            ClusteringMethod(name: String(format: "average t=%.2f side>=0", threshold), minimumFaceSide: 0) {
-                averageLinkage(members: $0, threshold: threshold, similarities: similarities, faceCount: faces.count)
-            })
-    }
 
+    // 人の組: 全員と、人の番号の偶数 (A) と奇数 (B)。A で値を選び、B で確かめる (値を選んだ写真と確かめる写真を分けるため)
+    let splits: [(name: String, members: [Int])] = [
+        ("all", allFaces),
+        ("A", allFaces.filter { photos[faces[$0].photoIndex].personIndex % 2 == 0 }),
+        ("B", allFaces.filter { photos[faces[$0].photoIndex].personIndex % 2 == 1 }),
+    ]
+    // 混ざった束の顔を確かめる束ね方 (混ざりが 0 と 1 の境目にあるもの)
+    let inspectedMethods: Set<String> = [
+        "single t=0.48 side>=48", "single t=0.50 side>=48", "single t=0.52 side>=64", "single t=0.56 side>=64", "average t=0.35 side>=0", "average t=0.40 side>=0",
+    ]
     var clusteringMetrics: [ClusteringMetrics] = []
     for method in methods {
-        let clusters = method.cluster(allFaces.filter { faces[$0].sidePixels >= method.minimumFaceSide })
-        for minimumPhotoCount in [2, 3] {
-            clusteringMetrics.append(
-                evaluate(
-                    method: method.name, clusters: clusters, faces: faces,
-                    expectedIdentities: identitiesWithPhotos(members: allFaces, faces: faces, minimumPhotoCount: minimumPhotoCount),
-                    frequentIdentities: frequentIdentities, minimumPhotoCount: minimumPhotoCount, peopleCount: tuning.peopleCount))
+        for split in splits {
+            let clusters = method.cluster(split.members.filter { faces[$0].sidePixels >= method.minimumFaceSide })
+            for minimumPhotoCount in [2, 3] {
+                clusteringMetrics.append(
+                    evaluate(
+                        method: method.name, split: split.name, clusters: clusters, faces: faces,
+                        expectedIdentities: identitiesWithPhotos(members: split.members, faces: faces, minimumPhotoCount: minimumPhotoCount),
+                        frequentIdentities: frequentIdentities, minimumPhotoCount: minimumPhotoCount, peopleCount: tuning.peopleCount))
+            }
+            guard split.name == "all", inspectedMethods.contains(method.name) else { continue }
+            for cluster in clusters where Set(cluster.map { faces[$0].photoIndex }).count >= 3 {
+                let counts = Dictionary(grouping: cluster.compactMap { faces[$0].identity }) { $0 }.mapValues(\.count)
+                guard counts.count > 1, let majority = counts.max(by: { ($0.value, -$0.key) < ($1.value, -$1.key) })?.key else { continue }
+                print("混ざった束 \(method.name): 顔 \(cluster.count) / 多数 \(dataset.people[majority].name) (\(counts[majority]!))")
+                for index in cluster where faces[index].identity != nil && faces[index].identity != majority {
+                    let photo = photos[faces[index].photoIndex]
+                    print(
+                        String(
+                            format: "  少数: %@ / %@ / 顔 %.0f px / 多数の顔との類似度の最大 %.3f", dataset.people[faces[index].identity!].name,
+                            dataset.people[photo.personIndex].files[Int(photo.identifier.dropFirst(4).prefix(3))!].title, faces[index].sidePixels,
+                            cluster.filter { faces[$0].identity == majority }.map { similarities[index * faces.count + $0] }.max() ?? 0))
+                }
+            }
         }
     }
 
@@ -467,6 +535,63 @@ func measure(arguments: [String]) async throws {
         == singleLinkage(members: allFaces, threshold: Float(tuning.sameFaceSimilarity), similarities: similarities, faceCount: faces.count)
         .map { Set($0.map { faces[$0].photoIndex }).count }.filter { $0 >= tuning.minimumPersonPhotoCount }.sorted(by: >)
 
+    // 写真の一部だけで束ねる: 顔の数が増えると、混ざりが 0 になる近さが上がり続けるかを見る
+    var scalingMetrics: [ScalingMetrics] = []
+    for fraction in [0.25, 0.5, 0.75, 1.0] {
+        // 5: 乱数の種を変えて繰り返す回数。どの写真を選ぶかによる揺れをならす見当 (全部を使う時は 1 回)
+        let samples = (0..<(fraction < 1 ? 5 : 1)).map { seed in
+            var generator = SeededGenerator(state: UInt64(1_000 + seed))
+            return Set(photos.indices.shuffled(using: &generator).prefix(Int(Double(photos.count) * fraction)))
+        }
+        for hundredths in stride(from: 40, through: 64, by: 2) {
+            for minimumFaceSide in [0.0, 64] {
+                let results = samples.map { sample in
+                    let members = allFaces.filter { sample.contains(faces[$0].photoIndex) && faces[$0].sidePixels >= minimumFaceSide }
+                    return (
+                        members.count,
+                        evaluate(
+                            method: "", split: "", clusters: singleLinkage(members: members, threshold: Float(hundredths) / 100, similarities: similarities, faceCount: faces.count),
+                            faces: faces, expectedIdentities: identitiesWithPhotos(members: allFaces.filter { sample.contains(faces[$0].photoIndex) }, faces: faces, minimumPhotoCount: 3),
+                            frequentIdentities: frequentIdentities, minimumPhotoCount: 3, peopleCount: tuning.peopleCount)
+                    )
+                }
+                scalingMetrics.append(
+                    ScalingMetrics(
+                        fraction: fraction, threshold: Double(hundredths) / 100, minimumFaceSide: minimumFaceSide,
+                        faceCount: Double(results.map(\.0).reduce(0, +)) / Double(results.count),
+                        foundRatio: results.map(\.1.foundRatio).reduce(0, +) / Double(results.count),
+                        mixedClusters: Double(results.map(\.1.mixedClusters).reduce(0, +)) / Double(results.count),
+                        samePhotoClusters: Double(results.map(\.1.samePhotoClusters).reduce(0, +)) / Double(results.count)))
+            }
+        }
+    }
+
+    // 正解の付いた顔どうしの類似度の分布
+    let reportedThresholds = stride(from: 40, through: 64, by: 4).map { String(format: "%.2f", Double($0) / 100) }
+    let similarityMetrics = [0.0, 64].map { minimumFaceSide in
+        let labeled = allFaces.filter { faces[$0].identity != nil && faces[$0].sidePixels >= minimumFaceSide }
+        var different: [Float] = []
+        var same: [Float] = []
+        for first in labeled.indices {
+            for second in labeled.indices where second > first {
+                if faces[labeled[first]].identity == faces[labeled[second]].identity {
+                    same.append(similarities[labeled[first] * faces.count + labeled[second]])
+                } else {
+                    different.append(similarities[labeled[first] * faces.count + labeled[second]])
+                }
+            }
+        }
+        return SimilarityMetrics(
+            minimumFaceSide: minimumFaceSide,
+            differentPairs: different.count,
+            maximumDifferentSimilarity: Double(different.max() ?? 0),
+            differentPairsAbove: Dictionary(uniqueKeysWithValues: reportedThresholds.map { key in (key, different.filter { Double($0) >= Double(key)! }.count) }),
+            samePairs: same.count,
+            samePairRatioAbove: Dictionary(
+                uniqueKeysWithValues: reportedThresholds.map { key in (key, same.isEmpty ? 0 : Double(same.filter { Double($0) >= Double(key)! }.count) / Double(same.count)) })
+        )
+    }
+
     // 写真ライブラリの中の写真の組: 写真の組の写真を、顔の無い写真と混ぜて 1 年に散らし、アプリの facePhotoAssetLocalIdentifiers で調べる写真を選ぶ
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -475,14 +600,11 @@ func measure(arguments: [String]) async throws {
     let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1))!
     let expectedInLibrary = identitiesWithPhotos(members: allFaces, faces: faces, minimumPhotoCount: 3)
     let facesByPhoto = Dictionary(grouping: allFaces) { faces[$0].photoIndex }
-    let libraryMethods = [
-        methods.first { $0.name == String(format: "single t=%.2f side>=0", tuning.sameFaceSimilarity) }!
-    ] + methods.filter { $0.name.hasPrefix("core t=0.45 + centroid t=0.50") }
     var libraryMetrics: [LibraryMetrics] = []
-    for method in libraryMethods {
+    for method in methods where ["single t=0.40 side>=0", "single t=0.52 side>=64", "single t=0.56 side>=64", "single t=0.60 side>=64"].contains(method.name) {
         for libraryPhotoCount in [photos.count, 5_000, 20_000] {
             // 300 は今の上限、写真ライブラリの枚数は全部を調べる時
-            for limit in Set([300, 1_000, 3_000, 10_000].filter { $0 < libraryPhotoCount } + [libraryPhotoCount]).sorted() {
+            for limit in Set([300, 1_000, 3_000, 5_000, 10_000].filter { $0 < libraryPhotoCount } + [libraryPhotoCount]).sorted() {
                 var results: [(scanned: Int, found: Double, page: Int, mixed: Int)] = []
                 // 5: 乱数の種を変えて繰り返す回数。写真の撮影日時の散らし方による揺れをならす見当
                 for seed in 0..<5 {
@@ -498,7 +620,7 @@ func measure(arguments: [String]) async throws {
                     ).compactMap(Int.init)
                     let members = scanned.flatMap { facesByPhoto[$0] ?? [] }.filter { faces[$0].sidePixels >= method.minimumFaceSide }
                     let metrics = evaluate(
-                        method: method.name, clusters: members.isEmpty ? [] : method.cluster(members), faces: faces, expectedIdentities: expectedInLibrary,
+                        method: method.name, split: "all", clusters: members.isEmpty ? [] : method.cluster(members), faces: faces, expectedIdentities: expectedInLibrary,
                         frequentIdentities: frequentIdentities, minimumPhotoCount: tuning.minimumPersonPhotoCount, peopleCount: tuning.peopleCount)
                     results.append((scanned.count, metrics.foundRatio, metrics.pageFrequentFound, metrics.mixedClusters))
                 }
@@ -542,32 +664,55 @@ func measure(arguments: [String]) async throws {
         appGroupFacesMatches: appGroupFacesMatches,
         clustering: clusteringMetrics,
         library: libraryMetrics,
-        scale: scaleMetrics
+        scale: scaleMetrics,
+        scaling: scalingMetrics,
+        similarity: similarityMetrics,
+        detection: DetectionMetrics(
+            appFaces: faces.count,
+            rectangles1024Faces: photos.map(\.rectangles1024).reduce(0, +),
+            rectangles2048Faces: photos.map(\.rectangles2048).reduce(0, +),
+            photosWithoutAppFaces: photos.indices.filter { facesByPhoto[$0] == nil }.count,
+            photosWithoutAppFacesButRectangles2048: photos.indices.filter { facesByPhoto[$0] == nil && photos[$0].rectangles2048 > 0 }.count,
+            appFacesSmallerThan64: faces.filter { $0.sidePixels < 64 }.count
+        )
     )
     try FileManager.default.createDirectory(at: resultDirectory, withIntermediateDirectories: true)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     try encoder.encode(summary).write(to: resultDirectory.appendingPathComponent("summary.json"))
 
-    // 読むための表: 今の作りと、混ざった束が 0 の束ね方のうち出た人の割合の高い 15 個
+    // 読むための表 (全部の数字は summary.json)
     var lines = [
         "写真 \(summary.photoCount) 枚 / 顔のある写真 \(summary.photosWithFaces) / 顔が 1 つの写真 \(summary.singleFacePhotos) / 顔 \(summary.faceCount) / 正解の付いた顔 \(summary.labeledFaceCount) (外した正解 \(droppedLabelCount))",
         String(format: "1 枚の中央値: 読む %.4f 秒 / 顔を見つける %.4f 秒 / 顔の数値 %.4f 秒", summary.medianLoadSeconds, summary.medianDetectSeconds, summary.medianFeatureSeconds),
         "アプリの groupFaces と同じ結果: \(appGroupFacesMatches)",
+        "見落とし: アプリの顔 \(summary.detection.appFaces) (64 px 未満 \(summary.detection.appFacesSmallerThan64)) / 枠だけ 1024 \(summary.detection.rectangles1024Faces) / 枠だけ 2048 \(summary.detection.rectangles2048Faces) / アプリで顔 0 の写真 \(summary.detection.photosWithoutAppFaces) (うち枠だけ 2048 で見つかる \(summary.detection.photosWithoutAppFacesButRectangles2048))",
         "",
-        "| 束ね方 | 最少の枚数 | 出た人 / 出るべき人 | 割合 | 割れた余分な束 | 混ざった束 (顔) | 出た束 | 正解の無い束 | ページのよく写る人 | ページの混ざった束 |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "最少 3 枚。各組: 出た人/出るべき人 混ざった束 同じ写真の顔が入った束 割れた余分な束",
+        "",
+        "| 束ね方 | all | A | B | ページのよく写る人 (all) |",
+        "| --- | --- | --- | --- | --- |",
     ]
-    let baselineName = String(format: "single t=%.2f side>=0", tuning.sameFaceSimilarity)
-    for row: ClusteringMetrics in [
-        clusteringMetrics.filter { $0.method == baselineName },
-        Array(clusteringMetrics.filter { $0.mixedClusters == 0 && $0.method != baselineName }.sorted { ($1.foundRatio, -$1.splitExtraClusters) < ($0.foundRatio, -$0.splitExtraClusters) }.prefix(15)),
-        Array(clusteringMetrics.filter { $0.mixedClusters > 0 }.sorted { $0.foundRatio > $1.foundRatio }.prefix(5)),
-    ].joined() {
+    for method in methods {
+        let rows = ["all", "A", "B"].map { split in clusteringMetrics.first { $0.method == method.name && $0.split == split && $0.minimumPhotoCount == 3 }! }
+        lines.append(
+            "| \(method.name) | "
+                + rows.map { "\($0.foundPeople)/\($0.expectedPeople) 混\($0.mixedClusters) 同\($0.samePhotoClusters) 割\($0.splitExtraClusters)" }.joined(separator: " | ")
+                + " | \(rows[0].pageFrequentFound)/\(rows[0].pageFrequentTotal) |")
+    }
+    lines += ["", "| 正解の顔の大きさ | 別の人の組 | 最大 | " + reportedThresholds.map { "≥\($0) 別の組 / 同じ人の割合" }.joined(separator: " | ") + " |"]
+    lines.append("| --- | ---: | ---: | " + reportedThresholds.map { _ in "---:" }.joined(separator: " | ") + " |")
+    for row in similarityMetrics {
+        lines.append(
+            String(format: "| side>=%.0f | %d | %.3f | ", row.minimumFaceSide, row.differentPairs, row.maximumDifferentSimilarity)
+                + reportedThresholds.map { String(format: "%d / %.2f", row.differentPairsAbove[$0]!, row.samePairRatioAbove[$0]!) }.joined(separator: " | ") + " |")
+    }
+    lines += ["", "| 写真の割合 | 顔の大きさ | 近さ | 顔の数 | 出た人の割合 | 混ざった束 | 同じ写真の顔が入った束 |", "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for row in scalingMetrics {
         lines.append(
             String(
-                format: "| %@ | %d | %d / %d | %.2f | %d | %d (%d) | %d | %d | %d / %d | %d |", row.method, row.minimumPhotoCount, row.foundPeople, row.expectedPeople, row.foundRatio,
-                row.splitExtraClusters, row.mixedClusters, row.mixedFaces, row.shownClusters, row.unlabeledClusters, row.pageFrequentFound, row.pageFrequentTotal, row.pageMixedClusters))
+                format: "| %.2f | %.0f | %.2f | %.0f | %.2f | %.1f | %.1f |", row.fraction, row.minimumFaceSide, row.threshold, row.faceCount, row.foundRatio, row.mixedClusters,
+                row.samePhotoClusters))
     }
     lines += ["", "| 束ね方 | 写真ライブラリ | 顔を調べる上限 | 調べた写真の組の写真 | 出た人の割合 | ページのよく写る人 | 混ざった束 |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for row in libraryMetrics {
