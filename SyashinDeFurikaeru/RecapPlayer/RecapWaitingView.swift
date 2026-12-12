@@ -53,7 +53,7 @@ nonisolated func recapWaitingPreviewAssetLocalIdentifiers(photos: [LibraryPhoto]
 nonisolated let recapWaitingMinimumCardKinds = 5
 
 /// 流れる写真 1 枚に描く中身
-nonisolated enum RecapWaitingCardFill: Equatable, Sendable {
+nonisolated enum RecapWaitingCardFill: Hashable, Sendable {
     /// 読んだ写真の並びの index 番目の写真
     case image(index: Int)
     /// recapWaitingPalette の index 番目の色の四角
