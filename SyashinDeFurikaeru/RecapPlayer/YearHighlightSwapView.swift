@@ -47,7 +47,7 @@ struct YearHighlightSwapView: View {
 
     /// 12 選の slotIndex 番目の枠を選び直す画面。題にその枠の写真の月を出し、その月の写真を今の写真を先頭にして並べる
     private func slotChoices(slotIndex: Int) -> some View {
-        let choices = yearHighlightSlotChoices(highlights: page.highlights, slotIndex: slotIndex, monthlyHighlights: page.monthlyHighlights, calendar: page.calendar)
+        let choices = yearHighlightSlotChoices(highlights: page.highlights, slotIndex: slotIndex, monthlyEvaluations: page.monthlyEvaluations, calendar: page.calendar)
         return ScrollView {
             photoGrid(evaluations: choices, identifierPrefix: "recap_swap_choice", checkedIndex: 0) { index, evaluation in
                 Button {
@@ -151,13 +151,13 @@ struct YearHighlightSwapView: View {
 }
 
 /// 12 選 (highlights) の slotIndex 番目 (0 から) の枠を選び直す画面に並べる写真。先頭はその枠の今の写真で、その後に、その写真と同じ月 (calendar で数えた月) の
-/// 月ごとのハイライト (monthlyHighlights。1 月から 12 月の順) のうち 12 選に入っていない写真を、月ごとのハイライトの順 (点数の高い順) に並べる。
+/// 評価済みの写真 (monthlyEvaluations。1 月から 12 月の順で、月の中は点数の高い順) のうち 12 選に入っていない写真を、monthlyEvaluations の順に並べる。
 /// 12 選のほかの枠の写真を除くのは、同じ写真が 2 つの枠に入らないようにするため。slotIndex が範囲の外の時は空
-nonisolated func yearHighlightSlotChoices(highlights: [PhotoEvaluation], slotIndex: Int, monthlyHighlights: [[PhotoEvaluation]], calendar: Calendar) -> [PhotoEvaluation] {
+nonisolated func yearHighlightSlotChoices(highlights: [PhotoEvaluation], slotIndex: Int, monthlyEvaluations: [[PhotoEvaluation]], calendar: Calendar) -> [PhotoEvaluation] {
     guard highlights.indices.contains(slotIndex) else { return [] }
     let monthIndex = calendar.component(.month, from: highlights[slotIndex].capturedAt) - 1
     return [highlights[slotIndex]]
-        + (monthlyHighlights.indices.contains(monthIndex) ? monthlyHighlights[monthIndex] : []).filter { candidate in
+        + (monthlyEvaluations.indices.contains(monthIndex) ? monthlyEvaluations[monthIndex] : []).filter { candidate in
             !highlights.contains { $0.assetLocalIdentifier == candidate.assetLocalIdentifier }
         }
 }

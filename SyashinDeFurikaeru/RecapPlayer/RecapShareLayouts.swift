@@ -488,12 +488,12 @@ nonisolated private let mosaicCells: [(column: Int, row: Int, columnSpan: Int, r
                 .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 30, size: size)))
                 .foregroundStyle(RecapColor.ink.color)
                 .recapSharePlaced(frame: recapShareFrame(x: 28, y: 20, width: 848, height: 50, size: size), alignment: .leading)
-            // 12: 月の数。60・12: 棒の幅と棒の間 (848 の幅に 12 本)
+            // 12: 月の数。60: 棒の幅。最初と最後の棒を台の内側の幅 848 の両端にそろえ、12 本を等しい間隔で並べる
             ForEach(Array(page.monthlyCounts.prefix(12).enumerated()), id: \.offset) { month, count in
                 let barHeight = 300 * CGFloat(count) / CGFloat(maximumCount)
                 RoundedRectangle(cornerRadius: recapShareScaled(designPixels: 8, size: size))
                     .fill((topMonth == month + 1 ? RecapColor.pink : RecapColor.ink).color)
-                    .recapSharePlaced(frame: recapShareFrame(x: 28 + CGFloat(month) * (60 + 12.4), y: 90 + 300 - barHeight, width: 60, height: max(barHeight, 4), size: size))
+                    .recapSharePlaced(frame: recapShareFrame(x: 28 + CGFloat(month) * (848 - 60) / 11, y: 90 + 300 - barHeight, width: 60, height: max(barHeight, 4), size: size))
             }
         }
         .recapSharePlaced(frame: recapShareFrame(x: 88, y: 1360, width: 904, height: 420, size: size))

@@ -300,7 +300,7 @@ struct RecapPlayerView: View {
         }
     }
 
-    /// 指を置いた時に止め、離した時に指の理由を外す。離した時の操作は recapTouchTarget で決め、ページのボタンの上の短いタップならそのボタンの操作を、
+    /// 指を置いた時に止め、離した時に指の理由を外す。離した時の操作は recapTouchTarget で決め、ページのボタンの上で離したならそのボタンの操作を、
     /// 12 選のページの写真の枠の上の短いタップならページを送らずにその枠を選び直すシートを開き、それ以外は画面 (大きさ size) の右半分なら次へ、左半分なら前へ進む (RecapPlaybackClock.endTouch)。
     /// 指を置いたままアプリが後ろへ回った時は onChange(of: scenePhase) が置いた時刻を捨てていて、その後に届く離した通知では何もしない
     private func pageGesture(size: CGSize, pageIndex: Int) -> some Gesture {
@@ -392,14 +392,15 @@ nonisolated enum RecapTouchTarget: Equatable, Sendable {
 }
 
 /// page (今のページ。ページの絵の大きさ size) の上の location (ページの絵の座標) を pressedSeconds 秒押して離した時の操作。
-/// 短いタップ (recapTapMaximumSeconds 秒より短い) は、ページのボタンの位置 actionFrame (ページの絵の座標。ボタンが無いページは nil) の上ならボタンを、12 選のページの写真の枠の上ならその枠を、それ以外は recapTouchAction を返す。
-/// ボタンは写真の枠とページを送る操作より優先する。長押しはどこでも recapTouchAction (ページを変えない) を返す
+/// ページのボタンの位置 actionFrame (ページの絵の座標。ボタンが無いページは nil) の上で離した時は、押していた長さにかかわらずボタンを返す (SwiftUI の Button と同じく、ボタンの上で離せば押したことにする)。
+/// それ以外は、短いタップ (recapTapMaximumSeconds 秒より短い) なら 12 選のページの写真の枠の上でその枠を、ほかは recapTouchAction を返し、長押しは recapTouchAction (ページを変えない) を返す。
+/// ボタンは写真の枠とページを送る操作より優先する
 nonisolated func recapTouchTarget(page: any RecapPage, location: CGPoint, size: CGSize, pressedSeconds: Double, actionFrame: CGRect?) -> RecapTouchTarget {
-    guard pressedSeconds < recapTapMaximumSeconds else {
-        return .page(recapTouchAction(touchX: location.x, width: size.width, pressedSeconds: pressedSeconds))
-    }
     if let action = page.action, let actionFrame, actionFrame.contains(location) {
         return .pageAction(action)
+    }
+    guard pressedSeconds < recapTapMaximumSeconds else {
+        return .page(recapTouchAction(touchX: location.x, width: size.width, pressedSeconds: pressedSeconds))
     }
     if let page = page as? YearHighlightsPage, let slotIndex = yearHighlightSlotIndex(location: location, count: page.highlights.count, size: size) {
         return .yearHighlightSlot(slotIndex)

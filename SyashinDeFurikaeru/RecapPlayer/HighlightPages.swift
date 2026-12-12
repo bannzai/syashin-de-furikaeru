@@ -133,7 +133,7 @@ nonisolated let recapAwardTextScales: [CGFloat] = [1, 0.9, 0.8, 0.7, 0.6, 0.5, r
 
 /// 賞の札の中の文字のいちばん小さい倍率。
 /// 0.4: PCC の指示文は賞の名前と講評の字数を決めていないため、モックより長い賞の名前 (22 字) と講評 (2 文で約 80 字) を
-/// 札がいちばん低くなる共有の画像 (1080 × 1920) でも収められる倍率に、それより少し長い文のための余りを足した下限。
+/// 札がいちばん低くなる縦横比 9:16 の絵 (値を決めた時に、ページの画像を共有していた 1080 × 1920 の大きさ) でも収められる倍率に、それより少し長い文のための余りを足した下限。
 /// これでも収まらない時は末尾を … で切る (0.4 倍で収まることはテスト longAwardTextFitsAtMinimumScale で確かめる)
 nonisolated let recapAwardTextMinimumScale: CGFloat = 0.4
 
@@ -164,9 +164,10 @@ nonisolated struct YearHighlightsPage: RecapPage {
     let year: Int
     /// 今の 1 年のハイライト (yearHighlights が返した並び)
     let highlights: [PhotoEvaluation]
-    /// 1 月から 12 月の順の、月ごとのハイライト (monthlyHighlights が返したもの。12 選に入っている写真も含む)。枠を選び直す時に、その月の写真から選ぶ
-    let monthlyHighlights: [[PhotoEvaluation]]
-    /// 月ごとのハイライトを月に分けた暦。12 選の写真の月を、月ごとのハイライトと同じ暦で数えるために持つ
+    /// 1 月から 12 月の順の、その月の評価済みの写真 (写真ライブラリにある写真の評価すべてを撮った月で分け、点数の高い順に並べたもの。12 選に入っている写真も含む)。
+    /// 枠を選び直す時に、その月の写真から選ぶ
+    let monthlyEvaluations: [[PhotoEvaluation]]
+    /// 評価済みの写真を月に分けた暦。12 選の写真の月を、monthlyEvaluations と同じ暦で数えるために持つ
     let calendar: Calendar
     /// 写真ライブラリの識別子ごとの、画面に描く写真。読めなかった写真は入れない (色の四角で描く)
     let photoImages: [String: CGImage]
@@ -645,7 +646,7 @@ nonisolated func monthlyHighlightPhotoFrames(count: Int) -> [CGRect] {
 /// 格子は画面の (originX, originY) から幅 width・高さ height (画面の幅・高さを 1 とした割合) の範囲に並べ、写真の間はモックの幅 390 の画面での gap ポイント空ける。size は画面の大きさ。
 /// 写真の 1 辺は、幅いっぱいに並べた大きさにし、段の数が多くて高さに収まらない時だけ高さに収まる大きさまで小さくする (開発者メニューで 12 選の枚数を増やした時にページからはみ出さないため)。
 /// 段が多い時は、段の間の合計が高さの 20% を超えないよう写真の間を狭める (写真の 1 辺が 0 になっても間だけで高さを超えないようにするため)。
-/// 高さに合わせて小さくした時は、格子を幅のまん中に寄せる (縦横比が画面と違う共有の画像 (1080 × 1920) で、右にだけ空きができないようにするため)
+/// 高さに合わせて小さくした時は、格子を幅のまん中に寄せる (縦横比が画面と違う絵 (値を決めた時に、ページの画像を共有していた 1080 × 1920 の大きさ) で、右にだけ空きができないようにするため)
 nonisolated func recapSquareGridCellFrame(index: Int, count: Int, columnCount: Int, originX: Double, originY: Double, width: Double, height: Double, gap: Double, size: CGSize) -> CGRect {
     let columns = max(columnCount, 1)
     let rows = max((count + columns - 1) / columns, 1)

@@ -171,7 +171,7 @@ struct YearHighlightSlotTests {
         )
     }
 
-    /// 8 月に 4 枚 (点数の高い順に a・b・c・d)、1 月に 1 枚 (j) の月ごとのハイライト
+    /// 8 月に 4 枚 (点数の高い順に a・b・c・d)、1 月に 1 枚 (j) の評価済みの写真
     private var monthly: [[PhotoEvaluation]] {
         var monthly = Array(repeating: [PhotoEvaluation](), count: 12)
         monthly[7] = [evaluation(identifier: "a", score: 90, month: 8), evaluation(identifier: "b", score: 80, month: 8), evaluation(identifier: "c", score: 70, month: 8), evaluation(identifier: "d", score: 60, month: 8)]
@@ -179,30 +179,30 @@ struct YearHighlightSlotTests {
         return monthly
     }
 
-    /// 先頭は枠の今の写真で、その後に同じ月の月ごとのハイライトのうち 12 選に入っていない写真が点数の高い順に並ぶ。
+    /// 先頭は枠の今の写真で、その後に同じ月の評価済みの写真のうち 12 選に入っていない写真が点数の高い順に並ぶ。
     /// 同じ月の 12 選のほかの枠の写真 (c) は並ばない (同じ写真が 2 つの枠に入らないため)
     @Test func currentPhotoComesFirstAndOtherSlotsAreExcluded() {
         let highlights = [evaluation(identifier: "a", score: 90, month: 8), evaluation(identifier: "j", score: 50, month: 1), evaluation(identifier: "c", score: 70, month: 8)]
-        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: 0, monthlyHighlights: monthly, calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["a", "b", "d"])
-        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: 2, monthlyHighlights: monthly, calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["c", "b", "d"])
+        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: 0, monthlyEvaluations: monthly, calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["a", "b", "d"])
+        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: 2, monthlyEvaluations: monthly, calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["c", "b", "d"])
     }
 
     /// その月にほかに選べる写真が無い時は、今の写真だけが並ぶ (画面はその旨を出す)
     @Test func onlyCurrentPhotoWhenMonthHasNoOtherChoices() {
-        #expect(yearHighlightSlotChoices(highlights: [evaluation(identifier: "j", score: 50, month: 1)], slotIndex: 0, monthlyHighlights: monthly, calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["j"])
+        #expect(yearHighlightSlotChoices(highlights: [evaluation(identifier: "j", score: 50, month: 1)], slotIndex: 0, monthlyEvaluations: monthly, calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["j"])
     }
 
-    /// 枠の写真が月ごとのハイライトに入っていない時 (12 選はその月の 6 枚目以降からも選ばれる) も、今の写真が先頭に並び、その月の月ごとのハイライトが続く
+    /// 枠の写真が monthlyEvaluations に無い時も、今の写真が先頭に並び、その月の評価済みの写真が続く
     @Test func currentPhotoOutsideMonthlyHighlightsStillComesFirst() {
-        #expect(yearHighlightSlotChoices(highlights: [evaluation(identifier: "e", score: 55, month: 8)], slotIndex: 0, monthlyHighlights: monthly, calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["e", "a", "b", "c", "d"])
+        #expect(yearHighlightSlotChoices(highlights: [evaluation(identifier: "e", score: 55, month: 8)], slotIndex: 0, monthlyEvaluations: monthly, calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["e", "a", "b", "c", "d"])
     }
 
-    /// 範囲の外の枠と、月ごとのハイライトが 12 か月分無い時
+    /// 範囲の外の枠と、monthlyEvaluations が 12 か月分無い時
     @Test func outOfRangeSlotAndShortMonthlyHighlights() {
         let highlights = [evaluation(identifier: "a", score: 90, month: 8)]
-        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: 1, monthlyHighlights: monthly, calendar: tokyoCalendar).isEmpty)
-        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: -1, monthlyHighlights: monthly, calendar: tokyoCalendar).isEmpty)
-        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: 0, monthlyHighlights: [], calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["a"])
+        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: 1, monthlyEvaluations: monthly, calendar: tokyoCalendar).isEmpty)
+        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: -1, monthlyEvaluations: monthly, calendar: tokyoCalendar).isEmpty)
+        #expect(yearHighlightSlotChoices(highlights: highlights, slotIndex: 0, monthlyEvaluations: [], calendar: tokyoCalendar).map(\.assetLocalIdentifier) == ["a"])
     }
 
     /// 月は渡した暦で数える。東京の 2 月 1 日 3 時 (UTC では 1 月 31 日) に撮った写真の枠は、東京の暦では 2 月の写真から選ぶ
@@ -223,7 +223,7 @@ struct YearHighlightSlotTests {
                     )
                 ],
                 slotIndex: 0,
-                monthlyHighlights: monthly,
+                monthlyEvaluations: monthly,
                 calendar: tokyoCalendar
             ).map(\.assetLocalIdentifier) == ["early", "f"]
         )
@@ -236,7 +236,7 @@ struct YearHighlightSlotTests {
             yearHighlightsAfterSwap(
                 highlights: highlights,
                 index: 0,
-                replacementAssetLocalIdentifier: yearHighlightSlotChoices(highlights: highlights, slotIndex: 0, monthlyHighlights: monthly, calendar: tokyoCalendar)[1].assetLocalIdentifier
+                replacementAssetLocalIdentifier: yearHighlightSlotChoices(highlights: highlights, slotIndex: 0, monthlyEvaluations: monthly, calendar: tokyoCalendar)[1].assetLocalIdentifier
             ) == ["b", "j"]
         )
     }

@@ -40,7 +40,7 @@ struct RecapTouchTargetTests {
                     capturedAt: tokyoCalendar.date(from: DateComponents(year: 2026, month: index + 1, day: 10, hour: 12))!
                 )
             },
-            monthlyHighlights: Array(repeating: [], count: 12),
+            monthlyEvaluations: Array(repeating: [], count: 12),
             calendar: tokyoCalendar,
             photoImages: [:]
         )
@@ -86,10 +86,17 @@ struct RecapTouchTargetTests {
         }
     }
 
-    /// 長押しは、ボタン・写真の枠の上でもページを変えない (止めていただけ)
-    @Test func longPressNeverPerformsAction() {
-        #expect(recapTouchTarget(page: yearHighlightsPage, location: CGPoint(x: 201, y: 798), size: size, pressedSeconds: recapTapMaximumSeconds, actionFrame: swapButtonFrame) == .page(.none))
-        #expect(recapTouchTarget(page: yearHighlightsPage, location: slotCenter(index: 0), size: size, pressedSeconds: 1, actionFrame: swapButtonFrame) == .page(.none))
+    /// ボタンの上で離した時は、長押し (recapTapMaximumSeconds 秒以上) でもボタンの操作を返す (SwiftUI の Button と同じ)
+    @Test func longPressOnButtonPerformsAction() {
+        for pressedSeconds in [recapTapMaximumSeconds, 1, 5] {
+            #expect(recapTouchTarget(page: yearHighlightsPage, location: CGPoint(x: 201, y: 798), size: size, pressedSeconds: pressedSeconds, actionFrame: swapButtonFrame) == .pageAction(.swapYearHighlight))
+        }
+    }
+
+    /// ボタンの外の長押しは、写真の枠の上でもページを変えない (止めていただけ)
+    @Test func longPressOutsideButtonChangesNothing() {
+        #expect(recapTouchTarget(page: yearHighlightsPage, location: slotCenter(index: 0), size: size, pressedSeconds: recapTapMaximumSeconds, actionFrame: swapButtonFrame) == .page(.none))
+        #expect(recapTouchTarget(page: yearHighlightsPage, location: CGPoint(x: 300, y: 770), size: size, pressedSeconds: 1, actionFrame: swapButtonFrame) == .page(.none))
     }
 
     /// ボタンの無いページでは、前のページで測ったボタンの位置が残っていても、その位置の短いタップはページを送る

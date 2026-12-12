@@ -219,10 +219,11 @@ struct RecapPagesTests {
         )
     }
 
-    /// 入れ替えた並びの 12 選がページ 6・7 に出て、ページ 6 は選び直しに使う月ごとのハイライト (12 選の写真も含む、月ごとのページと同じもの) を持つ
-    @Test func selectionIsUsedAndYearPageHasMonthlyHighlights() throws {
+    /// 入れ替えた並びの 12 選がページ 6・7 に出て、ページ 6 は選び直しに使う月ごとの評価済みの写真 (12 選の写真も含み、月ごとのハイライトの枚数で切らない) を持つ
+    @Test func selectionIsUsedAndYearPageHasMonthlyEvaluations() throws {
         var tuning = RecapTuning.standard
         tuning.highlightCount = 1
+        tuning.monthlyHighlightCount = 1
         let yearPage = try #require(
             recapPages(
                 year: 2026,
@@ -230,7 +231,7 @@ struct RecapPagesTests {
                 calendar: tokyoCalendar,
                 yearEvaluations: YearEvaluations(
                     year: 2026,
-                    evaluations: [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-3-10", score: 90)],
+                    evaluations: [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-1-20", score: 70), evaluation(identifier: "photo-3-10", score: 90)],
                     selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
                 ),
                 unavailableReason: nil,
@@ -242,12 +243,13 @@ struct RecapPagesTests {
             ).first { $0 is YearHighlightsPage } as? YearHighlightsPage
         )
         #expect(yearPage.highlights.map(\.assetLocalIdentifier) == ["photo-1-10"])
-        #expect(yearPage.monthlyHighlights.map { $0.map(\.assetLocalIdentifier) } == [["photo-1-10"], [], ["photo-3-10"], [], [], [], [], [], [], [], [], []])
+        #expect(yearPage.monthlyEvaluations.map { $0.map(\.assetLocalIdentifier) } == [["photo-1-20", "photo-1-10"], [], ["photo-3-10"], [], [], [], [], [], [], [], [], []])
         #expect(yearPage.action == .swapYearHighlight)
     }
 
-    /// ページに描く写真は、月ごとのハイライトと 12 選の写真で、写真ライブラリに無い写真は含まない
-    @Test func photoIdentifiersCoverMonthlyAndYearHighlights() {
+    /// ページと選び直しの画面に描く写真は、評価済みの写真すべて (月ごとのハイライトの枚数で切らない) と 12 選の写真で、写真ライブラリに無い写真は含まない。
+    /// photo-1-10 (1 月の 2 番目の点数で、月ごとのハイライト (月に 1 枚) にも 12 選 (photo-1-20) にも入らない) も、1 月の枠の選び直しに並ぶため読む
+    @Test func photoIdentifiersCoverAllEvaluationsAndYearHighlights() {
         var tuning = RecapTuning.standard
         tuning.monthlyHighlightCount = 1
         tuning.highlightCount = 1
@@ -263,7 +265,7 @@ struct RecapPagesTests {
                         evaluation(identifier: "photo-3-10", score: 10),
                         PhotoEvaluation(assetLocalIdentifier: "deleted", score: 99, awardTitle: "賞", comment: "講評", evaluatedAt: .distantPast, capturedAt: photos[0].creationDate),
                     ],
-                    selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
+                    selectedHighlightAssetLocalIdentifiers: ["photo-1-20"]
                 ),
                 unavailableReason: nil,
                 tuning: tuning

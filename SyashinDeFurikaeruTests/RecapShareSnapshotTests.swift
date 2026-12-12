@@ -93,15 +93,14 @@ struct RecapShareSnapshotTests {
 
     /// 案 B。上に選んでいる形 (spotlight) を中くらいの大きさで、その下に 9 つの形の小さな絵の帯を並べ、選んでいる形を枠で囲む
     private func proposalB(page: ShareSummaryPage, size: CGSize, scale: CGFloat) -> some View {
-        let previewSize = recapShareLayoutFittedSize(layout: .spotlight, areaSize: CGSize(width: 300 * scale, height: 420 * scale))
-        return ZStack(alignment: .top) {
+        ZStack(alignment: .top) {
             page.backgroundColor.color
             VStack(spacing: 18 * scale) {
                 Text("Pick a look and show it off")
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: 26 * scale))
                     .foregroundStyle(page.foregroundColor.color)
                     .padding(.top, 100 * scale)
-                recapShareLayoutView(layout: .spotlight, page: page, size: previewSize)
+                recapShareLayoutView(layout: .spotlight, page: page, size: recapShareLayoutFittedSize(layout: .spotlight, areaSize: CGSize(width: 300 * scale, height: 420 * scale)))
                     .clipShape(RoundedRectangle(cornerRadius: 16 * scale))
                 HStack(spacing: 8 * scale) {
                     ForEach(RecapShareLayout.allCases.prefix(5)) { layout in

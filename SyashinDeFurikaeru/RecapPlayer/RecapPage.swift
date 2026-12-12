@@ -39,7 +39,7 @@ nonisolated extension RecapPage {
     }
 }
 
-/// 入れ物がページの下に出すボタンの操作。ボタンはページの絵 (共有する画像) に入れず、入れ物が重ねる
+/// 入れ物がページの下に出すボタンの操作。ボタンはページの絵に入れず、入れ物が重ねる
 nonisolated enum RecapPageAction: Hashable, Sendable {
     /// 1 年のハイライト (12 選) の 1 枚を、月ごとのハイライトの別の写真に入れ替える
     case swapYearHighlight
