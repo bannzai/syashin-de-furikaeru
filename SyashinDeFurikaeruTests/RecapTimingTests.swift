@@ -67,6 +67,22 @@ struct RecapTimingTests {
         #expect(recorder.snapshot.waitingSeconds == nil)
     }
 
+    /// markWaitingPhotoAdded は、start の後に写真を足した時刻を足した順にすべて記録し、start の前は記録せず、もう一度 start すると消える
+    @Test func recordsWaitingPhotosUntilRestart() {
+        let recorder = RecapTimingRecorder()
+        recorder.markWaitingPhotoAdded()
+        #expect(recorder.snapshot.waitingPhotoSeconds.isEmpty)
+        recorder.start()
+        recorder.markWaitingPhotoAdded()
+        recorder.markWaitingPhotoAdded()
+        let seconds = recorder.snapshot.waitingPhotoSeconds
+        #expect(seconds.count == 2)
+        #expect(seconds.allSatisfy { $0 >= 0 })
+        #expect(seconds == seconds.sorted())
+        recorder.start()
+        #expect(recorder.snapshot.waitingPhotoSeconds.isEmpty)
+    }
+
     /// start の前の measure と markOpened は記録しない
     @Test func ignoresBeforeStart() async {
         let recorder = RecapTimingRecorder()

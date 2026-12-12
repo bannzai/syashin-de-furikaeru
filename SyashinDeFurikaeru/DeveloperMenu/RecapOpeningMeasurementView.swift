@@ -75,8 +75,8 @@ struct RecapOpeningMeasurementView: View {
         .navigationTitle("Recap opening time")
     }
 
-    /// snapshot の、押してから最初のページが出るまでの秒数・待つ間の画面が出るまでの秒数と段ごとの秒数の行
-    private func timingRows(snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval])) -> some View {
+    /// snapshot の、押してから最初のページが出るまでの秒数・待つ間の画面が出るまでの秒数・待つ間の画面に写真を足した時刻と段ごとの秒数の行
+    private func timingRows(snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval], waitingPhotoSeconds: [Double])) -> some View {
         // 8: 段ごとの行を、Form の行の中で詰まりすぎず 1 画面に収まるように離す間隔
         VStack(alignment: .leading, spacing: 8) {
             if let openSeconds = snapshot.openSeconds {
@@ -92,6 +92,12 @@ struct RecapOpeningMeasurementView: View {
                 // ja: 押してから待つ間の画面まで: %@ 秒
                 Text("Until waiting screen: \(secondsText(seconds: waitingSeconds)) s")
                     .accessibilityIdentifier("debug_recap_opening_measurement_waiting_seconds")
+            }
+            if !snapshot.waitingPhotoSeconds.isEmpty {
+                // ja: 待つ間の写真を足した時刻: %@ 秒
+                Text("Waiting photos added at: \(snapshot.waitingPhotoSeconds.map { secondsText(seconds: $0) }.joined(separator: ", ")) s")
+                    .font(.footnote.monospacedDigit())
+                    .accessibilityIdentifier("debug_recap_opening_measurement_waiting_photo_seconds")
             }
             ForEach(recapStageTimings(intervals: snapshot.intervals), id: \.stage) { timing in
                 // ja: %1$@: 実時間 %2$@ 秒・合計 %3$@ 秒・%4$lld 回 (%5$@〜%6$@ 秒)

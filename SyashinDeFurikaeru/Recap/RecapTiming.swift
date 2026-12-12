@@ -86,14 +86,19 @@ nonisolated func recapStageTimings(intervals: [RecapStageInterval]) -> [RecapSta
 nonisolated final class RecapTimingRecorder: Sendable {
     /// 時刻を測る時計 (端末が眠っている間も進む時計。待ち時間を測るため)
     private let clock = ContinuousClock()
-    /// 押した時刻・待つ間の画面が出た時刻・最初のページが出た時刻・記録した段の処理
-    private let state = Mutex<(startedAt: ContinuousClock.Instant?, waitingShownAt: ContinuousClock.Instant?, openedAt: ContinuousClock.Instant?, intervals: [RecapStageInterval])>(
-        (nil, nil, nil, [])
+    /// 押した時刻・待つ間の画面が出た時刻・最初のページが出た時刻・記録した段の処理・待つ間の画面に写真を足した時刻 (押してからの秒数、足した順)
+    private let state = Mutex<
+        (
+            startedAt: ContinuousClock.Instant?, waitingShownAt: ContinuousClock.Instant?, openedAt: ContinuousClock.Instant?, intervals: [RecapStageInterval],
+            waitingPhotoSeconds: [Double]
+        )
+    >(
+        (nil, nil, nil, [], [])
     )
 
     /// 「振り返りを見る」を押した時刻を今にし、前の記録を消す
     func start() {
-        state.withLock { $0 = (clock.now, nil, nil, []) }
+        state.withLock { $0 = (clock.now, nil, nil, [], []) }
     }
 
     /// 待つ間の画面が出た時刻を今にする。この回で既に出た時は何もしない (最初に出た時刻を測るため)。start の前に書いた時刻は start が消し、押した時刻の無い間は snapshot に出ない
@@ -101,6 +106,14 @@ nonisolated final class RecapTimingRecorder: Sendable {
         state.withLock { state in
             guard state.waitingShownAt == nil else { return }
             state.waitingShownAt = clock.now
+        }
+    }
+
+    /// 待つ間の画面に流す写真を 1 枚足した時刻を、押してからの秒数で記録する。押した時刻が無い時 (start を呼んでいない時) は何もしない
+    func markWaitingPhotoAdded() {
+        state.withLock { state in
+            guard let startedAt = state.startedAt else { return }
+            state.waitingPhotoSeconds.append((clock.now - startedAt) / .seconds(1))
         }
     }
 
@@ -130,13 +143,15 @@ nonisolated final class RecapTimingRecorder: Sendable {
         return try await operation()
     }
 
-    /// 押してから最初のページが出るまでの秒数 (まだ開いていない時は nil)、押してから待つ間の画面が出るまでの秒数 (出ていない時は nil) と、記録した段の処理
-    var snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval]) {
+    /// 押してから最初のページが出るまでの秒数 (まだ開いていない時は nil)、押してから待つ間の画面が出るまでの秒数 (出ていない時は nil)、記録した段の処理と、
+    /// 待つ間の画面に写真を足した時刻 (押してからの秒数、足した順)
+    var snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval], waitingPhotoSeconds: [Double]) {
         state.withLock { state in
             (
                 state.startedAt.flatMap { startedAt in state.openedAt.map { ($0 - startedAt) / .seconds(1) } },
                 state.startedAt.flatMap { startedAt in state.waitingShownAt.map { ($0 - startedAt) / .seconds(1) } },
-                state.intervals
+                state.intervals,
+                state.waitingPhotoSeconds
             )
         }
     }
