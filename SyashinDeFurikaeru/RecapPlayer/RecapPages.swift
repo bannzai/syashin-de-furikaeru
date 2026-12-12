@@ -125,6 +125,15 @@ nonisolated func recapPhotoAssetLocalIdentifiers(
     ) { first, _ in first }
 }
 
+/// 12 選の選び直しの画面に出す、ページに無い写真 assetLocalIdentifier を loadImage で長辺 recapPagePhotoLongEdgePixels ピクセルに読んで返す。読めなかった時は nil を返す。
+/// @concurrent: 写真の縮小は重い同期の処理で、呼んだ側 (選び直しの画面、MainActor) で動くと読む間の格子のスクロールと操作が止まるため、呼んだ側の外で動かす
+@concurrent nonisolated func loadRecapSwapChoiceImage(
+    assetLocalIdentifier: String,
+    loadImage: @Sendable (String, Int) async throws -> CGImage
+) async -> CGImage? {
+    try? await loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)
+}
+
 /// 開発者メニューの見本の月ごとの写真の枚数 (1 月から 12 月の順)。いちばん多い月 (8 月) が 1 つに決まり、少ない月と多い月の差が棒で見分けられる枚数にした
 nonisolated let sampleRecapMonthlyPhotoCounts = [86, 64, 152, 210, 98, 77, 143, 265, 120, 91, 58, 134]
 
