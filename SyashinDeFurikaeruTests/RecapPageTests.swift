@@ -93,6 +93,12 @@ struct RecapPageTests {
         #expect(recapMotionFinishedSeconds(tuning: tuning) == 0)
     }
 
+    /// 既定の 1 ページを見せる秒数は 5.6 秒 (owner の指定で 6 秒から 0.4 秒縮めた。issue #94)。ページの動き (数え上がりと切り替わり) は、次のページへ進む前に終わる
+    @Test func standardPageDurationLeavesTimeAfterMotion() {
+        #expect(RecapTuning.standard.pageDurationSeconds == 5.6)
+        #expect(recapMotionFinishedSeconds(tuning: .standard) < RecapTuning.standard.pageDurationSeconds)
+    }
+
     /// ページ 1 の数字は、渡した秒数だけで決まる (0 秒で 0、数え上がる秒数の後で本当の枚数、途中はその間)
     @Test func photoCountPageNumberIsDecidedByElapsedSeconds() {
         let page = PhotoCountPage(year: 2026, photoCount: 1234)
