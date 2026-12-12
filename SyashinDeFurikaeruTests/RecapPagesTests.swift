@@ -431,11 +431,10 @@ struct RecapPagesTests {
     @MainActor @Test func loadsSwapChoiceImageOffMainThreadWhenCalledFromMainActor() async {
         let loadImageCalls = LoadImageThreadCalls()
         #expect(
-            await loadRecapSwapChoiceImage(assetLocalIdentifier: "photo-1-10") { assetLocalIdentifier, longEdgePixels in
+            (await loadRecapSwapChoiceImage(assetLocalIdentifier: "photo-1-10") { assetLocalIdentifier, longEdgePixels in
                 await loadImageCalls.append(isMainThread: isOnMainThread())
-                #expect(longEdgePixels == recapPagePhotoLongEdgePixels)
                 return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels)
-            } != nil
+            }).map { max($0.width, $0.height) } == recapPagePhotoLongEdgePixels
         )
         #expect(await loadImageCalls.isMainThreadList == [false])
     }
