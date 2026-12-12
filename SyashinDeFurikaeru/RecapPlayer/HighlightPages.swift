@@ -465,9 +465,10 @@ nonisolated struct ShareSummaryPage: RecapPage {
 
     /// 形の画像を見せる場所 (画面の幅と高さを 1 とした割合)。見出しの下から、形の名前の行と入れ物の共有のボタンの上まで。
     /// x 0.04・幅 0.92: 画面の幅をほぼ使い、札の縁と影が画面の端に付かない余白 (owner の指摘「まだ真ん中が狭い」)。
-    /// y 0.175: 見出しの 1 行 (0.11〜0.17) の下。高さ 0.64: 札の下の名前と点の行 (約 45 ポイント) と、共有のボタン (iPhone 17 で画面の高さの約 88% から) を残した高さ。
-    /// 縦長 9:16 の形は高さで決まり、iPhone 17 で画面の幅の約 77% になる (見出しと名前の行とボタンを残すと、これより高くできない)
-    static let previewFrame = CGRect(x: 0.04, y: 0.175, width: 0.92, height: 0.64)
+    /// y 0.183: 見出しの 1 行 (0.12〜0.18) の下。高さ 0.622: 札の下の名前と点の行 (約 45 ポイント) と、点と共有のボタンの間 (iPhone 17 で約 15 ポイント、390×844 の端末で約 10 ポイント) を残した高さ。
+    /// 0.64 では点と共有のボタンの間が iPhone 17 で約 6 ポイント、390×844 の端末で約 1 ポイントに詰まった (Fable のレビューと Carbon の見た目の再レビューの指摘)。
+    /// 縦長 9:16 の形は高さで決まり、iPhone 17 で画面の幅の約 75% になる (見出しと名前の行とボタンを残すと、これより高くできない)
+    static let previewFrame = CGRect(x: 0.04, y: 0.183, width: 0.92, height: 0.622)
 
     /// 最後のページを開いた時に見せる形。spotlight: 正方形の grid より画面を大きく使い、開いた時に寂しく見えないため (Carbon の見た目のレビューの指摘)
     static let firstLayout = RecapShareLayout.spotlight
@@ -510,9 +511,9 @@ nonisolated struct ShareSummaryPage: RecapPage {
                     .lineLimit(1)
                     // 0.5: 長い言語でも 1 行に収まるまで縮められる見当
                     .minimumScaleFactor(0.5)
-                    // 幅は左右の余白を除いた幅。0.11〜0.17: 上の進み具合の線とページの名前の行の下の 1 行
+                    // 幅は左右の余白を除いた幅。0.12〜0.18: 上のページの名前の行の下の 1 行。0.11 では名前の行との間が約 3 ポイントに詰まった (Carbon の見た目の再レビューの指摘)
                     .frame(width: size.width * recapPageContentWidth, height: size.height * 0.06, alignment: .leading)
-                    .offset(x: size.width * recapPageSideInset, y: size.height * 0.11)
+                    .offset(x: size.width * recapPageSideInset, y: size.height * 0.12)
                 recapSharePreviewCard(layout: Self.firstLayout, page: self, screenSize: size)
                     .frame(width: Self.previewFrame.width * size.width, height: Self.previewFrame.height * size.height)
                     .offset(x: Self.previewFrame.minX * size.width, y: Self.previewFrame.minY * size.height)
@@ -524,6 +525,12 @@ nonisolated struct ShareSummaryPage: RecapPage {
 
 /// 最後のページで見せる形の画像の角の丸み (モックの幅 390 の画面でのポイント)。16: モックの共有のページの板の丸み
 nonisolated let recapSharePreviewCornerRadius: CGFloat = 16
+
+/// 最後のページの札の黒い縁の太さ (モックの幅 390 の画面でのポイント)。2.5: モックの札の黒い縁の太さ
+nonisolated let recapSharePreviewBorderWidth: CGFloat = 2.5
+
+/// 最後のページの札の、黒い縁の内側の白いふちの太さ (モックの幅 390 の画面でのポイント)。4: 写真のプリントのふちに見え、形の画像を小さくしすぎない太さ (Carbon の見た目の再レビューの案)
+nonisolated let recapSharePreviewWhiteRimWidth: CGFloat = 4
 
 /// 最後のページの札の、ぼかさない黒い影のずれ (モックの幅 390 の画面でのポイント)。4・6: ほかのページの傾けた黒い四角の影と同じずれ
 nonisolated let recapSharePreviewShadowOffset = CGSize(width: 4, height: 6)
@@ -541,19 +548,29 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
 
 /// 最後のページで、layout の形の画像を 1 枚の札として見せる絵。札と影を合わせた塊を、置いた場所の真ん中に置く (呼ぶ側が形を見せる場所の大きさの frame を付ける)。
 /// ページの絵 (ShareSummaryPage) と、入れ物が重ねる形の一覧 (RecapShareLayoutPicker) が同じ見た目で描く。
-/// 黒い縁と、ぼかさない黒い影を付ける。橙の地の形 (film・poster) の縁がページの橙に溶けて細く見え、札がぽつんと浮いて見えたため (Carbon の見た目のレビューの指摘)。共有する画像には縁と影を入れない
+/// 黒い縁と、ぼかさない黒い影を付ける。橙の地の形 (film・poster) の縁がページの橙に溶けて細く見え、札がぽつんと浮いて見えたため (Carbon の見た目のレビューの指摘)。
+/// 縁の内側には白いふちを挟み、形の画像はふちの内側に比を保って収める。黒い地の形 (grid・numbers) では黒い縁と影が札に溶け、橙の地の形ではページから面として分かれなかったため (Carbon の見た目の再レビューの指摘)。共有する画像には縁・ふち・影を入れない
 @MainActor func recapSharePreviewCard(layout: RecapShareLayout, page: ShareSummaryPage, screenSize: CGSize) -> some View {
     let cornerRadius = recapScaled(mockPoints: recapSharePreviewCornerRadius, size: screenSize)
+    let borderWidth = recapScaled(mockPoints: recapSharePreviewBorderWidth, size: screenSize)
+    let contentInset = borderWidth + recapScaled(mockPoints: recapSharePreviewWhiteRimWidth, size: screenSize)
+    let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
     let shadowOffset = CGSize(
         width: recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize),
         height: recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize)
     )
-    return recapShareLayoutView(layout: layout, page: page, size: recapSharePreviewCardSize(layout: layout, screenSize: screenSize))
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-        // 2.5: モックの札の黒い縁の太さ
-        .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(RecapColor.ink.color, lineWidth: recapScaled(mockPoints: 2.5, size: screenSize)))
-        .background(RoundedRectangle(cornerRadius: cornerRadius).fill(RecapColor.ink.color).offset(shadowOffset))
-        .offset(x: -shadowOffset.width / 2, y: -shadowOffset.height / 2)
+    return recapShareLayoutView(
+        layout: layout,
+        page: page,
+        size: recapShareLayoutFittedSize(layout: layout, areaSize: CGSize(width: cardSize.width - contentInset * 2, height: cardSize.height - contentInset * 2))
+    )
+    .clipShape(RoundedRectangle(cornerRadius: max(cornerRadius - contentInset, 0)))
+    .frame(width: cardSize.width, height: cardSize.height)
+    .background(RecapColor.white.color)
+    .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+    .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(RecapColor.ink.color, lineWidth: borderWidth))
+    .background(RoundedRectangle(cornerRadius: cornerRadius).fill(RecapColor.ink.color).offset(shadowOffset))
+    .offset(x: -shadowOffset.width / 2, y: -shadowOffset.height / 2)
 }
 
 /// layout の形の画像を、大きさ areaSize の場所に比を保ったまま収めた時の大きさ
