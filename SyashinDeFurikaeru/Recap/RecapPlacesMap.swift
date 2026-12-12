@@ -20,12 +20,12 @@ nonisolated struct LandRing: Equatable, Sendable {
     }
 }
 
-/// アプリに同梱した陸地の形のファイル (scripts/convert-natural-earth-land.py が書いたもの) の中身 data を、陸地の輪の並びにして返す。
+/// アプリに同梱した陸地の形のファイル (scripts/convert-natural-earth-land.py が書いたもの) の中身 fileData を、陸地の輪の並びにして返す。
 /// ファイルの形は、輪ごとに点の数 (UInt32) と、点ごとの経度・緯度 (Int16。1/100 度) を並べたもの (どれもリトルエンディアン)。
 /// 途中で切れている・空の時は nil (地図なしでページを出すため)
-nonisolated func landRings(data: Data) -> [LandRing]? {
-    guard !data.isEmpty else { return nil }
-    return data.withUnsafeBytes { buffer -> [LandRing]? in
+nonisolated func landRings(fileData: Data) -> [LandRing]? {
+    guard !fileData.isEmpty else { return nil }
+    return fileData.withUnsafeBytes { buffer -> [LandRing]? in
         var offset = 0
         var rings: [LandRing] = []
         while offset < buffer.count {
@@ -56,7 +56,7 @@ nonisolated func bundledLandRings() -> [LandRing]? {
     guard let url = Bundle.main.url(forResource: "natural-earth-land-10m", withExtension: "bin"), let data = try? Data(contentsOf: url) else {
         return nil
     }
-    return landRings(data: data)
+    return landRings(fileData: data)
 }
 
 /// 行った場所のページの地図に塗る 1 つの場所。同じ丸めた座標の場所は、月をまたいで 1 つにまとめる

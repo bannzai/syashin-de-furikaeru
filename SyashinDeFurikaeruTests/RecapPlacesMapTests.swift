@@ -37,7 +37,7 @@ struct RecapPlacesMapTests {
 
     /// 陸地の形のファイルを、輪ごとの点の並び (1/100 度を度に直したもの) と、点を囲む四角に読む。負の経度・緯度 (西経・南緯) も読む
     @Test func landRingsReadsRingsAndBounds() throws {
-        let rings = try #require(landRings(data: ringData([(13950, 3530), (13955, 3530), (-11824, -3405)]) + ringData([(0, 0), (100, 0), (0, 100)])))
+        let rings = try #require(landRings(fileData: ringData([(13950, 3530), (13955, 3530), (-11824, -3405)]) + ringData([(0, 0), (100, 0), (0, 100)])))
         #expect(rings.count == 2)
         #expect(rings[0].points == [CGPoint(x: 139.5, y: 35.3), CGPoint(x: 139.55, y: 35.3), CGPoint(x: -118.24, y: -34.05)])
         #expect(rings[0].bounds == CGRect(x: -118.24, y: -34.05, width: 139.55 + 118.24, height: 35.3 + 34.05))
@@ -47,10 +47,10 @@ struct RecapPlacesMapTests {
     /// 空のファイル・途中で切れたファイル (点の数に足りない・点の数の途中)・点の数が 0 の輪は読めない (nil) として、地図なしでページを出す
     @Test func landRingsRejectsBrokenData() {
         let ring = ringData([(0, 0), (100, 0), (0, 100)])
-        #expect(landRings(data: Data()) == nil)
-        #expect(landRings(data: ring.dropLast(1)) == nil)
-        #expect(landRings(data: ring + Data([1, 0])) == nil)
-        #expect(landRings(data: ringData([])) == nil)
+        #expect(landRings(fileData: Data()) == nil)
+        #expect(landRings(fileData: ring.dropLast(1)) == nil)
+        #expect(landRings(fileData: ring + Data([1, 0])) == nil)
+        #expect(landRings(fileData: ringData([])) == nil)
     }
 
     /// アプリに同梱した陸地の形を読める。日本の本州 (鎌倉市の 35.32 度・139.55 度) と台湾 (台北市) とアメリカの西海岸 (ロサンゼルス) を含み、海の上 (太平洋の真ん中) を含む陸地の輪は小さい島だけ
@@ -120,6 +120,13 @@ struct RecapPlacesMapTests {
         #expect(abs(center.y - 0.5) < 0.0001)
     }
 
+    /// 極に近い緯度でも、経度の幅は東西の 1 度の縮み (cos) を 0.1 で止めた分までしか広げない
+    @Test func regionNearPoleLimitsLongitudeSpan() {
+        let region = recapMapRegion(spots: [spot(latitude: 89, longitude: 0)], aspectRatio: 1.2, minimumSpanDegrees: 2)
+        // cos(89°) は約 0.017 で、止めないと経度の幅が 180 度を超える
+        #expect(abs((region.east - region.west) - 2 * (1 + 2 * recapPlacesMapPaddingRatio) * 1.2 / 0.1) < 0.0001)
+    }
+
     /// 南北に長い場所の並び (札幌と福岡) は、緯度の幅に余白を足した範囲になり、どの場所も枠の中 (余白の内側) に入る
     @Test func regionContainsAllSpotsWithPadding() {
         let spots = [spot(latitude: 43.06, longitude: 141.35), spot(latitude: 33.59, longitude: 130.40)]
@@ -142,6 +149,37 @@ struct RecapPlacesMapTests {
         #expect(abs(insideBounds.maxY - 0.5) < 0.0001)
         // 日付変更線の反対側の輪 (西経 175〜174 度。東経に直すと 185〜186 度)
         #expect(abs(recapMapLandPath(landRings: [LandRing(points: [CGPoint(x: -175, y: 0), CGPoint(x: -174, y: 0), CGPoint(x: -175, y: 1)])], region: region).boundingRect.minX - 0.75) < 0.0001)
+    }
+
+    /// 緯度の側だけが範囲から外れる輪 (経度は範囲に重なる) も描かない
+    @Test func landPathSkipsRingsOutsideLatitude() {
+        let region = RecapMapRegion(west: 0, east: 10, south: 0, north: 10)
+        #expect(recapMapLandPath(landRings: [LandRing(points: [CGPoint(x: 1, y: 50), CGPoint(x: 5, y: 50), CGPoint(x: 1, y: 55)])], region: region).isEmpty)
+        #expect(recapMapLandPath(landRings: [LandRing(points: [CGPoint(x: 1, y: -55), CGPoint(x: 5, y: -55), CGPoint(x: 1, y: -50)])], region: region).isEmpty)
+    }
+
+    /// 前に残した点から縦横とも枠の 0.002 より近い点は省き、省いて 3 点より少なくなった輪は描かない
+    @Test func landPathDropsClosePointsAndTinyRings() {
+        let region = RecapMapRegion(west: 0, east: 10, south: 0, north: 10)
+        var expectedPath = Path()
+        expectedPath.addLines([CGPoint(x: 0.1, y: 0.9), CGPoint(x: 0.5, y: 0.9), CGPoint(x: 0.5, y: 0.5)])
+        expectedPath.closeSubpath()
+        // 経度 1.01 度の点は、前の点 (1 度) から枠の幅の 0.001 しか離れていない
+        #expect(recapMapLandPath(landRings: [LandRing(points: [CGPoint(x: 1, y: 1), CGPoint(x: 1.01, y: 1), CGPoint(x: 5, y: 1), CGPoint(x: 5, y: 5)])], region: region) == expectedPath)
+        // 3 点とも枠の 0.002 より近い輪は 1 点しか残らない
+        #expect(recapMapLandPath(landRings: [LandRing(points: [CGPoint(x: 1, y: 1), CGPoint(x: 1.01, y: 1), CGPoint(x: 1, y: 1.01)])], region: region).isEmpty)
+    }
+
+    /// 枠から遠い点は、枠の幅と高さの 0.5 だけ外まで寄せて描く (枠の中の点の位置は変えない)
+    @Test func landPathClampsFarPointsNearFrame() {
+        let bounds = recapMapLandPath(
+            landRings: [LandRing(points: [CGPoint(x: 1, y: 1), CGPoint(x: 50, y: 1), CGPoint(x: 1, y: -40), CGPoint(x: 1, y: 5)])],
+            region: RecapMapRegion(west: 0, east: 10, south: 0, north: 10)
+        ).boundingRect
+        #expect(abs(bounds.minX - 0.1) < 0.0001)
+        #expect(abs(bounds.maxX - 1.5) < 0.0001)
+        #expect(abs(bounds.minY - 0.5) < 0.0001)
+        #expect(abs(bounds.maxY - 1.5) < 0.0001)
     }
 
     /// 場所が無い時は地図を作らない

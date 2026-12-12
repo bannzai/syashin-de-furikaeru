@@ -33,10 +33,10 @@ nonisolated struct PlacesPage: RecapPage {
     /// 地名の行を分ける列の数の上限。3: 3 列で地名の幅が画面の幅の 4 分の 1 ほどになり、それより細くすると長い地名が読めない大きさまで縮むため
     private static let maximumColumnCount = 3
 
-    /// size の画面に描く地図の位置と大きさ (ポイント)。見出しの下に、地図の幅と高さの比 (recapPlacesMapAspectRatio) で、ページの中身の幅いっぱいか、高さの上限 (mapMaximumHeight) まで。幅いっぱいにならない時は左右の真ん中に置く
+    /// size の画面に描く地図の位置と大きさ (ポイント)。見出しの下 (地図が無い時に地名の行が始まる位置) に、地図の幅と高さの比 (recapPlacesMapAspectRatio) で、ページの中身の幅いっぱいか、高さの上限 (mapMaximumHeight) まで。幅いっぱいにならない時は左右の真ん中に置く
     static func mapFrame(size: CGSize) -> CGRect {
         let height = min(size.width * recapPageContentWidth / recapPlacesMapAspectRatio, size.height * mapMaximumHeight)
-        return CGRect(x: (size.width - height * recapPlacesMapAspectRatio) / 2, y: size.height * (headingTop + headingHeight + 0.02), width: height * recapPlacesMapAspectRatio, height: height)
+        return CGRect(x: (size.width - height * recapPlacesMapAspectRatio) / 2, y: rowsTop(size: size), width: height * recapPlacesMapAspectRatio, height: height)
     }
 
     /// size の画面で、地名の行を並べる間の上の端 (ポイント)。地図がある時 (hasMap) は地図の下
