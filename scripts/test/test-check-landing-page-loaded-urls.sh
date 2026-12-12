@@ -46,12 +46,20 @@ expect "source の外の画像で落ちる" 1 page.html '<picture><source srcset
 expect "video の poster の外の画像で落ちる" 1 page.html '<video poster="https://example.com/p.jpg"></video>'
 expect "ページの中の相対パス (./ と ../) は通る" 0 page.html '<img src="./a.jpg"><img src="../b.jpg">'
 expect "iframe の srcdoc の中の外の画像で落ちる" 1 page.html '<iframe srcdoc="&lt;img src=&quot;https://example.com/x.png&quot;&gt;"></iframe>'
+expect "body の background の外の画像で落ちる" 1 page.html '<body background="https://example.com/x.png"></body>'
+expect "SVG の script の href の外のスクリプトで落ちる" 1 page.html '<svg><script href="https://example.com/x.js"></script></svg>'
+expect "SVG の script の xlink:href のスキームを省いた外のスクリプトで落ちる" 1 page.html '<svg><script xlink:href="//example.com/x.js"></script></svg>'
+expect "style 属性の image-set の文字列の外の画像で落ちる" 1 page.html '<div style="background-image:image-set(&quot;https://example.com/x.png&quot; 1x)"></div>'
+expect "コロンを含む alt や aria-label の文は通る" 0 page.html '<img src="/a.jpg" alt="Note: 3,482 photos" aria-label="Top month: August">'
 expect "ページの中の書体だけを読み込む CSS は通る" 0 page.css '@font-face{src:url("fonts/Unbounded-Black.ttf")}'
 expect "CSS の単引用符の外の書体で落ちる" 1 page.css "@font-face{src:url('https://example.com/f.ttf')}"
 expect "CSS の空白を挟んだ外の書体で落ちる" 1 page.css '@font-face{src:url( "//example.com/f.ttf" )}'
 expect "CSS のエスケープで書いたスキームの外の書体で落ちる" 1 page.css '@font-face{src:url("htt\70s://example.com/f.ttf")}'
 expect "CSS のコメントで区切った @import の外のスタイルで落ちる" 1 page.css '@import/**/"https://example.com/x.css";'
 expect "CSS のコメントの中の外の URL は読み込まないため通る" 0 page.css '/* url(https://example.com/x.png) */ body{background:url("fonts/a.png")}'
+expect "CSS の image-set の文字列の外の画像で落ちる" 1 page.css 'body{background-image:image-set("https://example.com/x.png" 1x)}'
+expect "CSS の image-set のエスケープで書いたスキームの外の画像で落ちる" 1 page.css 'body{background-image:image-set("htt\70s://example.com/x.png" 1x)}'
+expect "CSS の書体の名前の文字列は通る" 0 page.css 'body{font-family:"Zen Kaku Gothic New", sans-serif; content:"Note: \201C"}'
 expect "CSS の @import の外のスタイルで落ちる" 1 page.css '@import "https://example.com/x.css";'
 
 python3 "$script" > /dev/null 2>&1
