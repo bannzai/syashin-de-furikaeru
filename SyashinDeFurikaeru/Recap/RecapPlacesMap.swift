@@ -278,7 +278,8 @@ nonisolated func recapPlacesMap(spots: [RecapMapSpot], landRings: [LandRing], tu
 /// photos から year 年の月ごとの代表の場所を tuning の値 (月ごとに出す場所の数・同じ場所とみなす距離・座標を丸める桁) で選び、loadLandRings の陸地の形に塗った地図を返す。
 /// 地名を求める処理 (loadRecapPlaces) と同じ場所を選ぶが、地名が付かなかった場所も塗る (地図は端末の中で描き、地名の有無と関係なく撮った場所を示せるため)。
 /// 位置情報のある写真が無い時は陸地の形を読まずに nil、陸地の形を読めない時も nil (地図なしでページを出す)
-nonisolated func loadRecapPlacesMap(
+/// @concurrent: 陸地の形 (約 1.7 MB) の読み込みは重い同期の処理で、呼んだ側 (振り返りを開く画面、MainActor) で動くと待つ間の画面の動きが止まるため、呼んだ側の外で動かす
+@concurrent nonisolated func loadRecapPlacesMap(
     photos: [LibraryPhoto],
     year: Int,
     calendar: Calendar,

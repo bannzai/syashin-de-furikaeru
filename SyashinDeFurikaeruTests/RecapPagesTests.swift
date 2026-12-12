@@ -478,7 +478,7 @@ struct RecapPagesTests {
 }
 
 /// 今のスレッドが主スレッドか。async の文脈から Thread.isMainThread を直に読めないため同期の関数に分け、呼んだ所のスレッドで読むよう nonisolated にしている (既定の MainActor だと主スレッドへ移ってから読むため)
-private nonisolated func isOnMainThread() -> Bool {
+nonisolated func isOnMainThread() -> Bool {
     Thread.isMainThread
 }
 

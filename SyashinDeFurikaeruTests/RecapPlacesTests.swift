@@ -392,25 +392,6 @@ struct RecapPlacesTests {
         #expect(await places(placeSet: .maximum).count == 24)
         #expect(await places(placeSet: .noLocation).isEmpty)
     }
-}
-
-/// 地名を求める処理の見本。通信せず、決めた地名を返し、渡された座標を記録する
-private final class PlaceNameRecorder: Sendable {
-    /// 渡された座標 (渡された順)。地名を求める処理は別のタスクから呼ばれうるため Mutex で守る
-    private let coordinates = Mutex<[RoundedCoordinate]>([])
-
-    /// 渡された座標 (渡された順)
-    var requestedCoordinates: [RoundedCoordinate] {
-        coordinates.withLock { $0 }
-    }
-
-    /// names に載っている座標にはその地名を、載っていない座標には nil を返す、地名を求める処理
-    func placeName(names: [RoundedCoordinate: String]) -> @Sendable (RoundedCoordinate) async -> String? {
-        { coordinate in
-            self.coordinates.withLock { $0.append(coordinate) }
-            return names[coordinate]
-        }
-    }
 
     /// 地図がある時は、地図が見出しの下・地名の行の上にあり、ページの中身の幅に収まって左右の真ん中に置かれる。iPhone 17 の画面と共有の画像 (9:16) の両方で見る
     @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 1080, height: 1920)])
@@ -440,6 +421,25 @@ private final class PlaceNameRecorder: Sendable {
         for rowCount in [1, 6] {
             let columnCount = PlacesPage.columnCount(rowCount: rowCount, size: size, hasMap: true)
             #expect(PlacesPage.rowHeight(rowCount: rowCount, size: size, hasMap: true) * Double((rowCount + columnCount - 1) / columnCount) <= height + 0.001)
+        }
+    }
+}
+
+/// 地名を求める処理の見本。通信せず、決めた地名を返し、渡された座標を記録する
+private final class PlaceNameRecorder: Sendable {
+    /// 渡された座標 (渡された順)。地名を求める処理は別のタスクから呼ばれうるため Mutex で守る
+    private let coordinates = Mutex<[RoundedCoordinate]>([])
+
+    /// 渡された座標 (渡された順)
+    var requestedCoordinates: [RoundedCoordinate] {
+        coordinates.withLock { $0 }
+    }
+
+    /// names に載っている座標にはその地名を、載っていない座標には nil を返す、地名を求める処理
+    func placeName(names: [RoundedCoordinate: String]) -> @Sendable (RoundedCoordinate) async -> String? {
+        { coordinate in
+            self.coordinates.withLock { $0.append(coordinate) }
+            return names[coordinate]
         }
     }
 }

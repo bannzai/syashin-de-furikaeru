@@ -2,7 +2,7 @@
 
 出どころ・ライセンス・確かめた sha256 は assets/CREDITS.md「地図の陸地の形」が正。
 出力の形は、陸地の輪 (Polygon の外周と穴) ごとに、点の数 (UInt32) と、点ごとの経度・緯度 (Int16。1/100 度) を並べたもの (どれもリトルエンディアン)。
-1/100 度に丸めて、続けて同じ値になった点は 1 つにする。読む側は SyashinDeFurikaeru/Recap/RecapPlacesMap.swift の landRings(data:)。
+1/100 度に丸めて、続けて同じ値になった点は 1 つにする。読む側は SyashinDeFurikaeru/Recap/RecapPlacesMap.swift の landRings(fileData:)。
 動かした版: Python 3.13 (標準のライブラリだけを使う)。
 
 使い方: python3 -I convert-natural-earth-land.py <GeoJSON のパス> <出力のパス> [<確かめる sha256>]

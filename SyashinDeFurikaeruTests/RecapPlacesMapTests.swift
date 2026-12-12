@@ -267,6 +267,21 @@ struct RecapPlacesMapTests {
         #expect(map.frames[0].marks.map(\.weight) == [1, 0.5])
     }
 
+    /// 振り返りを開く画面 (MainActor) から呼んでも、陸地の形はメインのスレッドの外で読む (1.7 MB の形の読み込みで、待つ間の画面の動きを止めないため)
+    @MainActor @Test func loadPlacesMapReadsLandRingsOffMainThread() async {
+        let readOnMainThread = Mutex<Bool?>(nil)
+        _ = await loadRecapPlacesMap(
+            photos: [photo(identifier: "kyoto", month: 1, day: 1, latitude: 35.0116, longitude: 135.7681)],
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: .standard
+        ) {
+            readOnMainThread.withLock { $0 = isOnMainThread() }
+            return []
+        }
+        #expect(readOnMainThread.withLock { $0 } == false)
+    }
+
     /// 塗りは数え上がりに合わせて 1 月から順に現れ、ページが出た時はどの月も 0、数え上がりが終わるとどの月も 1
     @Test func markAppearanceFollowsCountUp() {
         let countUpSeconds = RecapTuning.standard.countUpSeconds
