@@ -49,6 +49,15 @@ jobs:
           grep -q "<title>Photo Recap</title>" _site/en.html
           grep -q "Photo Recap" _site/PrivacyPolicy-en.html
           grep -q "Photo Recap" _site/Terms-en.html
+          # 規約のページが文書の言語で出ていること (既定のテーマの layout は html の lang を site.lang からだけ出すため、docs/_layouts/default.html で置き換えた)
+          grep -q '<html lang="ja">' _site/Terms-ja.html
+          grep -q '<html lang="en">' _site/Terms-en.html
+          grep -q '<html lang="ja">' _site/PrivacyPolicy-ja.html
+          grep -q '<html lang="en">' _site/PrivacyPolicy-en.html
+          # 規約のページがスクリプトを読み込まないこと (既定のテーマの layout はページの外の cdnjs.cloudflare.com のスクリプトを読み込む)
+          if grep -E -l '<script[^>]* src=' _site/Terms-*.html _site/PrivacyPolicy-*.html; then
+            exit 1
+          fi
       - name: 紹介ページがページの外の画像・書体・スクリプト・スタイルを読み込まないことを確かめる
         # 利用者の閲覧の情報を GitHub 以外へ出さないため (issue #91)。読み込む URL を一覧に出し、外の URL があれば失敗する
         run: |

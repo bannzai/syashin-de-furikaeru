@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+{% comment %}
+  利用規約・プライバシーポリシーの layout。GitHub Pages の既定のテーマ (jekyll-theme-primer 0.6.0) の default layout を置き換える。
+  primer 0.6.0 の default layout は、html の lang を site.lang からだけ出して page.lang を読まず、ページの外 (cdnjs.cloudflare.com) のスクリプトを読み込むため。
+  出典: https://raw.githubusercontent.com/pages-themes/primer/v0.6.0/_layouts/default.html
+{% endcomment %}
+{% if page.lang == "en" %}{% assign app_name = site.title_en %}{% assign home_path = "/en" %}{% else %}{% assign app_name = site.title %}{% assign home_path = "/" %}{% endif %}
+<html lang="{{ page.lang | default: site.lang }}">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+{% seo %}
+    <link rel="stylesheet" href="{{ "/assets/css/style.css?v=" | append: site.github.build_revision | relative_url }}">
+  </head>
+  <body>
+    <div class="container-lg px-3 my-5 markdown-body">
+      {% if app_name != page.title %}
+      <h1><a href="{{ home_path | relative_url }}">{{ app_name }}</a></h1>
+      {% endif %}
+
+      {{ content }}
+    </div>
+  </body>
+</html>
