@@ -56,12 +56,12 @@ struct PhotoLibraryReadingTests {
         #expect(downsampledImage(imageData: Data("not an image".utf8), longEdgePixels: 1024) == nil)
     }
 
-    /// 写真のデータが渡された時は、そのデータを返す
     /// width × height の画像を、横に倒れた向き (right) として持つ UIImage
     private func sidewaysImage(width: Int, height: Int) throws -> UIImage {
         UIImage(cgImage: try #require(UIImage(data: try pngData(width: width, height: height))?.cgImage), scale: 1, orientation: .right)
     }
 
+    /// 写真のデータが渡された時は、そのデータを返す
     @Test func photoImageDataResultReturnsDataWhenProvided() throws {
         let data = Data([1, 2, 3])
         #expect(try photoImageDataResult(imageData: data, info: nil).get() == data)
@@ -88,7 +88,6 @@ struct PhotoLibraryReadingTests {
         }
     }
 
-    /// 画像として読めるデータは、長い辺を longEdgePixels に縮めた画像にする
     /// 縮めた画像が無い時は、写真のデータが無い時と同じく、info のエラーの domain と code を入れた dataUnavailable を返す
     @Test func photoThumbnailResultReportsErrorDomainAndCodeWhenImageIsMissing() {
         #expect(throws: PhotoImageLoadingError.dataUnavailable(errorDomain: "CloudPhotoLibraryErrorDomain", errorCode: 81)) {
@@ -111,6 +110,7 @@ struct PhotoLibraryReadingTests {
         #expect((image.width, image.height) == (2, 4))
     }
 
+    /// 画像として読めるデータは、長い辺を longEdgePixels に縮めた画像にする
     @Test func decodedPhotoImageShrinksReadableData() throws {
         let image = try decodedPhotoImage(imageData: try pngData(width: 2000, height: 1000), longEdgePixels: 1024)
         #expect((image.width, image.height) == (1024, 512))
