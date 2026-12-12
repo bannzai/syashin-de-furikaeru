@@ -3,7 +3,8 @@ import SwiftUI
 
 /// 1 年のハイライト (12 選) の 1 枚を選び直すシート。12 選の 1 つの枠について、その枠の写真の月の写真 (yearHighlightSlotChoices) を、今の写真を先頭 (左上) にチェックマーク付きで並べる。
 /// 12 選のページの枠をタップして開いた時 (initialSlotIndex がある時) はその枠の月の写真から始め、「写真を入れ替える」のボタンで開いた時は、先に選び直す枠を 12 選から選ぶ。
-/// 今の写真と別の写真を選ぶと、選び直した後の 12 選の並び (写真ライブラリの識別子) を onSelect に渡す。今の写真を選んだ時と取り消した時は onCancel を呼ぶ
+/// 今の写真と別の写真を選ぶと、選び直した後の 12 選の並び (写真ライブラリの識別子) を onSelect に渡す。今の写真を選んだ時と取り消した時は onCancel を呼ぶ。
+/// ページの写真 (page.photoImages) に無い写真は、画面に出た時に loadImage で読む (振り返りを開く時に、選び直しにだけ出る写真まで読んで待たせないため)
 struct YearHighlightSwapView: View {
     /// 選び直す 12 選のページ
     let page: YearHighlightsPage
@@ -13,6 +14,10 @@ struct YearHighlightSwapView: View {
     let onSelect: ([String]) -> Void
     /// 選び直さずに閉じる
     let onCancel: () -> Void
+    /// ページの写真に無い写真を、写真ライブラリの識別子から読む。読めない時は nil
+    let loadImage: @Sendable (String) async -> CGImage?
+    /// loadImage で読んだ写真 (写真ライブラリの識別子ごと)。シートを閉じると捨てる
+    @State private var loadedImages: [String: CGImage] = [:]
 
     /// initialSlotIndex があればその枠の月の写真を、無ければ 12 選から選び直す枠を選ぶ画面を出す。枠を選ぶと、その枠の月の写真の画面へ進む
     var body: some View {
@@ -111,13 +116,17 @@ struct YearHighlightSwapView: View {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    if let image = page.photoImages[evaluation.assetLocalIdentifier] {
+                    if let image = page.photoImages[evaluation.assetLocalIdentifier] ?? loadedImages[evaluation.assetLocalIdentifier] {
                         Image(decorative: image, scale: 1)
                             .resizable()
                             .scaledToFill()
                     } else {
-                        // 灰色: 写真を読めなかった場所を、写真と同じ大きさの四角で残す (ページの描き方と同じ)
+                        // 灰色: 写真を読めなかった場所と読んでいる間の場所を、写真と同じ大きさの四角で残す (ページの描き方と同じ)
                         Color(white: 0.5)
+                            .task(id: evaluation.assetLocalIdentifier) {
+                                guard let image = await loadImage(evaluation.assetLocalIdentifier) else { return }
+                                loadedImages[evaluation.assetLocalIdentifier] = image
+                            }
                     }
                 }
                 // 8: 格子の写真の角を少し落とす丸み

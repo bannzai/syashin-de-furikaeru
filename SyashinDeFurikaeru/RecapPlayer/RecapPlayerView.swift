@@ -36,6 +36,8 @@ struct RecapPlayerView: View {
     let onClose: () -> Void
     /// 12 選の写真を入れ替えた時に、入れ替えた後の 12 選の並び (写真ライブラリの識別子) を渡して呼ぶ。呼び出し側が並びを保存し、pages を作り直す
     let onSelectYearHighlights: ([String]) -> Void
+    /// 12 選の選び直しの画面で、ページの写真に無い写真を写真ライブラリの識別子から読む。読めない時は nil
+    let loadSwapChoiceImage: @Sendable (String) async -> CGImage?
     /// 振り返りの曲を鳴らすもの。呼び出し側が pages を作り直して渡しても、最初に受け取ったものを使い続ける (作り直すたびに曲が頭から鳴り直さないため)
     @State private var musicPlayer: any RecapMusicPlaying
     /// 設定の「音楽」。切っている時は曲を流さない
@@ -43,7 +45,7 @@ struct RecapPlayerView: View {
     /// アプリが前に出ているか。前に出ていない間 (別のアプリ・ホーム画面・コントロールセンター) は時計を止め、見ていないページへ進まないようにする
     @Environment(\.scenePhase) private var scenePhase
 
-    /// year 年の pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼ぶ。曲は musicPlayer で鳴らす。
+    /// year 年の pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼び、選び直しの画面でページに無い写真を loadSwapChoiceImage で読む。曲は musicPlayer で鳴らす。
     /// initialPauseReasons を渡した時は、その理由で止めた時計で始める。
     /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く。
     /// 呼び出し側が pages を作り直して渡しても (入れ替え・1 年のひとことが届いた時)、時計と musicPlayer は最初に作ったものを使い続ける。作り直した pages はページの数を変えない
@@ -56,13 +58,15 @@ struct RecapPlayerView: View {
         // []: アプリの画面は動いている時計で始める。止めた理由を渡すのは、指を置いている間・シートを開いている間の曲をテストで確かめる時だけ (テストからは指を置く・シートを開く操作を起こせないため)
         initialPauseReasons: Set<RecapPlaybackPauseReason> = [],
         onClose: @escaping () -> Void,
-        onSelectYearHighlights: @escaping ([String]) -> Void
+        onSelectYearHighlights: @escaping ([String]) -> Void,
+        loadSwapChoiceImage: @escaping @Sendable (String) async -> CGImage?
     ) {
         self.pages = pages
         self.year = year
         self.tuning = tuning
         self.onClose = onClose
         self.onSelectYearHighlights = onSelectYearHighlights
+        self.loadSwapChoiceImage = loadSwapChoiceImage
         var clock = RecapPlaybackClock(pageCount: pages.count, startDate: .now)
         for reason in initialPauseReasons {
             clock.pause(reason: reason, now: .now)
@@ -185,6 +189,8 @@ struct RecapPlayerView: View {
                     self.swappingYearHighlightsPage = nil
                 } onCancel: {
                     self.swappingYearHighlightsPage = nil
+                } loadImage: { [loadSwapChoiceImage] assetLocalIdentifier in
+                    await loadSwapChoiceImage(assetLocalIdentifier)
                 }
             }
         }
@@ -441,6 +447,7 @@ nonisolated func recapPageActionOpacity(pages: [any RecapPage], position: RecapP
         year: 2026,
         tuning: .standard,
         onClose: {},
-        onSelectYearHighlights: { _ in }
+        onSelectYearHighlights: { _ in },
+        loadSwapChoiceImage: { _ in nil }
     )
 }

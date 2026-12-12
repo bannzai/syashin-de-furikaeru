@@ -233,6 +233,9 @@ struct RecapHomeView: View {
                     onClose: { closeRecap() },
                     onSelectYearHighlights: { assetLocalIdentifiers in
                         Task { await saveYearHighlights(assetLocalIdentifiers: assetLocalIdentifiers) }
+                    },
+                    loadSwapChoiceImage: { [sources] assetLocalIdentifier in
+                        try? await sources.loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)
                     }
                 )
                 // 開いた時刻は、ページの並びを作って最初のページを画面に出した時にする (openedRecap を書いた時ではなく、利用者に見えた時を測るため)

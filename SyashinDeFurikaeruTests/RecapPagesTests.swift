@@ -117,6 +117,19 @@ struct RecapPagesTests {
         #expect(finding[4] is MonthlyHighlightPage)
     }
 
+    /// まとめの画像の場所の数は、行った場所のページと同じく、月が違っても同じ地名を 1 つと数える
+    @Test func sharePagePlaceCountCountsDistinctNames() throws {
+        #expect(
+            try #require(
+                pages(
+                    yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]),
+                    unavailableReason: nil,
+                    places: [RecapPlace(month: 1, name: "鎌倉市"), RecapPlace(month: 8, name: "鎌倉市"), RecapPlace(month: 8, name: "京都市")]
+                ).last as? ShareSummaryPage
+            ).placeCount == 2
+        )
+    }
+
     /// 顔を調べている間 (nil) は、keepsPeoplePage が false でも人のページを出す (探していることを書く)
     @Test func findingPeoplePageIsShownEvenWithoutKeeping() throws {
         #expect(try #require(pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil, people: nil).last as? PeoplePage).people == nil)
@@ -247,9 +260,8 @@ struct RecapPagesTests {
         #expect(yearPage.action == .swapYearHighlight)
     }
 
-    /// ページと選び直しの画面に描く写真は、評価済みの写真すべて (月ごとのハイライトの枚数で切らない) と 12 選の写真で、写真ライブラリに無い写真は含まない。
-    /// photo-1-10 (1 月の 2 番目の点数で、月ごとのハイライト (月に 1 枚) にも 12 選 (photo-1-20) にも入らない) も、1 月の枠の選び直しに並ぶため読む
-    @Test func photoIdentifiersCoverAllEvaluationsAndYearHighlights() {
+    /// ページに描く写真は、月ごとのハイライトと 12 選の写真で、写真ライブラリに無い写真は含まない
+    @Test func photoIdentifiersCoverMonthlyAndYearHighlights() {
         var tuning = RecapTuning.standard
         tuning.monthlyHighlightCount = 1
         tuning.highlightCount = 1
@@ -265,7 +277,7 @@ struct RecapPagesTests {
                         evaluation(identifier: "photo-3-10", score: 10),
                         PhotoEvaluation(assetLocalIdentifier: "deleted", score: 99, awardTitle: "賞", comment: "講評", evaluatedAt: .distantPast, capturedAt: photos[0].creationDate),
                     ],
-                    selectedHighlightAssetLocalIdentifiers: ["photo-1-20"]
+                    selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
                 ),
                 unavailableReason: nil,
                 tuning: tuning

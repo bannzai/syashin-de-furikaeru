@@ -186,7 +186,9 @@ struct DeveloperMenuView: View {
                     year: recapCalendar.component(.year, from: .now),
                     tuning: tuning,
                     onClose: { self.presentedUnavailableReason = nil },
-                    onSelectYearHighlights: { _ in }
+                    onSelectYearHighlights: { _ in },
+                    // 理由のページだけで開き、12 選の選び直しの画面を出さないため、読む写真が無い
+                    loadSwapChoiceImage: { _ in nil }
                 )
             }
         }

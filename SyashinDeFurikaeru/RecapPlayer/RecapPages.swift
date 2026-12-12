@@ -65,11 +65,12 @@ nonisolated func recapPages(
                 photoImages: photoImages,
                 yearComment: isYearCommentCurrent(yearComment: yearEvaluations.yearComment, highlights: highlights) ? yearEvaluations.yearComment?.text : nil
             ),
-            ShareSummaryPage(year: year, photoCount: photoCount, monthlyCounts: monthlyCounts, placeCount: places.count, highlights: highlights, photoImages: photoImages),
+            ShareSummaryPage(year: year, photoCount: photoCount, monthlyCounts: monthlyCounts, placeCount: recapPlaceCount(places: places), highlights: highlights, photoImages: photoImages),
         ]
 }
 
-/// recapPages がページと 12 選の選び直しの画面に描く写真 (評価済みの写真すべてと 12 選) の、写真ライブラリの識別子を返す。
+/// recapPages がページに描く写真 (月ごとのハイライトと 12 選) の、写真ライブラリの識別子を返す。
+/// 12 選の選び直しの画面にだけ出る写真 (月ごとのハイライトに入らない評価済みの写真) は含めない (選び直しの画面を開いた時に、その画面が読む)。
 /// yearEvaluations の評価のうち photos にある写真の評価だけから作る (recapPages と同じ)。
 /// unavailableReason (PCC を使えなかった理由) がある時は、recapPages が写真を描くページを出さないため空を返す
 nonisolated func recapPhotoAssetLocalIdentifiers(
@@ -82,7 +83,10 @@ nonisolated func recapPhotoAssetLocalIdentifiers(
     guard unavailableReason == nil else { return [] }
     let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
     return Set(
-        (yearEvaluations.evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }
+        (monthlyHighlights(
+            evaluations: yearEvaluations.evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) },
+            monthlyHighlightCount: tuning.monthlyHighlightCount, calendar: calendar
+        ).flatMap { $0 }
             + libraryYearHighlights(photos: photos, yearEvaluations: yearEvaluations, highlightCount: tuning.highlightCount))
             .map(\.assetLocalIdentifier)
     )
