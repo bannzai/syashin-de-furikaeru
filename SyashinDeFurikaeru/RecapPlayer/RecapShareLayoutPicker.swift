@@ -20,7 +20,8 @@ struct RecapShareLayoutPicker: View {
             height: ShareSummaryPage.previewFrame.height * screenSize.height
         )
         ZStack(alignment: .topLeading) {
-            // 一覧は画面の幅いっぱいにし、1 つの形を画面の幅の 1 枚にする。札の影が一覧の端で切れず、止まっている時に隣の形が見えないため (owner の指摘「両脇の四角いらない」)
+            // 一覧は画面の幅いっぱいにし、1 つの形を画面の幅の 1 枚にする。札の影が一覧の端で切れず、止まっている時に隣の形が見えないため (owner の指摘「両脇の四角いらない」)。
+            // 札の脇の余白のタップも一覧が受け、前のページへは戻らない。前のページへは、札のある帯の外 (見出しのあたりと、共有のボタンの脇) の左側のタップで戻る
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(RecapShareLayout.allCases) { layout in

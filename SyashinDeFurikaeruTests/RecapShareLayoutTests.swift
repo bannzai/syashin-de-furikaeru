@@ -155,6 +155,32 @@ struct RecapShareLayoutTests {
         #expect((image.width, image.height) == (60, 107))
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()) == ["share.png"])
     }
+
+    /// 最後のページの札は、iPhone 17 (402×874 ポイント) で正方形と 4:5 の形が画面の幅の 9 割を、縦長 9:16 の形も 4 分の 3 を使う
+    /// (owner の指摘「まだ真ん中が狭い」。9:16 は見出しと名前の行とボタンを残した高さで決まる)。どの形も、札とずらした影を合わせた塊が形を見せる場所からはみ出さず、比を保つ
+    @Test(arguments: RecapShareLayout.allCases)
+    func previewCardUsesMostOfScreenWidth(layout: RecapShareLayout) {
+        let screenSize = CGSize(width: 402, height: 874)
+        let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
+        #expect(cardSize.width / screenSize.width >= (layout.aspectRatio.height / layout.aspectRatio.width > 1.5 ? 0.75 : 0.9))
+        #expect(cardSize.width + recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize) <= ShareSummaryPage.previewFrame.width * screenSize.width + 0.001)
+        #expect(cardSize.height + recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize) <= ShareSummaryPage.previewFrame.height * screenSize.height + 0.001)
+        #expect(abs(cardSize.width / cardSize.height - layout.aspectRatio.width / layout.aspectRatio.height) < 0.001)
+    }
+
+    /// 最後のページを開いた時に見せる形は点の並びの先頭で、iPhone 17 で正方形の形より札の面積が大きい (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
+    @Test func firstLayoutIsLargerThanSquareAtFirstDot() {
+        let screenSize = CGSize(width: 402, height: 874)
+        let firstCardSize = recapSharePreviewCardSize(layout: ShareSummaryPage.firstLayout, screenSize: screenSize)
+        let squareCardSize = recapSharePreviewCardSize(layout: .grid, screenSize: screenSize)
+        #expect(firstCardSize.width * firstCardSize.height > squareCardSize.width * squareCardSize.height)
+        #expect(RecapShareLayout.allCases.first == ShareSummaryPage.firstLayout)
+    }
+
+    /// 形を見せる場所は画面の左右のまん中にある。ページの絵は札をこの場所に置き、入れ物が重ねる一覧は札を画面の幅のまん中に置くため、ずれるとページから一覧に替わる時に札が横に跳ねる
+    @Test func previewFrameIsHorizontallyCentered() {
+        #expect(abs(ShareSummaryPage.previewFrame.midX - 0.5) < 0.000_1)
+    }
 }
 
 /// 12 選の枠を選び直す画面に並べる写真 (yearHighlightSlotChoices) と、12 選のページの枠のタップ (yearHighlightSlotIndex) のテスト
@@ -260,23 +286,5 @@ struct YearHighlightSlotTests {
         #expect(recapSharePlaceCountText(placeCount: 0) == "-")
         #expect(recapSharePlaceCountText(placeCount: 1) == 1.formatted())
         #expect(recapSharePlaceCountText(placeCount: 1_234) == 1_234.formatted())
-    }
-
-    /// 最後のページの札は、iPhone 17 (402×874 ポイント) で正方形と 4:5 の形が画面の幅の 9 割を、縦長 9:16 の形も 4 分の 3 を使う
-    /// (owner の指摘「まだ真ん中が狭い」。9:16 は見出しと名前の行とボタンを残した高さで決まる)。どの形も、札とずらした影を合わせた塊が形を見せる場所からはみ出さず、比を保つ
-    @Test(arguments: RecapShareLayout.allCases)
-    func previewCardUsesMostOfScreenWidth(layout: RecapShareLayout) {
-        let screenSize = CGSize(width: 402, height: 874)
-        let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
-        #expect(cardSize.width / screenSize.width >= (layout.aspectRatio.height / layout.aspectRatio.width > 1.5 ? 0.75 : 0.9))
-        #expect(cardSize.width + recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize) <= ShareSummaryPage.previewFrame.width * screenSize.width + 0.001)
-        #expect(cardSize.height + recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize) <= ShareSummaryPage.previewFrame.height * screenSize.height + 0.001)
-        #expect(abs(cardSize.width / cardSize.height - layout.aspectRatio.width / layout.aspectRatio.height) < 0.001)
-    }
-
-    /// 最後のページを開いた時に見せる形は点の並びの先頭で、正方形より画面を大きく使う 4:5 の spotlight (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
-    @Test func firstLayoutIsSpotlightAtFirstDot() {
-        #expect(ShareSummaryPage.firstLayout == .spotlight)
-        #expect(RecapShareLayout.allCases.first == ShareSummaryPage.firstLayout)
     }
 }

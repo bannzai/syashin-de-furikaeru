@@ -447,7 +447,7 @@ nonisolated struct YearSummaryPage: RecapPage {
 }
 
 /// 振り返りのページ 8。最後のページで、まとめの画像の形 (RecapShareLayout) を選んで共有する。形を横に送って選ぶ一覧と共有するボタンは、入れ物 (RecapPlayerView) がページの絵の上に重ねる。
-/// ページの絵は、見出しと、形を見せる場所 (previewFrame) に置いた最初の形 (spotlight) の画像。自動では先へ進まない (入れ物の時計が最後のページで止まるため)。
+/// ページの絵は、見出しと、形を見せる場所 (previewFrame) に置いた最初の形 (firstLayout) の画像。自動では先へ進まない (入れ物の時計が最後のページで止まるため)。
 /// 共有する画像には 1 年のひとことを入れない (owner の指定。https://github.com/bannzai/syashin-de-furikaeru/issues/88 )。見た目は documents/design/2026-12-12-share/ の案 A
 nonisolated struct ShareSummaryPage: RecapPage {
     /// 振り返る年
