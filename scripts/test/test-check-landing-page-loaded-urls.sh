@@ -45,10 +45,13 @@ expect "data: の画像で落ちる (ページの中を指すと言い切れな�
 expect "source の外の画像で落ちる" 1 page.html '<picture><source srcset="https://example.com/x.webp"><img src="/x.png"></picture>'
 expect "video の poster の外の画像で落ちる" 1 page.html '<video poster="https://example.com/p.jpg"></video>'
 expect "ページの中の相対パス (./ と ../) は通る" 0 page.html '<img src="./a.jpg"><img src="../b.jpg">'
+expect "iframe の srcdoc の中の外の画像で落ちる" 1 page.html '<iframe srcdoc="&lt;img src=&quot;https://example.com/x.png&quot;&gt;"></iframe>'
 expect "ページの中の書体だけを読み込む CSS は通る" 0 page.css '@font-face{src:url("fonts/Unbounded-Black.ttf")}'
 expect "CSS の単引用符の外の書体で落ちる" 1 page.css "@font-face{src:url('https://example.com/f.ttf')}"
 expect "CSS の空白を挟んだ外の書体で落ちる" 1 page.css '@font-face{src:url( "//example.com/f.ttf" )}'
 expect "CSS のエスケープで書いたスキームの外の書体で落ちる" 1 page.css '@font-face{src:url("htt\70s://example.com/f.ttf")}'
+expect "CSS のコメントで区切った @import の外のスタイルで落ちる" 1 page.css '@import/**/"https://example.com/x.css";'
+expect "CSS のコメントの中の外の URL は読み込まないため通る" 0 page.css '/* url(https://example.com/x.png) */ body{background:url("fonts/a.png")}'
 expect "CSS の @import の外のスタイルで落ちる" 1 page.css '@import "https://example.com/x.css";'
 
 python3 "$script" > /dev/null 2>&1

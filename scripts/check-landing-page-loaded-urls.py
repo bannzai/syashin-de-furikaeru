@@ -22,7 +22,8 @@ LOADING_ATTRIBUTES = {
     "source": {"src", "srcset"},
     "script": {"src"},
     "link": {"href", "imagesrcset"},
-    "iframe": {"src"},
+    # srcdoc は中身の HTML をそのまま読み込むため、URL として照合して必ず落とす (ページに iframe の srcdoc は置かない)
+    "iframe": {"src", "srcdoc"},
     "frame": {"src"},
     "embed": {"src"},
     "object": {"data"},
@@ -38,7 +39,9 @@ LOADING_ATTRIBUTES = {
 
 # CSS の url(...) と @import "..." の中の URL。引用符 (" か ' か無し) と前後の空白を許す
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)""", re.IGNORECASE)
-CSS_IMPORT = re.compile(r"""@import\s+(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+CSS_IMPORT = re.compile(r"""@import\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+# CSS のコメント。コメントは空白と同じに読まれ、@import/**/"..." のように区切りにもなるため、照合の前に空白に置き換える
+CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 # ページの中を指すと言い切れる URL: 1 つのスラッシュで始まるパスか、英数字・「.」で始まる相対パスで、
 # スキームの区切り (:)・バックスラッシュ (ブラウザはスラッシュと読み、CSS ではエスケープになる)・空白を含まないもの。
 # 外を指す形 (スキーム・//・/\・エスケープ) を数え上げると見逃しが残るため、ページの中の形だけを通す
@@ -47,7 +50,7 @@ SAME_SITE_URL = re.compile(r"^(?:/(?![/\\])|[A-Za-z0-9_.])[^:\\\s]*$")
 
 def css_urls(text):
     """CSS の文字列から、読み込む URL を返す"""
-    return [next(group for group in match.groups() if group is not None) for pattern in (CSS_URL, CSS_IMPORT) for match in pattern.finditer(text)]
+    return [next(group for group in match.groups() if group is not None) for pattern in (CSS_URL, CSS_IMPORT) for match in pattern.finditer(CSS_COMMENT.sub(" ", text))]
 
 
 def srcset_urls(value):
