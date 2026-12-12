@@ -62,15 +62,9 @@ struct RecapShareSnapshotTests {
             ("design-a-share.png", AnyView(proposalA(page: page, size: size, scale: scale))),
             ("design-b-share.png", AnyView(proposalB(page: page, size: size, scale: scale))),
         ] {
-            #expect(
-                FileManager.default.fileExists(
-                    atPath: try writeRecapPNG(
-                        image: try #require(renderRecapImage(content: content, pixelWidth: Int(size.width), pixelHeight: Int(size.height))),
-                        directory: directory,
-                        fileName: fileName
-                    ).path()
-                )
-            )
+            // #expect の中に #require を書くとマクロの展開が入れ子になりビルドできないため、画像を先に取り出す
+            let image = try #require(renderRecapImage(content: content, pixelWidth: Int(size.width), pixelHeight: Int(size.height)))
+            #expect(FileManager.default.fileExists(atPath: try writeRecapPNG(image: image, directory: directory, fileName: fileName).path()))
         }
     }
 
