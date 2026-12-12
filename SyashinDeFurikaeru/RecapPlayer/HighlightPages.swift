@@ -533,8 +533,8 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
     recapShareLayoutFittedSize(
         layout: layout,
         areaSize: CGSize(
-            width: ShareSummaryPage.previewFrame.width * screenSize.width - recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize),
-            height: ShareSummaryPage.previewFrame.height * screenSize.height - recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize)
+            width: ShareSummaryPage.previewFrame.width * screenSize.width,
+            height: ShareSummaryPage.previewFrame.height * screenSize.height
         )
     )
 }
