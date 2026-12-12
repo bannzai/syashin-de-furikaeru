@@ -535,25 +535,37 @@ nonisolated let recapSharePreviewWhiteRimWidth: CGFloat = 4
 /// 最後のページの札の、ぼかさない黒い影のずれ (モックの幅 390 の画面でのポイント)。4・6: ほかのページの傾けた黒い四角の影と同じずれ
 nonisolated let recapSharePreviewShadowOffset = CGSize(width: 4, height: 6)
 
-/// 最後のページで、layout の形の画像を 1 枚の札として見せる大きさ。画面の大きさ screenSize の形を見せる場所 (ShareSummaryPage.previewFrame) に、影のずれの分を残して比を保ったまま収める
-nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize: CGSize) -> CGSize {
+/// 最後のページの札の、黒い縁と白いふちを合わせた太さ (画面の大きさ screenSize でのポイント)。札の形の画像は、札の縁からこの太さだけ内側に置く
+nonisolated func recapSharePreviewContentInset(screenSize: CGSize) -> CGFloat {
+    recapScaled(mockPoints: recapSharePreviewBorderWidth + recapSharePreviewWhiteRimWidth, size: screenSize)
+}
+
+/// 最後のページの札の中に見せる、layout の形の画像の大きさ。画面の大きさ screenSize の形を見せる場所 (ShareSummaryPage.previewFrame) から、影のずれと、四方の縁と白いふちの分を除いた場所に、比を保ったまま収める
+nonisolated func recapSharePreviewImageSize(layout: RecapShareLayout, screenSize: CGSize) -> CGSize {
     recapShareLayoutFittedSize(
         layout: layout,
         areaSize: CGSize(
-            width: ShareSummaryPage.previewFrame.width * screenSize.width - recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize),
-            height: ShareSummaryPage.previewFrame.height * screenSize.height - recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize)
+            width: ShareSummaryPage.previewFrame.width * screenSize.width - recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize) - recapSharePreviewContentInset(screenSize: screenSize) * 2,
+            height: ShareSummaryPage.previewFrame.height * screenSize.height - recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize) - recapSharePreviewContentInset(screenSize: screenSize) * 2
         )
+    )
+}
+
+/// 最後のページで、layout の形の画像を 1 枚の札として見せる大きさ。形の画像 (recapSharePreviewImageSize) の四方に、縁と白いふちの太さを足した大きさ
+nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize: CGSize) -> CGSize {
+    CGSize(
+        width: recapSharePreviewImageSize(layout: layout, screenSize: screenSize).width + recapSharePreviewContentInset(screenSize: screenSize) * 2,
+        height: recapSharePreviewImageSize(layout: layout, screenSize: screenSize).height + recapSharePreviewContentInset(screenSize: screenSize) * 2
     )
 }
 
 /// 最後のページで、layout の形の画像を 1 枚の札として見せる絵。札と影を合わせた塊を、置いた場所の真ん中に置く (呼ぶ側が形を見せる場所の大きさの frame を付ける)。
 /// ページの絵 (ShareSummaryPage) と、入れ物が重ねる形の一覧 (RecapShareLayoutPicker) が同じ見た目で描く。
 /// 黒い縁と、ぼかさない黒い影を付ける。橙の地の形 (film・poster) の縁がページの橙に溶けて細く見え、札がぽつんと浮いて見えたため (Carbon の見た目のレビューの指摘)。
-/// 縁の内側には白いふちを挟み、形の画像はふちの内側に比を保って収める。黒い地の形 (grid・numbers) では黒い縁と影が札に溶け、橙の地の形ではページから面として分かれなかったため (Carbon の見た目の再レビューの指摘)。共有する画像には縁・ふち・影を入れない
+/// 縁の内側には四方に同じ太さの白いふちを挟み、形の画像はふちの内側に置く。黒い地の形 (grid・numbers) では黒い縁と影が札に溶け、橙の地の形ではページから面として分かれなかったため (Carbon の見た目の再レビューの指摘)。共有する画像には縁・ふち・影を入れない
 @MainActor func recapSharePreviewCard(layout: RecapShareLayout, page: ShareSummaryPage, screenSize: CGSize) -> some View {
     let cornerRadius = recapScaled(mockPoints: recapSharePreviewCornerRadius, size: screenSize)
     let borderWidth = recapScaled(mockPoints: recapSharePreviewBorderWidth, size: screenSize)
-    let contentInset = borderWidth + recapScaled(mockPoints: recapSharePreviewWhiteRimWidth, size: screenSize)
     let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
     let shadowOffset = CGSize(
         width: recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize),
@@ -562,9 +574,9 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
     return recapShareLayoutView(
         layout: layout,
         page: page,
-        size: recapShareLayoutFittedSize(layout: layout, areaSize: CGSize(width: cardSize.width - contentInset * 2, height: cardSize.height - contentInset * 2))
+        size: recapSharePreviewImageSize(layout: layout, screenSize: screenSize)
     )
-    .clipShape(RoundedRectangle(cornerRadius: max(cornerRadius - contentInset, 0)))
+    .clipShape(RoundedRectangle(cornerRadius: max(cornerRadius - recapSharePreviewContentInset(screenSize: screenSize), 0)))
     .frame(width: cardSize.width, height: cardSize.height)
     .background(RecapColor.white.color)
     .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
