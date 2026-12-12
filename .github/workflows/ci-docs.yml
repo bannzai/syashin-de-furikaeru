@@ -7,11 +7,13 @@ on:
     paths:
       - "docs/**"
       - ".github/workflows/ci-docs.yml"
+      - "scripts/check-landing-page-loaded-urls.py"
   push:
     branches: [main]
     paths:
       - "docs/**"
       - ".github/workflows/ci-docs.yml"
+      - "scripts/check-landing-page-loaded-urls.py"
   workflow_dispatch:
 
 permissions:
@@ -48,15 +50,13 @@ jobs:
           grep -q "Photo Recap" _site/PrivacyPolicy-en.html
           grep -q "Photo Recap" _site/Terms-en.html
       - name: 紹介ページがページの外の画像・書体・スクリプト・スタイルを読み込まないことを確かめる
-        # 利用者の閲覧の情報を GitHub 以外へ出さないため (issue #91)。読み込む URL を一覧に出し、外の URL (スキームか // で始まるもの) があれば失敗する
+        # 利用者の閲覧の情報を GitHub 以外へ出さないため (issue #91)。読み込む URL を一覧に出し、外の URL があれば失敗する
         run: |
-          grep -ohE '<(img|script|link|source|iframe)[^>]*(src|href)="[^"]*"' _site/index.html _site/en.html | grep -oE '(src|href)="[^"]*"' | sort -u > loaded-urls.txt
-          grep -ohE 'url\([^)]*\)' _site/assets/landing.css | sort -u >> loaded-urls.txt
-          cat loaded-urls.txt
-          if grep -E '(src|href)="([a-z]+:|//)|url\("?([a-z]+:|//)' loaded-urls.txt; then
-            echo "紹介ページが外の URL を読み込んでいる"
+          if ! python3 scripts/check-landing-page-loaded-urls.py _site/index.html _site/en.html _site/assets/*.css > loaded-urls.txt; then
+            cat loaded-urls.txt
             exit 1
           fi
+          cat loaded-urls.txt
       - name: 日本語の文字を描ける書体を入れる
         # ubuntu の runner には日本語の書体が無く、本文 (端末の書体で描く) が豆腐になるため。利用者の端末 (iPhone・Mac・Windows・Android) には日本語の書体がある
         run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk

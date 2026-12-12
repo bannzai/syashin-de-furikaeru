@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""紹介ページ (Jekyll でビルドした HTML と、ページが使う CSS) が開いた時に読み込む URL を一覧に出し、
+ページの外の URL (スキームで始まるか // で始まるもの) を読み込んでいれば exit 1 にする。
+
+利用者の閲覧の情報を GitHub Pages の外へ出さないため (issue #91)。リンク (<a href>) は押した時だけ開くもので、
+開いた時に読み込むものではないため数えない。
+
+Usage: python3 scripts/check-landing-page-loaded-urls.py <HTML か CSS のファイル>...
+  標準出力: 読み込む URL の一覧 (1 行に 1 つ、重複なし)
+  標準エラー: ページの外の URL と、その URL があったファイル
+  exit 0: ページの外の URL が無い / exit 1: ある / exit 2: 引数が無い
+ファイルを読むだけで、何度実行しても同じ結果になる
+"""
+
+import re
+import sys
+from html.parser import HTMLParser
+
+# 開いた時に読み込むものを指す、タグごとの属性 (HTML Living Standard の、取得を始める属性)
+LOADING_ATTRIBUTES = {
+    "img": {"src", "srcset"},
+    "source": {"src", "srcset"},
+    "script": {"src"},
+    "link": {"href", "imagesrcset"},
+    "iframe": {"src"},
+    "frame": {"src"},
+    "embed": {"src"},
+    "object": {"data"},
+    "video": {"src", "poster"},
+    "audio": {"src"},
+    "track": {"src"},
+    "input": {"src"},
+    "image": {"href", "xlink:href"},
+    "use": {"href", "xlink:href"},
+}
+
+# CSS の url(...) と @import "..." の中の URL。引用符 (" か ' か無し) と前後の空白を許す
+CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)""", re.IGNORECASE)
+CSS_IMPORT = re.compile(r"""@import\s+(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+# スキーム (https: data: 等) か、スキームを省いた // で始まる URL
+OUTSIDE_URL = re.compile(r"^\s*([a-z][a-z0-9+.\-]*:|//|\\\\)", re.IGNORECASE)
+
+
+def css_urls(text):
+    """CSS の文字列から、読み込む URL を返す"""
+    return [next(group for group in match.groups() if group is not None) for pattern in (CSS_URL, CSS_IMPORT) for match in pattern.finditer(text)]
+
+
+def srcset_urls(value):
+    """srcset の値 (「URL 幅」をカンマで並べたもの) から URL を返す"""
+    return [candidate.split()[0] for candidate in value.split(",") if candidate.split()]
+
+
+class LoadedURLCollector(HTMLParser):
+    """HTML の中で、開いた時に読み込む URL (属性・style 属性・<style> の中) を集めるもの"""
+
+    def __init__(self):
+        """集めた URL (urls) を空にして始める"""
+        super().__init__(convert_charrefs=True)
+        self.urls = []
+        self.in_style = False
+
+    def handle_starttag(self, tag, attrs):
+        """開始タグの、読み込むものを指す属性と style 属性の URL を urls に足し、<style> の中に入ったかを覚える"""
+        for name, value in attrs:
+            if value is None:
+                continue
+            if name in LOADING_ATTRIBUTES.get(tag, set()):
+                self.urls.extend(srcset_urls(value) if name.endswith("srcset") else [value])
+            if name == "style":
+                self.urls.extend(css_urls(value))
+        self.in_style = tag == "style"
+
+    def handle_endtag(self, tag):
+        """</style> で、<style> の中から出たことを覚える"""
+        if tag == "style":
+            self.in_style = False
+
+    def handle_data(self, data):
+        """<style> の中の文字列なら、CSS として読んだ URL を urls に足す"""
+        if self.in_style:
+            self.urls.extend(css_urls(data))
+
+
+def loaded_urls(path):
+    """ファイルが読み込む URL を返す。拡張子が .css のものは CSS、それ以外は HTML として読む"""
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    if path.endswith(".css"):
+        return css_urls(text)
+    collector = LoadedURLCollector()
+    collector.feed(text)
+    collector.close()
+    return collector.urls
+
+
+def main(paths):
+    """paths のファイルが読み込む URL を標準出力に、ページの外の URL を標準エラーに出し、exit code を返す (値はモジュールの説明のとおり)"""
+    if not paths:
+        print(__doc__, file=sys.stderr)
+        return 2
+    found = [(path, url) for path in paths for url in loaded_urls(path)]
+    for url in sorted({url for _, url in found}):
+        print(url)
+    outside = [(path, url) for path, url in found if OUTSIDE_URL.match(url)]
+    for path, url in outside:
+        print(f"ページの外の URL を読み込んでいる: {url} ({path})", file=sys.stderr)
+    return 1 if outside else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
