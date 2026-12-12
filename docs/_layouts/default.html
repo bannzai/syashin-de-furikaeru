@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+{% comment %}
+  利用規約・プライバシーポリシーの layout。GitHub Pages の既定のテーマ (jekyll-theme-primer 0.6.0) の default layout を置き換える。
+  primer 0.6.0 の default layout は、html の lang を site.lang からだけ出して page.lang を読まず、ページの外 (cdnjs.cloudflare.com) のスクリプトを読み込むため。
+  出典: https://raw.githubusercontent.com/pages-themes/primer/v0.6.0/_layouts/default.html
+  {% raw %}{% seo %}{% endraw %} は使わない。題・説明・og:site_name を site.title・site.description (日本語) からだけ出し、英語のページも日本語の名前で出すため
+  (出典: https://raw.githubusercontent.com/jekyll/jekyll-seo-tag/v2.8.0/lib/jekyll-seo-tag/drop.rb の site_title・title・description)。
+{% endcomment %}
+{% if page.lang == "en" %}{% assign app_name = site.title_en %}{% assign home_path = "/en" %}{% else %}{% assign app_name = site.title %}{% assign home_path = "/" %}{% endif %}
+{% assign page_lang = page.lang | default: site.lang %}
+<html lang="{{ page_lang }}">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ page.title }} | {{ app_name }}</title>
+    <meta name="description" content="{{ site.data.landing[page_lang].lead | escape }}">
+    <link rel="stylesheet" href="{{ "/assets/css/style.css?v=" | append: site.github.build_revision | relative_url }}">
+  </head>
+  <body>
+    <div class="container-lg px-3 my-5 markdown-body">
+      {% if app_name != page.title %}
+      <h1><a href="{{ home_path | relative_url }}">{{ app_name }}</a></h1>
+      {% endif %}
+
+      {{ content }}
+    </div>
+  </body>
+</html>
