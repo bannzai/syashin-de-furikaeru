@@ -313,7 +313,7 @@ struct RecapPlayerView: View {
         }
     }
 
-    /// 指を置いた時に止め、離した時に指の理由を外す。離した時の操作は recapTouchTarget で決め、ページのボタンの上で離したならそのボタンの操作を、
+    /// 指を置いた時に止め、離した時に指の理由を外す。離した時の操作は recapTouchTarget で決め、見えているページのボタンの上で触れて離したならそのボタンの操作を、
     /// 12 選のページの写真の枠の上の短いタップならページを送らずにその枠を選び直すシートを開き、それ以外は画面 (大きさ size) の右半分なら次へ、左半分なら前へ進む (RecapPlaybackClock.endTouch)。
     /// 指を置いたままアプリが後ろへ回った時は onChange(of: scenePhase) が置いた時刻を捨てていて、その後に届く離した通知では何もしない
     private func pageGesture(size: CGSize, pageIndex: Int) -> some Gesture {
@@ -334,10 +334,13 @@ struct RecapPlayerView: View {
                 let page = pages[pageIndex]
                 switch recapTouchTarget(
                     page: page,
+                    startLocation: value.startLocation,
                     location: value.location,
                     size: size,
                     pressedSeconds: now.timeIntervalSince(touchStartDate),
-                    actionFrame: page.action.flatMap { pageActionGlobalFrames[$0] }?.offsetBy(dx: -recapFrameGlobalFrame.minX, dy: -recapFrameGlobalFrame.minY)
+                    actionFrame: page.action.flatMap { pageActionGlobalFrames[$0] }?.offsetBy(dx: -recapFrameGlobalFrame.minX, dy: -recapFrameGlobalFrame.minY),
+                    // 指を置いた時にページの進み方を止めているため、今の位置の濃さは触れた時の濃さと同じ
+                    actionOpacity: recapPageActionOpacity(pages: pages, position: clock.position(now: now, pageDurationSeconds: tuning.pageDurationSeconds), tuning: tuning)
                 ) {
                 case .pageAction(let action):
                     clock.endTouch(action: .none, now: now, pageDurationSeconds: tuning.pageDurationSeconds)
@@ -404,13 +407,16 @@ nonisolated enum RecapTouchTarget: Equatable, Sendable {
     case page(RecapTouchAction)
 }
 
-/// page (今のページ。ページの絵の大きさ size) の上の location (ページの絵の座標) を pressedSeconds 秒押して離した時の操作。
-/// ページのボタンの位置 actionFrame (ページの絵の座標。ボタンが無いページは nil) の上で離した時は、押していた長さにかかわらずボタンを返す (SwiftUI の Button と同じく、ボタンの上で離せば押したことにする)。
+/// page (今のページ。ページの絵の大きさ size) の上の startLocation で触れ、location で離した (どちらもページの絵の座標) 時の操作。pressedSeconds は押していた秒数。
+/// ページのボタン (位置 actionFrame はページの絵の座標。ボタンが無いページは nil。触れた時の濃さ actionOpacity) が見えている時 (濃さが 0 より大きい時) に、ボタンの上で触れた時は SwiftUI の Button と同じく、
+/// ボタンの上で離せば押していた長さにかかわらずボタンを返し、ボタンの外で離せば recapTouchAction の .none (何もしない) を返す。
 /// それ以外は、短いタップ (recapTapMaximumSeconds 秒より短い) なら 12 選のページの写真の枠の上でその枠を、ほかは recapTouchAction を返し、長押しは recapTouchAction (ページを変えない) を返す。
-/// ボタンは写真の枠とページを送る操作より優先する
-nonisolated func recapTouchTarget(page: any RecapPage, location: CGPoint, size: CGSize, pressedSeconds: Double, actionFrame: CGRect?) -> RecapTouchTarget {
-    if let action = page.action, let actionFrame, actionFrame.contains(location) {
-        return .pageAction(action)
+/// ボタンは写真の枠とページを送る操作より優先する。ボタンが見えていない間 (ページが切り替わってボタンが現れる前) は、ボタンの場所もほかの場所と同じに扱う
+nonisolated func recapTouchTarget(
+    page: any RecapPage, startLocation: CGPoint, location: CGPoint, size: CGSize, pressedSeconds: Double, actionFrame: CGRect?, actionOpacity: Double
+) -> RecapTouchTarget {
+    if let action = page.action, let actionFrame, actionOpacity > 0, actionFrame.contains(startLocation) {
+        return actionFrame.contains(location) ? .pageAction(action) : .page(.none)
     }
     guard pressedSeconds < recapTapMaximumSeconds else {
         return .page(recapTouchAction(touchX: location.x, width: size.width, pressedSeconds: pressedSeconds))
