@@ -19,9 +19,11 @@ struct RecapPeopleTests {
         )
     }
 
-    /// 写真 assetLocalIdentifier に写った、feature の向きの顔。枠は一辺 side の正方形
+    /// 写真 assetLocalIdentifier に写った、feature の向きの顔。枠は一辺 side の正方形で、顔を調べる正方形の画像 (一辺 facePhotoLongEdgePixels) の上の大きさ
     private nonisolated func face(assetLocalIdentifier: String, feature: [Float], side: Double = 0.2) -> DetectedFace {
-        DetectedFace(assetLocalIdentifier: assetLocalIdentifier, feature: feature, boundingBox: CGRect(x: 0.1, y: 0.1, width: side, height: side))
+        DetectedFace(
+            assetLocalIdentifier: assetLocalIdentifier, feature: feature, boundingBox: CGRect(x: 0.1, y: 0.1, width: side, height: side),
+            sidePixels: side * Double(facePhotoLongEdgePixels))
     }
 
     /// 平面の上で角度 degrees の向きの、長さ 1 の顔の数値 (2 つの顔の類似度は角度の差の cos になる)
@@ -77,6 +79,7 @@ struct RecapPeopleTests {
                 face(assetLocalIdentifier: "p5", feature: feature(degrees: 180)),
                 face(assetLocalIdentifier: "p6", feature: feature(degrees: 180)),
             ],
+            minimumFaceSidePixels: 0,
             sameFaceSimilarity: 0.4,
             minimumPhotoCount: 3,
             peopleCount: 8
@@ -91,10 +94,29 @@ struct RecapPeopleTests {
         #expect(
             groupFaces(
                 faces: [face(assetLocalIdentifier: "p1", feature: feature(degrees: 0)), face(assetLocalIdentifier: "p2", feature: feature(degrees: 60))],
+                minimumFaceSidePixels: 0,
                 sameFaceSimilarity: similarity - 0.0001,
                 minimumPhotoCount: 1,
                 peopleCount: 8
             ).map(\.photoCount).sorted(by: >) == expectedPhotoCounts)
+    }
+
+    /// 顔の枠の長い辺が下限ちょうどの顔は束ね、下限より小さい顔は束ねない (同じ向きの顔でも、小さい顔の写真は枚数に数えない)
+    @Test(arguments: [(64.0, [3]), (64.001, [2])])
+    func smallFacesAreNotGrouped(minimumFaceSidePixels: Double, expectedPhotoCounts: [Int]) {
+        #expect(
+            groupFaces(
+                faces: [
+                    face(assetLocalIdentifier: "p1", feature: feature(degrees: 0)),
+                    face(assetLocalIdentifier: "p2", feature: feature(degrees: 0)),
+                    // 64 / facePhotoLongEdgePixels: 顔を調べる画像の上で一辺 64 ピクセルの顔
+                    face(assetLocalIdentifier: "p3", feature: feature(degrees: 0), side: 64 / Double(facePhotoLongEdgePixels)),
+                ],
+                minimumFaceSidePixels: minimumFaceSidePixels,
+                sameFaceSimilarity: 0.4,
+                minimumPhotoCount: 1,
+                peopleCount: 8
+            ).map(\.photoCount) == expectedPhotoCounts)
     }
 
     /// 直接は似ていない顔 (0 度と 100 度) も、間の顔 (50 度) を通してつながれば 1 人にする
@@ -102,6 +124,7 @@ struct RecapPeopleTests {
         #expect(
             groupFaces(
                 faces: [face(assetLocalIdentifier: "p1", feature: feature(degrees: 0)), face(assetLocalIdentifier: "p2", feature: feature(degrees: 50)), face(assetLocalIdentifier: "p3", feature: feature(degrees: 100))],
+                minimumFaceSidePixels: 0,
                 sameFaceSimilarity: 0.6,
                 minimumPhotoCount: 1,
                 peopleCount: 8
@@ -118,9 +141,9 @@ struct RecapPeopleTests {
             face(assetLocalIdentifier: "p1", feature: feature(degrees: 180), side: 0.05),
             face(assetLocalIdentifier: "p2", feature: feature(degrees: 180), side: 0.05),
         ]
-        #expect(groupFaces(faces: faces, sameFaceSimilarity: 0.4, minimumPhotoCount: 1, peopleCount: 2).map(\.largestFace) == [faces[2], faces[1]])
-        #expect(groupFaces(faces: faces, sameFaceSimilarity: 0.4, minimumPhotoCount: 1, peopleCount: 0).isEmpty)
-        #expect(groupFaces(faces: [], sameFaceSimilarity: 0.4, minimumPhotoCount: 1, peopleCount: 8).isEmpty)
+        #expect(groupFaces(faces: faces, minimumFaceSidePixels: 0, sameFaceSimilarity: 0.4, minimumPhotoCount: 1, peopleCount: 2).map(\.largestFace) == [faces[2], faces[1]])
+        #expect(groupFaces(faces: faces, minimumFaceSidePixels: 0, sameFaceSimilarity: 0.4, minimumPhotoCount: 1, peopleCount: 0).isEmpty)
+        #expect(groupFaces(faces: [], minimumFaceSidePixels: 0, sameFaceSimilarity: 0.4, minimumPhotoCount: 1, peopleCount: 8).isEmpty)
     }
 
     /// 長さの違う数値も向きで比べる (長さ 1 に揃えてから比べる)。長さ 0 の数値と、数の違う数値は、どの顔ともつながない
@@ -133,6 +156,7 @@ struct RecapPeopleTests {
         #expect(
             groupFaces(
                 faces: [face(assetLocalIdentifier: "p1", feature: first), face(assetLocalIdentifier: "p2", feature: second)],
+                minimumFaceSidePixels: 0,
                 sameFaceSimilarity: 0.4,
                 minimumPhotoCount: 1,
                 peopleCount: 8
@@ -144,6 +168,7 @@ struct RecapPeopleTests {
         #expect(
             groupFaces(
                 faces: [face(assetLocalIdentifier: "b", feature: feature(degrees: 0)), face(assetLocalIdentifier: "a", feature: feature(degrees: 180))],
+                minimumFaceSidePixels: 0,
                 sameFaceSimilarity: 0.4,
                 minimumPhotoCount: 1,
                 peopleCount: 8

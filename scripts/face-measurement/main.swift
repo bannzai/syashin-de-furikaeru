@@ -59,8 +59,6 @@ nonisolated struct MeasuredFace {
     let photoIndex: Int
     /// 正解の人 (dataset.json の people の番号)。顔が 1 つだけの写真の顔で、同じ人の顔と似ていると確かめられたものだけに付く。それ以外は nil
     var identity: Int?
-    /// 顔の枠の長い辺 (ピクセル)
-    let sidePixels: Double
     /// 長さを 1 にした顔の数値
     let unit: [Float]
 }
@@ -197,7 +195,7 @@ nonisolated struct MeasurementSummary: Encodable {
     let medianDetectSeconds: Double
     /// 1 枚あたりの、顔の数値を出す秒数の中央値
     let medianFeatureSeconds: Double
-    /// アプリの groupFaces とこのコマンドの束ね方 (今の作り) で、出る人の枚数が同じだったか
+    /// アプリの groupFaces とこのコマンドの束ね方で、出る人の枚数が同じだったか (変える前の値 0.40・顔の大きさで外さない時と、RecapTuning.standard の時の両方)
     let appGroupFacesMatches: Bool
     /// 束ね方ごとの結果
     let clustering: [ClusteringMetrics]
@@ -430,7 +428,11 @@ func measure(arguments: [String]) async throws {
                 var detected: [DetectedFace] = []
                 for face in visionFaces {
                     guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks), let feature = await model.feature(input: input) else { continue }
-                    detected.append(DetectedFace(assetLocalIdentifier: identifier, feature: feature, boundingBox: face.boundingBox))
+                    // アプリの detectFaces と同じ顔を作る (顔を見つける段と顔の数値を出す段の時間を分けて測るため、ここに同じ処理を書いている)
+                    detected.append(
+                        DetectedFace(
+                            assetLocalIdentifier: identifier, feature: feature, boundingBox: face.boundingBox,
+                            sidePixels: max(face.boundingBox.width * Double(image.width), face.boundingBox.height * Double(image.height))))
                 }
                 return detected
             }
@@ -440,7 +442,6 @@ func measure(arguments: [String]) async throws {
                         face: face,
                         photoIndex: photos.count,
                         identity: detected.count == 1 ? personIndex : nil,
-                        sidePixels: max(face.boundingBox.width * Double(image.width), face.boundingBox.height * Double(image.height)),
                         unit: unitVector(feature: face.feature)
                     ))
             }
@@ -471,7 +472,7 @@ func measure(arguments: [String]) async throws {
     let frequentIdentities = Set(datasetCounts.indices.filter { datasetCounts[$0] >= 30 })
     let allFaces = Array(faces.indices)
 
-    // 束ね方の候補。今の作り (single 0.40、顔の大きさで外さない) が基準
+    // 束ね方の候補。issue #92 で変える前の作り (single 0.40、顔の大きさで外さない) が基準
     var methods: [ClusteringMethod] = []
     for hundredths in stride(from: 40, through: 64, by: 2) {
         let threshold = Float(hundredths) / 100
@@ -504,7 +505,7 @@ func measure(arguments: [String]) async throws {
     var clusteringMetrics: [ClusteringMetrics] = []
     for method in methods {
         for split in splits {
-            let clusters = method.cluster(split.members.filter { faces[$0].sidePixels >= method.minimumFaceSide })
+            let clusters = method.cluster(split.members.filter { faces[$0].face.sidePixels >= method.minimumFaceSide })
             for minimumPhotoCount in [2, 3] {
                 clusteringMetrics.append(
                     evaluate(
@@ -522,18 +523,26 @@ func measure(arguments: [String]) async throws {
                     print(
                         String(
                             format: "  少数: %@ / %@ / 顔 %.0f px / 多数の顔との類似度の最大 %.3f", dataset.people[faces[index].identity!].name,
-                            dataset.people[photo.personIndex].files[Int(photo.identifier.dropFirst(4).prefix(3))!].title, faces[index].sidePixels,
+                            dataset.people[photo.personIndex].files[Int(photo.identifier.dropFirst(4).prefix(3))!].title, faces[index].face.sidePixels,
                             cluster.filter { faces[$0].identity == majority }.map { similarities[index * faces.count + $0] }.max() ?? 0))
                 }
             }
         }
     }
 
-    // 今の作りの束ね方がアプリの groupFaces と同じ結果になることを確かめる (このコマンドの束ね方で測った数字が、アプリの数字であるため)
-    let appGroupFacesMatches =
-        groupFaces(faces: faces.map(\.face), sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount, peopleCount: Int.max).map(\.photoCount)
-        == singleLinkage(members: allFaces, threshold: Float(tuning.sameFaceSimilarity), similarities: similarities, faceCount: faces.count)
-        .map { Set($0.map { faces[$0].photoIndex }).count }.filter { $0 >= tuning.minimumPersonPhotoCount }.sorted(by: >)
+    // このコマンドの束ね方がアプリの groupFaces と同じ結果になることを確かめる (このコマンドの束ね方で測った数字が、アプリの数字であるため)。
+    // 0.40・0: 変える前の RecapTuning.standard の近さと顔の大きさ
+    let appGroupFacesMatches = [(similarity: 0.40, minimumFaceSidePixels: 0.0), (tuning.sameFaceSimilarity, tuning.minimumFaceSidePixels)].allSatisfy { setting in
+        groupFaces(
+            faces: faces.map(\.face), minimumFaceSidePixels: setting.minimumFaceSidePixels, sameFaceSimilarity: setting.similarity, minimumPhotoCount: tuning.minimumPersonPhotoCount,
+            peopleCount: Int.max
+        ).map(\.photoCount)
+            == singleLinkage(
+                members: allFaces.filter { faces[$0].face.sidePixels >= setting.minimumFaceSidePixels }, threshold: Float(setting.similarity), similarities: similarities,
+                faceCount: faces.count
+            )
+            .map { Set($0.map { faces[$0].photoIndex }).count }.filter { $0 >= tuning.minimumPersonPhotoCount }.sorted(by: >)
+    }
 
     // 写真の一部だけで束ねる: 顔の数が増えると、混ざりが 0 になる近さが上がり続けるかを見る
     var scalingMetrics: [ScalingMetrics] = []
@@ -546,7 +555,7 @@ func measure(arguments: [String]) async throws {
         for hundredths in stride(from: 40, through: 64, by: 2) {
             for minimumFaceSide in [0.0, 64] {
                 let results = samples.map { sample in
-                    let members = allFaces.filter { sample.contains(faces[$0].photoIndex) && faces[$0].sidePixels >= minimumFaceSide }
+                    let members = allFaces.filter { sample.contains(faces[$0].photoIndex) && faces[$0].face.sidePixels >= minimumFaceSide }
                     return (
                         members.count,
                         evaluate(
@@ -569,7 +578,7 @@ func measure(arguments: [String]) async throws {
     // 正解の付いた顔どうしの類似度の分布
     let reportedThresholds = stride(from: 40, through: 64, by: 4).map { String(format: "%.2f", Double($0) / 100) }
     let similarityMetrics = [0.0, 64].map { minimumFaceSide in
-        let labeled = allFaces.filter { faces[$0].identity != nil && faces[$0].sidePixels >= minimumFaceSide }
+        let labeled = allFaces.filter { faces[$0].identity != nil && faces[$0].face.sidePixels >= minimumFaceSide }
         var different: [Float] = []
         var same: [Float] = []
         for first in labeled.indices {
@@ -618,7 +627,7 @@ func measure(arguments: [String]) async throws {
                         },
                         year: year, calendar: calendar, limit: limit
                     ).compactMap(Int.init)
-                    let members = scanned.flatMap { facesByPhoto[$0] ?? [] }.filter { faces[$0].sidePixels >= method.minimumFaceSide }
+                    let members = scanned.flatMap { facesByPhoto[$0] ?? [] }.filter { faces[$0].face.sidePixels >= method.minimumFaceSide }
                     let metrics = evaluate(
                         method: method.name, split: "all", clusters: members.isEmpty ? [] : method.cluster(members), faces: faces, expectedIdentities: expectedInLibrary,
                         frequentIdentities: frequentIdentities, minimumPhotoCount: tuning.minimumPersonPhotoCount, peopleCount: tuning.peopleCount)
@@ -638,15 +647,18 @@ func measure(arguments: [String]) async throws {
     // 束ねる計算の時間: 見つけた顔に小さな揺れを足して顔の数を増やし、アプリの groupFaces の時間を測る
     var scaleMetrics: [ScaleMetrics] = []
     var scaleGenerator = SeededGenerator(state: 92)
-    for faceCount in [1_000, 2_000, 4_000] where !faces.isEmpty {
+    // 20,000: owner の今年の写真の枚数 (issue #75) と同じ数の顔
+    for faceCount in [1_000, 4_000, 10_000, 20_000] where !faces.isEmpty {
         let synthetic = (0..<faceCount).map { index in
             let source = faces[index % faces.count].face
             return DetectedFace(
                 assetLocalIdentifier: "\(index)", feature: source.feature.map { $0 + Float.random(in: -0.05...0.05, using: &scaleGenerator) * abs($0) },
-                boundingBox: source.boundingBox)
+                boundingBox: source.boundingBox, sidePixels: tuning.minimumFaceSidePixels)
         }
         let (_, seconds) = await timed {
-            groupFaces(faces: synthetic, sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount, peopleCount: tuning.peopleCount)
+            groupFaces(
+                faces: synthetic, minimumFaceSidePixels: tuning.minimumFaceSidePixels, sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount,
+                peopleCount: tuning.peopleCount)
         }
         scaleMetrics.append(ScaleMetrics(method: "app groupFaces", faceCount: faceCount, seconds: seconds))
     }
@@ -673,7 +685,7 @@ func measure(arguments: [String]) async throws {
             rectangles2048Faces: photos.map(\.rectangles2048).reduce(0, +),
             photosWithoutAppFaces: photos.indices.filter { facesByPhoto[$0] == nil }.count,
             photosWithoutAppFacesButRectangles2048: photos.indices.filter { facesByPhoto[$0] == nil && photos[$0].rectangles2048 > 0 }.count,
-            appFacesSmallerThan64: faces.filter { $0.sidePixels < 64 }.count
+            appFacesSmallerThan64: faces.filter { $0.face.sidePixels < 64 }.count
         )
     )
     try FileManager.default.createDirectory(at: resultDirectory, withIntermediateDirectories: true)

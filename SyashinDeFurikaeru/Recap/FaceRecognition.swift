@@ -207,7 +207,10 @@ nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model
     var faces: [DetectedFace] = []
     for face in detectVisionFaces(image: image) {
         guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks), let feature = await model.feature(input: input) else { continue }
-        faces.append(DetectedFace(assetLocalIdentifier: assetLocalIdentifier, feature: feature, boundingBox: face.boundingBox))
+        faces.append(
+            DetectedFace(
+                assetLocalIdentifier: assetLocalIdentifier, feature: feature, boundingBox: face.boundingBox,
+                sidePixels: max(face.boundingBox.width * Double(image.width), face.boundingBox.height * Double(image.height))))
     }
     return faces
 }
