@@ -25,7 +25,7 @@ struct RecapPlacesMapTests {
     }
 
     /// 経度・緯度 (度) の点を並べた、陸地の形のファイルの 1 つの輪のバイト列 (点の数の UInt32 と、点ごとの 1/100 度の Int16 の経度・緯度。リトルエンディアン)
-    private func ringData(_ points: [(Int16, Int16)]) -> Data {
+    private func ringData(points: [(Int16, Int16)]) -> Data {
         var data = Data()
         withUnsafeBytes(of: UInt32(points.count).littleEndian) { data.append(contentsOf: $0) }
         for (longitude, latitude) in points {
@@ -37,7 +37,7 @@ struct RecapPlacesMapTests {
 
     /// 陸地の形のファイルを、輪ごとの点の並び (1/100 度を度に直したもの) と、点を囲む四角に読む。負の経度・緯度 (西経・南緯) も読む
     @Test func landRingsReadsRingsAndBounds() throws {
-        let rings = try #require(landRings(fileData: ringData([(13950, 3530), (13955, 3530), (-11824, -3405)]) + ringData([(0, 0), (100, 0), (0, 100)])))
+        let rings = try #require(landRings(fileData: ringData(points: [(13950, 3530), (13955, 3530), (-11824, -3405)]) + ringData(points: [(0, 0), (100, 0), (0, 100)])))
         #expect(rings.count == 2)
         #expect(rings[0].points == [CGPoint(x: 139.5, y: 35.3), CGPoint(x: 139.55, y: 35.3), CGPoint(x: -118.24, y: -34.05)])
         #expect(rings[0].bounds == CGRect(x: -118.24, y: -34.05, width: 139.55 + 118.24, height: 35.3 + 34.05))
@@ -46,11 +46,11 @@ struct RecapPlacesMapTests {
 
     /// 空のファイル・途中で切れたファイル (点の数に足りない・点の数の途中)・点の数が 0 の輪は読めない (nil) として、地図なしでページを出す
     @Test func landRingsRejectsBrokenData() {
-        let ring = ringData([(0, 0), (100, 0), (0, 100)])
+        let ring = ringData(points: [(0, 0), (100, 0), (0, 100)])
         #expect(landRings(fileData: Data()) == nil)
         #expect(landRings(fileData: ring.dropLast(1)) == nil)
         #expect(landRings(fileData: ring + Data([1, 0])) == nil)
-        #expect(landRings(fileData: ringData([])) == nil)
+        #expect(landRings(fileData: ringData(points: [])) == nil)
     }
 
     /// アプリに同梱した陸地の形を読める。日本の本州 (鎌倉市の 35.32 度・139.55 度) と台湾 (台北市) とアメリカの西海岸 (ロサンゼルス) を含み、海の上 (太平洋の真ん中) を含む陸地の輪は小さい島だけ

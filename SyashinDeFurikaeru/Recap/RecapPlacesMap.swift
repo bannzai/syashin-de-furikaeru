@@ -98,14 +98,14 @@ nonisolated struct RecapMapRegion: Equatable, Sendable {
     /// 経度 longitude・緯度 latitude の点の、枠の幅と高さを 1 とした位置 (左上が 0)。経度は範囲の中心から ±180 度の間に直してから置く
     func unitPoint(longitude: Double, latitude: Double) -> CGPoint {
         CGPoint(
-            x: (normalizedLongitude(longitude, around: (west + east) / 2) - west) / (east - west),
+            x: (normalizedLongitude(longitude: longitude, around: (west + east) / 2) - west) / (east - west),
             y: (north - latitude) / (north - south)
         )
     }
 }
 
 /// longitude を center から ±180 度の間の値に直した経度 (日付変更線をまたぐ場所を、center の側の続きの値で比べるため)
-nonisolated func normalizedLongitude(_ longitude: Double, around center: Double) -> Double {
+nonisolated func normalizedLongitude(longitude: Double, around center: Double) -> Double {
     longitude - 360 * ((longitude - center) / 360).rounded()
 }
 
@@ -155,7 +155,7 @@ nonisolated func recapMapRegionGroups(spots: [RecapMapSpot], maximumSpanDegrees:
     var groups: [[RecapMapSpot]] = []
     for spot in spots.enumerated().sorted(by: { ($1.element.photoCount, $0.offset) < ($0.element.photoCount, $1.offset) }).map(\.element) {
         if let index = groups.firstIndex(where: { group in
-            let longitudes = (group + [spot]).map { normalizedLongitude($0.coordinate.longitude, around: group[0].coordinate.longitude) }
+            let longitudes = (group + [spot]).map { normalizedLongitude(longitude: $0.coordinate.longitude, around: group[0].coordinate.longitude) }
             let latitudes = (group + [spot]).map(\.coordinate.latitude)
             return longitudes.max()! - longitudes.min()! <= maximumSpanDegrees && latitudes.max()! - latitudes.min()! <= maximumSpanDegrees
         }) {
@@ -176,7 +176,7 @@ nonisolated let recapMapSmallestSpanDegrees = 0.01
 /// 範囲は、場所を囲む四角 (経度・緯度とも最低 minimumSpanDegrees 度。minimumSpanDegrees が recapMapSmallestSpanDegrees より小さい時は recapMapSmallestSpanDegrees 度) の周りに recapPlacesMapPaddingRatio の余白を足し、短い側を広げて枠の比に合わせる。
 /// 経度の幅は、中心の緯度で東西の 1 度が縮む分 (cos) を足して比べる (高緯度の地域が横に伸びて見えないため)
 nonisolated func recapMapRegion(spots: [RecapMapSpot], aspectRatio: Double, minimumSpanDegrees: Double) -> RecapMapRegion {
-    let longitudes = spots.map { normalizedLongitude($0.coordinate.longitude, around: spots[0].coordinate.longitude) }
+    let longitudes = spots.map { normalizedLongitude(longitude: $0.coordinate.longitude, around: spots[0].coordinate.longitude) }
     let latitudes = spots.map(\.coordinate.latitude)
     let centerLongitude = (longitudes.min()! + longitudes.max()!) / 2
     let centerLatitude = (latitudes.min()! + latitudes.max()!) / 2
