@@ -1,3 +1,5 @@
+import CoreGraphics
+import Foundation
 import Testing
 
 @testable import SyashinDeFurikaeru
@@ -16,5 +18,98 @@ struct RecapTouchActionTests {
         #expect(recapTouchAction(touchX: 300, width: 400, pressedSeconds: recapTapMaximumSeconds - 0.01) == .showNextPage)
         #expect(recapTouchAction(touchX: 300, width: 400, pressedSeconds: recapTapMaximumSeconds) == .none)
         #expect(recapTouchAction(touchX: 100, width: 400, pressedSeconds: 2) == .none)
+    }
+}
+
+/// 振り返りの画面を触って離した時に何をするか (recapTouchTarget) のテスト。ページのボタンは写真の枠とページを送る操作より優先する
+struct RecapTouchTargetTests {
+    /// iPhone 17 の画面の大きさ (ポイント)
+    private let size = CGSize(width: 402, height: 874)
+
+    /// 12 枚の 12 選のページ (写真は 1〜12 月の 10 日に撮った写真)
+    private var yearHighlightsPage: YearHighlightsPage {
+        YearHighlightsPage(
+            year: 2026,
+            highlights: (0..<12).map { index in
+                PhotoEvaluation(
+                    assetLocalIdentifier: "photo-\(index)",
+                    score: 100 - index,
+                    awardTitle: "賞",
+                    comment: "講評",
+                    evaluatedAt: .distantPast,
+                    capturedAt: tokyoCalendar.date(from: DateComponents(year: 2026, month: index + 1, day: 10, hour: 12))!
+                )
+            },
+            monthlyHighlights: Array(repeating: [], count: 12),
+            calendar: tokyoCalendar,
+            photoImages: [:]
+        )
+    }
+
+    /// 12 選のページの「写真を入れ替える」の位置 (画面の下。2026-12-12 に simtunnel の iPhone 17 で測った位置)
+    private let swapButtonFrame = CGRect(x: 22, y: 772, width: 358, height: 52)
+
+    /// 写真の枠の中心 (ページの絵の座標)
+    private func slotCenter(index: Int) -> CGPoint {
+        let frame = YearHighlightsPage.photoFrame(index: index, count: 12, size: size)
+        return CGPoint(x: frame.midX * size.width, y: frame.midY * size.height)
+    }
+
+    /// ボタンの上の短いタップは、ボタンのどこを押しても (左の端・右の端・まん中) ボタンの操作を返し、ページを送らない
+    @Test func shortTapOnButtonPerformsAction() {
+        for location in [CGPoint(x: 23, y: 798), CGPoint(x: 201, y: 798), CGPoint(x: 379, y: 823)] {
+            #expect(recapTouchTarget(page: yearHighlightsPage, location: location, size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame) == .pageAction(.swapYearHighlight))
+        }
+    }
+
+    /// ボタンが写真の枠に重なっている時も、重なったところの短いタップはボタンの操作を返す (ボタンが勝つ)
+    @Test func buttonWinsOverPhotoFrame() {
+        let center = slotCenter(index: 0)
+        #expect(
+            recapTouchTarget(page: yearHighlightsPage, location: center, size: size, pressedSeconds: 0.1, actionFrame: CGRect(x: center.x - 10, y: center.y - 10, width: 20, height: 20))
+                == .pageAction(.swapYearHighlight)
+        )
+    }
+
+    /// ボタンのすぐ外 (上・左・右に 1 ポイント外) の短いタップは、ボタンの操作を返さず、枠でもなければページを送る・戻す
+    @Test func shortTapJustOutsideButtonTurnsPage() {
+        #expect(recapTouchTarget(page: yearHighlightsPage, location: CGPoint(x: 300, y: 770), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame) == .page(.showNextPage))
+        #expect(recapTouchTarget(page: yearHighlightsPage, location: CGPoint(x: 21, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame) == .page(.showPreviousPage))
+        #expect(recapTouchTarget(page: yearHighlightsPage, location: CGPoint(x: 381, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame) == .page(.showNextPage))
+    }
+
+    /// 12 選のページの写真の枠の短いタップは、その枠を返す。ボタンの位置が分からない時 (nil) も枠は選べる
+    @Test func shortTapOnPhotoFrameReturnsSlot() {
+        for index in [0, 5, 11] {
+            #expect(recapTouchTarget(page: yearHighlightsPage, location: slotCenter(index: index), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame) == .yearHighlightSlot(index))
+            #expect(recapTouchTarget(page: yearHighlightsPage, location: slotCenter(index: index), size: size, pressedSeconds: 0.1, actionFrame: nil) == .yearHighlightSlot(index))
+        }
+    }
+
+    /// 長押しは、ボタン・写真の枠の上でもページを変えない (止めていただけ)
+    @Test func longPressNeverPerformsAction() {
+        #expect(recapTouchTarget(page: yearHighlightsPage, location: CGPoint(x: 201, y: 798), size: size, pressedSeconds: recapTapMaximumSeconds, actionFrame: swapButtonFrame) == .page(.none))
+        #expect(recapTouchTarget(page: yearHighlightsPage, location: slotCenter(index: 0), size: size, pressedSeconds: 1, actionFrame: swapButtonFrame) == .page(.none))
+    }
+
+    /// ボタンの無いページでは、前のページで測ったボタンの位置が残っていても、その位置の短いタップはページを送る
+    @Test func pageWithoutActionIgnoresButtonFrame() {
+        #expect(
+            recapTouchTarget(page: PhotoCountPage(year: 2026, photoCount: 1_234), location: CGPoint(x: 300, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame)
+                == .page(.showNextPage)
+        )
+    }
+
+    /// 最後のページのボタンの短いタップは、まとめの画像の共有を返す
+    @Test func shareButtonOnLastPage() {
+        #expect(
+            recapTouchTarget(
+                page: ShareSummaryPage(year: 2026, photoCount: 0, monthlyCounts: Array(repeating: 0, count: 12), placeCount: 0, highlights: [], photoImages: [:]),
+                location: CGPoint(x: 201, y: 790),
+                size: size,
+                pressedSeconds: 0.1,
+                actionFrame: CGRect(x: 22, y: 740, width: 358, height: 84)
+            ) == .pageAction(.shareSummaryImage)
+        )
     }
 }

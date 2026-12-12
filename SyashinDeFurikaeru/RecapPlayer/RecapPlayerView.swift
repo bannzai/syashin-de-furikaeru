@@ -28,6 +28,10 @@ struct RecapPlayerView: View {
     @State private var swappingYearHighlightsPage: YearHighlightsPage?
     /// 入れ替えるシートを開いた時に選び直す枠 (12 選の中の位置。0 から)。枠のタップで開いた時はその枠、「写真を入れ替える」のボタンで開いた時は nil (先に枠を選ぶ)
     @State private var swappingYearHighlightSlotIndex: Int?
+    /// ページの絵 (RecapFrameView) の、画面全体 (.global) の座標での位置と大きさ。ページのボタンの位置をページの絵の座標に直すのに使う
+    @State private var recapFrameGlobalFrame: CGRect = .zero
+    /// ページのボタン (RecapPage.action) ごとの、画面全体 (.global) の座標での位置と大きさ。ボタンを出しているページで測る
+    @State private var pageActionGlobalFrames: [RecapPageAction: CGRect] = [:]
     /// 閉じるボタンを押した時に呼ぶ。呼び出し側が振り返りを閉じる
     let onClose: () -> Void
     /// 12 選の写真を入れ替えた時に、入れ替えた後の 12 選の並び (写真ライブラリの識別子) を渡して呼ぶ。呼び出し側が並びを保存し、pages を作り直す
@@ -70,6 +74,11 @@ struct RecapPlayerView: View {
                     if pages.indices.contains(position.pageIndex) {
                         RecapFrameView(pages: pages, position: position, tuning: tuning, size: geometry.size)
                             .contentShape(Rectangle())
+                            .onGeometryChange(for: CGRect.self) {
+                                $0.frame(in: .global)
+                            } action: {
+                                recapFrameGlobalFrame = $0
+                            }
                             .gesture(pageGesture(size: geometry.size, pageIndex: position.pageIndex))
                             .accessibilityIdentifier("recap_page_\(position.pageIndex + 1)")
                     }
@@ -221,37 +230,55 @@ struct RecapPlayerView: View {
         sharedPageImageURL = nil
     }
 
-    /// pageIndex のページが求める操作 action のボタン。ページの絵の上に重ね、共有する画像には入れない
+    /// pageIndex のページが求める操作 action のボタンの見た目。ページの絵の上に重ね、共有する画像には入れない。
+    /// 指の操作はボタンでは受けず、ページの絵の指の操作 (pageGesture) がボタンの位置 (pageActionGlobalFrames) で受けて performPageAction を呼ぶ。
+    /// SwiftUI の Button だった時、simtunnel の simulator でボタンのまん中を押してもシートが開かず、ページも変わらないことがあったため (issue #88。原因は確かめていない)。
+    /// ページの絵の指の操作は、置いた時に時計を止めるため、押している間は TimelineView が描き直さない。ページを送るタップはこの経路で毎回効いていた
+    /// VoiceOver では、ボタンとして読み上げ、ダブルタップで performPageAction を呼ぶ
     private func pageActionButton(action: RecapPageAction, pageIndex: Int) -> some View {
         Group {
             switch action {
             case .swapYearHighlight:
-                Button {
-                    guard let page = pages[pageIndex] as? YearHighlightsPage else { return }
-                    openYearHighlightSwap(page: page, slotIndex: nil)
-                } label: {
-                    // ja: 写真を入れ替える
-                    Text("Swap a photo")
-                        .modifier(RecapCapsuleButtonLabel(style: .outlined))
-                }
-                .accessibilityIdentifier("recap_swap_year_highlight")
+                // ja: 写真を入れ替える
+                Text("Swap a photo")
+                    .modifier(RecapCapsuleButtonLabel(style: .outlined))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("recap_swap_year_highlight")
             case .shareSummaryImage:
-                Button {
-                    guard let page = pages[pageIndex] as? ShareSummaryPage else { return }
-                    shareSummaryImage(page: page)
-                } label: {
-                    // ja: まとめの画像を共有
-                    Label("Share your recap image", systemImage: "square.and.arrow.up")
-                        .modifier(RecapCapsuleButtonLabel(style: .filled))
-                }
-                // 16: モックの共有のページの白い台の内側の余白。22: 台の角の丸み
-                .padding(16)
-                .background(RecapColor.white.color, in: RoundedRectangle(cornerRadius: 22))
-                .accessibilityIdentifier("recap_share_summary_image")
+                // ja: まとめの画像を共有
+                Label("Share your recap image", systemImage: "square.and.arrow.up")
+                    .modifier(RecapCapsuleButtonLabel(style: .filled))
+                    // 16: モックの共有のページの白い台の内側の余白。22: 台の角の丸み
+                    .padding(16)
+                    .background(RecapColor.white.color, in: RoundedRectangle(cornerRadius: 22))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("recap_share_summary_image")
             }
         }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { performPageAction(action: action, pageIndex: pageIndex) }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: {
+            pageActionGlobalFrames[action] = $0
+        }
+        .allowsHitTesting(false)
         // xxxLarge: ボタンが 1 行・52 ポイントの高さに収まる上限。これより大きい設定ではボタンが 2 行になり、ページ 6 の写真の格子に重なるため
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// pageIndex のページのボタン action を押した時の操作。12 選のページでは選び直すシートを枠を選ぶ画面から開き、最後のページでは選んでいる形のまとめの画像を共有する。
+    /// pageIndex のページが action に合うページでない時は何もしない
+    private func performPageAction(action: RecapPageAction, pageIndex: Int) {
+        guard pages.indices.contains(pageIndex) else { return }
+        switch action {
+        case .swapYearHighlight:
+            guard let page = pages[pageIndex] as? YearHighlightsPage else { return }
+            openYearHighlightSwap(page: page, slotIndex: nil)
+        case .shareSummaryImage:
+            guard let page = pages[pageIndex] as? ShareSummaryPage else { return }
+            shareSummaryImage(page: page)
+        }
     }
 
     /// ページの数だけ区切った進み具合の線。見終えたページと、今のページの見せた秒数の分を page (今のページ) の chromeColor で描き、残りを page の文字の色を薄くして描く
@@ -273,8 +300,8 @@ struct RecapPlayerView: View {
         }
     }
 
-    /// 指を置いた時に止め、離した時に指の理由を外す。置いてから離すまでが短い時は、画面 (大きさ size) の右半分なら次へ、左半分なら前へ進む (RecapPlaybackClock.endTouch)。
-    /// pageIndex のページが 12 選のページで、短いタップが写真の枠の上 (yearHighlightSlotIndex) の時は、ページを送らずにその枠を選び直すシートを開く。
+    /// 指を置いた時に止め、離した時に指の理由を外す。離した時の操作は recapTouchTarget で決め、ページのボタンの上の短いタップならそのボタンの操作を、
+    /// 12 選のページの写真の枠の上の短いタップならページを送らずにその枠を選び直すシートを開き、それ以外は画面 (大きさ size) の右半分なら次へ、左半分なら前へ進む (RecapPlaybackClock.endTouch)。
     /// 指を置いたままアプリが後ろへ回った時は onChange(of: scenePhase) が置いた時刻を捨てていて、その後に届く離した通知では何もしない
     private func pageGesture(size: CGSize, pageIndex: Int) -> some Gesture {
         DragGesture(minimumDistance: 0)
@@ -286,20 +313,30 @@ struct RecapPlayerView: View {
             .onEnded { value in
                 let now = Date.now
                 guard let touchStartDate else { return }
-                let pressedSeconds = now.timeIntervalSince(touchStartDate)
                 self.touchStartDate = nil
-                if pressedSeconds < recapTapMaximumSeconds, pages.indices.contains(pageIndex), let page = pages[pageIndex] as? YearHighlightsPage,
-                    let slotIndex = yearHighlightSlotIndex(location: value.location, count: page.highlights.count, size: size)
-                {
+                guard pages.indices.contains(pageIndex) else {
                     clock.endTouch(action: .none, now: now, pageDurationSeconds: tuning.pageDurationSeconds)
-                    openYearHighlightSwap(page: page, slotIndex: slotIndex)
                     return
                 }
-                clock.endTouch(
-                    action: recapTouchAction(touchX: value.location.x, width: size.width, pressedSeconds: pressedSeconds),
-                    now: now,
-                    pageDurationSeconds: tuning.pageDurationSeconds
-                )
+                let page = pages[pageIndex]
+                switch recapTouchTarget(
+                    page: page,
+                    location: value.location,
+                    size: size,
+                    pressedSeconds: now.timeIntervalSince(touchStartDate),
+                    actionFrame: page.action.flatMap { pageActionGlobalFrames[$0] }?.offsetBy(dx: -recapFrameGlobalFrame.minX, dy: -recapFrameGlobalFrame.minY)
+                ) {
+                case .pageAction(let action):
+                    clock.endTouch(action: .none, now: now, pageDurationSeconds: tuning.pageDurationSeconds)
+                    performPageAction(action: action, pageIndex: pageIndex)
+                case .yearHighlightSlot(let slotIndex):
+                    clock.endTouch(action: .none, now: now, pageDurationSeconds: tuning.pageDurationSeconds)
+                    if let page = page as? YearHighlightsPage {
+                        openYearHighlightSwap(page: page, slotIndex: slotIndex)
+                    }
+                case .page(let action):
+                    clock.endTouch(action: action, now: now, pageDurationSeconds: tuning.pageDurationSeconds)
+                }
             }
     }
 }
@@ -342,6 +379,32 @@ nonisolated func recapTouchAction(touchX: Double, width: Double, pressedSeconds:
         return .none
     }
     return touchX >= width / 2 ? .showNextPage : .showPreviousPage
+}
+
+/// 振り返りの画面を指で触って離した時に、何をするか
+nonisolated enum RecapTouchTarget: Equatable, Sendable {
+    /// ページのボタン (RecapPage.action) を押した
+    case pageAction(RecapPageAction)
+    /// 12 選のページの写真の枠 (12 選の中の位置。0 から) を押した
+    case yearHighlightSlot(Int)
+    /// ページを送る・戻す・変えない (recapTouchAction)
+    case page(RecapTouchAction)
+}
+
+/// page (今のページ。ページの絵の大きさ size) の上の location (ページの絵の座標) を pressedSeconds 秒押して離した時の操作。
+/// 短いタップ (recapTapMaximumSeconds 秒より短い) は、ページのボタンの位置 actionFrame (ページの絵の座標。ボタンが無いページは nil) の上ならボタンを、12 選のページの写真の枠の上ならその枠を、それ以外は recapTouchAction を返す。
+/// ボタンは写真の枠とページを送る操作より優先する。長押しはどこでも recapTouchAction (ページを変えない) を返す
+nonisolated func recapTouchTarget(page: any RecapPage, location: CGPoint, size: CGSize, pressedSeconds: Double, actionFrame: CGRect?) -> RecapTouchTarget {
+    guard pressedSeconds < recapTapMaximumSeconds else {
+        return .page(recapTouchAction(touchX: location.x, width: size.width, pressedSeconds: pressedSeconds))
+    }
+    if let action = page.action, let actionFrame, actionFrame.contains(location) {
+        return .pageAction(action)
+    }
+    if let page = page as? YearHighlightsPage, let slotIndex = yearHighlightSlotIndex(location: location, count: page.highlights.count, size: size) {
+        return .yearHighlightSlot(slotIndex)
+    }
+    return .page(recapTouchAction(touchX: location.x, width: size.width, pressedSeconds: pressedSeconds))
 }
 
 /// 進み具合の線のうち、pageIndex のページの区切りの埋まり具合 (0〜1)。position より前のページは 1、後のページは 0、今のページは見せた秒数の割合
