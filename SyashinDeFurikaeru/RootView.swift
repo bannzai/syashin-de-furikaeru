@@ -283,7 +283,7 @@ struct RecapHomeLaunchingHero: View {
 /// 最初の画面の写真の束の四角の 1 辺 (ポイント)。72: モックのページ 1 の右下の四角 (92) より小さく、名前の段の高さに収まる大きさの見当
 private let recapHomeHeroCardSide: CGFloat = 72
 
-/// 写真の扱いの札。写真と写真から得た情報が Apple より外に出ないことを、4 つの項目 (AI に見せる写真は PCC へ・丸めた位置は Apple の地図のサービスへ・顔の見分けは端末の中だけ・開発者のサーバーは無い) と、プライバシーポリシーへのリンクで伝える。
+/// 写真の扱いの札。写真と写真から得た情報が Apple より外に出ないことを、4 つの項目 (審査する写真は PCC へ・丸めた位置は Apple の地図のサービスへ・顔の見分けは端末の中だけ・開発者のサーバーは無い) と、プライバシーポリシーへのリンクで伝える。
 /// 伝える中身は docs/PrivacyPolicy-ja.md と .claude/rules/keep-photo-data-within-apple.md に合わせる
 struct RecapPhotoHandlingCard: View {
     /// 見出し・4 つの項目・リンクを、黒い角の丸い台 (モックの 1 年のまとめのカード) に並べる
@@ -297,8 +297,8 @@ struct RecapPhotoHandlingCard: View {
                 .foregroundStyle(RecapColor.lime.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            // ja: AI に見せる写真は Apple の「%@」へ
-            item(systemImage: "sparkles", color: .pink, text: Text("Photos shown to the AI go to Apple's '\(String(localized: "Private Cloud Compute"))'"))
+            // ja: 審査する写真は Apple の「%@」へ
+            item(systemImage: "sparkles", color: .pink, text: Text("Photos to be judged go to Apple's '\(String(localized: "Private Cloud Compute"))'"))
             // ja: 地名のための約 1 km に丸めた位置は Apple の地図のサービスへ
             item(systemImage: "map.fill", color: .blue, text: Text("Locations rounded to about 1 km go to Apple's map service for place names"))
             // ja: 顔の見分けはこの iPhone の中だけ

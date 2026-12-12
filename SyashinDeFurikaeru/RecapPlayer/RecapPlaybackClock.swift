@@ -60,6 +60,11 @@ nonisolated struct RecapPlaybackClock: Equatable, Sendable {
         pause != nil
     }
 
+    /// アプリが前に出ていない (.sceneInactive の理由で止めている) か
+    var isSceneInactive: Bool {
+        pause?.reasons.contains(.sceneInactive) == true
+    }
+
     /// now の時点で見せるページと、そのページが出てからの秒数を返す。pageDurationSeconds 秒たつごとに次のページへ進み、最後のページでは止まって秒数だけが増える。
     /// 止めている間は止めた時刻の位置を返す。pageDurationSeconds は minimumRecapPageDurationSeconds より短い時はその値にする
     func position(now: Date, pageDurationSeconds: Double) -> RecapPlaybackPosition {

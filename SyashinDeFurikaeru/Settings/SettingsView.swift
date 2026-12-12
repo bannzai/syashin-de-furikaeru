@@ -54,8 +54,8 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings_delete_saved_evaluations")
             } footer: {
-                // ja: この iPhone に保存した %@ 年の AI の評価 (賞の名前と講評・入れ替えた 12 選・1 年のひとこと) を消します
-                Text("Deletes the AI's awards and comments, your swapped top 12, and the year comment for \(String(year)) saved on this iPhone")
+                // ja: この iPhone に保存した %@ 年の評価 (賞の名前と講評・入れ替えた 12 選・1 年のひとこと) を消します
+                Text("Deletes the awards and comments, your swapped top 12, and the year comment for \(String(year)) saved on this iPhone")
             }
             Section {
                 // ja: バージョン
@@ -77,8 +77,8 @@ struct SettingsView: View {
             // ja: キャンセル
             Button("Cancel", role: .cancel) {}
         } message: {
-            // ja: 次に振り返りを見る時は写真をもう一度 AI に評価させます
-            Text("Next time you start a recap the AI will review your photos again")
+            // ja: 次に振り返りを見る時は写真をもう一度評価します
+            Text("Your photos will be reviewed again next time you start a recap")
         }
         // ja: 評価を削除できませんでした
         .alert("Couldn't delete evaluations", isPresented: Binding(get: { deletionErrorDescription != nil }, set: { if !$0 { deletionErrorDescription = nil } })) {

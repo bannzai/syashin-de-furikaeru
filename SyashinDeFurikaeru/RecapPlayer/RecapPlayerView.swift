@@ -8,7 +8,7 @@ nonisolated let recapTapMaximumSeconds = 0.3
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
 /// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。12 選のページでは、写真の枠のタップでその枠を選び直すシートを開く。
 /// ページが求めるボタン (RecapPage.action) を画面の下に出し、最後のページでは形を選んだまとめの画像を共有シートに渡す。pages は 1 ページ以上を渡す。
-/// 設定の「音楽」が入の時は、画面が出ている間に曲を流し、ページの進み方の時計が止まっている間は曲も止める
+/// 設定の「音楽」が入の時は、画面が出ている間に曲を流し続け、アプリが前に出ていない間だけ曲を止める (指・長押し・シートでページの進み方を止めている間も流す)
 struct RecapPlayerView: View {
     /// 振り返りのページの並び
     let pages: [any RecapPage]
@@ -44,6 +44,7 @@ struct RecapPlayerView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     /// year 年の pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼ぶ。曲は musicPlayer で鳴らす。
+    /// initialPauseReasons を渡した時は、その理由で止めた時計で始める。
     /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く。
     /// 呼び出し側が pages を作り直して渡しても (入れ替え・1 年のひとことが届いた時)、時計と musicPlayer は最初に作ったものを使い続ける。作り直した pages はページの数を変えない
     init(
@@ -52,6 +53,8 @@ struct RecapPlayerView: View {
         tuning: RecapTuning,
         // BundledRecapMusicPlayer(): アプリの画面は同梱の曲を鳴らす。差し替えるのはテストで音を出さない時だけのため、画面の呼び出し側に書かせない
         musicPlayer: any RecapMusicPlaying = BundledRecapMusicPlayer(),
+        // []: アプリの画面は動いている時計で始める。止めた理由を渡すのは、指を置いている間・シートを開いている間の曲をテストで確かめる時だけ (テストからは指を置く・シートを開く操作を起こせないため)
+        initialPauseReasons: Set<RecapPlaybackPauseReason> = [],
         onClose: @escaping () -> Void,
         onSelectYearHighlights: @escaping ([String]) -> Void
     ) {
@@ -60,7 +63,11 @@ struct RecapPlayerView: View {
         self.tuning = tuning
         self.onClose = onClose
         self.onSelectYearHighlights = onSelectYearHighlights
-        _clock = State(initialValue: RecapPlaybackClock(pageCount: pages.count, startDate: .now))
+        var clock = RecapPlaybackClock(pageCount: pages.count, startDate: .now)
+        for reason in initialPauseReasons {
+            clock.pause(reason: reason, now: .now)
+        }
+        _clock = State(initialValue: clock)
         _musicPlayer = State(initialValue: musicPlayer)
     }
 
@@ -181,15 +188,15 @@ struct RecapPlayerView: View {
                 }
             }
         }
-        // 曲は時計に合わせて止める・続ける (長押し・アプリが裏に回った時・共有と入れ替えのシートを開いている間は、どれも時計を止めるため)
+        // 曲はアプリが前に出ているかだけに合わせて止める・続ける。時計が止まっているか (clock.isPaused) を見ないのは、指を置くたびに曲を止め・鳴らし直さないため
         .onAppear {
-            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isPaused: clock.isPaused, volume: tuning.musicVolume)
+            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isSceneInactive: clock.isSceneInactive, volume: tuning.musicVolume)
         }
-        .onChange(of: clock.isPaused) { _, isPaused in
-            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isPaused: isPaused, volume: tuning.musicVolume)
+        .onChange(of: clock.isSceneInactive) { _, isSceneInactive in
+            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: true, isSceneInactive: isSceneInactive, volume: tuning.musicVolume)
         }
         .onDisappear {
-            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: false, isPaused: clock.isPaused, volume: tuning.musicVolume)
+            updateRecapMusic(musicPlayer: musicPlayer, isMusicEnabled: isMusicEnabled, isRecapShowing: false, isSceneInactive: clock.isSceneInactive, volume: tuning.musicVolume)
         }
         .onChange(of: scenePhase) { _, newScenePhase in
             // 指を置いたままアプリが後ろへ回ると指を離した通知が来ないため、置いた時刻もここで捨てる (指の理由は changeScene が外す)

@@ -99,52 +99,52 @@
         }
       }
     },
-    "AI highlights" : {
+    "Highlights" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI のハイライト"
+            "value" : "ハイライト"
           }
         }
       }
     },
-    "AI highlights aren't available" : {
+    "Highlights aren't available" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI のハイライトを出せません"
+            "value" : "ハイライトを出せません"
           }
         }
       }
     },
-    "AI is picking your photos" : {
+    "Picking your best shots" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI が写真を選んでいます"
+            "value" : "ベストショットを選んでいます"
           }
         }
       }
     },
-    "AI picked your %lld best photos of %@" : {
+    "Your %@ Hall of Fame" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI が選んだ %2$@ 年の %1$lld 枚"
+            "value" : "%@ 年の殿堂入り"
           }
         }
       }
     },
-    "AI's take" : {
+    "The judges' verdict" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI のひとこと"
+            "value" : "審査員の総評"
           }
         }
       }
@@ -179,12 +179,12 @@
         }
       }
     },
-    "Asking the AI for an honest comment" : {
+    "Cooking up some brutally honest reviews" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI に遠慮なく講評してもらっています"
+            "value" : "遠慮のない講評を練っています"
           }
         }
       }
@@ -459,12 +459,12 @@
         }
       }
     },
-    "Deletes the AI's awards and comments, your swapped top 12, and the year comment for %@ saved on this iPhone" : {
+    "Deletes the awards and comments, your swapped top 12, and the year comment for %@ saved on this iPhone" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone に保存した %@ 年の AI の評価 (賞の名前と講評・入れ替えた 12 選・1 年のひとこと) を消します"
+            "value" : "この iPhone に保存した %@ 年の評価 (賞の名前と講評・入れ替えた 12 選・1 年のひとこと) を消します"
           }
         }
       }
@@ -789,12 +789,12 @@
         }
       }
     },
-    "Next time you start a recap the AI will review your photos again" : {
+    "Your photos will be reviewed again next time you start a recap" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次に振り返りを見る時は写真をもう一度 AI に評価させます"
+            "value" : "次に振り返りを見る時は写真をもう一度評価します"
           }
         }
       }
@@ -1019,12 +1019,12 @@
         }
       }
     },
-    "Photos shown to the AI go to Apple's '%@'" : {
+    "Photos to be judged go to Apple's '%@'" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI に見せる写真は Apple の「%@」へ"
+            "value" : "審査する写真は Apple の「%@」へ"
           }
         }
       }
@@ -1379,12 +1379,12 @@
         }
       }
     },
-    "See AI highlights on an iPhone that supports '%@'" : {
+    "See highlights on an iPhone that supports '%@'" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI のハイライトは「%@」に対応した iPhone で見られます"
+            "value" : "ハイライトは「%@」に対応した iPhone で見られます"
           }
         }
       }

@@ -123,8 +123,8 @@ nonisolated let recapWaitingMessages: [LocalizedStringResource] = [
     "Looking for this year's best shots",
     // ja: 1 月から 12 月までめくっています
     "Flipping through January to December",
-    // ja: AI に遠慮なく講評してもらっています
-    "Asking the AI for an honest comment",
+    // ja: 遠慮のない講評を練っています
+    "Cooking up some brutally honest reviews",
     // ja: 賞をあげる写真を選んでいます
     "Choosing which photos win an award",
 ]
@@ -189,8 +189,8 @@ struct RecapWaitingContent: View {
         }
         .fill(RecapColor.pink.color)
         .accessibilityElement()
-        // ja: AI が写真を選んでいます
-        .accessibilityLabel(Text("AI is picking your photos"))
+        // ja: ベストショットを選んでいます
+        .accessibilityLabel(Text("Picking your best shots"))
         .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
         .accessibilityIdentifier("recap_evaluation_progress")
     }
