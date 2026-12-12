@@ -158,7 +158,7 @@ struct RecapShareLayoutTests {
 
     /// 最後のページの札の中の共有する画像は、iPhone 17 (402×874 ポイント) で 4:5 の形が画面の幅の 85% 以上を、縦長 9:16 の形も 70% 以上を使う
     /// (owner の指摘「まだ真ん中が狭い」。4:5 は影と縁と白いふちを残した画面の幅で、9:16 は見出しと名前の行とボタンを残した高さで決まる)。
-    /// どの形も、札とずらした影を合わせた塊が形を見せる場所からはみ出さず、画像は比を保ち、札の四方の縁と白いふちは同じ太さになる
+    /// どの形も、札とずらした影を合わせた塊が形を見せる場所からはみ出さず、画像は比を保ち、札の四方には、黒い縁と白いふちを合わせた太さ (どちらも 0 より太い) が同じだけ付く
     @Test(arguments: RecapShareLayout.allCases)
     func previewImageUsesMostOfScreenWidth(layout: RecapShareLayout) {
         let screenSize = CGSize(width: 402, height: 874)
@@ -168,8 +168,9 @@ struct RecapShareLayoutTests {
         #expect(cardSize.width + recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize) <= ShareSummaryPage.previewFrame.width * screenSize.width + 0.001)
         #expect(cardSize.height + recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize) <= ShareSummaryPage.previewFrame.height * screenSize.height + 0.001)
         #expect(abs(imageSize.width / imageSize.height - layout.aspectRatio.width / layout.aspectRatio.height) < 0.001)
-        #expect(abs((cardSize.width - imageSize.width) - (cardSize.height - imageSize.height)) < 0.001)
-        #expect(cardSize.width - imageSize.width > 0)
+        #expect(recapSharePreviewBorderWidth > 0 && recapSharePreviewWhiteRimWidth > 0)
+        #expect(abs((cardSize.width - imageSize.width) - recapScaled(mockPoints: (recapSharePreviewBorderWidth + recapSharePreviewWhiteRimWidth) * 2, size: screenSize)) < 0.001)
+        #expect(abs((cardSize.height - imageSize.height) - recapScaled(mockPoints: (recapSharePreviewBorderWidth + recapSharePreviewWhiteRimWidth) * 2, size: screenSize)) < 0.001)
     }
 
     /// 最後のページを開いた時に見せる形は点の並びの先頭で、iPhone 17 で札の面積がいちばん大きい比の形 (Carbon の見た目のレビューの指摘「開いた時の形が寂しい」)
