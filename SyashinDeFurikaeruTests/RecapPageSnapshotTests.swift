@@ -13,39 +13,7 @@ struct RecapPageSnapshotTests {
     @Test(arguments: [1, 3_482, 123_456])
     func writesEverySamplePage(photoCount: Int) async throws {
         registerRecapFonts()
-        let photos = await SampleRecapPhotoLibrary(photoCount: photoCount).photos(year: 2026, calendar: tokyoCalendar)
-        let evaluations = try sampleRecapEvaluations(photos: photos)
-        let pages = recapPages(
-            year: 2026,
-            photos: photos,
-            calendar: tokyoCalendar,
-            yearEvaluations: YearEvaluations(
-                year: 2026,
-                evaluations: evaluations,
-                selectedHighlightAssetLocalIdentifiers: nil,
-                yearComment: YearComment(
-                    text: sampleRecapYearComment,
-                    highlightAssetLocalIdentifiers: yearHighlights(evaluations: evaluations, selectedAssetLocalIdentifiers: nil, highlightCount: RecapTuning.standard.highlightCount).map(\.assetLocalIdentifier),
-                    requestedAt: .now
-                )
-            ),
-            unavailableReason: nil,
-            // 600: 書き出す 1206 × 2622 の画像で、写真の場所 (いちばん大きいもので長辺 約 830 ピクセル) が粗く見えすぎない見当で、テストの時間を抑える大きさ
-            photoImages: Dictionary(
-                uniqueKeysWithValues: try evaluations.map { ($0.assetLocalIdentifier, try sampleRecapPhotoImage(assetLocalIdentifier: $0.assetLocalIdentifier, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: 600)) }
-            ),
-            places: await loadRecapPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { sampleRecapPlaceName(coordinate: $0, placeSet: .mock) },
-            people: await loadRecapPeople(
-                photos: photos,
-                year: 2026,
-                calendar: tokyoCalendar,
-                tuning: .standard,
-                detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: .mock) },
-                loadFaceImage: { _ in nil }
-            ),
-            keepsPeoplePage: false,
-            tuning: .standard
-        )
+        let pages = try await sampleRecapPages(photoCount: photoCount)
         var tuning = RecapTuning.standard
         // 1206 × 2622: iPhone 17 の画面 (402 × 874 ポイント) を 3 倍のピクセルにした大きさ。simtunnel の simulator と同じ機種
         tuning.exportPixelWidth = 1206
@@ -199,4 +167,41 @@ struct RecapPageSnapshotTests {
             )
         }
     }
+}
+
+/// photoCount 枚の見本の振り返り (見本の写真ライブラリ・見本の評価・同梱した見本の写真) の 2026 年の全部のページを、振り返りの画面と同じ順で返す
+@MainActor func sampleRecapPages(photoCount: Int) async throws -> [any RecapPage] {
+    let photos = await SampleRecapPhotoLibrary(photoCount: photoCount).photos(year: 2026, calendar: tokyoCalendar)
+    let evaluations = try sampleRecapEvaluations(photos: photos)
+    return recapPages(
+        year: 2026,
+        photos: photos,
+        calendar: tokyoCalendar,
+        yearEvaluations: YearEvaluations(
+            year: 2026,
+            evaluations: evaluations,
+            selectedHighlightAssetLocalIdentifiers: nil,
+            yearComment: YearComment(
+                text: sampleRecapYearComment,
+                highlightAssetLocalIdentifiers: yearHighlights(evaluations: evaluations, selectedAssetLocalIdentifiers: nil, highlightCount: RecapTuning.standard.highlightCount).map(\.assetLocalIdentifier),
+                requestedAt: .now
+            )
+        ),
+        unavailableReason: nil,
+        // 600: 書き出す 1206 × 2622 の画像で、写真の場所 (いちばん大きいもので長辺 約 830 ピクセル) が粗く見えすぎない見当で、テストの時間を抑える大きさ
+        photoImages: Dictionary(
+            uniqueKeysWithValues: try evaluations.map { ($0.assetLocalIdentifier, try sampleRecapPhotoImage(assetLocalIdentifier: $0.assetLocalIdentifier, monthlyCounts: sampleMonthlyPhotoCounts(photoCount: photoCount), longEdgePixels: 600)) }
+        ),
+        places: await loadRecapPlaces(photos: photos, year: 2026, calendar: tokyoCalendar, tuning: .standard) { sampleRecapPlaceName(coordinate: $0, placeSet: .mock) },
+        people: await loadRecapPeople(
+            photos: photos,
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: .standard,
+            detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: .mock) },
+            loadFaceImage: { _ in nil }
+        ),
+        keepsPeoplePage: false,
+        tuning: .standard
+    )
 }
