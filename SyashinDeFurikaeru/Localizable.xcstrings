@@ -229,6 +229,16 @@
         }
       }
     },
+    "Bar chart" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棒グラフ"
+          }
+        }
+      }
+    },
     "Burst merge interval (s)" : {
       "localizations" : {
         "ja" : {
@@ -1009,6 +1019,16 @@
         }
       }
     },
+    "Photos by month style" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月ごとの写真の形"
+          }
+        }
+      }
+    },
     "Photos to be judged go to Apple's '%@'" : {
       "localizations" : {
         "ja" : {
@@ -1535,6 +1555,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この iPhone では「%@」を使えません"
+          }
+        }
+      }
+    },
+    "Tiles" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイル"
           }
         }
       }

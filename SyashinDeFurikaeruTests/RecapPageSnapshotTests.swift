@@ -131,6 +131,46 @@ struct RecapPageSnapshotTests {
         )
     }
 
+    /// 月ごとの写真のページを、iPhone 17 の画面の大きさ (1206 × 2622) で、棒の形の動き終わりの絵と、タイルの形の現れ始めから現れ終わりまでの途中の絵 (6 枚) に書き出す。
+    /// 2 つの形を見比べる絵と、タイルが順に現れる動きを PR に載せるコマ送りの絵に使う (振り返りの画面は simtunnel で撮れないため。型の説明を参照)
+    @Test func writesMonthlyPhotoCountStylesAndMotion() throws {
+        registerRecapFonts()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let page = MonthlyPhotoCountPage(year: 2026, monthlyCounts: sampleRecapMonthlyPhotoCounts)
+        var tuning = RecapTuning.standard
+        // 1206 × 2622: iPhone 17 の画面 (402 × 874 ポイント) を 3 倍のピクセルにした大きさ
+        tuning.exportPixelWidth = 1206
+        tuning.exportPixelHeight = 2622
+        var barsTuning = tuning
+        barsTuning.monthlyPhotoCountStyle = .bars
+        #expect(FileManager.default.fileExists(atPath: try writeRecapPageImage(page: page, tuning: barsTuning, directory: directory, fileName: "monthly-style-bars.png").path()))
+        #expect(FileManager.default.fileExists(atPath: try writeRecapPageImage(page: page, tuning: tuning, directory: directory, fileName: "monthly-style-tiles.png").path()))
+        // 0 から数え上がりの秒数までを 5 つに分けた時点 (6 枚)
+        for step in 0...5 {
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: try writeRecapPNG(
+                        image: try #require(
+                            renderRecapImage(
+                                content: RecapFrameView(
+                                    pages: [page],
+                                    position: RecapPlaybackPosition(pageIndex: 0, fromPageIndex: nil, elapsedSeconds: tuning.countUpSeconds * Double(step) / 5),
+                                    tuning: tuning,
+                                    size: CGSize(width: tuning.exportPixelWidth, height: tuning.exportPixelHeight)
+                                ),
+                                pixelWidth: tuning.exportPixelWidth,
+                                pixelHeight: tuning.exportPixelHeight
+                            )
+                        ),
+                        directory: directory,
+                        fileName: "monthly-tiles-motion-\(step).png"
+                    ).path()
+                )
+            )
+        }
+    }
+
     /// 月ごとのハイライトのページの賞の札に、モックより長い賞の名前 (2 行) と講評 (2 文で約 80 字) を載せた画像を、
     /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。文字を縮めて全文が札の中に収まっているかを artifact で見る
     @Test func writesMonthlyHighlightWithLongComment() throws {

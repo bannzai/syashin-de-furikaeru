@@ -41,8 +41,10 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var pageDurationSeconds: Double
     /// ページの切り替わりで、前のページの要素が次のページの位置へ動き終わるまでの秒数
     var pageTransitionSeconds: Double
-    /// ページの数字が 0 から本当の値まで数え上がる秒数 (棒が伸び切るまでの秒数も同じ)
+    /// ページの数字が 0 から本当の値まで数え上がる秒数 (月ごとの写真のページの、棒が伸び切るまでの秒数と、タイルが全部現れ終わるまでの秒数も同じ)
     var countUpSeconds: Double
+    /// 月ごとの写真のページ (ページ 2) の形
+    var monthlyPhotoCountStyle: MonthlyPhotoCountStyle
     /// 振り返りで流す曲の大きさ (0〜1。1 が曲のファイルのままの大きさ)
     var musicVolume: Double
     /// AI が写真を選ぶのを待つ間の画面の写真の速さを決める秒数。流れる写真は、列の速さの倍率をこの秒数で割った速さ (1 秒に画面の幅の何倍か) で流れる。
@@ -68,6 +70,14 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var exportPixelWidth: Int
     /// 振り返りのページ 1 枚を画像に描く時の高さ (ピクセル)。共有する画像には使わず、ページの見た目を確かめるテストの画像だけに使うため、開発者メニューでは変えない
     var exportPixelHeight: Int
+}
+
+/// 月ごとの写真のページ (ページ 2) の、月ごとの枚数の見せ方
+nonisolated enum MonthlyPhotoCountStyle: String, Codable, CaseIterable, Sendable {
+    /// カレンダーのように 12 か月のタイルを 3 列 4 段に並べ、タイルの中に月の名前と枚数を書く。枚数の多い月ほどタイルを白に近い色にし、いちばん多い月を桃色にする
+    case tiles
+    /// 12 本の棒を伸ばし、いちばん多い月の棒を桃色にする (モックの「02 月ごとの枚数」)
+    case bars
 }
 
 extension RecapTuning {
@@ -125,6 +135,9 @@ extension RecapTuning {
         pageTransitionSeconds: 0.6,
         // 1.2: 数え上がるのが分かり、ページを見せる秒数の約 5 分の 1 で止まる見当。根拠になる実測は無い
         countUpSeconds: 1.2,
+        // tiles: owner の案「「月ごとの写真」は棒グラフよりもカレンダーUIのようなタイル型で数字がタイルの中に入っている感じでもみてみたい」
+        // (https://github.com/bannzai/syashin-de-furikaeru/issues/7#issuecomment-7661166918 )。棒は見比べて決められるように開発者メニューで選べる (issue #107)
+        monthlyPhotoCountStyle: .tiles,
         // 0.8: ほかのアプリの音と重なった時に大きすぎない見当で、実機で聴いて決め直す
         musicVolume: 0.8,
         // 1.4: 小さい写真は約 3 秒・大きい写真は約 11 秒で画面を横切り (列の倍率 0.53・0.21 から)、流れる写真を目で追える見当。動きを控える時も 1 枚を見て取れる長さ。根拠になる実測は無い
