@@ -3,6 +3,8 @@
 ページの中を指すと言い切れない URL を読み込んでいれば exit 1 にする。
 読み込む属性の一覧に無い属性 (body の background 等) と CSS の文字列 (image-set("...") 等) も、
 外を指す形 (取得できるスキームか、// のように 2 つのスラッシュ・バックスラッシュで始まるもの) なら exit 1 にする。
+自分たちで書いたページに、外の画像・書体・スクリプトをうっかり足したことを拾う検査で、検査を避けるように書いた入力
+(インラインのスクリプトが組み立てる URL・CSS のエスケープで書いた関数名・<meta http-equiv="refresh"> 等) は対象にしない。
 
 利用者の閲覧の情報を GitHub Pages の外へ出さないため (issue #91)。リンク (<a href>) は押した時だけ開くもので、
 開いた時に読み込むものではないため数えない。
@@ -40,7 +42,7 @@ LOADING_ATTRIBUTES = {
 }
 
 # CSS の url(...) と @import "..." の中の URL。引用符 (" か ' か無し) と前後の空白を許す
-CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)""", re.IGNORECASE)
+CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)""", re.IGNORECASE)
 CSS_IMPORT = re.compile(r"""@import\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
 # CSS のコメント。コメントは空白と同じに読まれ、@import/**/"..." のように区切りにもなるため、照合の前に空白に置き換える
 CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)

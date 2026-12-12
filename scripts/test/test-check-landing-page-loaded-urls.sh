@@ -60,6 +60,7 @@ expect "CSS のコメントの中の外の URL は読み込まないため通る
 expect "CSS の image-set の文字列の外の画像で落ちる" 1 page.css 'body{background-image:image-set("https://example.com/x.png" 1x)}'
 expect "CSS の image-set のエスケープで書いたスキームの外の画像で落ちる" 1 page.css 'body{background-image:image-set("htt\70s://example.com/x.png" 1x)}'
 expect "CSS の書体の名前の文字列は通る" 0 page.css 'body{font-family:"Zen Kaku Gothic New", sans-serif; content:"Note: \201C"}'
+expect "CSS の引用符なしの url のエスケープで書いた // の外の画像で落ちる" 1 page.css 'a{background:url(/\2f e.com/x.png)}'
 expect "CSS の @import の外のスタイルで落ちる" 1 page.css '@import "https://example.com/x.css";'
 
 python3 "$script" > /dev/null 2>&1
