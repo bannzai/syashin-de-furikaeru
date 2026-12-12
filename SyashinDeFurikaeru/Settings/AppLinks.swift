@@ -17,7 +17,7 @@ nonisolated var privacyPolicyURL: URL {
     legalDocumentURL(documentName: "PrivacyPolicy", localization: Bundle.main.preferredLocalizations.first)
 }
 
-/// 問い合わせ先のメールアドレス。docs/index.md の「サポート・お問い合わせ」に公開しているものと同じ
+/// 問い合わせ先のメールアドレス。紹介ページ (docs/_layouts/landing.html) の問い合わせ先に公開しているものと同じ
 nonisolated let supportEmailAddress = "bannzai.app@gmail.com"
 
 /// 問い合わせ先へメールを書く画面を開く URL

@@ -31,7 +31,8 @@ struct LandingPageScreenTests {
             yearCommentText: isJapanese
                 ? sampleRecapYearComment
                 : "A year built on detours and late nights. Not one photo went to plan, and every one of them looks like fun",
-            // 見本の地名は日本語で書いてあるため、英語のページには英語の地名を出す
+            // 見本の地名は日本語で書いてあるため、英語のページには英語の地名を出す。
+            // 辞書に無い地名は日本語のまま出す (見本の地名を足した時は、英語の画面の絵に日本語が出て、docs/ に置き直す前に見て気づけるため)
             placeName: { name in
                 isJapanese
                     ? name
@@ -42,6 +43,7 @@ struct LandingPageScreenTests {
         // 1206 × 2622: iPhone 17 の画面 (402 × 874 ポイント) を 3 倍のピクセルにした大きさ。紹介ページの画面の絵の縦横の比 (402:874) と同じ
         tuning.exportPixelWidth = 1206
         tuning.exportPixelHeight = 2622
+        // unknown: -testLanguage を付けずに流した時も書き出しを止めず、docs/ に置き直す時に ja・en のフォルダと見分けられる名前にするため
         let directory = FileManager.default.temporaryDirectory.appending(path: "landing-page-screens/\(Bundle.main.preferredLocalizations.first ?? "unknown")")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         // ページの並び (RecapPageSnapshotTests の数え方): 0 撮った枚数・1 月ごと・2 行った場所・3 一緒に写った人・4〜15 月ごとのハイライト・16 12 選・17 まとめ・18 共有

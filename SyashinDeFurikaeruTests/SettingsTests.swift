@@ -5,7 +5,7 @@ import Testing
 
 /// 設定と最初の画面が使うリンク (AppLinks.swift) と、設定に出すアプリの版 (appVersionText) のテスト
 struct SettingsTests {
-    /// 問い合わせ先は、docs/index.md に書いた公開のアドレスを指す
+    /// 問い合わせ先は、紹介ページ (docs/_layouts/landing.html) に書いた公開のアドレスを指す
     @Test func supportLinkPointsToPublishedAddress() {
         #expect(supportMailURL.absoluteString == "mailto:bannzai.app@gmail.com")
     }
