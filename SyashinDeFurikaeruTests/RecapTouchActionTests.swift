@@ -122,16 +122,22 @@ struct RecapTouchTargetTests {
         )
     }
 
-    /// ボタンがまだ見えていない時 (ページに着いた直後で透明) は、ボタンの位置を触ってもボタンの操作を返さず、ほかの場所と同じにページを送る・戻す
-    @Test func invisibleButtonIsIgnored() {
-        #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: CGPoint(x: 300, y: 798), location: CGPoint(x: 300, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame, actionOpacity: 0) == .page(.showNextPage))
-        #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: CGPoint(x: 100, y: 798), location: CGPoint(x: 100, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame, actionOpacity: 0) == .page(.showPreviousPage))
-        #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: CGPoint(x: 300, y: 798), location: CGPoint(x: 300, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame, actionOpacity: 0.01) == .pageAction(.swapYearHighlight))
+    /// ボタンがまだ現れ切っていない時 (ページに着いた直後で濃さが半分より薄い) は、ボタンの位置を触ってもボタンの操作を返さず、ほかの場所と同じにページを送る・戻す
+    @Test(arguments: [0, 0.019, 0.49])
+    func faintButtonIsIgnored(actionOpacity: Double) {
+        #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: CGPoint(x: 300, y: 798), location: CGPoint(x: 300, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame, actionOpacity: actionOpacity) == .page(.showNextPage))
+        #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: CGPoint(x: 100, y: 798), location: CGPoint(x: 100, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame, actionOpacity: actionOpacity) == .page(.showPreviousPage))
+    }
+
+    /// ボタンが半分以上見えていれば、ボタンの位置のタップはボタンの操作を返す
+    @Test(arguments: [0.5, 1])
+    func visibleButtonIsPressed(actionOpacity: Double) {
+        #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: CGPoint(x: 300, y: 798), location: CGPoint(x: 300, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame, actionOpacity: actionOpacity) == .pageAction(.swapYearHighlight))
     }
 
     /// ボタンの外で触れてボタンの上で離した時は、ボタンの操作を返さない (SwiftUI の Button と同じ)
     @Test func touchStartedOutsideButtonDoesNotPerformAction() {
-        #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: CGPoint(x: 300, y: 700), location: CGPoint(x: 300, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame, actionOpacity: 1) != .pageAction(.swapYearHighlight))
+        #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: CGPoint(x: 300, y: 700), location: CGPoint(x: 300, y: 798), size: size, pressedSeconds: 0.1, actionFrame: swapButtonFrame, actionOpacity: 1) == .page(.showNextPage))
     }
 
     /// ボタンの上で触れてボタンの外で離した時は、ボタンの操作もページの送り戻しもしない (指を外して取り消した)

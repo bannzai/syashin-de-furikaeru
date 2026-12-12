@@ -5,6 +5,10 @@ import UIKit
 /// 0.3: iOS の標準の長押しの判定 (UILongPressGestureRecognizer の minimumPressDuration の既定 0.5 秒) より短くし、止めたつもりの操作がページを送らないようにした見当
 nonisolated let recapTapMaximumSeconds = 0.3
 
+/// ページのボタン (RecapPage.action) を押せるようになる濃さ。これより薄い間 (ページが切り替わってボタンが現れる途中) は、ボタンの場所もほかの場所と同じにページを送る・戻す。
+/// 0.5: 切り替わりの進み具合 (recapTransitionProgress) が半分を過ぎた所で、ボタンが半分見えている。濃さが 0 より大きいだけでは、続けてタップしてページを飛ばした指が、ほぼ透明なボタンを押してしまうため
+nonisolated let recapPageActionMinimumOpacity = 0.5
+
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
 /// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。12 選のページでは、写真の枠のタップでその枠を選び直すシートを開く。
 /// ページが求めるボタン (RecapPage.action) を画面の下に出し、最後のページでは形を選んだまとめの画像を共有シートに渡す。pages は 1 ページ以上を渡す。
@@ -408,14 +412,14 @@ nonisolated enum RecapTouchTarget: Equatable, Sendable {
 }
 
 /// page (今のページ。ページの絵の大きさ size) の上の startLocation で触れ、location で離した (どちらもページの絵の座標) 時の操作。pressedSeconds は押していた秒数。
-/// ページのボタン (位置 actionFrame はページの絵の座標。ボタンが無いページは nil。触れた時の濃さ actionOpacity) が見えている時 (濃さが 0 より大きい時) に、ボタンの上で触れた時は SwiftUI の Button と同じく、
+/// ページのボタン (位置 actionFrame はページの絵の座標。ボタンが無いページは nil。触れた時の濃さ actionOpacity) が見えている時 (濃さが recapPageActionMinimumOpacity 以上の時) に、ボタンの上で触れた時は SwiftUI の Button と同じく、
 /// ボタンの上で離せば押していた長さにかかわらずボタンを返し、ボタンの外で離せば recapTouchAction の .none (何もしない) を返す。
 /// それ以外は、短いタップ (recapTapMaximumSeconds 秒より短い) なら 12 選のページの写真の枠の上でその枠を、ほかは recapTouchAction を返し、長押しは recapTouchAction (ページを変えない) を返す。
-/// ボタンは写真の枠とページを送る操作より優先する。ボタンが見えていない間 (ページが切り替わってボタンが現れる前) は、ボタンの場所もほかの場所と同じに扱う
+/// ボタンは写真の枠とページを送る操作より優先する。ボタンが見えていない間 (ページが切り替わってボタンが現れる途中) は、ボタンの場所もほかの場所と同じに扱う
 nonisolated func recapTouchTarget(
     page: any RecapPage, startLocation: CGPoint, location: CGPoint, size: CGSize, pressedSeconds: Double, actionFrame: CGRect?, actionOpacity: Double
 ) -> RecapTouchTarget {
-    if let action = page.action, let actionFrame, actionOpacity > 0, actionFrame.contains(startLocation) {
+    if let action = page.action, let actionFrame, actionOpacity >= recapPageActionMinimumOpacity, actionFrame.contains(startLocation) {
         return actionFrame.contains(location) ? .pageAction(action) : .page(.none)
     }
     guard pressedSeconds < recapTapMaximumSeconds else {
