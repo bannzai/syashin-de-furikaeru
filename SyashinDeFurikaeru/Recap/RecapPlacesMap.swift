@@ -133,7 +133,8 @@ nonisolated struct RecapMapFrame: Equatable, Sendable {
 
 /// 行った場所のページに描く地図。振り返りを開く時に端末の中で作り、開いている間だけ持つ (端末に保存しない)
 nonisolated struct RecapPlacesMap: Equatable, Sendable {
-    /// 枠の並び。先頭がいちばん写真の多い地域の大きい枠で、その後に遠い地域の小さい枠が写真の多い順に続く
+    /// 枠の並び。先頭がいちばん写真の多い地域の大きい枠で、その後に遠い地域の小さい枠が写真の多い順に続く。
+    /// 小さい枠に入らない地域がある時は、最後の小さい枠が残りの地域をまとめた枠になる (その枠の写真の合計は、前の枠より多いことがある)
     let frames: [RecapMapFrame]
 }
 
@@ -174,9 +175,12 @@ nonisolated let recapMapSmallestSpanDegrees = 0.01
 
 /// spots がすべて入る範囲を、幅と高さの比 aspectRatio (幅 / 高さ。地図の上の見かけの比) の枠に合わせて返す。
 /// 範囲は、場所を囲む四角 (経度・緯度とも最低 minimumSpanDegrees 度。minimumSpanDegrees が recapMapSmallestSpanDegrees より小さい時は recapMapSmallestSpanDegrees 度) の周りに recapPlacesMapPaddingRatio の余白を足し、短い側を広げて枠の比に合わせる。
-/// 経度の幅は、中心の緯度で東西の 1 度が縮む分 (cos) を足して比べる (高緯度の地域が横に伸びて見えないため)
+/// 経度の幅は、中心の緯度で東西の 1 度が縮む分 (cos) を足して比べる (高緯度の地域が横に伸びて見えないため)。
+/// 経度の範囲は、場所どうしのいちばん広い経度の隙間の反対側 (場所が全部入るいちばん短い弧) から取り、場所の並びで変わらない。
+/// 範囲の幅は 360 度まで (超える時は枠の比を保って緯度の幅も同じ割合で縮める。同じ陸地を 1 つの枠に 2 回描かないため) にし、
+/// 緯度の幅が 180 度以下の時は、範囲が北極・南極を越えないように中心をずらす
 nonisolated func recapMapRegion(spots: [RecapMapSpot], aspectRatio: Double, minimumSpanDegrees: Double) -> RecapMapRegion {
-    let longitudes = spots.map { normalizedLongitude(longitude: $0.coordinate.longitude, around: spots[0].coordinate.longitude) }
+    let longitudes = shortestArcLongitudes(longitudes: spots.map(\.coordinate.longitude))
     let latitudes = spots.map(\.coordinate.latitude)
     let centerLongitude = (longitudes.min()! + longitudes.max()!) / 2
     let centerLatitude = (latitudes.min()! + latitudes.max()!) / 2
@@ -191,12 +195,30 @@ nonisolated func recapMapRegion(spots: [RecapMapSpot], aspectRatio: Double, mini
         latitudeSpan = longitudeSpan / aspectRatio
     }
     longitudeSpan /= longitudeScale
+    if longitudeSpan > 360 {
+        latitudeSpan *= 360 / longitudeSpan
+        longitudeSpan = 360
+    }
+    let shiftedCenterLatitude = latitudeSpan > 180 ? 0 : min(max(centerLatitude, -90 + latitudeSpan / 2), 90 - latitudeSpan / 2)
     return RecapMapRegion(
         west: centerLongitude - longitudeSpan / 2,
         east: centerLongitude + longitudeSpan / 2,
-        south: centerLatitude - latitudeSpan / 2,
-        north: centerLatitude + latitudeSpan / 2
+        south: shiftedCenterLatitude - latitudeSpan / 2,
+        north: shiftedCenterLatitude + latitudeSpan / 2
     )
+}
+
+/// longitudes を、全部が入るいちばん短い弧の西の端から東へ続く値 (西の端以上、西の端 + 360 未満) に直して返す。
+/// 弧は、並べた経度の隣どうし (日付変更線を回る隙間も含む) のいちばん広い隙間の反対側。同じ広さの隙間が複数ある時は、西経 180 度から東へ数えて先の隙間で切る
+nonisolated func shortestArcLongitudes(longitudes: [Double]) -> [Double] {
+    let sorted = longitudes.map { normalizedLongitude(longitude: $0, around: 0) }.sorted()
+    guard let first = sorted.first else { return [] }
+    let gaps = zip(sorted, sorted.dropFirst() + [first + 360]).map { $1 - $0 }
+    let west = sorted[(gaps.indices.max { gaps[$0] < gaps[$1] }! + 1) % sorted.count]
+    return longitudes.map { longitude in
+        let value = normalizedLongitude(longitude: longitude, around: 0)
+        return value < west ? value + 360 : value
+    }
 }
 
 /// 点を残す間隔 (枠の幅と高さを 1 とした値)。前に残した点からこれより近い点は描かない。
@@ -234,7 +256,7 @@ nonisolated func recapMapLandPath(landRings: [LandRing], region: RecapMapRegion)
 /// spots を塗った地図を、landRings の陸地の形で作って返す。spots が空の時は nil。
 /// いちばん写真の多い地域 (recapMapRegionGroups の先頭) を大きい枠に出し、そこに入らない遠い地域を、写真の多い順に recapPlacesMapMaximumInsetCount 個まで下の段の小さい枠に出す。
 /// それより地域が多い時は、最後の小さい枠に残りの地域をまとめて入れ、その枠の範囲をまとめた場所が全部入る広さにする (どの場所も塗るため)。
-/// 1 つの枠の範囲は経度・緯度とも tuning.placesMapMaximumSpanDegrees 度以内の場所を集め、最低 tuning.placesMapMinimumSpanDegrees 度の広さにする (1 つの街だけの年でも周りの海岸線が見えるため)
+/// まとめた最後の枠を除き、1 つの枠の範囲は経度・緯度とも tuning.placesMapMaximumSpanDegrees 度以内の場所を集め、最低 tuning.placesMapMinimumSpanDegrees 度の広さにする (1 つの街だけの年でも周りの海岸線が見えるため)
 nonisolated func recapPlacesMap(spots: [RecapMapSpot], landRings: [LandRing], tuning: RecapTuning) -> RecapPlacesMap? {
     guard let maximumPhotoCount = spots.map(\.photoCount).max(), maximumPhotoCount > 0 else { return nil }
     let regionGroups = recapMapRegionGroups(spots: spots, maximumSpanDegrees: tuning.placesMapMaximumSpanDegrees)

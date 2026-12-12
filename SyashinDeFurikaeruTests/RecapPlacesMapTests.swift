@@ -137,6 +137,40 @@ struct RecapPlacesMapTests {
         #expect(abs((region.east - region.west) - 2 * (1 + 2 * recapPlacesMapPaddingRatio) * 1.2 / 0.1) < 0.0001)
     }
 
+    /// 世界に散った場所 (リオデジャネイロ・デリー・シドニー) は、並びを入れ替えても同じ範囲になり、範囲は全部が入るいちばん短い弧 (リオから東へシドニーまで) から取る
+    @Test func regionUsesShortestArcRegardlessOfOrder() {
+        let rio = spot(latitude: -22.91, longitude: -43.17)
+        let delhi = spot(latitude: 28.61, longitude: 77.21)
+        let sydney = spot(latitude: -33.87, longitude: 151.21)
+        let regions = [[rio, delhi, sydney], [delhi, sydney, rio], [sydney, rio, delhi]].map { recapMapRegion(spots: $0, aspectRatio: 1.2, minimumSpanDegrees: 1) }
+        #expect(regions.allSatisfy { $0 == regions[0] })
+        #expect(regions[0].east - regions[0].west <= 360)
+        for spot in [rio, delhi, sydney] {
+            let point = regions[0].unitPoint(longitude: spot.coordinate.longitude, latitude: spot.coordinate.latitude)
+            #expect((0...1).contains(point.x))
+            #expect((0...1).contains(point.y))
+        }
+    }
+
+    /// 経度で 270 度に広がる場所 (赤道の上の 0・90・180・-90 度) は、余白を足すと 360 度を超えるため、範囲の幅を 360 度で止める (同じ陸地を 1 つの枠に 2 回描かないため)。場所はどれも枠の中に入る
+    @Test func regionLimitsLongitudeSpanToWholeWorld() {
+        let spots = [0.0, 90, 180, -90].map { spot(latitude: 0, longitude: $0) }
+        let region = recapMapRegion(spots: spots, aspectRatio: 1.2, minimumSpanDegrees: 1)
+        #expect(abs((region.east - region.west) - 360) < 0.0001)
+        for spot in spots {
+            let point = region.unitPoint(longitude: spot.coordinate.longitude, latitude: spot.coordinate.latitude)
+            #expect((0...1).contains(point.x))
+            #expect((0...1).contains(point.y))
+        }
+    }
+
+    /// 北極に近い 1 か所 (緯度 89 度) は、範囲が北極を越えないように中心を南へずらし、北の端を 90 度にする。場所は枠の中に入る
+    @Test func regionStaysWithinPoles() {
+        let region = recapMapRegion(spots: [spot(latitude: 89, longitude: 0)], aspectRatio: 1.2, minimumSpanDegrees: 2)
+        #expect(abs(region.north - 90) < 0.0001)
+        #expect((0...1).contains(region.unitPoint(longitude: 0, latitude: 89).y))
+    }
+
     /// 南北に長い場所の並び (札幌と福岡) は、緯度の幅に余白を足した範囲になり、どの場所も枠の中 (余白の内側) に入る
     @Test func regionContainsAllSpotsWithPadding() {
         let spots = [spot(latitude: 43.06, longitude: 141.35), spot(latitude: 33.59, longitude: 130.40)]
