@@ -8,7 +8,7 @@ nonisolated protocol RecapPage: Sendable {
     var backgroundColor: RecapColor { get }
     /// ページの文字の色。入れ物が描く進み具合の線の、まだ見ていない部分の色にも使う
     var foregroundColor: RecapColor { get }
-    /// 入れ物が描く進み具合の線の見た部分と、ページの名前の行 (アプリの名前・ページの番号と名前・共有と閉じるボタン) の色
+    /// 入れ物が描く進み具合の線の見た部分と、ページの名前の行 (アプリの名前・ページの番号と名前・閉じるボタン) の色
     var chromeColor: RecapColor { get }
     /// 進み具合の線の、まだ見ていない部分の濃さ (0〜1)
     var progressTrackOpacity: Double { get }
@@ -20,8 +20,6 @@ nonisolated protocol RecapPage: Sendable {
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView
     /// このページを出している間に、入れ物がページの下に出すボタンの操作。ボタンを出さないページは nil
     var action: RecapPageAction? { get }
-    /// このページで「共有」を押した時に画像にするページ。ほかのページの画像を共有するページ (ページ 8) だけがそのページを返す
-    var sharedImagePage: any RecapPage { get }
 }
 
 nonisolated extension RecapPage {
@@ -39,18 +37,13 @@ nonisolated extension RecapPage {
     var action: RecapPageAction? {
         nil
     }
-
-    /// このページそのものを画像にする
-    var sharedImagePage: any RecapPage {
-        self
-    }
 }
 
-/// 入れ物がページの下に出すボタンの操作。ボタンはページの絵 (共有する画像) に入れず、入れ物が重ねる
-nonisolated enum RecapPageAction: Equatable, Sendable {
-    /// 1 年のハイライト (12 選) の 1 枚を、月ごとのハイライトの別の写真に入れ替える
+/// 入れ物がページの下に出すボタンの操作。ボタンはページの絵に入れず、入れ物が重ねる
+nonisolated enum RecapPageAction: Hashable, Sendable {
+    /// 1 年のハイライト (12 選) の 1 枚を、その写真の月の評価済みの別の写真に入れ替える
     case swapYearHighlight
-    /// まとめの画像 (ページ 7) を共有する
+    /// 最後のページで選んだ形 (RecapShareLayout) のまとめの画像を共有する
     case shareSummaryImage
 }
 

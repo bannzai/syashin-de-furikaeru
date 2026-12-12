@@ -3,7 +3,7 @@ import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// 振り返りのページの並びを作る処理と、ページに描く写真を読む処理 (recapPages・recapPhotoAssetLocalIdentifiers・loadRecapPhotoImages) のテスト
+/// 振り返りのページの並びを作る処理と、ページに描く写真を読む処理 (recapPages・recapPhotoAssetLocalIdentifiers・loadRecapPhotoImages・loadRecapSwapChoiceImage) のテスト
 struct RecapPagesTests {
     /// 1 月に 2 枚、3 月に 1 枚撮った写真
     private let photos = [(1, 10), (1, 20), (3, 10)].map { (month: Int, day: Int) in
@@ -117,6 +117,19 @@ struct RecapPagesTests {
         #expect(finding[4] is MonthlyHighlightPage)
     }
 
+    /// まとめの画像の場所の数は、行った場所のページと同じく、月が違っても同じ地名を 1 つと数える
+    @Test func sharePagePlaceCountCountsDistinctNames() throws {
+        #expect(
+            try #require(
+                pages(
+                    yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]),
+                    unavailableReason: nil,
+                    places: [RecapPlace(month: 1, name: "鎌倉市"), RecapPlace(month: 8, name: "鎌倉市"), RecapPlace(month: 8, name: "京都市")]
+                ).last as? ShareSummaryPage
+            ).placeCount == 2
+        )
+    }
+
     /// 顔を調べている間 (nil) は、keepsPeoplePage が false でも人のページを出す (探していることを書く)
     @Test func findingPeoplePageIsShownEvenWithoutKeeping() throws {
         #expect(try #require(pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil, people: nil).last as? PeoplePage).people == nil)
@@ -144,7 +157,10 @@ struct RecapPagesTests {
         #expect(summary.busiestMonth == 1)
         let share = try #require(result[6] as? ShareSummaryPage)
         #expect(share.action == .shareSummaryImage)
-        #expect((share.sharedImagePage as? YearSummaryPage)?.highlights == summary.highlights)
+        #expect(share.highlights == summary.highlights)
+        #expect(share.photoCount == 3)
+        #expect(share.monthlyCounts == [2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        #expect(share.placeCount == 0)
     }
 
     /// 写真ライブラリに無い写真 (消された写真) の評価は、どのページにも出ない
@@ -216,10 +232,11 @@ struct RecapPagesTests {
         )
     }
 
-    /// 入れ替えた並びの 12 選がページ 6・7 に出て、入れ替えられる写真には月ごとのハイライトのうち 12 選に無い写真が並ぶ
-    @Test func selectionIsUsedAndReplacementCandidatesExcludeHighlights() throws {
+    /// 入れ替えた並びの 12 選がページ 6・7 に出て、ページ 6 は選び直しに使う月ごとの評価済みの写真 (12 選の写真も含み、月ごとのハイライトの枚数で切らない) を持つ
+    @Test func selectionIsUsedAndYearPageHasMonthlyEvaluations() throws {
         var tuning = RecapTuning.standard
         tuning.highlightCount = 1
+        tuning.monthlyHighlightCount = 1
         let yearPage = try #require(
             recapPages(
                 year: 2026,
@@ -227,7 +244,7 @@ struct RecapPagesTests {
                 calendar: tokyoCalendar,
                 yearEvaluations: YearEvaluations(
                     year: 2026,
-                    evaluations: [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-3-10", score: 90)],
+                    evaluations: [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-1-20", score: 70), evaluation(identifier: "photo-3-10", score: 90)],
                     selectedHighlightAssetLocalIdentifiers: ["photo-1-10"]
                 ),
                 unavailableReason: nil,
@@ -239,7 +256,7 @@ struct RecapPagesTests {
             ).first { $0 is YearHighlightsPage } as? YearHighlightsPage
         )
         #expect(yearPage.highlights.map(\.assetLocalIdentifier) == ["photo-1-10"])
-        #expect(yearPage.replacementCandidates.map(\.assetLocalIdentifier) == ["photo-3-10"])
+        #expect(yearPage.monthlyEvaluations.map { $0.map(\.assetLocalIdentifier) } == [["photo-1-20", "photo-1-10"], [], ["photo-3-10"], [], [], [], [], [], [], [], [], []])
         #expect(yearPage.action == .swapYearHighlight)
     }
 
@@ -408,6 +425,28 @@ struct RecapPagesTests {
         )
         #expect(await loadImageCalls.isMainThreadList == [false, false])
     }
+
+    /// 選び直しの画面 (MainActor) から呼んでも、写真を読む loadImage を主スレッドの外で、ページの写真と同じ長辺のピクセル数で呼ぶ
+    /// (主スレッドで写真を縮めると、読む間の格子のスクロールと操作が止まるため)
+    @MainActor @Test func loadsSwapChoiceImageOffMainThreadWhenCalledFromMainActor() async {
+        let loadImageCalls = LoadImageThreadCalls()
+        #expect(
+            (await loadRecapSwapChoiceImage(assetLocalIdentifier: "photo-1-10") { assetLocalIdentifier, longEdgePixels in
+                await loadImageCalls.append(isMainThread: isOnMainThread())
+                return try sampleImage(sampleIdentifier: assetLocalIdentifier, longEdgePixels: longEdgePixels)
+            }).map { max($0.width, $0.height) } == recapPagePhotoLongEdgePixels
+        )
+        #expect(await loadImageCalls.isMainThreadList == [false])
+    }
+
+    /// 選び直しの写真を読めなかった時は nil を返す (灰色の四角のまま残すため)
+    @Test func swapChoiceImageIsNilWhenLoadFails() async {
+        #expect(
+            await loadRecapSwapChoiceImage(assetLocalIdentifier: "photo-1-10") { _, _ in
+                throw CocoaError(.fileReadUnknown)
+            } == nil
+        )
+    }
 }
 
 /// 今のスレッドが主スレッドか。async の文脈から Thread.isMainThread を直に読めないため同期の関数に分け、呼んだ所のスレッドで読むよう nonisolated にしている (既定の MainActor だと主スレッドへ移ってから読むため)
@@ -415,7 +454,7 @@ private nonisolated func isOnMainThread() -> Bool {
     Thread.isMainThread
 }
 
-/// loadRecapPhotoImages が loadImage を呼んだ時に主スレッドだったかを、呼ばれた順に覚える
+/// loadRecapPhotoImages・loadRecapSwapChoiceImage が loadImage を呼んだ時に主スレッドだったかを、呼ばれた順に覚える
 private actor LoadImageThreadCalls {
     /// 呼ばれた順の、主スレッドだったか
     private(set) var isMainThreadList: [Bool] = []
