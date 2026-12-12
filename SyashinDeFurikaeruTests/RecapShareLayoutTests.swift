@@ -149,13 +149,9 @@ struct RecapShareLayoutTests {
         var tuning = RecapTuning.standard
         tuning.exportPixelWidth = 60
         _ = try writeRecapShareImage(layout: .grid, page: sharePage(highlightCount: 3), tuning: tuning, directory: directory, fileName: "share.png")
-        let image = try #require(
-            CGImageSourceCreateImageAtIndex(
-                #require(CGImageSourceCreateWithURL(writeRecapShareImage(layout: .film, page: sharePage(highlightCount: 3), tuning: tuning, directory: directory, fileName: "share.png") as CFURL, nil)),
-                0,
-                nil
-            )
-        )
+        // #require の中に #require を書くとマクロの展開が入れ子になりビルドできないため、画像のファイルを先に開く
+        let source = try #require(CGImageSourceCreateWithURL(writeRecapShareImage(layout: .film, page: sharePage(highlightCount: 3), tuning: tuning, directory: directory, fileName: "share.png") as CFURL, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect((image.width, image.height) == (60, 107))
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()) == ["share.png"])
     }
