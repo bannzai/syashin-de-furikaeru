@@ -172,11 +172,11 @@ struct RecapShareLayoutTests {
         #expect(cardSize.width - imageSize.width > 0)
     }
 
-    /// 最後のページを開いた時に見せる形は点の並びの先頭で、iPhone 17 でどの形より札の面積が小さくない (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
+    /// 最後のページを開いた時に見せる形は点の並びの先頭で、iPhone 17 で札の面積がいちばん大きい比の形 (Carbon の見た目のレビューの指摘「開いた時の形が寂しい」)
     @Test func firstLayoutIsLargestAtFirstDot() {
         let screenSize = CGSize(width: 402, height: 874)
         let firstCardSize = recapSharePreviewCardSize(layout: ShareSummaryPage.firstLayout, screenSize: screenSize)
-        #expect(RecapShareLayout.allCases.allSatisfy { layout in recapSharePreviewCardSize(layout: layout, screenSize: screenSize).width * recapSharePreviewCardSize(layout: layout, screenSize: screenSize).height <= firstCardSize.width * firstCardSize.height + 0.001 })
+        #expect(RecapShareLayout.allCases.map { recapSharePreviewCardSize(layout: $0, screenSize: screenSize) }.allSatisfy { $0.width * $0.height <= firstCardSize.width * firstCardSize.height + 0.001 })
         #expect(RecapShareLayout.allCases.first == ShareSummaryPage.firstLayout)
     }
 
