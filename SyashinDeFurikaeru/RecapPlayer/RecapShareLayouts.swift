@@ -7,7 +7,7 @@ import SwiftUI
 nonisolated enum RecapShareLayout: String, CaseIterable, Identifiable, Sendable {
     /// 1 枚を大きく、その下に 4 枚を小さく (4:5)。最後のページで最初に見せる形 (ShareSummaryPage.firstLayout) のため、点の並びの先頭に置く
     case spotlight
-    /// 12 枚の格子 (正方形)
+    /// 12 枚の格子 (縦長 4:5)
     case grid
     /// フィルムの帯に 5 枚 (縦長 9:16)
     case film
@@ -19,7 +19,7 @@ nonisolated enum RecapShareLayout: String, CaseIterable, Identifiable, Sendable 
     case printPile
     /// 1 枚を上半分いっぱいに、大きな年と 3 枚を下に (縦長 9:16 のストーリー向け)
     case poster
-    /// 大きさの違う枠を組み合わせたモザイク (正方形)
+    /// 大きさの違う枠を組み合わせたモザイク (縦長 4:5)
     case mosaic
     /// 枚数・いちばん撮った月・行った場所・月ごとの推移の数字を、12 枚と一緒に並べる説明的な形 (縦長 9:16。1 年のまとめのページに近い形)
     case numbers
@@ -29,12 +29,11 @@ nonisolated enum RecapShareLayout: String, CaseIterable, Identifiable, Sendable 
         rawValue
     }
 
-    /// 画像の横と縦の比 (横 : 縦)。SNS で使われる形 (正方形 1:1・縦長 4:5・ストーリーの 9:16) を混ぜる
+    /// 画像の横と縦の比 (横 : 縦)。SNS で使われる形 (縦長 4:5・ストーリーの 9:16) を混ぜる。
+    /// 正方形 1:1 は使わない。最後のページで札の上下に無地の地が大きく空き、寂しく見えたため (owner の指摘「ぽつんとして寂しい」と、Carbon の見た目の再レビューの判定)
     var aspectRatio: CGSize {
         switch self {
-        case .grid, .mosaic:
-            CGSize(width: 1, height: 1)
-        case .spotlight, .bigYear, .printPile:
+        case .grid, .mosaic, .spotlight, .bigYear, .printPile:
             CGSize(width: 4, height: 5)
         case .film, .months, .poster, .numbers:
             CGSize(width: 9, height: 16)
@@ -192,7 +191,7 @@ extension View {
     )
 }
 
-/// grid の形 (1080 × 1080)。黒い地に、上に年とアプリの名前、その下に 4 列 3 段の 12 枚
+/// grid の形 (1080 × 1350)。黒い地に、上に年とアプリの名前、その下に 3 列 4 段の 12 枚
 @MainActor private func gridShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
     ZStack(alignment: .topLeading) {
         RecapColor.ink.color
@@ -200,12 +199,12 @@ extension View {
             .recapSharePlaced(frame: recapShareFrame(x: 48, y: 40, width: 480, height: 100, size: size), alignment: .leading)
         recapShareAppMark(color: .lime, designPixels: 32, size: size)
             .recapSharePlaced(frame: recapShareFrame(x: 552, y: 40, width: 480, height: 100, size: size), alignment: .trailing)
-        // 4・3: 12 枚を 4 列 3 段。984: 左右の余白 48 を除いた幅。12: 写真どうしが別の写真に見える隙間
+        // 3・4: 12 枚を 3 列 4 段。320: 左右の余白 48 を除いた幅 984 に 12 の隙間で 3 枚。275: 上の 164 と下の余白 50 を除いた高さに 12 の隙間で 4 段。12: 写真どうしが別の写真に見える隙間
         ForEach(0..<12, id: \.self) { index in
             recapSharePhoto(
                 page: page,
                 index: index,
-                frame: recapShareFrame(x: 48 + CGFloat(index % 4) * (237 + 12), y: 164 + CGFloat(index / 4) * (282 + 12), width: 237, height: 282, size: size),
+                frame: recapShareFrame(x: 48 + CGFloat(index % 3) * (320 + 12), y: 164 + CGFloat(index / 3) * (275 + 12), width: 320, height: 275, size: size),
                 cornerRadiusPixels: 18,
                 size: size
             )
@@ -396,7 +395,7 @@ nonisolated func recapCenterCroppedImage(image: CGImage, aspectRatio: CGFloat) -
     }
 }
 
-/// mosaic の形で、写真を置く枠 (4 列 4 段の格子の、列・段・幅・高さのマス目) と、そこに置く 12 選の番号。番号が nil の枠には年とアプリの名前を置く
+/// mosaic の形で、写真を置く枠 (4 列 5 段の格子の、列・段・幅・高さのマス目) と、そこに置く 12 選の番号。番号が nil の枠には年とアプリの名前を置く
 nonisolated private let mosaicCells: [(column: Int, row: Int, columnSpan: Int, rowSpan: Int, photoIndex: Int?)] = [
     (0, 0, 2, 2, 0),
     (2, 0, 1, 1, 1),
@@ -406,15 +405,18 @@ nonisolated private let mosaicCells: [(column: Int, row: Int, columnSpan: Int, r
     (1, 2, 1, 1, 4),
     (1, 3, 1, 1, 5),
     (2, 2, 2, 2, 6),
+    (0, 4, 1, 1, 7),
+    (1, 4, 2, 1, 8),
+    (3, 4, 1, 1, 9),
 ]
 
-/// mosaic の形 (1080 × 1080)。桃色の地に、大きさの違う 7 つの枠の写真と、黄緑の枠の年とアプリの名前
+/// mosaic の形 (1080 × 1350)。桃色の地に、4 列 5 段のマスを組み合わせた大きさの違う 10 の枠の写真と、黄緑の枠の年とアプリの名前
 @MainActor private func mosaicShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
-    // 245: 1016 の幅 (左右の余白 32 を除いた幅) に 12 の隙間で 4 マスを並べた 1 辺
+    // 245: 1016 の幅 (左右の余白 32 を除いた幅) に 12 の隙間で 4 マスを並べた 1 辺。38: 5 段 (1273) を高さ 1350 の上下のまん中に置く上の余白
     let cellFrame = { (cell: (column: Int, row: Int, columnSpan: Int, rowSpan: Int, photoIndex: Int?)) in
         recapShareFrame(
             x: 32 + CGFloat(cell.column) * (245 + 12),
-            y: 32 + CGFloat(cell.row) * (245 + 12),
+            y: 38 + CGFloat(cell.row) * (245 + 12),
             width: CGFloat(cell.columnSpan) * 245 + CGFloat(cell.columnSpan - 1) * 12,
             height: CGFloat(cell.rowSpan) * 245 + CGFloat(cell.rowSpan - 1) * 12,
             size: size

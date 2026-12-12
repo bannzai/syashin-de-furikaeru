@@ -53,10 +53,10 @@ struct RecapShareLayoutTests {
         #expect(RecapShareLayout.allCases.contains(.numbers))
     }
 
-    /// 画像の大きさは、横が書き出す画像の横 (1080) で、縦は形の比 (正方形 1:1・4:5・9:16) から決まる
+    /// 画像の大きさは、横が書き出す画像の横 (1080) で、縦は形の比 (4:5・9:16) から決まる
     @Test func pixelSizeFollowsAspectRatio() {
-        #expect(recapShareImagePixelSize(layout: .grid, tuning: .standard) == (1080, 1080))
-        #expect(recapShareImagePixelSize(layout: .mosaic, tuning: .standard) == (1080, 1080))
+        #expect(recapShareImagePixelSize(layout: .grid, tuning: .standard) == (1080, 1350))
+        #expect(recapShareImagePixelSize(layout: .mosaic, tuning: .standard) == (1080, 1350))
         #expect(recapShareImagePixelSize(layout: .spotlight, tuning: .standard) == (1080, 1350))
         #expect(recapShareImagePixelSize(layout: .film, tuning: .standard) == (1080, 1920))
         #expect(recapShareImagePixelSize(layout: .numbers, tuning: .standard) == (1080, 1920))
@@ -156,7 +156,7 @@ struct RecapShareLayoutTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()) == ["share.png"])
     }
 
-    /// 最後のページの札は、iPhone 17 (402×874 ポイント) で正方形と 4:5 の形が画面の幅の 9 割を、縦長 9:16 の形も 4 分の 3 を使う
+    /// 最後のページの札は、iPhone 17 (402×874 ポイント) で 4:5 の形が画面の幅の 9 割を、縦長 9:16 の形も 4 分の 3 を使う
     /// (owner の指摘「まだ真ん中が狭い」。9:16 は見出しと名前の行とボタンを残した高さで決まる)。どの形も、札とずらした影を合わせた塊が形を見せる場所からはみ出さず、比を保つ
     @Test(arguments: RecapShareLayout.allCases)
     func previewCardUsesMostOfScreenWidth(layout: RecapShareLayout) {
@@ -168,13 +168,18 @@ struct RecapShareLayoutTests {
         #expect(abs(cardSize.width / cardSize.height - layout.aspectRatio.width / layout.aspectRatio.height) < 0.001)
     }
 
-    /// 最後のページを開いた時に見せる形は点の並びの先頭で、iPhone 17 で正方形の形より札の面積が大きい (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
-    @Test func firstLayoutIsLargerThanSquareAtFirstDot() {
+    /// 最後のページを開いた時に見せる形は点の並びの先頭で、iPhone 17 でどの形より札の面積が小さくない (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
+    @Test func firstLayoutIsLargestAtFirstDot() {
         let screenSize = CGSize(width: 402, height: 874)
         let firstCardSize = recapSharePreviewCardSize(layout: ShareSummaryPage.firstLayout, screenSize: screenSize)
-        let squareCardSize = recapSharePreviewCardSize(layout: .grid, screenSize: screenSize)
-        #expect(firstCardSize.width * firstCardSize.height > squareCardSize.width * squareCardSize.height)
+        #expect(RecapShareLayout.allCases.allSatisfy { layout in recapSharePreviewCardSize(layout: layout, screenSize: screenSize).width * recapSharePreviewCardSize(layout: layout, screenSize: screenSize).height <= firstCardSize.width * firstCardSize.height + 0.001 })
         #expect(RecapShareLayout.allCases.first == ShareSummaryPage.firstLayout)
+    }
+
+    /// どの形も縦長 (縦が横の 1.25 倍以上) で、正方形と横長の形が無い。正方形の札は最後のページで上下に無地の地が大きく空き、寂しく見えたため (owner の指摘「ぽつんとして寂しい」)
+    @Test(arguments: RecapShareLayout.allCases)
+    func layoutIsPortrait(layout: RecapShareLayout) {
+        #expect(layout.aspectRatio.height / layout.aspectRatio.width >= 1.25)
     }
 
     /// 形を見せる場所は画面の左右のまん中にある。ページの絵は札をこの場所に置き、入れ物が重ねる一覧は札を画面の幅のまん中に置くため、ずれるとページから一覧に替わる時に札が横に跳ねる

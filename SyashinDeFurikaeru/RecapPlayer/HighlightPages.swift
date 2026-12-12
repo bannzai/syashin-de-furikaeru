@@ -470,7 +470,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
     /// 縦長 9:16 の形は高さで決まり、iPhone 17 で画面の幅の約 75% になる (見出しと名前の行とボタンを残すと、これより高くできない)
     static let previewFrame = CGRect(x: 0.04, y: 0.183, width: 0.92, height: 0.622)
 
-    /// 最後のページを開いた時に見せる形。spotlight: 正方形の grid より画面を大きく使い、開いた時に寂しく見えないため (Carbon の見た目のレビューの指摘)
+    /// 最後のページを開いた時に見せる形。spotlight: 主役の 1 枚を大きく見せる 4:5 の形で、開いた時の画面が寂しく見えないため (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
     static let firstLayout = RecapShareLayout.spotlight
 
     /// 橙
