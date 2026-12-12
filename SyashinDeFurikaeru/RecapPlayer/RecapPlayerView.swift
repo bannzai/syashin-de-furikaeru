@@ -36,6 +36,7 @@ struct RecapPlayerView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     /// year 年の pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼ぶ。曲は musicPlayer で鳴らす。
+    /// initialPauseReasons を渡した時は、その理由で止めた時計で始める。
     /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く。
     /// 呼び出し側が pages を作り直して渡しても (入れ替え・1 年のひとことが届いた時)、時計と musicPlayer は最初に作ったものを使い続ける。作り直した pages はページの数を変えない
     init(
@@ -44,6 +45,8 @@ struct RecapPlayerView: View {
         tuning: RecapTuning,
         // BundledRecapMusicPlayer(): アプリの画面は同梱の曲を鳴らす。差し替えるのはテストで音を出さない時だけのため、画面の呼び出し側に書かせない
         musicPlayer: any RecapMusicPlaying = BundledRecapMusicPlayer(),
+        // []: アプリの画面は動いている時計で始める。止めた理由を渡すのは、指を置いている間・シートを開いている間の曲をテストで確かめる時だけ (テストからは指を置く・シートを開く操作を起こせないため)
+        initialPauseReasons: Set<RecapPlaybackPauseReason> = [],
         onClose: @escaping () -> Void,
         onSelectYearHighlights: @escaping ([String]) -> Void
     ) {
@@ -52,7 +55,11 @@ struct RecapPlayerView: View {
         self.tuning = tuning
         self.onClose = onClose
         self.onSelectYearHighlights = onSelectYearHighlights
-        _clock = State(initialValue: RecapPlaybackClock(pageCount: pages.count, startDate: .now))
+        var clock = RecapPlaybackClock(pageCount: pages.count, startDate: .now)
+        for reason in initialPauseReasons {
+            clock.pause(reason: reason, now: .now)
+        }
+        _clock = State(initialValue: clock)
         _musicPlayer = State(initialValue: musicPlayer)
     }
 

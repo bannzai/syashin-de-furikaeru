@@ -220,6 +220,22 @@ struct RecapMusicTests {
         window.isHidden = true
     }
 
+    /// 指を置いている間・シートを開いている間 (時計は止まっている) も、裏に回れば曲を止め、前に戻れば続きから鳴らす。
+    /// 時計が止まっているか (isPaused) は裏に回っても true のまま変わらないため、画面が isPaused の変化を見て曲を操作する実装だとこのテストは落ちる
+    @Test(arguments: [RecapPlaybackPauseReason.touching, .sharing, .swappingYearHighlights])
+    func recapPlayerViewFollowsSceneWhilePaused(reason: RecapPlaybackPauseReason) async throws {
+        UserDefaults.standard.removeObject(forKey: recapMusicEnabledUserDefaultsKey)
+        let scenePhaseSource = ScenePhaseSource()
+        let window = try showRecapPlayerView(scenePhaseSource: scenePhaseSource, initialPauseReasons: [reason])
+        try await waitUntil { musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume)] }
+        scenePhaseSource.scenePhase = .background
+        try await waitUntil { musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .pause] }
+        scenePhaseSource.scenePhase = .active
+        try await waitUntil { musicPlayer.operations == [.play(volume: RecapTuning.standard.musicVolume), .pause, .play(volume: RecapTuning.standard.musicVolume)] }
+        window.rootViewController = nil
+        window.isHidden = true
+    }
+
     /// 設定の「音楽」を切って保存してある時は、振り返りの画面を出しても鳴らさない (画面が保存した設定を読んで updateRecapMusic に渡す配線の確認)
     @Test func recapPlayerViewStaysSilentWhenMusicIsTurnedOff() async throws {
         UserDefaults.standard.set(false, forKey: recapMusicEnabledUserDefaultsKey)
@@ -233,14 +249,16 @@ struct RecapMusicTests {
     }
 
     /// 曲を鳴らす見本を渡した振り返りの画面を window に出し、その window を返す。
-    /// scenePhaseSource を渡した時は、画面が読むアプリの前後の状態 (scenePhase) をその値に差し替える。nil の時は window の本物の状態のまま
-    private func showRecapPlayerView(scenePhaseSource: ScenePhaseSource? = nil) throws -> UIWindow {
+    /// scenePhaseSource を渡した時は、画面が読むアプリの前後の状態 (scenePhase) をその値に差し替える。nil の時は window の本物の状態のまま。
+    /// initialPauseReasons は画面の時計を止めておく理由で、既定の [] は画面の既定 (動いている時計) に合わせる
+    private func showRecapPlayerView(scenePhaseSource: ScenePhaseSource? = nil, initialPauseReasons: Set<RecapPlaybackPauseReason> = []) throws -> UIWindow {
         let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
         let recapPlayerView = RecapPlayerView(
             pages: [PhotoCountPage(year: 2026, photoCount: 3_482)],
             year: 2026,
             tuning: .standard,
             musicPlayer: musicPlayer,
+            initialPauseReasons: initialPauseReasons,
             onClose: {},
             onSelectYearHighlights: { _ in }
         )
