@@ -46,8 +46,9 @@ private struct RecapMapFrameView: View {
 
     /// 円のいちばん小さい半径 (枠の短い辺に対する割合)。0.035: 写真の少ない場所の円が、いちばん小さい枠 (共有の画像で短い辺 約 190 ピクセル) でも 6 ピクセルほどの点として見える見当
     private static let minimumMarkRadiusRatio = 0.035
-    /// 写真のいちばん多い場所の円の半径 (枠の短い辺に対する割合)。0.11: 写真の量の違いが円の大きさで分かり、隣の街の円と重なりすぎない見当
-    private static let maximumMarkRadiusRatio = 0.11
+    /// 写真のいちばん多い場所の円の半径 (枠の短い辺に対する割合)。0.075: 写真の量の違いが円の大きさで分かる見当。
+    /// 0.11 では国内の見本 (京都・大阪・金沢・鎌倉) の円が重なって本州の形が隠れた (2026-12-12 の CI の画像で見比べた)
+    private static let maximumMarkRadiusRatio = 0.075
     /// 枠の角の丸み (枠の短い辺に対する割合)。0.06: ページ 1・3 の四角の角の丸み (モックの 18 / 290) に近い見当
     private static let cornerRadiusRatio = 0.06
 
@@ -69,8 +70,8 @@ private struct RecapMapFrameView: View {
                         Circle()
                             // 0.3〜0.6: 写真の多い場所ほど濃い、周りのにじみ
                             .fill(RecapColor.pink.color.opacity(0.3 + 0.3 * mark.weight))
-                            // 1.7: にじみを円の外へ半径の 7 割ほど広げる見当
-                            .frame(width: radius * 2 * 1.7, height: radius * 2 * 1.7)
+                            // 1.5: にじみを円の外へ半径の半分ほど広げる見当。1.7 ではにじみどうしが重なって地図の形が隠れた
+                            .frame(width: radius * 2 * 1.5, height: radius * 2 * 1.5)
                         Circle()
                             // 0.75〜1: 写真の多い場所ほど濃い円
                             .fill(RecapColor.lime.color.opacity(0.75 + 0.25 * mark.weight))

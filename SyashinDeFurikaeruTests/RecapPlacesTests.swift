@@ -412,7 +412,7 @@ private final class PlaceNameRecorder: Sendable {
         }
     }
 
-    /// 地図がある時は、地図が見出しの下・地名の行の上にあり、ページの中身の幅に収まる。iPhone 17 の画面と共有の画像 (9:16) の両方で見る
+    /// 地図がある時は、地図が見出しの下・地名の行の上にあり、ページの中身の幅に収まって左右の真ん中に置かれる。iPhone 17 の画面と共有の画像 (9:16) の両方で見る
     @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 1080, height: 1920)])
     func placesMapSitsBetweenHeadingAndRows(size: CGSize) {
         let mapFrame = PlacesPage.mapFrame(size: size)
@@ -420,6 +420,7 @@ private final class PlaceNameRecorder: Sendable {
         #expect(mapFrame.minX >= size.width * recapPageSideInset - 0.001)
         #expect(mapFrame.maxX <= size.width * (recapPageSideInset + recapPageContentWidth) + 0.001)
         #expect(abs(mapFrame.width / mapFrame.height - recapPlacesMapAspectRatio) < 0.001)
+        #expect(abs(mapFrame.midX - size.width / 2) < 0.001)
         #expect(PlacesPage.rowsTop(size: size, hasMap: true) > mapFrame.maxY)
         #expect(PlacesPage.rowsTop(size: size, hasMap: true) < PlacesPage.rowsBottom(size: size))
     }
