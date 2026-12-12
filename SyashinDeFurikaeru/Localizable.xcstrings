@@ -119,6 +119,16 @@
         }
       }
     },
+    "6 regions worldwide" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "世界の 6 地域"
+          }
+        }
+      }
+    },
     "Highlights" : {
       "localizations" : {
         "ja" : {

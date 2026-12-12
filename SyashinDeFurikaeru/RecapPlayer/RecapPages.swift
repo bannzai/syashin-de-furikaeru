@@ -151,6 +151,9 @@ nonisolated enum SampleRecapPlaceSet: String, CaseIterable, Sendable {
     case domestic
     /// 月ごとに 2 か所の 24 か所 (調整する値の既定で出せるいちばん多い数)。長い地名を含む (いちばん多い時と長い地名でもページからはみ出さないかを確かめるため)
     case maximum
+    /// 6 つの地域 (日本・アメリカの西海岸・イギリス・南アメリカ・アフリカ・オーストラリア) の 6 か所。
+    /// 大きい枠と小さい枠 (1 + 3) より地域が多い時に、残りの地域を最後の小さい枠にまとめて全部の場所を塗るかを確かめるため
+    case worldwide
     /// 位置情報の無い写真だけ (行った場所のページが出ない時を確かめるため)
     case noLocation
 
@@ -208,6 +211,15 @@ nonisolated enum SampleRecapPlaceSet: String, CaseIterable, Sendable {
                 (12, "函館市"),
                 (12, "Llanfairpwllgwyngyll"),
             ]
+        case .worldwide:
+            [
+                (1, "鎌倉市"),
+                (3, "Los Angeles"),
+                (5, "Llanfairpwllgwyngyll"),
+                (7, "Rio de Janeiro"),
+                (9, "Cape Town"),
+                (11, "Sydney"),
+            ]
         case .noLocation:
             []
         }
@@ -247,6 +259,9 @@ private nonisolated let sampleRecapPlaceCoordinates: [String: PhotoCoordinate] =
     "静岡市": PhotoCoordinate(latitude: 34.975, longitude: 138.383),
     "函館市": PhotoCoordinate(latitude: 41.769, longitude: 140.729),
     "Llanfairpwllgwyngyll": PhotoCoordinate(latitude: 53.221, longitude: -4.209),
+    "Rio de Janeiro": PhotoCoordinate(latitude: -22.907, longitude: -43.173),
+    "Cape Town": PhotoCoordinate(latitude: -33.925, longitude: 18.424),
+    "Sydney": PhotoCoordinate(latitude: -33.869, longitude: 151.209),
 ]
 
 /// placeSet の場所のうち、座標を coordinate と同じ桁に丸めると coordinate になる場所の見本の地名。当たる場所が無い時は nil (通信できない・地名が返らない時と同じ)

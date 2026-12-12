@@ -139,7 +139,7 @@ nonisolated struct RecapPlacesMap: Equatable, Sendable {
 
 /// 地図の全体の幅と高さの比 (幅 / 高さ)。1.2: 画面の幅いっぱいに置いても、下に地名の行を並べる高さが残る見当
 nonisolated let recapPlacesMapAspectRatio = 1.2
-/// 遠い地域を出す小さい枠の数の上限。3: 地図の下の段に、日本の都市の円が見分けられる大きさの枠を並べられる数。これより多い地域の場所は地図に塗らない (地名の行には出る)
+/// 遠い地域を出す小さい枠の数の上限。3: 地図の下の段に、日本の都市の円が見分けられる大きさの枠を並べられる数。これより多い地域がある時は、最後の小さい枠に残りの地域をまとめて入れる (撮った場所を全部塗るため)
 nonisolated let recapPlacesMapMaximumInsetCount = 3
 /// 小さい枠がある時の、大きい枠の高さ (地図の全体の高さに対する割合)。0.7: 小さい枠の段 (残りの 0.3 から隙間を引いた高さ) に、円が見分けられる大きさの枠が入る見当
 nonisolated let recapPlacesMapMainHeightRatio = 0.7
@@ -233,10 +233,15 @@ nonisolated func recapMapLandPath(landRings: [LandRing], region: RecapMapRegion)
 
 /// spots を塗った地図を、landRings の陸地の形で作って返す。spots が空の時は nil。
 /// いちばん写真の多い地域 (recapMapRegionGroups の先頭) を大きい枠に出し、そこに入らない遠い地域を、写真の多い順に recapPlacesMapMaximumInsetCount 個まで下の段の小さい枠に出す。
+/// それより地域が多い時は、最後の小さい枠に残りの地域をまとめて入れ、その枠の範囲をまとめた場所が全部入る広さにする (どの場所も塗るため)。
 /// 1 つの枠の範囲は経度・緯度とも tuning.placesMapMaximumSpanDegrees 度以内の場所を集め、最低 tuning.placesMapMinimumSpanDegrees 度の広さにする (1 つの街だけの年でも周りの海岸線が見えるため)
 nonisolated func recapPlacesMap(spots: [RecapMapSpot], landRings: [LandRing], tuning: RecapTuning) -> RecapPlacesMap? {
     guard let maximumPhotoCount = spots.map(\.photoCount).max(), maximumPhotoCount > 0 else { return nil }
-    let groups = Array(recapMapRegionGroups(spots: spots, maximumSpanDegrees: tuning.placesMapMaximumSpanDegrees).prefix(1 + recapPlacesMapMaximumInsetCount))
+    let regionGroups = recapMapRegionGroups(spots: spots, maximumSpanDegrees: tuning.placesMapMaximumSpanDegrees)
+    let groups =
+        regionGroups.count <= 1 + recapPlacesMapMaximumInsetCount
+        ? regionGroups
+        : Array(regionGroups.prefix(recapPlacesMapMaximumInsetCount)) + [regionGroups.dropFirst(recapPlacesMapMaximumInsetCount).flatMap { $0 }]
     let insetCount = groups.count - 1
     let insetHeight = 1 - recapPlacesMapMainHeightRatio - recapPlacesMapFrameGap
     // 小さい枠は大きい枠と同じ比 (recapPlacesMapAspectRatio) にする。地図の全体の幅と高さの比も同じため、幅と高さの割合は同じ値になる

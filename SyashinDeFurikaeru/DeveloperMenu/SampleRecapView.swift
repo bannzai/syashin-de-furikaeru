@@ -52,6 +52,8 @@ struct SampleRecapView: View {
                             Text("6 domestic places").tag(SampleRecapPlaceSet.domestic)
                             // ja: 24 か所 (いちばん多い時)
                             Text("24 places (maximum)").tag(SampleRecapPlaceSet.maximum)
+                            // ja: 世界の 6 地域
+                            Text("6 regions worldwide").tag(SampleRecapPlaceSet.worldwide)
                             // ja: 位置情報なし
                             Text("No location").tag(SampleRecapPlaceSet.noLocation)
                         }

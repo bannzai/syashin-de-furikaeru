@@ -32,10 +32,10 @@ struct RecapPageSnapshotTests {
         }
     }
 
-    /// 行った場所のページを、地図つきで、見本の場所の組 (1 つの街・国内・海外を含むモック・いちばん多い 24 か所) ごとに、
+    /// 行った場所のページを、地図つきで、見本の場所の組 (1 つの街・国内・海外を含むモック・いちばん多い 24 か所・小さい枠より地域が多い世界の 6 地域) ごとに、
     /// iPhone 17 の画面の大きさ (1206 × 2622) と共有の画像の大きさ (RecapTuning.standard の 1080 × 1920) で書き出す。地図と行が画面からはみ出していないかを artifact で見る。
     /// 地図の陸地はアプリに同梱した形 (bundledLandRings) で描くため、書き出した画像は利用者の端末で出る地図と同じ。数え上がりと塗りが終わった後 (countUpSeconds 秒後) の絵にする
-    @Test(arguments: [(SampleRecapPlaceSet.singleCity, 1), (.domestic, 6), (.mock, 6), (.maximum, 24)])
+    @Test(arguments: [(SampleRecapPlaceSet.singleCity, 1), (.domestic, 6), (.mock, 6), (.maximum, 24), (.worldwide, 6)])
     func writesPlacesPageWithMap(placeSet: SampleRecapPlaceSet, placeCount: Int) async throws {
         registerRecapFonts()
         let directory = FileManager.default.temporaryDirectory.appending(path: "recap-page-snapshots")

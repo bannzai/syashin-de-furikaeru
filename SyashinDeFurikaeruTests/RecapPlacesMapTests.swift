@@ -206,9 +206,23 @@ struct RecapPlacesMapTests {
         #expect(map.frames[0].marks.map(\.month) == [1, 3])
     }
 
-    /// 遠い地域は下の段の小さい枠に、写真の多い順に 3 つまで出す。5 つの地域 (日本・アメリカの西海岸・ヨーロッパ・南アメリカ・アフリカ) の時は、いちばん少ない地域を塗らない。
-    /// どの枠も地図の全体 (幅と高さを 1) の中にあり、枠どうしは重ならない
-    @Test func placesMapAddsInsetsUpToLimit() throws {
+    /// 地域が大きい枠と小さい枠の数 (1 + 3) ちょうどの時は、どの地域もまとめずに自分の枠に出す
+    @Test func placesMapKeepsEachRegionInOwnFrameUpToLimit() throws {
+        let map = try #require(
+            recapPlacesMap(
+                spots: [
+                    spot(latitude: 35.32, longitude: 139.55, photoCount: 10),
+                    spot(latitude: 34.05, longitude: -118.24, photoCount: 5),
+                    spot(latitude: 48.86, longitude: 2.35, photoCount: 4),
+                    spot(latitude: -22.91, longitude: -43.17, photoCount: 3),
+                ], landRings: [], tuning: .standard))
+        #expect(map.frames.map(\.marks.count) == [1, 1, 1, 1])
+        #expect(map.frames.flatMap(\.marks).map(\.weight) == [1, 0.5, 0.4, 0.3])
+    }
+
+    /// 遠い地域は下の段の小さい枠に、写真の多い順に 3 つまで出す。6 つの地域 (日本・アメリカの西海岸・ヨーロッパ・南アメリカ・アフリカ・オーストラリア) の時は、
+    /// 少ない 3 つ (南アメリカ・アフリカ・オーストラリア) を最後の小さい枠にまとめ、撮った場所を全部塗る。どの枠も地図の全体 (幅と高さを 1) の中にあり、枠どうしは重ならない
+    @Test func placesMapPutsRemainingRegionsInLastInset() throws {
         let map = try #require(
             recapPlacesMap(
                 spots: [
@@ -217,9 +231,10 @@ struct RecapPlacesMapTests {
                     spot(latitude: 48.86, longitude: 2.35, photoCount: 4),
                     spot(latitude: -22.91, longitude: -43.17, photoCount: 3),
                     spot(latitude: -33.92, longitude: 18.42, photoCount: 2),
+                    spot(latitude: -33.87, longitude: 151.21, photoCount: 1),
                 ], landRings: [], tuning: .standard))
         #expect(map.frames.count == 1 + recapPlacesMapMaximumInsetCount)
-        #expect(map.frames.map(\.marks.count) == [1, 1, 1, 1])
+        #expect(map.frames.map(\.marks.count) == [1, 1, 1, 3])
         #expect(abs(map.frames[0].rect.height - recapPlacesMapMainHeightRatio) < 0.0001)
         let bounds = CGRect(x: 0, y: 0, width: 1, height: 1).insetBy(dx: -0.0001, dy: -0.0001)
         for (index, frame) in map.frames.enumerated() {
@@ -232,8 +247,8 @@ struct RecapPlacesMapTests {
                 #expect((0...1).contains(mark.center.y))
             }
         }
-        // 南アフリカ (ケープタウン、2 枚。重みは 10 枚に対して 0.2) の場所は、どの枠にも塗られない
-        #expect(map.frames.flatMap(\.marks).map(\.weight) == [1, 0.5, 0.4, 0.3])
+        // 重みは 10 枚に対する割合。最後の枠に、リオデジャネイロ (3 枚)・ケープタウン (2 枚)・シドニー (1 枚) が写真の多い順に入る
+        #expect(map.frames.flatMap(\.marks).map(\.weight) == [1, 0.5, 0.4, 0.3, 0.2, 0.1])
     }
 
     /// 位置情報のある写真が無い時は、陸地の形を読まずに地図を作らない
