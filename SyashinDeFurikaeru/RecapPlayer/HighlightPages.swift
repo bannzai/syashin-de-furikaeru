@@ -467,7 +467,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
     /// x 0.04・幅 0.92: 画面の幅をほぼ使い、札の縁と影が画面の端に付かない余白 (owner の指摘「まだ真ん中が狭い」)。
     /// y 0.175: 見出しの 1 行 (0.11〜0.17) の下。高さ 0.64: 札の下の名前と点の行 (約 45 ポイント) と、共有のボタン (iPhone 17 で画面の高さの約 88% から) を残した高さ。
     /// 縦長 9:16 の形は高さで決まり、iPhone 17 で画面の幅の約 77% になる (見出しと名前の行とボタンを残すと、これより高くできない)
-    static let previewFrame = CGRect(x: 0.04, y: 0.175, width: 0.92, height: 0.64)
+    static let previewFrame = CGRect(x: 0.2, y: 0.175, width: 0.6, height: 0.64)
 
     /// 最後のページを開いた時に見せる形。spotlight: 正方形の grid より画面を大きく使い、開いた時に寂しく見えないため (Carbon の見た目のレビューの指摘)
     static let firstLayout = RecapShareLayout.spotlight
