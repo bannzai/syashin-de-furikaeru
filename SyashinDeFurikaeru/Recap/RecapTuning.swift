@@ -56,6 +56,10 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var coordinateDecimalDigits: Int
     /// 同じ月の中で、この距離 (km) 以内の写真を 1 つの場所にまとめる
     var samePlaceDistanceKilometers: Double
+    /// 行った場所のページの地図で、1 つの枠に入れる場所の範囲の上限 (経度・緯度とも、度)。これより離れた場所は小さい別の枠に出す
+    var placesMapMaximumSpanDegrees: Double
+    /// 行った場所のページの地図の 1 つの枠に出す範囲の下限 (経度・緯度とも、度。余白を足す前)。1 つの街だけの年に、周りの海岸線が見えるようにする広さ
+    var placesMapMinimumSpanDegrees: Double
     /// 人のページに出す人数 (写真の多い人から)
     var peopleCount: Int
     /// 人として数える最少の写真の枚数。写っている写真がこれより少ない人は人のページに出さない
@@ -139,6 +143,11 @@ extension RecapTuning {
         coordinateDecimalDigits: 2,
         // 20: 1 つの市の中を動き回った写真を 1 か所にまとめられる見当で、根拠になる実測は無い
         samePlaceDistanceKilometers: 20,
+        // 40: 日本と台湾・韓国 (経度・緯度とも約 21 度に収まる) を 1 枚に入れ、ハワイ・東南アジアの奥・ヨーロッパ・アメリカを別の枠にする見当。根拠になる実測は無い
+        placesMapMaximumSpanDegrees: 40,
+        // 2: 約 220 km。1 つの街だけの年に、その街のある半島・湾の形が見える見当 (鎌倉なら東京湾・相模湾・伊豆半島)。
+        // 1 では同梱の陸地の形の細かさ (1/100 度) で海岸線が階段のように見えた (2026-12-12 の CI の画像で見比べた)
+        placesMapMinimumSpanDegrees: 2,
         // 8: モックの丸 (6 人) に 2 人を足しても 1 画面に収まる見当
         peopleCount: 8,
         // 3: 1〜2 枚だけ写り込んだ通りがかりの人を出さない見当で、根拠になる実測は無い
