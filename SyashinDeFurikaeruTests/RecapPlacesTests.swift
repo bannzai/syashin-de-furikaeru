@@ -332,8 +332,8 @@ struct RecapPlacesTests {
                 #expect(fontSize == rowFontSize, "\(name)")
             }
         }
-        // 3 文字の地名 (京都市) は縮めず、長い英語の地名 (Rancho Palos Verdes) は縮める
-        #expect(PlacesPage.placeNameFontSize(name: "京都市", rowCount: names.count, size: size, hasMap: true) == rowFontSize)
+        // 2 文字の地名 (京都) は縮めず、長い英語の地名 (Rancho Palos Verdes) は縮める
+        #expect(PlacesPage.placeNameFontSize(name: "京都", rowCount: names.count, size: size, hasMap: true) == rowFontSize)
         #expect(PlacesPage.placeNameFontSize(name: "Rancho Palos Verdes", rowCount: names.count, size: size, hasMap: true) < rowFontSize)
     }
 
