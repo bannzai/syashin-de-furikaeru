@@ -177,8 +177,9 @@ nonisolated let recapMapSmallestSpanDegrees = 0.01
 /// 範囲は、場所を囲む四角 (経度・緯度とも最低 minimumSpanDegrees 度。minimumSpanDegrees が recapMapSmallestSpanDegrees より小さい時は recapMapSmallestSpanDegrees 度) の周りに recapPlacesMapPaddingRatio の余白を足し、短い側を広げて枠の比に合わせる。
 /// 経度の幅は、中心の緯度で東西の 1 度が縮む分 (cos) を足して比べる (高緯度の地域が横に伸びて見えないため)。
 /// 経度の範囲は、場所どうしのいちばん広い経度の隙間の反対側 (場所が全部入るいちばん短い弧) から取り、場所の並びで変わらない。
-/// 範囲の幅は 360 度まで (超える時は枠の比を保って緯度の幅も同じ割合で縮める。同じ陸地を 1 つの枠に 2 回描かないため) にし、
-/// 緯度の幅が 180 度以下の時は、範囲が北極・南極を越えないように中心をずらす
+/// 範囲の幅は 360 度まで (超える時は枠の比を保って緯度の幅も同じ割合で縮める。同じ陸地を 1 つの枠に 2 回描かないため)、
+/// 緯度の幅は 180 度まで (超える時は経度の幅も同じ割合で縮め、場所の経度の広がりより狭くはしない) にし、
+/// 範囲が北極・南極を越えないように中心をずらす
 nonisolated func recapMapRegion(spots: [RecapMapSpot], aspectRatio: Double, minimumSpanDegrees: Double) -> RecapMapRegion {
     let longitudes = shortestArcLongitudes(longitudes: spots.map(\.coordinate.longitude))
     let latitudes = spots.map(\.coordinate.latitude)
@@ -199,7 +200,11 @@ nonisolated func recapMapRegion(spots: [RecapMapSpot], aspectRatio: Double, mini
         latitudeSpan *= 360 / longitudeSpan
         longitudeSpan = 360
     }
-    let shiftedCenterLatitude = latitudeSpan > 180 ? 0 : min(max(centerLatitude, -90 + latitudeSpan / 2), 90 - latitudeSpan / 2)
+    if latitudeSpan > 180 {
+        longitudeSpan = max(longitudeSpan * 180 / latitudeSpan, longitudes.max()! - longitudes.min()!)
+        latitudeSpan = 180
+    }
+    let shiftedCenterLatitude = min(max(centerLatitude, -90 + latitudeSpan / 2), 90 - latitudeSpan / 2)
     return RecapMapRegion(
         west: centerLongitude - longitudeSpan / 2,
         east: centerLongitude + longitudeSpan / 2,
