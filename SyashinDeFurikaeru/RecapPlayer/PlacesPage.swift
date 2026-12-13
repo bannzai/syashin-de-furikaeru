@@ -85,13 +85,18 @@ nonisolated struct PlacesPage: RecapPage {
         columnWidth(rowCount: rowCount, size: size, hasMap: hasMap) - monthLabelWidth(rowCount: rowCount, size: size, hasMap: hasMap) - columnGap(size: size)
     }
 
+    /// size の画面に rowCount 行を並べる時の、行の高さに合わせた地名の文字の大きさ (ポイント)。幅に収まらない地名を小さくする前の大きさ
+    static func rowFontSize(rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        rowHeight(rowCount: rowCount, size: size, hasMap: hasMap) / placeLineHeightRatio
+    }
+
     /// size の画面に rowCount 行を並べる時に、地名 name を描く文字の大きさ (ポイント)。
-    /// 行の高さに合わせた大きさで地名の幅 (nameWidth(rowCount:size:hasMap:)) に収まる時はその大きさで、収まらない時は、その地名だけ幅に収まるまで下限を置かずに小さくする (issue #112)
+    /// 行の高さに合わせた大きさ (rowFontSize(rowCount:size:hasMap:)) で地名の幅 (nameWidth(rowCount:size:hasMap:)) に収まる時はその大きさで、収まらない時は、その地名だけ幅に収まるまで下限を置かずに小さくする (issue #112)
     @MainActor static func placeNameFontSize(name: String, rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
         recapFittingFontSize(
             text: name,
             font: .zenKakuGothicNewBlack,
-            maximumSize: rowHeight(rowCount: rowCount, size: size, hasMap: hasMap) / placeLineHeightRatio,
+            maximumSize: rowFontSize(rowCount: rowCount, size: size, hasMap: hasMap),
             kerningRatio: 0,
             width: nameWidth(rowCount: rowCount, size: size, hasMap: hasMap)
         )
@@ -147,7 +152,6 @@ nonisolated struct PlacesPage: RecapPage {
         let columnCount = Self.columnCount(rowCount: places.count, size: size, hasMap: map != nil)
         let rowCountPerColumn = (places.count + columnCount - 1) / columnCount
         let rowHeight = Self.rowHeight(rowCount: places.count, size: size, hasMap: map != nil)
-        let nameFontSize = rowHeight / Self.placeLineHeightRatio
         let columnGap = Self.columnGap(size: size)
         let columnWidth = Self.columnWidth(rowCount: places.count, size: size, hasMap: map != nil)
         let monthLabelWidth = Self.monthLabelWidth(rowCount: places.count, size: size, hasMap: map != nil)
@@ -178,7 +182,7 @@ nonisolated struct PlacesPage: RecapPage {
                                 HStack(alignment: .firstTextBaseline, spacing: columnGap) {
                                     Text(verbatim: recapCalendar.shortMonthSymbols[place.month - 1])
                                         // 12: モックの月の印の大きさ。地名がそれより小さくなる時は地名に合わせる
-                                        .font(RecapFont.unboundedBlack.font(size: min(recapScaled(mockPoints: 12, size: size), nameFontSize)))
+                                        .font(RecapFont.unboundedBlack.font(size: min(recapScaled(mockPoints: 12, size: size), Self.rowFontSize(rowCount: places.count, size: size, hasMap: map != nil))))
                                         .lineLimit(1)
                                         // 0.5: 長い月の名前 (英語の省略形等) も幅に収める
                                         .minimumScaleFactor(0.5)
@@ -252,7 +256,7 @@ struct RecapPlaceName: View {
         Text(verbatim: name)
             .font(RecapFont.zenKakuGothicNewBlack.font(size: fontSize))
             .lineLimit(1)
-            // 0.3: fontSize は計った幅で決めるため、描いた幅が計った幅とわずかに違って収まらない時に省略せず縮める分。計った幅との違いは recapFittingFontSize の余り (2%) ほどで、0.3 倍まで縮むことは無い
+            // 0.3: fontSize は計った幅で決めるため、描いた幅が計った幅とわずかに違って収まらない時に省略せず縮める分。計った幅との違いは recapFittingFontSize が取る余りほどで、0.3 倍まで縮むことは無い
             .minimumScaleFactor(0.3)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

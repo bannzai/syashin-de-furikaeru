@@ -324,8 +324,7 @@ struct RecapPlacesTests {
             // 70.6: issue #112 が省略の条件に挙げた、402 × 874 の画面・24 か所の時の地名の幅
             #expect(abs(nameWidth - 70.6) < 0.1)
         }
-        // 1.08: PlacesPage の地名の 1 行の高さの比 (モックの line-height)
-        let rowFontSize = PlacesPage.rowHeight(rowCount: names.count, size: size, hasMap: true) / 1.08
+        let rowFontSize = PlacesPage.rowFontSize(rowCount: names.count, size: size, hasMap: true)
         for name in names {
             let fontSize = PlacesPage.placeNameFontSize(name: name, rowCount: names.count, size: size, hasMap: true)
             let drawnWidth = recapTextWidth(text: name, font: .zenKakuGothicNewBlack, size: fontSize, kerning: 0)
@@ -339,6 +338,41 @@ struct RecapPlacesTests {
         // 2 文字の地名 (京都) は縮めず、長い英語の地名 (Rancho Palos Verdes) は縮める
         #expect(PlacesPage.placeNameFontSize(name: "京都", rowCount: names.count, size: size, hasMap: true) == rowFontSize)
         #expect(PlacesPage.placeNameFontSize(name: "Rancho Palos Verdes", rowCount: names.count, size: size, hasMap: true) < rowFontSize)
+    }
+
+    /// 地図が無い 1 列のページでも、列の幅に収まらない長い地名は、地名の幅に収まる大きさまで小さくなる
+    @MainActor @Test func longPlaceNameFitsWithoutMap() {
+        registerRecapFonts()
+        // iPhone 17 の画面
+        let size = CGSize(width: 402, height: 874)
+        let fontSize = PlacesPage.placeNameFontSize(name: "Llanfairpwllgwyngyll", rowCount: 1, size: size, hasMap: false)
+        let drawnWidth = recapTextWidth(text: "Llanfairpwllgwyngyll", font: .zenKakuGothicNewBlack, size: fontSize, kerning: 0)
+        #expect(drawnWidth > 0)
+        #expect(drawnWidth <= PlacesPage.nameWidth(rowCount: 1, size: size, hasMap: false))
+        #expect(fontSize < PlacesPage.rowFontSize(rowCount: 1, size: size, hasMap: false))
+    }
+
+    /// 24 か所・3 列のページに描かれた長い地名は、最後の文字まで出る (issue #112)。
+    /// 最後の 1 文字だけが違う 2 つの地名のページを、iPhone 17 の画面の大きさ (402 × 874) で描いて比べる。末尾が「…」に省略されると、違う文字が描かれず 2 枚は同じ絵になる
+    @MainActor @Test func placesPageDrawsLongPlaceNameToLastCharacter() throws {
+        registerRecapFonts()
+        var tuning = RecapTuning.standard
+        tuning.exportPixelWidth = 402
+        tuning.exportPixelHeight = 874
+        // 24 行とも name のページの画素
+        func pagePixels(name: String) throws -> Data {
+            try #require(
+                renderRecapPageImage(
+                    page: PlacesPage(places: (0..<24).map { RecapPlace(month: $0 / 2 + 1, name: name) }, map: RecapPlacesMap(frames: [])),
+                    tuning: tuning
+                )?
+                .dataProvider?.data
+            ) as Data
+        }
+        let pixels = try pagePixels(name: "Rancho Palos Verdes")
+        // 同じ地名なら同じ絵になる (描くたびに変わる絵の違いを、地名の違いと見なさないため)
+        #expect(try pagePixels(name: "Rancho Palos Verdes") == pixels)
+        #expect(try pagePixels(name: "Rancho Palos Verden") != pixels)
     }
 
     /// 地名が返らない場所 (nil・空) は出さず、得られた地名だけを返す
