@@ -20,8 +20,8 @@ nonisolated protocol RecapPage: Sendable {
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView
     /// このページを出している間に、入れ物がページの下に左から並べるボタンの操作。ボタンを出さないページは空
     var actions: [RecapPageAction] { get }
-    /// 振り返りの動画に入れるか
-    var isIncludedInVideo: Bool { get }
+    /// 動きが終わる秒数 (recapMotionFinishedSeconds) の後は、次のページに替わるまで同じ絵のままか。動画の書き出しは、同じ絵のままのページのコマを描き直さない
+    var isStillAfterMotion: Bool { get }
 }
 
 nonisolated extension RecapPage {
@@ -40,8 +40,8 @@ nonisolated extension RecapPage {
         []
     }
 
-    /// 動画に入れる
-    var isIncludedInVideo: Bool {
+    /// 同じ絵のまま
+    var isStillAfterMotion: Bool {
         true
     }
 }

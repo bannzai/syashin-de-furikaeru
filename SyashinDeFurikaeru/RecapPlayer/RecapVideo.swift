@@ -48,6 +48,12 @@ private nonisolated let recapVideoAudioSampleRate = 44_100
 /// 動画の音の左右のチャンネルの数。2: 同梱の曲がステレオのため (afinfo で確かめた)
 private nonisolated let recapVideoAudioChannelCount = 2
 
+/// 振り返りのページの並び recapPages のうち、動画に入れるページ。最後のページ (共有のボタンのページ) だけを除く。
+/// 顔を調べている途中の人のページも、振り返りに出ているとおりに入れる
+nonisolated func recapVideoPages(recapPages: [any RecapPage]) -> [any RecapPage] {
+    Array(recapPages.dropLast())
+}
+
 /// pages が順に移り変わる動画の長さ (秒)。1 ページの長さは、アプリの中で次のページへ進むまでの秒数と同じ
 nonisolated func recapVideoDurationSeconds(pageCount: Int, tuning: RecapTuning) -> Double {
     Double(pageCount) * max(tuning.pageDurationSeconds, minimumRecapPageDurationSeconds)
@@ -134,7 +140,7 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
     let startDate = Date(timeIntervalSinceReferenceDate: 0)
     let clock = RecapPlaybackClock(pageCount: pages.count, startDate: startDate)
     let frameCount = max(Int((recapVideoDurationSeconds(pageCount: pages.count, tuning: tuning) * Double(framesPerSecond)).rounded()), 1)
-    // 動きが終わったページの絵。ページが替わるまで同じ絵のため、描き直さずに使う
+    // 動きが終わった後は同じ絵のままのページの、動きが終わった絵。ページが替わるまで描き直さずに使う
     var stillFrame: (pageIndex: Int, pixelBuffer: CVReadOnlyPixelBuffer)?
     for frameIndex in 0..<frameCount {
         try Task.checkCancellation()
@@ -145,7 +151,7 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
         } else {
             let pixelBuffer = try renderRecapVideoFrame(pages: pages, position: position, tuning: tuning, attributes: attributes)
             try await receiver.append(pixelBuffer, with: frameTime)
-            if position.elapsedSeconds >= recapMotionFinishedSeconds(tuning: tuning) {
+            if pages[position.pageIndex].isStillAfterMotion, position.elapsedSeconds >= recapMotionFinishedSeconds(tuning: tuning) {
                 stillFrame = (position.pageIndex, pixelBuffer)
             }
         }

@@ -22,6 +22,26 @@ private nonisolated struct ColorStubPage: RecapPage {
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView { AnyView(EmptyView()) }
 }
 
+/// 出てから 4 秒までは黒、その後は白い四角を画面いっぱいに描くページ。動きが終わる秒数の後も絵が変わる
+private nonisolated struct MovingStubPage: RecapPage {
+    /// 黒
+    var backgroundColor: RecapColor { .ink }
+    /// 黒
+    var foregroundColor: RecapColor { .ink }
+    /// 名前は使わない
+    var pageName: LocalizedStringResource { "Stub" }
+    /// 4 秒の時に絵が変わる
+    var isStillAfterMotion: Bool { false }
+
+    /// 動く要素は無い
+    func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] { [] }
+
+    /// 画面いっぱいの四角
+    @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
+        AnyView((elapsedSeconds < 4 ? Color.black : Color.white).frame(width: size.width, height: size.height))
+    }
+}
+
 /// 赤・緑・青のページ。動画の圧縮で色が少し変わっても、いちばん強い色で見分けられる
 private let colorPages: [any RecapPage] = [
     ColorStubPage(backgroundColor: RecapColor(red: 1, green: 0, blue: 0)),
@@ -112,7 +132,7 @@ struct RecapVideoTests {
     @Test func sampleRecapVideoContainsEveryPageButLast() async throws {
         registerRecapFonts()
         let pages = try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 })
-        let videoPages = pages.filter(\.isIncludedInVideo)
+        let videoPages = recapVideoPages(recapPages: pages)
         #expect(pages.last is ShareSummaryPage)
         #expect(videoPages.map { String(localized: $0.pageName) } == pages.dropLast().map { String(localized: $0.pageName) })
         #expect(videoPages.count == 18)
@@ -123,10 +143,25 @@ struct RecapVideoTests {
         #expect(try await audioPeak(asset: asset, startSeconds: 10, durationSeconds: 5) > 0.01)
     }
 
-    /// 顔を調べている間の人のページは動画に入れず、調べ終えたページ (誰もいなかった時を含む) は入れる
-    @Test func peoplePageIsLeftOutWhileFinding() {
-        #expect(!PeoplePage(people: nil).isIncludedInVideo)
-        #expect(PeoplePage(people: []).isIncludedInVideo)
+    /// 顔を調べている途中の人のページも動画に入れる。調べている間だけ点が動き続けるため、同じ絵のままのページにしない
+    @Test func peoplePageIsIncludedWhileFinding() {
+        #expect(recapVideoPages(recapPages: [PeoplePage(people: nil), colorPages[0]]).map { $0 is PeoplePage } == [true])
+        #expect(!PeoplePage(people: nil).isStillAfterMotion)
+        #expect(PeoplePage(people: []).isStillAfterMotion)
+    }
+
+    /// 動き続けるページは、動きが終わる秒数の後のコマも描き直す
+    @Test func movingPageKeepsMovingInVideo() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let generator = AVAssetImageGenerator(
+            asset: AVURLAsset(url: try await writeRecapVideo(pages: [MovingStubPage()], tuning: smallVideoTuning(pageDurationSeconds: 5, framesPerSecond: 5), musicURL: nil, directory: directory, fileName: "video.mp4") { _ in })
+        )
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        #expect(recapMotionFinishedSeconds(tuning: .standard) < 3)
+        #expect(try #require(rgbPixel(image: try await generator.image(at: CMTime(seconds: 3, preferredTimescale: 600)).image, x: 45, y: 80)).red < 60)
+        #expect(try #require(rgbPixel(image: try await generator.image(at: CMTime(seconds: 4.6, preferredTimescale: 600)).image, x: 45, y: 80)).red > 200)
     }
 
     /// 動画が曲 (133 秒) より長い時は、曲を頭から繰り返して動画の終わりまで鳴らし、終わりで音を小さくする
@@ -331,10 +366,11 @@ struct RecapVideoTests {
         #expect(recapVideoPixelLength(length: length) == expected)
     }
 
-    /// 動画に入るどのページも、動きが終わった時の絵と次のページへ替わる直前の絵が同じ (書き出しは、動きが終わった後のコマを描き直さずに使い回す)
+    /// 同じ絵のままとしているどのページも、動きが終わった時の絵と次のページへ替わる直前の絵が同じ (書き出しは、動きが終わった後のコマを描き直さずに使い回す)
     @Test func pagesStandStillAfterMotionFinishes() async throws {
         registerRecapFonts()
-        let pages = try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 }).filter(\.isIncludedInVideo)
+        let pages = recapVideoPages(recapPages: try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 }))
+        #expect(pages.allSatisfy(\.isStillAfterMotion))
         let tuning = RecapTuning.standard
         for pageIndex in pages.indices {
             let images = try [recapMotionFinishedSeconds(tuning: tuning), tuning.pageDurationSeconds - 0.01].map { elapsedSeconds in

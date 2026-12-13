@@ -165,7 +165,7 @@ struct RecapPlayerView: View {
         .overlay {
             if isExportingVideo {
                 RecapVideoExportView(
-                    pages: pages.filter(\.isIncludedInVideo),
+                    pages: recapVideoPages(recapPages: pages),
                     tuning: tuning,
                     musicURL: recapVideoMusicURL(isMusicEnabled: isMusicEnabled),
                     onFinish: { finishVideoExport(outcome: $0) }

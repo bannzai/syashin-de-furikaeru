@@ -494,11 +494,6 @@ nonisolated struct ShareSummaryPage: RecapPage {
         [.shareSummaryImage, .shareVideo]
     }
 
-    /// 動画に入れない (共有のボタンのページで、振り返りの中身ではないため)
-    var isIncludedInVideo: Bool {
-        false
-    }
-
     /// 動く要素は無い (形の画像は入れ物が重ねる一覧で入れ替わるため、ページの間で形を変えて動かす要素を置かない)
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
         []
