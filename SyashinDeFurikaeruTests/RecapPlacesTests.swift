@@ -310,6 +310,24 @@ struct RecapPlacesTests {
         )
     }
 
+    /// 地図があり場所がいちばん多い 24 か所の時 (3 列) も、見本の地名 (19 文字の Rancho Palos Verdes・20 文字の Llanfairpwllgwyngyll を含む) はどれも地名の幅に収まる大きさで描かれる (issue #112)。
+    /// iPhone 17 の画面 (402 × 874 ポイント) と共有の画像 (RecapTuning.standard の 1080 × 1920) の両方で確かめる
+    @MainActor @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: RecapTuning.standard.exportPixelWidth, height: RecapTuning.standard.exportPixelHeight)])
+    func longPlaceNamesFitInThreeColumns(size: CGSize) throws {
+        registerRecapFonts()
+        let names = SampleRecapPlaceSet.maximum.places.map(\.name)
+        #expect(names.count == 24)
+        #expect(PlacesPage.columnCount(rowCount: names.count, size: size, hasMap: true) == 3)
+        let nameWidth = PlacesPage.nameWidth(rowCount: names.count, size: size, hasMap: true)
+        for name in names {
+            // 0.3: 今の RecapPlaceName が縮める下限 (minimumScaleFactor)。これより小さくはならないため、この大きさで幅を超える地名は省略される
+            let drawnWidth = recapTextWidth(text: name, font: .zenKakuGothicNewBlack, size: PlacesPage.rowHeight(rowCount: names.count, size: size, hasMap: true) / 1.08 * 0.3, kerning: 0)
+            // 書体を登録できず幅が 0 になった時に、幅に収まったと見なさないため
+            #expect(drawnWidth > 0)
+            #expect(drawnWidth <= nameWidth, "\(name): \(drawnWidth) > \(nameWidth)")
+        }
+    }
+
     /// 地名が返らない場所 (nil・空) は出さず、得られた地名だけを返す
     @Test func placesWithoutNamesAreLeftOut() async {
         #expect(

@@ -64,6 +64,27 @@ nonisolated struct PlacesPage: RecapPage {
         )
     }
 
+    /// size の画面で、列と列の間、月の印と地名の間 (ポイント)
+    static func columnGap(size: CGSize) -> CGFloat {
+        recapScaled(mockPoints: monthLabelMockGap, size: size)
+    }
+
+    /// size の画面に rowCount 行を columnCount (columnCount(rowCount:size:hasMap:)) 列に分けて並べる時の 1 列の幅 (ポイント)。ページの中身の幅から列の間を除いて等分する
+    static func columnWidth(rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        let columnCount = columnCount(rowCount: rowCount, size: size, hasMap: hasMap)
+        return (size.width * recapPageContentWidth - columnGap(size: size) * Double(columnCount - 1)) / Double(columnCount)
+    }
+
+    /// size の画面に rowCount 行を並べる時の月の印の幅 (ポイント)。列を分けた時は、列の幅の 4 分の 1 までにする (地名の幅を残すため)
+    static func monthLabelWidth(rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        min(recapScaled(mockPoints: monthLabelMockWidth, size: size), columnWidth(rowCount: rowCount, size: size, hasMap: hasMap) / 4)
+    }
+
+    /// size の画面に rowCount 行を並べる時の、1 つの地名を描く幅 (ポイント)。列の幅から月の印と、月の印と地名の間を除いた幅
+    static func nameWidth(rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        columnWidth(rowCount: rowCount, size: size, hasMap: hasMap) - monthLabelWidth(rowCount: rowCount, size: size, hasMap: hasMap) - columnGap(size: size)
+    }
+
     /// size の画面で、地名の行を並べる間の上の端 (ポイント)。0.02: 見出しの 2 行目と 1 行目の地名がくっついて見えない間の見当
     static func rowsTop(size: CGSize) -> CGFloat {
         size.height * (headingTop + headingHeight + 0.02)
@@ -115,11 +136,10 @@ nonisolated struct PlacesPage: RecapPage {
         let rowCountPerColumn = (places.count + columnCount - 1) / columnCount
         let rowHeight = Self.rowHeight(rowCount: places.count, size: size, hasMap: map != nil)
         let nameFontSize = rowHeight / Self.placeLineHeightRatio
-        let columnGap = recapScaled(mockPoints: Self.monthLabelMockGap, size: size)
-        let columnWidth = (size.width * recapPageContentWidth - columnGap * Double(columnCount - 1)) / Double(columnCount)
-        // 列を分けた時は、月の印の幅を列の幅の 4 分の 1 までにする (地名の幅を残すため)
-        let monthLabelWidth = min(recapScaled(mockPoints: Self.monthLabelMockWidth, size: size), columnWidth / 4)
-        let nameWidth = columnWidth - monthLabelWidth - columnGap
+        let columnGap = Self.columnGap(size: size)
+        let columnWidth = Self.columnWidth(rowCount: places.count, size: size, hasMap: map != nil)
+        let monthLabelWidth = Self.monthLabelWidth(rowCount: places.count, size: size, hasMap: map != nil)
+        let nameWidth = Self.nameWidth(rowCount: places.count, size: size, hasMap: map != nil)
         let countedUpPlaceCount = recapCountedUpValue(target: recapPlaceCount(places: places), elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
         let mapFrame = Self.mapFrame(size: size)
         return AnyView(
