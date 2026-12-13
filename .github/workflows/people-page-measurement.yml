@@ -2,10 +2,13 @@
 # 顔のある公開の写真 (Wikimedia Commons。scripts/face-measurement/dataset.json) の撮った日時を今年に書き換えて simctl addmedia で入れ、
 # 残りをテスト用の写真 (顔の無い写真) で 20,000 枚にしてから、直す前の main と、このブランチのアプリで同じ写真ライブラリを測る。
 # 写真は runner・GitHub Actions の cache・simulator にだけ置き、artifact には測った数字と、顔の丸を色で塗った人のページの絵だけを上げる。
-# macOS の runner を長く使うため、PR の push では起動しない。手で起動する時: gh workflow run people-page-measurement.yml --ref <ブランチ>
+# macOS の runner を長く使うため、PR の push では起動しない。手で起動する時は、main にこの workflow があれば gh workflow run people-page-measurement.yml --ref <ブランチ>、
+# 無ければ (この workflow を足すブランチを測る時) 測る commit を people-page-measurement/<名前> のブランチに push する (workflow_dispatch は main にある workflow しか起動できないため)
 name: People Page Measurement
 
 on:
+  push:
+    branches: ["people-page-measurement/**"]
   workflow_dispatch:
     inputs:
       before_ref:
@@ -38,7 +41,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ inputs.before_ref }}
+          ref: ${{ inputs.before_ref || 'main' }}
           path: before
       - name: 測る写真を前回の取得から戻す
         id: restore-images
