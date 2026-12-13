@@ -589,16 +589,6 @@
         }
       }
     },
-    "Faces are told apart only on this iPhone" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔の見分けはこの iPhone の中だけ"
-          }
-        }
-      }
-    },
     "Fail to save evaluations" : {
       "localizations" : {
         "ja" : {
@@ -685,16 +675,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最後のエラー"
-          }
-        }
-      }
-    },
-    "Locations rounded to about 1 km go to Apple's map service for place names" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地名のための約 1 km に丸めた位置は Apple の地図のサービスへ"
           }
         }
       }
@@ -1089,16 +1069,6 @@
         }
       }
     },
-    "Photos to be judged go to Apple's '%@'" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "審査する写真は Apple の「%@」へ"
-          }
-        }
-      }
-    },
     "Photos taken" : {
       "localizations" : {
         "ja" : {
@@ -1155,16 +1125,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選び直す 1 枚を選ぶ"
-          }
-        }
-      }
-    },
-    "Pick from more photos" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "残りの写真からも選ぶ"
           }
         }
       }
@@ -1595,16 +1555,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "利用規約"
-          }
-        }
-      }
-    },
-    "There's no developer server" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開発者のサーバーはありません"
           }
         }
       }
@@ -2057,16 +2007,6 @@
         }
       }
     },
-    "Your photos stay with Apple" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写真は Apple の外に出ません"
-          }
-        }
-      }
-    },
     "Waiting photos added at: %@ s" : {
       "localizations" : {
         "ja" : {
@@ -2233,6 +2173,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顔が\n見つからなかった"
+          }
+        }
+      }
+    },
+    "Look back with peace of mind" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安心して振り返れます"
+          }
+        }
+      }
+    },
+    "Pick from the rest first" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残りも選んでから見る"
+          }
+        }
+      }
+    },
+    "Some photos haven't been looked at yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ見ていない写真があります"
+          }
+        }
+      }
+    },
+    "Your photos and anything learned from them are sent only to Apple. Nothing is ever passed to anyone else" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真と写真から得られた情報は Apple にだけ送ります。Apple 以外へ渡すことはありません"
           }
         }
       }

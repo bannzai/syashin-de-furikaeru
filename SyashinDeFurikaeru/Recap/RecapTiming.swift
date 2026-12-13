@@ -23,7 +23,7 @@ nonisolated enum RecapStage: String, CaseIterable, Sendable {
     case people
     /// 保存してある評価を読み、評価せずに開くかを決める
     case savedEvaluations
-    /// 開き終えた後に、評価していない候補が残っているかを決め直す (「残りの写真からも選ぶ」を出すか。最初のページが出た後も裏で続く)
+    /// 開き終えた後に、評価していない候補が残っているかを決め直す (「残りも選んでから見る」を出すか。最初のページが出た後も裏で続く)
     case remainingCandidates
 }
 

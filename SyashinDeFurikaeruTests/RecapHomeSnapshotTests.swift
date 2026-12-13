@@ -49,22 +49,14 @@ import UniformTypeIdentifiers
 private struct HomeScreenSnapshot: View {
     /// 状態の表示とナビゲーションバーの高さ (ポイント)
     let topInset: CGFloat
-    /// 「残りの写真からも選ぶ」を出すか
+    /// 「残りも選んでから見る」と補足を出すか
     let showsContinue: Bool
 
-    /// RootView と同じ並び (RecapHomeScreenLayout) に、RecapHomeView のボタンの見た目の見本を入れて描く
+    /// RootView と同じ並び (RecapHomeScreenLayout) に、RecapHomeView と同じボタンの並び (RecapHomeButtons) を入れて描く
     var body: some View {
         // 5: 最初の画面の動き (年の数え上げ・束の落下・ボタンの弾み) が終わった後の秒数
         RecapHomeScreenLayout(hero: RecapHomeHero(year: 2026, elapsedSeconds: 5, reducesMotion: false), isShowingWaiting: false, waitingMinHeight: 0) {
-            // 12: RecapHomeView のボタンの間隔
-            VStack(spacing: 12) {
-                Text("Start recap")
-                    .modifier(RecapCapsuleButtonLabel(style: .filled))
-                if showsContinue {
-                    Text("Pick from more photos")
-                        .modifier(RecapCapsuleButtonLabel(style: .outlined))
-                }
-            }
+            RecapHomeButtons(isLoadingRecap: false, showsContinue: showsContinue, isContinueEnabled: true, animatesStartButton: false, onStart: {}, onContinue: {})
         }
         .padding(.top, topInset)
         .foregroundStyle(RecapColor.ink.color)
@@ -174,7 +166,7 @@ struct RecapHomeSnapshotTests {
         func height(width: CGFloat, visibleHeight: CGFloat, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
             UIHostingController(
                 rootView: RecapHomeScreenLayout(hero: RecapHomeHero(year: 2026, elapsedSeconds: 0, reducesMotion: true), isShowingWaiting: true, waitingMinHeight: visibleHeight) {
-                    RecapWaitingView(progress: 0.5, images: [], flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, isFinished: false, onStop: {})
+                    RecapWaitingView(progress: 0.5, images: [], flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, phase: .evaluating, onStop: {})
                 }
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
             )
@@ -185,6 +177,26 @@ struct RecapHomeSnapshotTests {
         #expect(abs(height(width: 402, visibleHeight: 874 - 59 - 34, dynamicTypeSize: .large) - (874 - 59 - 34)) < 1)
         // 667 - 20: iPhone SE の画面から状態の表示を除いた高さ
         #expect(height(width: 375, visibleHeight: 667 - 20, dynamicTypeSize: .accessibility5) > 667 - 20)
+    }
+
+    /// 待つ間の画面 (RecapWaitingView) を段ごとに PNG に書き出す (目で見て PR に貼るため。このテストが確かめるのは書き出せたことだけ)。
+    /// 段ごとに出すものの分かれ道は recapWaitingPhaseAfterEvaluation の単体テスト (RecapWaitingTests) が確かめる
+    @Test(arguments: [RecapWaitingPhase.evaluating, .finished, .opening])
+    func writesWaitingViewForEachPhase(phase: RecapWaitingPhase) throws {
+        registerRecapFonts()
+        #expect(
+            FileManager.default.fileExists(
+                atPath: try writeHomeSnapshot(
+                    // 0.5: 評価の途中の進み具合の見当
+                    content: RecapWaitingView(progress: 0.5, images: [], flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, phase: phase, onStop: {})
+                        .background(RecapColor.lime.color),
+                    // (402, 874): iPhone 17 の画面の大きさ
+                    width: 402,
+                    height: 874,
+                    fileName: "home-waiting-phase-\(phase).png"
+                ).path()
+            )
+        )
     }
 
     /// RecapAtLeastHeightLayout は、中身が縮められる時と中身が低い時は minHeight にし、中身が minHeight より高さを要る時は中身の高さにする。minHeight が nil の時は中身の高さのまま
@@ -200,22 +212,26 @@ struct RecapHomeSnapshotTests {
         #expect(height(minHeight: nil, content: Color.clear.frame(height: 50)) == 50)
     }
 
-    /// 最初の画面を、iPhone 17 の大きさと小さい画面 (iPhone SE の 375 × 667) で、標準と大きい文字の大きさで書き出す
+    /// 最初の画面を、iPhone 17 の大きさと小さい画面 (iPhone SE の 375 × 667) で、標準と大きい文字の大きさで、英語と日本語で書き出す
     @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility2, .accessibility5])
     func writesHomeScreen(dynamicTypeSize: DynamicTypeSize) throws {
         registerRecapFonts()
         // (402, 874, 103): iPhone 17 の画面と、状態の表示 (59) とナビゲーションバー (44) の高さ。(375, 667, 64): iPhone SE の画面と、状態の表示 (20) とナビゲーションバー (44)
         for (width, height, topInset) in [(CGFloat(402), CGFloat(874), CGFloat(103)), (375, 667, 64)] {
-            #expect(
-                FileManager.default.fileExists(
-                    atPath: try writeHomeSnapshot(
-                        content: HomeScreenSnapshot(topInset: topInset, showsContinue: true).environment(\.dynamicTypeSize, dynamicTypeSize),
-                        width: width,
-                        height: height,
-                        fileName: "home-\(Int(width))x\(Int(height))-\(dynamicTypeSize).png"
-                    ).path()
+            for language in ["en", "ja"] {
+                #expect(
+                    FileManager.default.fileExists(
+                        atPath: try writeHomeSnapshot(
+                            content: HomeScreenSnapshot(topInset: topInset, showsContinue: true)
+                                .environment(\.dynamicTypeSize, dynamicTypeSize)
+                                .environment(\.locale, Locale(identifier: language)),
+                            width: width,
+                            height: height,
+                            fileName: "home-\(Int(width))x\(Int(height))-\(dynamicTypeSize)-\(language).png"
+                        ).path()
+                    )
                 )
-            )
+            }
         }
     }
 
