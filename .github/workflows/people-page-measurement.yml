@@ -82,15 +82,20 @@ jobs:
             -derivedDataPath tmp/DerivedData-before -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -only-testing:SyashinDeFurikaeruTests/BeforePeoplePageMeasurementTests $BUILD_SETTINGS
       - name: このブランチのアプリで、顔があるかを先に見る長辺ごとに測る
+        # 直す前のアプリのテストが途中で落ちても、このブランチの数字は単独で読めるため測る
+        if: ${{ !cancelled() }}
         # 512: RecapTuning.standard の既定。0: 先に見ずに、全部の写真を長辺 1024 で調べる
         run: |
+          status=0
           for gate in 512 0; do
             TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_GATE=$gate TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_LABEL="after-${{ matrix.configuration }}-gate$gate" \
               xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
               -derivedDataPath tmp/DerivedData-after -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-              -only-testing:SyashinDeFurikaeruTests/PeoplePageMeasurementTests/measuresPeopleScan\(\) $BUILD_SETTINGS
+              -only-testing:SyashinDeFurikaeruTests/PeoplePageMeasurementTests/measuresPeopleScan\(\) $BUILD_SETTINGS || status=$?
           done
+          exit "$status"
       - name: 直す前のアプリでもう一度測る
+        if: ${{ !cancelled() }}
         # 写真ライブラリが写真の縮めた画像を作り終えた後の秒数も測り、最初に測った直す前の秒数が、初めて読む写真の分だけ遅く出ていないかを見る
         env:
           TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_LABEL: before-${{ matrix.configuration }}-again
@@ -98,6 +103,16 @@ jobs:
           xcodebuild test-without-building -project before/SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
             -derivedDataPath tmp/DerivedData-before -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -only-testing:SyashinDeFurikaeruTests/BeforePeoplePageMeasurementTests $BUILD_SETTINGS
+      - name: テストのプロセスが途中で落ちた時の記録を出す
+        # テストのログには「Restarting after unexpected exit」としか出ないため、落ちた場所 (クラッシュの記録) と、OS がメモリ不足で止めた記録を読む
+        if: failure()
+        run: |
+          mkdir -p people-page-measurement-results
+          find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -exec cp {} people-page-measurement-results/ \; || true
+          ls -l people-page-measurement-results
+          sysctl hw.memsize hw.ncpu
+          memory_pressure | tail -3
+          log show --last 150m --style compact --predicate '(eventMessage CONTAINS "memorystatus" OR eventMessage CONTAINS[c] "jetsam" OR eventMessage CONTAINS "exited due to") AND eventMessage CONTAINS "SyashinDeFurikaeru"' | tail -40
       - name: 測った数字と人のページの絵を集める
         if: always()
         run: |
