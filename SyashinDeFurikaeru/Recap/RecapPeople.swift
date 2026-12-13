@@ -2,8 +2,9 @@ import Accelerate
 import CoreGraphics
 import Foundation
 
-/// 写真の中で見つけた 1 つの顔。端末の中だけで作り、端末の外へ送らず、端末に保存しない
-nonisolated struct DetectedFace: Equatable, Sendable {
+/// 写真の中で見つけた 1 つの顔。端末の中だけで作り、端末の外へ送らない。
+/// 次にアプリを開いた時に調べ直さないよう端末の中にだけ保存する (PhotoFacesStore。端末のバックアップから外し、設定から消せる)
+nonisolated struct DetectedFace: Codable, Equatable, Sendable {
     /// 顔が写っている写真の、写真ライブラリの識別子
     let assetLocalIdentifier: String
     /// 人を見分けるための顔の数値 (同梱した顔のモデル SFace が返す 128 個の数値)。同じ人の顔ほど向きが近い

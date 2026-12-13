@@ -54,6 +54,7 @@ struct RecapPeopleScanTests {
     @Test func partialPeopleAreShownBeforeFinishing() async {
         let released = Mutex(false)
         let detectedCount = Mutex(0)
+        let recorder = RecapTimingRecorder()
         let scan = RecapPeopleScan()
         scan.start(
             photos: photos(count: 40), year: 2026, tuning: sequentialTuning,
@@ -64,8 +65,9 @@ struct RecapPeopleScanTests {
                 detectedCount.withLock { $0 += 1 }
                 return [samePersonFace(assetLocalIdentifier: identifier)]
             },
+            photoFacesStore: PhotoFacesStore(fileURL: nil),
             loadFaceImage: { _ in nil },
-            timingRecorder: nil
+            timingRecorder: recorder
         )
         #expect(await waitUntil { scan.progress?.scannedPhotoCount == 20 })
         #expect(!scan.isFinished)
@@ -77,6 +79,9 @@ struct RecapPeopleScanTests {
         #expect(scan.people == [RecapPerson(photoCount: 40, faceImage: nil)])
         #expect(scan.progress?.scannedPhotoCount == 40)
         #expect(scan.progress?.totalPhotoCount == 40)
+        // 開発者メニューの「開くまでの時間を測る」が読む記録にも、最後の進み具合と束ねた人の枚数が入る
+        #expect(recorder.peopleProgress?.scannedPhotoCount == 40)
+        #expect(recorder.peoplePhotoCounts == [40])
     }
 
     /// まだ 1 人も決まっていない途中の結果は入れず、people は nil のまま (人のページが「顔を探しています」を出し続けるため)。
@@ -94,6 +99,7 @@ struct RecapPeopleScanTests {
                 detectedCount.withLock { $0 += 1 }
                 return []
             },
+            photoFacesStore: PhotoFacesStore(fileURL: nil),
             loadFaceImage: { _ in nil },
             timingRecorder: nil
         )
@@ -115,6 +121,7 @@ struct RecapPeopleScanTests {
                     recorder.record(assetLocalIdentifier: identifier)
                     return [samePersonFace(assetLocalIdentifier: identifier)]
                 },
+                photoFacesStore: PhotoFacesStore(fileURL: nil),
                 loadFaceImage: { _ in nil },
                 timingRecorder: nil
             )
@@ -133,6 +140,7 @@ struct RecapPeopleScanTests {
             scan.start(
                 photos: photos(count: 2), year: 2026, tuning: tuning,
                 detectFaces: { identifier, _ in [samePersonFace(assetLocalIdentifier: identifier)] },
+                photoFacesStore: PhotoFacesStore(fileURL: nil),
                 loadFaceImage: { _ in nil },
                 timingRecorder: nil
             )
@@ -159,6 +167,7 @@ struct RecapPeopleScanTests {
                     }
                     return [self.samePersonFace(assetLocalIdentifier: identifier)]
                 },
+                photoFacesStore: PhotoFacesStore(fileURL: nil),
                 loadFaceImage: { _ in nil },
                 timingRecorder: nil
             )
@@ -177,5 +186,30 @@ struct RecapPeopleScanTests {
         #expect(recorder.recorded.count == 3)
         // 最少の枚数 (RecapTuning.standard の 3) に満たないため人はいない
         #expect(scan.people == [])
+    }
+
+    /// 調べ終えた時に顔を保存し、次にアプリを開いた時 (同じファイルの新しい置き場と新しい RecapPeopleScan) は写真を読み直さずに同じ人を出す
+    @Test func savedFacesSkipScanningAfterRelaunch() async throws {
+        let fileURL = FileManager.default.temporaryDirectory.appending(path: "RecapPeopleScanTests-\(UUID().uuidString)/faces.plist", directoryHint: .notDirectory)
+        let recorder = CallRecorder()
+        for _ in 0..<2 {
+            let store = PhotoFacesStore(fileURL: fileURL)
+            let scan = RecapPeopleScan()
+            scan.start(
+                photos: photos(count: 3), year: 2026, tuning: sequentialTuning,
+                detectFaces: { identifier, _ in
+                    (try? await store.faces(assetLocalIdentifier: identifier) { identifier in
+                        recorder.record(assetLocalIdentifier: identifier)
+                        return [self.samePersonFace(assetLocalIdentifier: identifier)]
+                    }) ?? []
+                },
+                photoFacesStore: store,
+                loadFaceImage: { _ in nil },
+                timingRecorder: nil
+            )
+            #expect(await waitUntil { scan.isFinished })
+            #expect(scan.people == [RecapPerson(photoCount: 3, faceImage: nil)])
+        }
+        #expect(recorder.recorded.sorted() == ["p0", "p1", "p2"])
     }
 }

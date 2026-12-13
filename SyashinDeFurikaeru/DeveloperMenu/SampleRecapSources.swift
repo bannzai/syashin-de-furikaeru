@@ -55,6 +55,8 @@ nonisolated func sampleRecapSources(
         unavailableReason: { unavailableReason },
         placeName: { sampleRecapPlaceName(coordinate: $0, placeSet: placeSet) },
         detectFaces: { assetLocalIdentifier, _ in sampleRecapFaces(assetLocalIdentifier: assetLocalIdentifier, peopleSet: peopleSet) },
+        // 見本の顔は写真を読まずに返すため、覚える置き場はファイルに保存しない (最初の画面が保存した顔と混ぜないため)
+        photoFacesStore: PhotoFacesStore(fileURL: nil),
         loadFaceImage: { sampleRecapFaceImage(face: $0) }
     )
 }

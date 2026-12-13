@@ -368,6 +368,13 @@ struct RecapPeopleTests {
         }
     }
 
+    /// 写真 "a" (2026 年 1 月 1 日に撮った写真) に合わせて整えた、ファイルに保存しない顔の置き場 (整えた後は調べた結果を覚える)
+    private func preparedPhotoFacesStore() async -> PhotoFacesStore {
+        let store = PhotoFacesStore(fileURL: nil)
+        await store.prepare(photos: [photo(identifier: "a", month: 1, day: 1)], version: currentPhotoFacesVersion(faceGateLongEdgePixels: 0))
+        return store
+    }
+
     /// 顔のモデルを使えない時は、顔が無かった時の空を返さずに投げる (調べ損ねた結果を覚えないため)
     @Test func detectFacesThrowsWhenModelIsUnavailable() async throws {
         await #expect(throws: FaceDetectionError.unavailableFeature) {
@@ -377,12 +384,12 @@ struct RecapPeopleTests {
 
     /// 写真を読めなかった時は顔が無い扱いにし、その結果を覚えずに次は読み直す (一時的に読めなかった写真の人を、アプリを動かしている間ずっと落とさないため)
     @Test func libraryPhotoFacesRetriesWhenImageIsUnreadable() async throws {
-        let memory = PhotoMemory<[DetectedFace]>()
+        let store = await preparedPhotoFacesStore()
         let recorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
                 await libraryPhotoFaces(
-                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), memory: memory,
+                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         recorder.record(assetLocalIdentifier: assetLocalIdentifier)
                         throw CocoaError(.fileReadUnknown)
@@ -395,12 +402,12 @@ struct RecapPeopleTests {
 
     /// 顔のモデルを使えない時は顔が無い扱いにし、その結果を覚えずに次は調べ直す
     @Test func libraryPhotoFacesRetriesWhenModelIsUnavailable() async throws {
-        let memory = PhotoMemory<[DetectedFace]>()
+        let store = await preparedPhotoFacesStore()
         let recorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
                 await libraryPhotoFaces(
-                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(modelURL: nil), memory: memory,
+                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(modelURL: nil), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         recorder.record(assetLocalIdentifier: assetLocalIdentifier)
                         return try blankImage(side: 200)
@@ -413,12 +420,12 @@ struct RecapPeopleTests {
 
     /// 顔を調べ終えた写真は、顔が無かった結果も覚えて 2 回目は読まない
     @Test func libraryPhotoFacesRemembersDetectedResult() async throws {
-        let memory = PhotoMemory<[DetectedFace]>()
+        let store = await preparedPhotoFacesStore()
         let recorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
                 await libraryPhotoFaces(
-                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), memory: memory,
+                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         recorder.record(assetLocalIdentifier: assetLocalIdentifier)
                         return try blankImage(side: 200)
@@ -433,13 +440,13 @@ struct RecapPeopleTests {
     /// 縮めた画像に顔の枠が無ければ、長辺 facePhotoLongEdgePixels では読まずに顔が無い結果を覚え、2 回目はどちらも読まない
     @Test(arguments: [(512, true), (facePhotoLongEdgePixels - 1, true), (facePhotoLongEdgePixels, false), (0, false), (-1, false)])
     func libraryPhotoFacesChecksSmallImageFirst(gateLongEdgePixels: Int, readsThumbnail: Bool) async throws {
-        let memory = PhotoMemory<[DetectedFace]>()
+        let store = await preparedPhotoFacesStore()
         let imageRecorder = CallRecorder()
         let thumbnailRecorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
                 await libraryPhotoFaces(
-                    assetLocalIdentifier: "a", gateLongEdgePixels: gateLongEdgePixels, model: SFaceModel(), memory: memory,
+                    assetLocalIdentifier: "a", gateLongEdgePixels: gateLongEdgePixels, model: SFaceModel(), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         imageRecorder.record(assetLocalIdentifier: assetLocalIdentifier)
                         return try blankImage(side: 200)
@@ -460,7 +467,7 @@ struct RecapPeopleTests {
         let imageRecorder = CallRecorder()
         #expect(
             await libraryPhotoFaces(
-                assetLocalIdentifier: "a", gateLongEdgePixels: 512, model: SFaceModel(), memory: PhotoMemory<[DetectedFace]>(),
+                assetLocalIdentifier: "a", gateLongEdgePixels: 512, model: SFaceModel(), store: await preparedPhotoFacesStore(),
                 loadImage: { assetLocalIdentifier, _ in
                     imageRecorder.record(assetLocalIdentifier: assetLocalIdentifier)
                     return try blankImage(side: 200)

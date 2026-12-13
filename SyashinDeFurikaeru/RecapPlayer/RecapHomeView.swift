@@ -27,6 +27,8 @@ nonisolated struct RecapSources: Sendable {
     let placeName: @Sendable (RoundedCoordinate) async -> String?
     /// 写真ライブラリの識別子の写真から、顔と人を見分けるための顔の数値を端末の中で求める。2 つ目の値は、顔があるかを先に見る小さい画像の長辺 (RecapTuning.faceGateLongEdgePixels)。読めない写真は空
     let detectFaces: @Sendable (String, Int) async -> [DetectedFace]
+    /// detectFaces が調べた結果を覚える置き場。顔を調べ始める前に今の写真に合わせて整え (古い結果を捨て)、調べている間と調べ終えた時に保存する
+    let photoFacesStore: PhotoFacesStore
     /// 顔が写っている写真から、その顔を丸に入れるために切り抜く。読めない時は nil
     let loadFaceImage: @Sendable (DetectedFace) async -> CGImage?
 
@@ -34,9 +36,8 @@ nonisolated struct RecapSources: Sendable {
     private static let appleMapsPlaceNameMemory = PlaceNameMemory()
     /// アプリが動いている間に見た写真の中身 (live の analyzePhoto が使う)
     private static let photoContentAnalysisMemory = PhotoMemory<PhotoContentAnalysis>()
-    /// アプリが動いている間に写真から見つけた顔 (live の detectFaces が使う)。
-    /// 調べた結果は端末に保存しないため、調整する値を変えて調べ直す時と、調べている途中で写真が増えて調べ直す時に、調べ終えた写真から調べ直さないように覚える
-    private static let photoFacesMemory = PhotoMemory<[DetectedFace]>()
+    /// 写真から見つけた顔を端末に保存する置き場 (live の detectFaces と photoFacesStore が使う)。次にアプリを開いた時と、調べている途中で写真が増えて調べ直す時に、調べ終えた写真を調べ直さないために使う
+    static let livePhotoFacesStore = PhotoFacesStore.applicationSupport()
     /// アプリに同梱した顔のモデル (live の detectFaces と、開発者メニューの「開くまでの時間を測る」が使う。読み込みは最初に顔を調べる時に 1 回だけ)
     static let faceModel = SFaceModel()
 
@@ -54,10 +55,11 @@ nonisolated struct RecapSources: Sendable {
         placeName: { await RecapSources.appleMapsPlaceNameMemory.name(coordinate: $0) { await cityNameWithAppleMaps(coordinate: $0) } },
         detectFaces: {
             await libraryPhotoFaces(
-                assetLocalIdentifier: $0, gateLongEdgePixels: $1, model: RecapSources.faceModel, memory: RecapSources.photoFacesMemory,
+                assetLocalIdentifier: $0, gateLongEdgePixels: $1, model: RecapSources.faceModel, store: RecapSources.livePhotoFacesStore,
                 loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
                 loadThumbnail: { try await loadPhotoThumbnail(localIdentifier: $0, longEdgePixels: $1) })
         },
+        photoFacesStore: RecapSources.livePhotoFacesStore,
         loadFaceImage: { face in
             guard let image = try? await loadPhotoImage(localIdentifier: face.assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) else { return nil }
             return croppedFaceImage(image: image, face: face)
@@ -77,27 +79,27 @@ nonisolated let facePhotoLongEdgePixels = 1024
 /// 写真ライブラリの assetLocalIdentifier の写真を loadImage (識別子と長辺のピクセル数から画像を読む) で長辺 facePhotoLongEdgePixels で読み、model で顔を見つけて返す。
 /// gateLongEdgePixels が 1 以上で facePhotoLongEdgePixels より小さい時は、その前に loadThumbnail (写真ライブラリが持つ縮めた画像を読む) で長辺およそ gateLongEdgePixels の画像を読み、
 /// 顔の枠が 1 つも無ければ長辺 facePhotoLongEdgePixels では読まずに空を返す (縮めた画像を読めない時は、先に見ずに長辺 facePhotoLongEdgePixels で調べる)。
-/// memory に覚えていればそれを返し、無ければ調べて memory に覚える。
-/// 読めない時 (取り消された時を含む) と顔を調べ損ねた時は空を返し、memory には覚えない (次に頼まれた時に調べ直すため)。
+/// store に覚えていればそれを返し、無ければ調べて store に覚える (store を今の写真に合わせて整える前は覚えない)。
+/// 読めない時 (取り消された時を含む) と顔を調べ損ねた時は空を返し、store には覚えない (次に頼まれた時に調べ直すため)。
 /// timingRecorder がある時は、写真 1 枚ごとの段 (小さい画像を読む・顔があるかを見る・写真を読む・顔と目鼻を見つける・顔の数値を求める) の時間を記録する (開発者メニューの「開くまでの時間を測る」)
 nonisolated func libraryPhotoFaces(
     assetLocalIdentifier: String,
     gateLongEdgePixels: Int,
     model: SFaceModel,
-    memory: PhotoMemory<[DetectedFace]>,
+    store: PhotoFacesStore,
     loadImage: @Sendable (String, Int) async throws -> CGImage,
     loadThumbnail: @Sendable (String, Int) async throws -> CGImage,
     timingRecorder: RecapTimingRecorder? = nil
 ) async -> [DetectedFace] {
-    (try? await memory.value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) { identifier, longEdgePixels in
-        if gateLongEdgePixels > 0, gateLongEdgePixels < longEdgePixels,
+    (try? await store.faces(assetLocalIdentifier: assetLocalIdentifier) { identifier in
+        if gateLongEdgePixels > 0, gateLongEdgePixels < facePhotoLongEdgePixels,
             let gateImage = try? await measured(recorder: timingRecorder, stage: .faceGateImage, operation: { try await loadThumbnail(identifier, gateLongEdgePixels) }),
             !(try await measured(recorder: timingRecorder, stage: .faceGate) { try imageHasFaceRectangle(image: gateImage) })
         {
             return []
         }
         return try await detectFaces(
-            image: try await measured(recorder: timingRecorder, stage: .faceImage) { try await loadImage(identifier, longEdgePixels) },
+            image: try await measured(recorder: timingRecorder, stage: .faceImage) { try await loadImage(identifier, facePhotoLongEdgePixels) },
             assetLocalIdentifier: identifier, model: model, timingRecorder: timingRecorder)
     }) ?? []
 }
@@ -485,7 +487,8 @@ struct RecapHomeView: View {
     /// photos (振り返る年の写真) の顔を、今の調整する値で peopleScan に調べさせる (同じ写真と値で調べていれば続ける)
     private func startPeopleScan(photos: [LibraryPhoto]) {
         peopleScan.start(
-            photos: photos, year: year, tuning: tuning, detectFaces: sources.detectFaces, loadFaceImage: sources.loadFaceImage, timingRecorder: timingRecorder)
+            photos: photos, year: year, tuning: tuning, detectFaces: sources.detectFaces, photoFacesStore: sources.photoFacesStore, loadFaceImage: sources.loadFaceImage,
+            timingRecorder: timingRecorder)
     }
 
     /// 12 選の並びを assetLocalIdentifiers にして保存し、開いている振り返りに反映する。並びが変わって 1 年のひとことが今の 12 選のものでなくなったら書かせ直す

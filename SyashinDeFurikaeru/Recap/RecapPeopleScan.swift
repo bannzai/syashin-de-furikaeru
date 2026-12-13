@@ -5,7 +5,7 @@ import UIKit
 
 /// 今年の写真から一緒に写った人を求める処理 (loadRecapPeople) と、その途中と最後の結果。
 /// 最初の画面は、振り返りを開く前 (アプリを起動して写真へのアクセスが許可されている時) から調べ始め、振り返りを開いている間と閉じた後も調べ続ける (人のページの番が来た時に人が並んでいるようにするため。issue #110)。
-/// 顔の数値と切り抜きはこのオブジェクトがアプリの動いている間だけ持ち、端末に保存せず、端末の外へ送らない。
+/// 写真ごとの顔は photoFacesStore が端末の中にだけ保存し (次に開いた時に調べ直さないため)、人の顔の切り抜きはこのオブジェクトがアプリの動いている間だけ持つ。どちらも端末の外へ送らない。
 /// @Observable のクラスにするのは、調べている処理が書く途中の結果を、開いている振り返りの人のページが読んで描き直すため (SwiftUI の画面の状態として持つ)
 @MainActor @Observable final class RecapPeopleScan {
     /// 人のページに並べる人 (写真の多い順)。調べている間に 1 人も決まっていない時 (調べ始める前を含む) は nil で、決まった人がいれば途中の結果を入れる。
@@ -25,7 +25,9 @@ import UIKit
     @ObservationIgnored private var backgroundTaskIdentifier = UIBackgroundTaskIdentifier.invalid
 
     /// photos (year 年の写真の一覧) の顔を loadRecapPeople で調べ始める。同じ写真と年と調整する値で調べている (か調べ終えた) 時は何もしない (冪等)。
-    /// 違う時は進めている処理を取り消し、結果を消してから調べ直す (detectFaces がアプリの動いている間に見つけた顔を覚えていれば、調べ終えた写真は読み直さない)。
+    /// 違う時は進めている処理を取り消し、結果を消してから調べ直す。
+    /// 調べ始める前に photoFacesStore を photos と調整する値の版に合わせて整え、調べている間は photoFacesSaveIntervalPhotoCount 枚ごとと調べ終えた時に保存する
+    /// (detectFaces が photoFacesStore に覚えた写真は読み直さない。アプリを開き直した時も保存した写真は読み直さない)。
     /// 調べている間は、アプリが裏に回っても OS が許す間 (UIApplication.beginBackgroundTask。数十秒の見込みで、長さは OS が決める) 調べ続ける。
     /// 低電力モードの時は裏で続けない (電池を使う処理を利用者が控えたいと選んでいるため)。OS がくれた時間が尽きた時は、取り消さずに OS に止められるままにし、アプリが前に出た時に続きから進む
     /// timingRecorder がある時は、全部を調べ終えるまでを人の段 (RecapStage.people) として記録し、進み具合も記録する (開発者メニューの「開くまでの時間を測る」)
@@ -34,6 +36,7 @@ import UIKit
         year: Int,
         tuning: RecapTuning,
         detectFaces: @escaping @Sendable (String, Int) async -> [DetectedFace],
+        photoFacesStore: PhotoFacesStore,
         loadFaceImage: @escaping @Sendable (DetectedFace) async -> CGImage?,
         timingRecorder: RecapTimingRecorder?
     ) {
@@ -54,7 +57,8 @@ import UIKit
         }
         task = Task { [weak self, generation = self.generation] in
             let found = await measured(recorder: timingRecorder, stage: .people) {
-                await loadRecapPeople(
+                await photoFacesStore.prepare(photos: photos, version: currentPhotoFacesVersion(faceGateLongEdgePixels: tuning.faceGateLongEdgePixels))
+                return await loadRecapPeople(
                     photos: photos,
                     year: year,
                     calendar: recapCalendar,
@@ -62,12 +66,20 @@ import UIKit
                     detectFaces: detectFaces,
                     loadFaceImage: loadFaceImage,
                     onProgress: { [weak self] progress in
+                        if progress.scannedPhotoCount.isMultiple(of: photoFacesSaveIntervalPhotoCount) {
+                            try? await photoFacesStore.save()
+                        }
                         timingRecorder?.recordPeopleProgress(progress: progress)
                         await self?.receive(progress: progress, generation: generation)
                     },
-                    onPeople: { [weak self] people in await self?.receive(people: people, generation: generation) }
+                    onPeople: { [weak self] people in
+                        timingRecorder?.recordPeople(photoCounts: people.map(\.photoCount))
+                        await self?.receive(people: people, generation: generation)
+                    }
                 )
             }
+            // 取り消した回の調べ終えた写真も、次に調べ直さないよう保存する。保存できない時 (端末の空きが無い等) は、次に開いた時に調べ直すだけで、人のページは変わらない
+            try? await photoFacesStore.save()
             // 取り消した回 (調べ直した・この画面の状態を捨てた) の、途中で止めた結果は入れない
             guard !Task.isCancelled else { return }
             self?.finish(people: found, generation: generation)
@@ -117,3 +129,8 @@ import UIKit
         endBackgroundTask()
     }
 }
+
+/// 顔を調べている間に、調べた結果を端末に保存する間隔 (調べた写真の枚数)。
+/// 1,000: アプリが途中で終わった時に調べ直す枚数の上限。simulator の Debug ビルドで 1 枚およそ 0.034 秒 (20,000 枚で 683 秒。issue #92) のため 30 秒ほどの分で、
+/// 20,000 枚を調べる間に保存の書き直しは 20 回になる
+nonisolated let photoFacesSaveIntervalPhotoCount = 1_000

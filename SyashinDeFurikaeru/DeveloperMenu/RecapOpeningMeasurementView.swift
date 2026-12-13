@@ -50,7 +50,7 @@ struct RecapOpeningMeasurementView: View {
                     Section {
                         // 1: 測っている間も、終わった時刻と段の秒数が 1 秒ごとに見えるようにする間隔
                         TimelineView(.periodic(from: .now, by: 1)) { _ in
-                            timingRows(snapshot: recorder.snapshot, peopleProgress: recorder.peopleProgress)
+                            timingRows(snapshot: recorder.snapshot, peopleProgress: recorder.peopleProgress, peoplePhotoCounts: recorder.peoplePhotoCounts)
                         }
                     } header: {
                         // ja: 測った秒数
@@ -76,9 +76,10 @@ struct RecapOpeningMeasurementView: View {
     }
 
     /// snapshot の、押してから最初のページが出るまでの秒数・待つ間の画面が出るまでの秒数・待つ間の画面に写真を足した時刻と段ごとの秒数の行と、
-    /// peopleProgress (顔を調べる処理の最後の進み具合) の、調べた枚数・調べ始めてからの秒数・1 枚あたりの秒数の行
+    /// peopleProgress (顔を調べる処理の最後の進み具合) の、調べた枚数・調べ始めてからの秒数・1 枚あたりの秒数の行と、peoplePhotoCounts (最後に束ねた人ごとの写真の枚数) の行
     private func timingRows(
-        snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval], waitingPhotoSeconds: [Double]), peopleProgress: RecapPeopleProgress?
+        snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval], waitingPhotoSeconds: [Double]), peopleProgress: RecapPeopleProgress?,
+        peoplePhotoCounts: [Int]?
     ) -> some View {
         // 8: 段ごとの行を、Form の行の中で詰まりすぎず 1 画面に収まるように離す間隔
         VStack(alignment: .leading, spacing: 8) {
@@ -109,6 +110,12 @@ struct RecapOpeningMeasurementView: View {
                 )
                 .font(.footnote.monospacedDigit())
                 .accessibilityIdentifier("debug_recap_opening_measurement_people_progress")
+            }
+            if let peoplePhotoCounts {
+                // ja: 束ねた人: %1$lld 人 (写真 %2$@ 枚)
+                Text("People grouped: \(peoplePhotoCounts.count) (\(peoplePhotoCounts.map(String.init).joined(separator: ", ")) photos)")
+                    .font(.footnote.monospacedDigit())
+                    .accessibilityIdentifier("debug_recap_opening_measurement_people_photo_counts")
             }
             ForEach(recapStageTimings(intervals: snapshot.intervals), id: \.stage) { timing in
                 // ja: %1$@: 実時間 %2$@ 秒・合計 %3$@ 秒・%4$lld 回 (%5$@〜%6$@ 秒)

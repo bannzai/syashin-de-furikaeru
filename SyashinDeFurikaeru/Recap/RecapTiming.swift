@@ -124,6 +124,19 @@ nonisolated final class RecapTimingRecorder: Sendable {
         peopleProgressState.withLock { $0 }
     }
 
+    /// 顔を調べる処理が最後に束ねた人ごとの写真の枚数 (写真の多い順)。peopleProgressState と同じ理由で start では消さない
+    private let peoplePhotoCountsState = Mutex<[Int]?>(nil)
+
+    /// 顔を調べる処理が束ねた人ごとの写真の枚数 photoCounts を、最後の結果として記録する (途中の結果も記録する)
+    func recordPeople(photoCounts: [Int]) {
+        peoplePhotoCountsState.withLock { $0 = photoCounts }
+    }
+
+    /// 顔を調べる処理が最後に束ねた人ごとの写真の枚数 (写真の多い順)。まだ 1 度も束ねていない時は nil
+    var peoplePhotoCounts: [Int]? {
+        peoplePhotoCountsState.withLock { $0 }
+    }
+
     /// 待つ間の画面が出た時刻を今にする。この回で既に出た時は何もしない (最初に出た時刻を測るため)。start の前に書いた時刻は start が消し、押した時刻の無い間は snapshot に出ない
     func markWaitingShown() {
         state.withLock { state in

@@ -27,8 +27,8 @@ nonisolated func resetRecapOpeningMeasurementStores(generation: Int) -> Int {
 nonisolated struct RecapOpeningMeasurementMemories: Sendable {
     /// 写真の中身を見た結果
     let photoContentAnalyses = PhotoMemory<PhotoContentAnalysis>()
-    /// 写真から見つけた顔
-    let faces = PhotoMemory<[DetectedFace]>()
+    /// 写真から見つけた顔。最初の画面が保存した顔を使わずに測るため、ファイルに保存しない置き場にする
+    let faces = PhotoFacesStore(fileURL: nil)
 }
 
 /// 「開くまでの時間を測る」で写真ライブラリの写真から求めた結果を覚える置き場の組と、その組の保存先の番号。今の番号の 1 組だけを持つ
@@ -94,13 +94,14 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
                     assetLocalIdentifier: assetLocalIdentifier,
                     gateLongEdgePixels: gateLongEdgePixels,
                     model: RecapSources.faceModel,
-                    memory: recapOpeningMeasurementMemories(generation: generation).faces,
+                    store: recapOpeningMeasurementMemories(generation: generation).faces,
                     loadImage: base.loadImage,
                     loadThumbnail: base.loadThumbnail,
                     timingRecorder: timingRecorder
                 )
             }
             : base.detectFaces,
+        photoFacesStore: usesPhotoLibrary ? recapOpeningMeasurementMemories(generation: generation).faces : base.photoFacesStore,
         loadFaceImage: base.loadFaceImage
     )
 }
