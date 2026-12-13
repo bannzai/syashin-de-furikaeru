@@ -209,6 +209,16 @@
         }
       }
     },
+    "Bar chart" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棒グラフ"
+          }
+        }
+      }
+    },
     "Below limit" : {
       "localizations" : {
         "ja" : {
@@ -225,16 +235,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "でっかい年"
-          }
-        }
-      }
-    },
-    "Bar chart" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "棒グラフ"
           }
         }
       }
