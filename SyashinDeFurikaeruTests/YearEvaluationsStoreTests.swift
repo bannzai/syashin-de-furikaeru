@@ -185,13 +185,35 @@ struct YearEvaluationsStoreTests {
         )
     }
 
-    /// 保存を繰り返した後も、置き場のディレクトリがバックアップから外れたままになる
-    @Test func directoryStaysExcludedFromBackupAfterRepeatedSaves() async throws {
+    /// 置き場のディレクトリの、バックアップから外す指定 (isExcludedFromBackup) を読む。
+    /// URL は読んだ resource value を持ち続けることがあるため、持っている値を捨ててからファイルシステムの値を読む
+    private func directoryIsExcludedFromBackup() throws -> Bool? {
+        var url = directory
+        url.removeAllCachedResourceValues()
+        return try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+    }
+
+    /// 置き場のディレクトリの、バックアップから外す指定を excluded にする (保存の間に指定が外れた状態を作るため)
+    private func setDirectoryExcludedFromBackup(excluded: Bool) throws {
+        try (directory as NSURL).setResourceValue(excluded, forKey: .isExcludedFromBackupKey)
+    }
+
+    /// 保存の間にバックアップから外す指定が外れても、次の保存 (評価の追加と、12 選の並びの保存) で置き場のディレクトリに付け直す
+    @Test func eachSaveReappliesBackupExclusionToDirectory() async throws {
         let store = YearEvaluationsStore(directory: directory)
         try await store.add(evaluation: evaluation(identifier: "first", score: 80), year: 2026)
-        try await store.add(evaluation: evaluation(identifier: "second", score: 40), year: 2026)
+        #expect(try directoryIsExcludedFromBackup() == true)
 
-        #expect(try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        try setDirectoryExcludedFromBackup(excluded: false)
+        // 指定を外した状態を作れていなければ、付け直しを確かめられない
+        try #require(try directoryIsExcludedFromBackup() == false)
+        try await store.add(evaluation: evaluation(identifier: "second", score: 40), year: 2026)
+        #expect(try directoryIsExcludedFromBackup() == true)
+
+        try setDirectoryExcludedFromBackup(excluded: false)
+        try #require(try directoryIsExcludedFromBackup() == false)
+        #expect(try await store.save(selectedHighlightAssetLocalIdentifiers: ["second"], year: 2026))
+        #expect(try directoryIsExcludedFromBackup() == true)
     }
 
     /// 評価を同時に足しても、足したすべての評価が残る

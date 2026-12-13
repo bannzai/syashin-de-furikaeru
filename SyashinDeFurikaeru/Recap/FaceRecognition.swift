@@ -26,11 +26,11 @@ nonisolated struct VisionFace: Equatable, Sendable {
 }
 
 /// image (向きを反映した写真) の顔を Vision の VNDetectFaceLandmarksRequest で見つけ、顔ごとの枠と 5 点を返す。
-/// 目鼻の位置が取れなかった顔は返さない (向きを揃えられず、数値が実測と違うものになるため)。Vision が失敗した時は空を返す。
+/// 目鼻の位置が取れなかった顔は返さない (向きを揃えられず、数値が実測と違うものになるため)。Vision が失敗した時は Vision のエラーを投げる。
 /// 5 点は Vision の瞳・鼻・唇の外側の点から作る。この作り方は、OpenCV の顔の検出の 5 点に最も近かった組み合わせ (issue #47 の実測)
-nonisolated func detectVisionFaces(image: CGImage) -> [VisionFace] {
+nonisolated func detectVisionFaces(image: CGImage) throws -> [VisionFace] {
     let request = VNDetectFaceLandmarksRequest()
-    guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil else { return [] }
+    try VNImageRequestHandler(cgImage: image).perform([request])
     let size = CGSize(width: image.width, height: image.height)
     return (request.results ?? []).compactMap { face in
         guard let landmarks = face.landmarks,
@@ -189,6 +189,11 @@ actor SFaceModel {
         return (0..<feature.count).map { feature[$0].floatValue }
     }
 
+    /// モデルを読めるか。読めなかった時は、次に聞かれた時に読み直す
+    func canLoad() -> Bool {
+        loadedModel() != nil
+    }
+
     /// 読み込んだモデル。まだ読んでいなければ読む
     private func loadedModel() -> MLModel? {
         if let model {
@@ -200,16 +205,44 @@ actor SFaceModel {
     }
 }
 
+/// 顔を調べられなかった理由。投げた時は、写真に顔が無いのではなく調べ損ねたことを表す
+enum FaceDetectionError: Error {
+    /// 写真の画素を読めなかった
+    case unreadablePixels
+    /// 顔のモデルを読めない・顔の数値を計算できなかった
+    case unavailableFeature
+}
+
 /// image (写真ライブラリの識別子 assetLocalIdentifier の写真) の顔を Vision で見つけ、顔ごとに SFace の数値を出して返す。
+/// 調べ損ねた時 (Vision の失敗・画素を読めない・顔のモデルを使えない) は投げ、顔が無かった時の空と分ける (調べ損ねた結果を覚えて、次に開いた時に調べ直さなくなるのを防ぐため)。
 /// 写真と顔の数値は端末の中だけで扱い、端末の外へ送らない
-nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model: SFaceModel) async -> [DetectedFace] {
-    guard let pixels = rgbaPixels(image: image) else { return [] }
+nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model: SFaceModel) async throws -> [DetectedFace] {
+    guard await model.canLoad() else { throw FaceDetectionError.unavailableFeature }
+    guard let pixels = rgbaPixels(image: image) else { throw FaceDetectionError.unreadablePixels }
+    return try await detectedFaces(
+        visionFaces: try detectVisionFaces(image: image), image: image, pixels: pixels, assetLocalIdentifier: assetLocalIdentifier, model: model)
+}
+
+/// visionFaces (image の中に Vision が見つけた顔) ごとに、pixels (image の画素) から model で SFace の数値を出し、DetectedFace にして返す。
+/// 目鼻の点が揃わず向きを揃えられない顔は飛ばす。顔の数値を計算できなかった時は FaceDetectionError.unavailableFeature を投げる
+nonisolated func detectedFaces(
+    visionFaces: [VisionFace], image: CGImage, pixels: RGBAPixels, assetLocalIdentifier: String, model: SFaceModel
+) async throws -> [DetectedFace] {
     var faces: [DetectedFace] = []
-    for face in detectVisionFaces(image: image) {
-        guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks), let feature = await model.feature(input: input) else { continue }
-        faces.append(DetectedFace(assetLocalIdentifier: assetLocalIdentifier, feature: feature, boundingBox: face.boundingBox))
+    for face in visionFaces {
+        guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks) else { continue }
+        guard let feature = await model.feature(input: input) else { throw FaceDetectionError.unavailableFeature }
+        faces.append(
+            DetectedFace(
+                assetLocalIdentifier: assetLocalIdentifier, feature: feature, boundingBox: face.boundingBox,
+                sidePixels: faceSidePixels(boundingBox: face.boundingBox, imageWidth: image.width, imageHeight: image.height)))
     }
     return faces
+}
+
+/// 幅 imageWidth・高さ imageHeight の画像の上で、boundingBox (写真に対する割合) の顔の枠の長い辺が何ピクセルか
+nonisolated func faceSidePixels(boundingBox: CGRect, imageWidth: Int, imageHeight: Int) -> Double {
+    max(boundingBox.width * Double(imageWidth), boundingBox.height * Double(imageHeight))
 }
 
 /// 顔の切り抜きの、顔の枠に対する大きさの比。1.6: 顔の枠 (眉から顎まで) の周りに髪と輪郭が入り、丸く切り抜いても顔が欠けない見当

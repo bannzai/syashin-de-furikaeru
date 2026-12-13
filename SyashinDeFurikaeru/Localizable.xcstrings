@@ -729,6 +729,16 @@
         }
       }
     },
+    "Minimum face size (px)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "束ねる顔の最小の大きさ (px)"
+          }
+        }
+      }
+    },
     "Minimum photos per person" : {
       "localizations" : {
         "ja" : {
