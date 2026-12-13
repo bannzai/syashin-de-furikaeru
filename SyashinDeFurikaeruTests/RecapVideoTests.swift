@@ -288,8 +288,8 @@ struct RecapVideoTests {
     }
 
     /// 設定の「音楽」が入の時は同梱の曲を動画に入れ、切の時は入れない
-    @Test func musicFollowsSetting() throws {
-        #expect(try #require(recapVideoMusicURL(isMusicEnabled: true)) == musicURL)
+    @Test func musicFollowsSetting() {
+        #expect(recapVideoMusicURL(isMusicEnabled: true) == musicURL)
         #expect(recapVideoMusicURL(isMusicEnabled: false) == nil)
     }
 
