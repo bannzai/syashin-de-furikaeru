@@ -28,8 +28,8 @@ When a user starts a recap in the app and grants access to photos, the Service h
 - Apple Inc. has not published, in the documents the Provider has checked, the countries or regions where PCC servers are located. They may be located outside Japan
 - After the evaluation, the app sends the award names and review texts of the highest-rated photos (not the photos themselves) to PCC, and receives a short text summing up the year
 - The number of photos and the number of photos per month are counted on the device. They are not sent off the device
-- Showing the people you were photographed with (on the device): The app detects faces in photos on the device, groups similar faces using a face recognition model bundled with the app, and shows the cropped faces side by side. This processing happens only on the device. Photos and face information are not sent off the device and are not stored. Faces are never given names
-- The app does not copy and store photos. It stores only the Evaluations, the text summing up the year, the order of photos the user chose, and the photo library identifiers that point to those photos, in an area on the device that only the app can read
+- Showing the people you were photographed with (on the device): The app detects faces in photos on the device, groups similar faces using a face recognition model bundled with the app, and shows the cropped faces side by side. This processing happens only on the device. Photos and face information are not sent off the device. So that the same photos are not checked again the next time the app is opened, the app stores the result for each photo (numbers describing the features of each face and where each face is in the photo, or, for a photo with no faces, the fact that it has none) in an area on the device that only the app can read. This stored face information is not sent off the device and is not included in iCloud backups. When a photo is deleted or edited, the result for that photo is discarded. Faces are never given names
+- The app does not copy and store photos. It stores only the Evaluations, the text summing up the year, the order of photos the user chose, the face information described above, and the photo library identifiers that point to those photos, in an area on the device that only the app can read
 - Sharing: Only when the user performs a share action does the app export what is shown on screen (including photos) as an image or video and pass it to the device's share screen. The user chooses whom to share with and which app to use. The app itself never sends the exported file off the device. The exported image is deleted from the device when the share screen is closed (if the app quits while the share screen is open, it is deleted the next time the app starts)
 
 ### Location information in photos
@@ -55,6 +55,7 @@ The Service does not require account registration, and the Provider does not col
 ## Retention and deletion
 
 - Evaluations are stored on the device until the user deletes them or chooses to start over. The user can delete Evaluations from the app's settings at any time. Evaluations are also deleted when the app is deleted from the device
+- Face information is stored on the device until the user deletes it. The user can delete face information from the app's settings at any time (after it is deleted, the app checks the faces again the next time it is opened). Face information is also deleted when the app is deleted from the device
 - How long the images and text sent to PCC are kept is as described by Apple Inc. above. The Provider does not keep them
 - The Provider does not keep the rounded coordinates sent to Apple Inc.'s map service. As stated above, the Provider has not been able to confirm how long Apple Inc. keeps them
 - Contact details and content received in inquiries are deleted after the inquiry has been handled, once the period needed to keep a record of the response has passed
@@ -76,7 +77,7 @@ If, in the future, the Provider adds features that use off-device systems other 
 
 When a user requests disclosure, correction, suspension of use or deletion of personal information under the Personal Information Protection Act, the Provider will respond without delay after confirming that the request comes from the user themselves (if the personal information does not exist, the Provider will notify the user of that fact). This does not apply where the Provider has no obligation under the Personal Information Protection Act or other laws and regulations.
 
-Evaluations stored only on the device are not held by the Provider, so the user can erase them by operating the app or by deleting the app.
+Evaluations and face information stored only on the device are not held by the Provider, so the user can erase them by operating the app or by deleting the app.
 
 ## Contact
 
@@ -89,4 +90,4 @@ For opinions, questions, complaints and other inquiries about the handling of Us
 The Provider will change this Policy as needed. However, if a change to this Policy requires the user's consent under laws and regulations, the changed Policy applies only to users who have consented to the change in the manner specified by the Provider. When changing this Policy, the Provider will make the effective date and content of the changed Policy known, or notify users, by showing them in the app or by other appropriate means.
 
 Established: December 6, 2026
-Last revised: December 10, 2026
+Last revised: December 13, 2026
