@@ -399,8 +399,22 @@ struct RecapPeopleTests {
     /// 顔の写っていない画像 (一色の画像) からは顔を見つけない
     @Test func noFacesInBlankImage() async throws {
         let image = try blankImage(side: 200)
-        #expect(try detectVisionFaces(image: image).isEmpty)
+        #expect(try await detectVisionFaces(image: image).isEmpty)
         #expect(try await detectFaces(image: image, assetLocalIdentifier: "blank", model: SFaceModel()).isEmpty)
+    }
+
+    /// CPU のコアの数より多い写真を同時に調べても、止まらずに全部を調べ終える
+    /// (Vision が Swift Concurrency のスレッドを全部塞ぐと、1 枚も進まなくなる。simulator の計測で起きた。issue #110)
+    @Test(.timeLimit(.minutes(1))) func visionFinishesWithMoreConcurrentCallsThanCores() async throws {
+        let image = try blankImage(side: 200)
+        try await withThrowingTaskGroup(of: Bool.self) { group in
+            for index in 0..<ProcessInfo.processInfo.activeProcessorCount * 4 {
+                group.addTask { index.isMultiple(of: 2) ? try await imageHasFaceRectangle(image: image) : try await !detectVisionFaces(image: image).isEmpty }
+            }
+            for try await hasFace in group {
+                #expect(!hasFace)
+            }
+        }
     }
 
     /// 顔の大きさは、画像の上での顔の枠の長い辺のピクセル数 (縦長の画像で枠の縦が長い時は縦、横長の画像で枠の横が長い時は横)

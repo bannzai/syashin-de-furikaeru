@@ -93,7 +93,7 @@ nonisolated func libraryPhotoFaces(
         // 縮めた画像を読めない時と、縮めた画像で顔の枠を探せなかった時は、先に見るのをやめて長辺 facePhotoLongEdgePixels で調べる (先に見るのは近道で、失敗で人を落とさないため)
         if gateLongEdgePixels > 0, gateLongEdgePixels < facePhotoLongEdgePixels,
             let gateImage = try? await measured(recorder: timingRecorder, stage: .faceGateImage, operation: { try await loadThumbnail(identifier, gateLongEdgePixels) }),
-            (try? await measured(recorder: timingRecorder, stage: .faceGate) { try imageHasFaceRectangle(image: gateImage) }) == false
+            (try? await measured(recorder: timingRecorder, stage: .faceGate) { try await imageHasFaceRectangle(image: gateImage) }) == false
         {
             return []
         }

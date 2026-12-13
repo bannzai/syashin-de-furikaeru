@@ -518,7 +518,7 @@ func measure(arguments: [String]) async throws {
             let identifier = String(format: "%03d-%03d.jpg", personIndex, fileIndex)
             let (image, loadSeconds) = await timed { loadImage(url: imageDirectory.appendingPathComponent(identifier), longEdgePixels: longEdgePixels) }
             guard let image, let pixels = rgbaPixels(image: image) else { continue }
-            let (visionFaces, detectSeconds) = await timed { (try? detectVisionFaces(image: image)) ?? [] }
+            let (visionFaces, detectSeconds) = await timed { (try? await detectVisionFaces(image: image)) ?? [] }
             let (detected, featureSeconds) = await timed {
                 (try? await detectedFaces(visionFaces: visionFaces, image: image, pixels: pixels, assetLocalIdentifier: identifier, model: model)) ?? []
             }
@@ -528,7 +528,9 @@ func measure(arguments: [String]) async throws {
             for gateLongEdgePixels in gateLongEdgePixelsList {
                 let (gateImage, gateLoadSeconds) = await timed { loadImage(url: imageDirectory.appendingPathComponent(identifier), longEdgePixels: gateLongEdgePixels) }
                 // true: 読めない・探し損ねた時は、アプリと同じく長辺 1024 で調べる扱いにする (上のコメント)
-                let (hasFace, gateDetectSeconds) = await timed { gateImage.map { (try? imageHasFaceRectangle(image: $0)) ?? true } ?? true }
+                let (hasFace, gateDetectSeconds) = await timed {
+                    if let gateImage { (try? await imageHasFaceRectangle(image: gateImage)) ?? true } else { true }
+                }
                 gates.append(MeasuredGate(longEdgePixels: gateLongEdgePixels, hasFace: hasFace, loadSeconds: gateLoadSeconds, detectSeconds: gateDetectSeconds))
             }
             for face in detected {
