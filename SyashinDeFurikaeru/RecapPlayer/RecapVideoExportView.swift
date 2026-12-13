@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 振り返りの動画を書き出している間、振り返りの画面を覆って出す表示。出ている間に 1 本書き出し、画面から消えると書き出しを取り消す (書きかけのファイルは writeRecapVideo が消す)
+/// 振り返りの動画を書き出している間、振り返りの画面を覆って出す表示。出ている間に 1 本書き出し、「キャンセル」を押した時と画面から消えた時に書き出しを取り消す。
+/// 取り消した時も、書きかけのファイルを消し終えてから onFinish を呼ぶ。呼び出し側は onFinish までこの表示を出し続け、前の書き出しの後片付けが次の書き出しのファイルを消さないようにする
 struct RecapVideoExportView: View {
     /// 動画に入れるページの並び
     let pages: [any RecapPage]
@@ -8,12 +9,14 @@ struct RecapVideoExportView: View {
     let tuning: RecapTuning
     /// 動画に入れる曲のファイル。nil の時は音を入れない
     let musicURL: URL?
-    /// 書き出しを終えた時に、動画のファイルの URL を渡して呼ぶ。書き出せなかった時は nil を渡す。取り消した時は呼ばない
-    let onFinish: (URL?) -> Void
-    /// 「キャンセル」を押した時に呼ぶ。呼び出し側がこの表示を消す
-    let onCancel: () -> Void
+    /// 書き出しが終わった時 (取り消した時を含む) に、終わり方を渡して呼ぶ。呼び出し側がこの表示を消す
+    let onFinish: (RecapVideoExportOutcome) -> Void
     /// 書き終えた割合 (0〜1)
     @State private var progress = 0.0
+    /// 動いている書き出し。表示が出る前は nil
+    @State private var exportTask: Task<URL, any Error>?
+    /// 「キャンセル」を押して、書き出しの後片付けを待っているか。待っている間は「キャンセル」を薄くして押せなくする
+    @State private var isCancelling = false
 
     /// 暗くした振り返りの画面の上に、書き出し中の文・進み具合・「キャンセル」を出す
     var body: some View {
@@ -29,7 +32,8 @@ struct RecapVideoExportView: View {
                 .tint(RecapColor.lime.color)
                 .accessibilityIdentifier("recap_video_progress")
             Button {
-                onCancel()
+                isCancelling = true
+                exportTask?.cancel()
             } label: {
                 // ja: キャンセル
                 Text("Cancel")
@@ -39,6 +43,7 @@ struct RecapVideoExportView: View {
                     .frame(minWidth: 160, minHeight: 52)
                     .contentShape(Rectangle())
             }
+            .disabled(isCancelling || exportTask == nil)
             .accessibilityIdentifier("recap_video_cancel")
         }
         .padding(.horizontal, recapMockSideMargin)
@@ -51,16 +56,19 @@ struct RecapVideoExportView: View {
             // 待つ間に画面が自動で消えてアプリが止まり、書き出しが途中で終わらないようにする
             UIApplication.shared.isIdleTimerDisabled = true
             defer { UIApplication.shared.isIdleTimerDisabled = false }
-            do {
-                onFinish(
-                    try await writeRecapVideo(pages: pages, tuning: tuning, musicURL: musicURL, directory: .temporaryDirectory, fileName: "\(sharedRecapFilePrefix)video.mp4") {
-                        progress = $0
-                    }
-                )
-            } catch {
-                guard !Task.isCancelled else { return }
-                onFinish(nil)
+            let exportTask = Task {
+                try await writeRecapVideo(pages: pages, tuning: tuning, musicURL: musicURL, directory: .temporaryDirectory, fileName: "\(sharedRecapFilePrefix)video.mp4") {
+                    progress = $0
+                }
             }
+            self.exportTask = exportTask
+            onFinish(
+                await withTaskCancellationHandler {
+                    await recapVideoExportOutcome(exportTask: exportTask)
+                } onCancel: {
+                    exportTask.cancel()
+                }
+            )
         }
     }
 }

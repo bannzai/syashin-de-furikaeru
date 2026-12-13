@@ -167,10 +167,8 @@ struct RecapPlayerView: View {
                 RecapVideoExportView(
                     pages: pages.filter(\.isIncludedInVideo),
                     tuning: tuning,
-                    // 設定の「音楽」を切っている時は、動画にも音を入れない。音の無い動画を共有したい人が選べる手段になる
-                    musicURL: isMusicEnabled ? Bundle.main.url(forResource: recapMusicResourceName, withExtension: "m4a") : nil,
-                    onFinish: { finishVideoExport(fileURL: $0) },
-                    onCancel: { cancelVideoExport() }
+                    musicURL: recapVideoMusicURL(isMusicEnabled: isMusicEnabled),
+                    onFinish: { finishVideoExport(outcome: $0) }
                 )
             }
         }
@@ -185,21 +183,14 @@ struct RecapPlayerView: View {
             Text("Keep this screen open until it's done and try again. If it keeps happening, check that your iPhone has free storage.")
         }
         .sheet(
-            isPresented: Binding(
-                get: { sharedFileURL != nil },
-                set: { isPresented in
-                    if !isPresented {
-                        removeSharedFile()
-                    }
-                }
-            ),
+            isPresented: recapShareSheetIsPresented(sharedFileURL: $sharedFileURL),
             onDismiss: {
                 clock.resume(reason: .sharing, now: .now)
             }
         ) {
             if let sharedFileURL {
                 RecapShareSheet(fileURL: sharedFileURL) {
-                    removeSharedFile()
+                    recapShareSheetIsPresented(sharedFileURL: $sharedFileURL).wrappedValue = false
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -261,27 +252,24 @@ struct RecapPlayerView: View {
         sharedFileURL = fileURL
     }
 
-    /// 時計を止めて、振り返りの動画の書き出し (RecapVideoExportView) を始める。書き出している間は何もしない
+    /// 時計を止めて、振り返りの動画の書き出し (RecapVideoExportView) を始める
     private func startVideoExport() {
         clock.pause(reason: .exportingVideo, now: .now)
         isExportingVideo = true
     }
 
-    /// 書き出しの表示を消し、書き出した動画 fileURL の共有シートを開く。fileURL が nil (書き出せなかった) の時は、書き出せなかったことを伝える
-    private func finishVideoExport(fileURL: URL?) {
+    /// 書き出しの表示を消す。書き出せた時は動画の共有シートを開き、書き出せなかった時はそのことを伝え、取り消した時は最後のページに戻るだけにする
+    private func finishVideoExport(outcome: RecapVideoExportOutcome) {
         isExportingVideo = false
-        if let fileURL {
+        switch outcome {
+        case .exported(let fileURL):
             clock.pause(reason: .sharing, now: .now)
             sharedFileURL = fileURL
-        } else {
+        case .failed:
             isShowingVideoExportFailure = true
+        case .cancelled:
+            break
         }
-        clock.resume(reason: .exportingVideo, now: .now)
-    }
-
-    /// 書き出しの表示を消して、書き出しを取り消す (表示が消えると RecapVideoExportView が書き出しを取り消す)
-    private func cancelVideoExport() {
-        isExportingVideo = false
         clock.resume(reason: .exportingVideo, now: .now)
     }
 
@@ -290,15 +278,6 @@ struct RecapPlayerView: View {
         clock.pause(reason: .swappingYearHighlights, now: .now)
         swappingYearHighlightSlotIndex = slotIndex
         swappingYearHighlightsPage = page
-    }
-
-    /// 共有シートに渡したファイルを消し、共有シートを閉じる。共有しても取りやめても消す (共有に渡したファイルは共有シートを閉じたら消す決まり。.claude/rules/keep-photo-data-within-apple.md)。
-    /// ファイルが既に無い時も共有シートを閉じる
-    private func removeSharedFile() {
-        if let sharedFileURL {
-            try? FileManager.default.removeItem(at: sharedFileURL)
-        }
-        sharedFileURL = nil
     }
 
     /// pageIndex のページが求める操作 action のボタンの見た目。ページの絵の上に重ね、共有する画像には入れない。
@@ -422,6 +401,21 @@ struct RecapPlayerView: View {
                 }
             }
     }
+}
+
+/// 共有シートを開いているか。sharedFileURL (共有シートに渡しているファイル) がある間だけ true。
+/// false を入れると、ファイルを消して sharedFileURL を nil に戻す。共有しても取りやめても消す (共有に渡したファイルは共有シートを閉じたら消す決まり。.claude/rules/keep-photo-data-within-apple.md)。ファイルが既に無い時も nil に戻す
+func recapShareSheetIsPresented(sharedFileURL: Binding<URL?>) -> Binding<Bool> {
+    Binding(
+        get: { sharedFileURL.wrappedValue != nil },
+        set: { isPresented in
+            guard !isPresented else { return }
+            if let fileURL = sharedFileURL.wrappedValue {
+                try? FileManager.default.removeItem(at: fileURL)
+            }
+            sharedFileURL.wrappedValue = nil
+        }
+    )
 }
 
 /// fileURL のファイルを渡す共有シート (UIActivityViewController)。共有を終えた時・取り消した時に onFinish を呼ぶ。

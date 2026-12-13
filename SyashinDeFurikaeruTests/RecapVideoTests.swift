@@ -55,11 +55,12 @@ private func makeVideoDirectory() throws -> URL {
 private func audioPeak(asset: AVURLAsset, startSeconds: Double, durationSeconds: Double) async throws -> Float {
     let reader = try AVAssetReader(asset: asset)
     reader.timeRange = CMTimeRange(start: CMTime(seconds: startSeconds, preferredTimescale: 44_100), duration: CMTime(seconds: durationSeconds, preferredTimescale: 44_100))
-    let output = AVAssetReaderTrackOutput(
-        track: try #require(try await asset.loadTracks(withMediaType: .audio).first),
-        outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false]
+    let provider = reader.outputProvider(
+        for: AVAssetReaderTrackOutput(
+            track: try #require(try await asset.loadTracks(withMediaType: .audio).first),
+            outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false]
+        )
     )
-    let provider = reader.outputProvider(for: output)
     try reader.start()
     var peak: Float = 0
     while let sampleBuffer = try await provider.next() {
@@ -188,6 +189,130 @@ struct RecapVideoTests {
             try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 1, framesPerSecond: 5), musicURL: directory.appending(path: "missing.m4a"), directory: directory, fileName: "video.mp4") { _ in }
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).isEmpty)
+    }
+
+    /// 音の入っていないファイルを曲に渡した時は、音が無いというエラーを投げ、書きかけのファイルを残さない
+    @Test func musicWithoutAudioTrackThrows() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let silentVideoURL = try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 1, framesPerSecond: 5), musicURL: nil, directory: directory, fileName: "silent.mp4") { _ in }
+        await #expect(throws: RecapVideoError.musicTrackMissing) {
+            try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 1, framesPerSecond: 5), musicURL: silentVideoURL, directory: directory, fileName: "video.mp4") { _ in }
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()) == ["silent.mp4"])
+    }
+
+    /// 動画の音の大きさは調整する値の音楽の音量になる。0 は無音、1 より大きい値は 1 と同じ
+    @Test func musicVolumeFollowsTuning() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var peaks: [Float] = []
+        for musicVolume in [0, 0.25, 1, 5] {
+            var tuning = smallVideoTuning(pageDurationSeconds: 2, framesPerSecond: 5)
+            tuning.musicVolume = musicVolume
+            peaks.append(
+                try await audioPeak(
+                    asset: AVURLAsset(url: try await writeRecapVideo(pages: colorPages, tuning: tuning, musicURL: musicURL, directory: directory, fileName: "video.mp4") { _ in }),
+                    startSeconds: 1,
+                    durationSeconds: 2
+                )
+            )
+        }
+        // 0.001・0.05: AAC の圧縮で元の音と少し変わる分の見当
+        #expect(peaks[0] < 0.001)
+        #expect(peaks[2] > 0.01)
+        #expect(abs(peaks[1] / peaks[2] - 0.25) < 0.05)
+        #expect(abs(peaks[3] / peaks[2] - 1) < 0.05)
+    }
+
+    /// 終わりで音を小さくする秒数が 0 の時は終わりまで同じ大きさで鳴らし、動画より長い時は始めから小さくしていく
+    @Test func fadeOutSecondsAtBoundaries() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var endPeaks: [Float] = []
+        for videoMusicFadeOutSeconds in [0.0, 100] {
+            var tuning = smallVideoTuning(pageDurationSeconds: 2, framesPerSecond: 5)
+            tuning.videoMusicFadeOutSeconds = videoMusicFadeOutSeconds
+            let asset = AVURLAsset(url: try await writeRecapVideo(pages: colorPages, tuning: tuning, musicURL: musicURL, directory: directory, fileName: "video.mp4") { _ in })
+            #expect(abs(try await asset.load(.duration).seconds - 6) < 0.05)
+            // 6 秒の動画の終わりの 1 秒。6 秒かけて小さくすると、大きさは 1/6 以下になる
+            endPeaks.append(try await audioPeak(asset: asset, startSeconds: 5, durationSeconds: 1))
+        }
+        #expect(endPeaks[0] > 0.01)
+        #expect(endPeaks[1] < endPeaks[0] * 0.25)
+    }
+
+    /// コマ数が 0 の時は 1 秒に 1 コマ、1 ページの秒数が下限より短い時は下限の秒数で書き出す
+    @Test func raisesTooSmallTuningToMinimum() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var progressCount = 0
+        _ = try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 2, framesPerSecond: 0), musicURL: nil, directory: directory, fileName: "video.mp4") { _ in progressCount += 1 }
+        #expect(progressCount == 6)
+        #expect(recapVideoDurationSeconds(pageCount: 3, tuning: smallVideoTuning(pageDurationSeconds: 0, framesPerSecond: 5)) == 3 * minimumRecapPageDurationSeconds)
+    }
+
+    /// 設定の「音楽」が入の時は同梱の曲を動画に入れ、切の時は入れない
+    @Test func musicFollowsSetting() throws {
+        #expect(try #require(recapVideoMusicURL(isMusicEnabled: true)) == musicURL)
+        #expect(recapVideoMusicURL(isMusicEnabled: false) == nil)
+    }
+
+    /// 書き出せた時は動画のファイルを、書き出せなかった時は失敗を返す
+    @Test func outcomeOfFinishedExport() async {
+        let fileURL = URL(filePath: "/video.mp4")
+        #expect(await recapVideoExportOutcome(exportTask: Task { fileURL }) == .exported(fileURL))
+        #expect(await recapVideoExportOutcome(exportTask: Task { throw RecapVideoError.writeFailed }) == .failed)
+    }
+
+    /// 取り消した書き出しは、失敗ではなく取り消しになる。終わりを待った後はファイルが残っていないため、すぐ後の同じ名前の書き出しが残る
+    @Test func cancelledExportLeavesNextExport() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var exportTask: Task<URL, any Error>?
+        let cancelledTask = Task {
+            try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 5, framesPerSecond: 10), musicURL: musicURL, directory: directory, fileName: "video.mp4") {
+                if $0 > 0.2 {
+                    exportTask?.cancel()
+                }
+            }
+        }
+        exportTask = cancelledTask
+        #expect(await recapVideoExportOutcome(exportTask: cancelledTask) == .cancelled)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).isEmpty)
+        let nextAsset = AVURLAsset(
+            url: try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 1, framesPerSecond: 5), musicURL: nil, directory: directory, fileName: "video.mp4") { _ in }
+        )
+        #expect(FileManager.default.fileExists(atPath: nextAsset.url.path()))
+        #expect(abs(try await nextAsset.load(.duration).seconds - 3) < 0.05)
+    }
+
+    /// 書き終えるのと同時に取り消された時は、取り消しになり、書き終えたファイルを消す
+    @Test func cancellationAfterWritingRemovesFile() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appending(path: "video.mp4")
+        try Data("video".utf8).write(to: fileURL)
+        let exportTask: Task<URL, any Error> = Task { fileURL }
+        _ = await exportTask.result
+        exportTask.cancel()
+        #expect(await recapVideoExportOutcome(exportTask: exportTask) == .cancelled)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path()))
+    }
+
+    /// 共有シートを閉じると、共有に渡したファイルが消え、共有シートが閉じたままになる
+    @Test func closingShareSheetRemovesSharedFile() throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appending(path: "video.mp4")
+        try Data("video".utf8).write(to: fileURL)
+        var sharedFileURL: URL? = fileURL
+        let isPresented = recapShareSheetIsPresented(sharedFileURL: Binding(get: { sharedFileURL }, set: { sharedFileURL = $0 }))
+        #expect(isPresented.wrappedValue)
+        isPresented.wrappedValue = false
+        #expect(!isPresented.wrappedValue)
+        #expect(sharedFileURL == nil)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path()))
     }
 
     /// 入れるページが無い時はエラーを投げ、ファイルを作らない

@@ -13,6 +13,35 @@ nonisolated enum RecapVideoError: Error, Equatable {
     case writeFailed
 }
 
+/// 振り返りの動画の書き出しの終わり方
+nonisolated enum RecapVideoExportOutcome: Equatable {
+    /// 書き出した動画のファイル
+    case exported(URL)
+    /// 書き出せなかった
+    case failed
+    /// 利用者が取り消した。動画のファイルは残っていない
+    case cancelled
+}
+
+/// 動画のファイルを返す書き出し exportTask が、後片付けまで終わるのを待って、終わり方を返す。
+/// 書き終えるのと同時に取り消されていた時は、取り消しとして扱い、書き終えたファイルを消す
+func recapVideoExportOutcome(exportTask: Task<URL, any Error>) async -> RecapVideoExportOutcome {
+    switch await exportTask.result {
+    case .success(let fileURL) where exportTask.isCancelled:
+        try? FileManager.default.removeItem(at: fileURL)
+        return .cancelled
+    case .success(let fileURL):
+        return .exported(fileURL)
+    case .failure:
+        return exportTask.isCancelled ? .cancelled : .failed
+    }
+}
+
+/// 振り返りの動画に入れる曲のファイル。設定の「音楽」(isMusicEnabled) を切っている時は nil で、動画にも音を入れない (音の無い動画を共有したい人が選べる手段になる)
+func recapVideoMusicURL(isMusicEnabled: Bool) -> URL? {
+    isMusicEnabled ? Bundle.main.url(forResource: recapMusicResourceName, withExtension: "m4a") : nil
+}
+
 /// 動画の音を読み書きする時の 1 秒あたりのサンプルの数。44,100: 同梱の曲 (recap-music.m4a) の値 (afinfo で確かめた)。変えると音の高さを変えない変換が余分に入る
 private nonisolated let recapVideoAudioSampleRate = 44_100
 
