@@ -59,18 +59,18 @@ private func audioPeak(asset: AVURLAsset, startSeconds: Double, durationSeconds:
         track: try #require(try await asset.loadTracks(withMediaType: .audio).first),
         outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false]
     )
-    reader.add(output)
-    #expect(reader.startReading())
+    let provider = reader.outputProvider(for: output)
+    try reader.start()
     var peak: Float = 0
-    while let sampleBuffer = output.copyNextSampleBuffer() {
-        guard let blockBuffer = sampleBuffer.dataBuffer else { continue }
-        peak = max(peak, try blockBuffer.dataBytes().withUnsafeBytes { $0.bindMemory(to: Float.self).map(abs).max() ?? 0 })
+    while let sampleBuffer = try await provider.next() {
+        peak = max(peak, try sampleBuffer.withUnsafeSampleBuffer { try $0.dataBuffer?.dataBytes().withUnsafeBytes { $0.bindMemory(to: Float.self).map(abs).max() } ?? 0 })
     }
     return peak
 }
 
 /// 振り返りの動画を書き出す処理 (writeRecapVideo) のテスト
-@MainActor
+/// 5 分: 余った Mac で 1 件が数秒で終わった。書き出しがコマか音の受け取りを待ったまま止まった時に、テスト全体を止めずに失敗にする (issue #113 で 40 分止まった)
+@MainActor @Suite(.timeLimit(.minutes(5)))
 struct RecapVideoTests {
     /// 渡した順にページが入り、上下が逆にならず、長さは「ページの数 × 1 ページを見せる秒数」、大きさとコマ数は調整する値になる。進み具合は増え続けて 1 で終わる
     @Test func videoShowsPagesInOrder() async throws {
@@ -132,8 +132,8 @@ struct RecapVideoTests {
     @Test func musicRepeatsAndFadesOutInLongVideo() async throws {
         let directory = try makeVideoDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        // 50 秒 × 3 ページ = 150 秒
-        var tuning = smallVideoTuning(pageDurationSeconds: 50, framesPerSecond: 1)
+        // 50 秒 × 3 ページ = 150 秒。30: アプリの既定のコマ数で、長い動画でもコマと音の両方を足し終えることを確かめる
+        var tuning = smallVideoTuning(pageDurationSeconds: 50, framesPerSecond: 30)
         tuning.videoMusicFadeOutSeconds = 4
         let asset = AVURLAsset(url: try await writeRecapVideo(pages: colorPages, tuning: tuning, musicURL: musicURL, directory: directory, fileName: "video.mp4") { _ in })
         #expect(abs(try await asset.load(.duration).seconds - 150) < 0.05)

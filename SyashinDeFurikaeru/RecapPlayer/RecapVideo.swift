@@ -57,16 +57,15 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
     }
 }
 
-/// writer に pages の全部のコマと musicURL の音を足し終え、動画の終わりの時刻を決める。writer を始めるが、書き終える (finishWriting) のは呼び出し元
+/// writer に pages の全部のコマと musicURL の音を足し終え、動画の終わりの時刻を決める。writer を始めるが、書き終える (finishWriting) のは呼び出し元。
+/// コマと音は並行して足す。writer は入力ごとに受け取れるかを決め、片方の続きが来るまでもう片方を待たせる (AVAssetWriterInput.h の readyForMoreMediaData と markAsFinished の説明) ため、
+/// 1 つの流れで順に足すと、片方の受け取りを待ったままもう片方を足せずに止まる (18 ページの動画で止まった。issue #113)
 @MainActor private func writeRecapVideoSamples(writer: AVAssetWriter, pages: [any RecapPage], tuning: RecapTuning, musicURL: URL?, onProgress: (Double) -> Void) async throws {
     let pixelSize = CVImageSize(width: recapVideoPixelLength(length: tuning.exportPixelWidth), height: recapVideoPixelLength(length: tuning.exportPixelHeight))
-    let framesPerSecond = max(tuning.videoFramesPerSecond, 1)
-    let durationSeconds = recapVideoDurationSeconds(pageCount: pages.count, tuning: tuning)
-    let duration = CMTime(seconds: durationSeconds, preferredTimescale: CMTimeScale(recapVideoAudioSampleRate))
+    let duration = CMTime(seconds: recapVideoDurationSeconds(pageCount: pages.count, tuning: tuning), preferredTimescale: CMTimeScale(recapVideoAudioSampleRate))
 
     let pixelBufferAttributes = CVPixelBufferCreationAttributes(pixelFormatType: CVPixelFormatType(rawValue: kCVPixelFormatType_32BGRA), size: pixelSize)
     let videoReceiver = writer.inputPixelBufferReceiver(for: recapVideoInput(pixelSize: pixelSize), pixelBufferAttributes: pixelBufferAttributes)
-    // 音の読み手 (AVAssetReader) は、読み終えるまで持っておく
     var music: (reader: AVAssetReader, provider: AVAssetReaderOutput.Provider<CMReadySampleBuffer<CMSampleBuffer.DynamicContent>>, receiver: AVAssetWriterInput.SampleBufferReceiver)?
     if let musicURL {
         let (reader, output) = try await recapVideoMusicReader(musicURL: musicURL, duration: duration, tuning: tuning)
@@ -76,33 +75,47 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
     try writer.start()
     writer.startSession(atSourceTime: .zero)
 
+    let musicTask = music.map { music in
+        Task {
+            try await appendRecapVideoMusic(writer: writer, reader: music.reader, provider: music.provider, receiver: music.receiver)
+        }
+    }
+    do {
+        try await appendRecapVideoFrames(writer: writer, receiver: videoReceiver, attributes: pixelBufferAttributes, pages: pages, tuning: tuning, onProgress: onProgress)
+    } catch {
+        // 呼び出し元は書きかけの動画を取り消す (cancelWriting)。足している途中に取り消せない (AVAssetWriter.h) ため、音を足し終えるのを待ってから投げる
+        musicTask?.cancel()
+        _ = await musicTask?.result
+        throw error
+    }
+    try await musicTask?.value
+    writer.endSession(atSourceTime: duration)
+}
+
+/// writer の映像の入力 receiver に、pages を移り変わらせた全部のコマを時刻の順に足す。
+/// 終わる時は途中で失敗・取り消しになった時も receiver を閉じる。閉じないと、writer が続きのコマを待って音を受け取らなくなる
+@MainActor private func appendRecapVideoFrames(writer: AVAssetWriter, receiver: AVAssetWriterInput.PixelBufferReceiver, attributes: CVPixelBufferCreationAttributes, pages: [any RecapPage], tuning: RecapTuning, onProgress: (Double) -> Void) async throws {
+    defer {
+        if writer.status == .writing {
+            receiver.finish()
+        }
+    }
+    let framesPerSecond = max(tuning.videoFramesPerSecond, 1)
     // 0 秒から始めた時計に、コマの時刻を渡す。画面と同じ時計を使い、ページの進み方を画面と同じにする
     let startDate = Date(timeIntervalSinceReferenceDate: 0)
     let clock = RecapPlaybackClock(pageCount: pages.count, startDate: startDate)
-    let frameCount = max(Int((durationSeconds * Double(framesPerSecond)).rounded()), 1)
+    let frameCount = max(Int((recapVideoDurationSeconds(pageCount: pages.count, tuning: tuning) * Double(framesPerSecond)).rounded()), 1)
     // 動きが終わったページの絵。ページが替わるまで同じ絵のため、描き直さずに使う
     var stillFrame: (pageIndex: Int, pixelBuffer: CVReadOnlyPixelBuffer)?
     for frameIndex in 0..<frameCount {
         try Task.checkCancellation()
         let frameTime = CMTime(value: CMTimeValue(frameIndex), timescale: CMTimeScale(framesPerSecond))
-        // 音をコマの時刻まで先に足す。片方だけを先へ進めると、writer がもう片方を待って受け取らなくなるため
-        while let currentMusic = music {
-            guard let sampleBuffer = try await currentMusic.provider.next() else {
-                currentMusic.receiver.finish()
-                music = nil
-                break
-            }
-            try await currentMusic.receiver.append(sampleBuffer)
-            if sampleBuffer.presentationTimeStamp > frameTime {
-                break
-            }
-        }
         let position = clock.position(now: startDate.addingTimeInterval(Double(frameIndex) / Double(framesPerSecond)), pageDurationSeconds: tuning.pageDurationSeconds)
         if let stillFrame, stillFrame.pageIndex == position.pageIndex {
-            try await videoReceiver.append(stillFrame.pixelBuffer, with: frameTime)
+            try await receiver.append(stillFrame.pixelBuffer, with: frameTime)
         } else {
-            let pixelBuffer = try renderRecapVideoFrame(pages: pages, position: position, tuning: tuning, attributes: pixelBufferAttributes)
-            try await videoReceiver.append(pixelBuffer, with: frameTime)
+            let pixelBuffer = try renderRecapVideoFrame(pages: pages, position: position, tuning: tuning, attributes: attributes)
+            try await receiver.append(pixelBuffer, with: frameTime)
             if position.elapsedSeconds >= recapMotionFinishedSeconds(tuning: tuning) {
                 stillFrame = (position.pageIndex, pixelBuffer)
             }
@@ -111,17 +124,26 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
         // コマを描く処理は画面と同じ MainActor で動くため、コマごとに譲り、進み具合の表示と取り消しのボタンが動くようにする
         await Task.yield()
     }
-    videoReceiver.finish()
-    while let currentMusic = music {
-        try Task.checkCancellation()
-        guard let sampleBuffer = try await currentMusic.provider.next() else {
-            currentMusic.receiver.finish()
-            music = nil
-            break
+}
+
+/// writer の音の入力 receiver に、reader の出力 provider が読み出す音を最後まで足す。reader は、読み終えるまで残すために受け取る。
+/// 終わる時は途中で失敗・取り消しになった時も receiver を閉じる。閉じないと、writer が続きの音を待ってコマを受け取らなくなる
+@MainActor private func appendRecapVideoMusic(
+    writer: AVAssetWriter,
+    reader: AVAssetReader,
+    provider: AVAssetReaderOutput.Provider<CMReadySampleBuffer<CMSampleBuffer.DynamicContent>>,
+    receiver: AVAssetWriterInput.SampleBufferReceiver
+) async throws {
+    defer {
+        if writer.status == .writing {
+            receiver.finish()
         }
-        try await currentMusic.receiver.append(sampleBuffer)
+        withExtendedLifetime(reader) {}
     }
-    writer.endSession(atSourceTime: duration)
+    while let sampleBuffer = try await provider.next() {
+        try Task.checkCancellation()
+        try await receiver.append(sampleBuffer)
+    }
 }
 
 /// pixelSize (ピクセル。縦横とも偶数) の絵を H.264 にして書く入力。H.264 にするのは、共有した先のアプリと端末が HEVC を読めるとは限らないため
