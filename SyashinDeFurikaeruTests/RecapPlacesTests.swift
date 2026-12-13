@@ -311,6 +311,7 @@ struct RecapPlacesTests {
     }
 
     /// 地図があり場所がいちばん多い 24 か所の時 (3 列) も、見本の地名 (19 文字の Rancho Palos Verdes・20 文字の Llanfairpwllgwyngyll を含む) はどれも地名の幅に収まる大きさで描かれる (issue #112)。
+    /// 幅に収まらない地名だけが行の高さに合わせた大きさより小さくなり、短い地名は行の高さに合わせた大きさのまま。
     /// iPhone 17 の画面 (402 × 874 ポイント) と共有の画像 (RecapTuning.standard の 1080 × 1920) の両方で確かめる
     @MainActor @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: RecapTuning.standard.exportPixelWidth, height: RecapTuning.standard.exportPixelHeight)])
     func longPlaceNamesFitInThreeColumns(size: CGSize) throws {
@@ -319,13 +320,21 @@ struct RecapPlacesTests {
         #expect(names.count == 24)
         #expect(PlacesPage.columnCount(rowCount: names.count, size: size, hasMap: true) == 3)
         let nameWidth = PlacesPage.nameWidth(rowCount: names.count, size: size, hasMap: true)
+        // 1.08: PlacesPage の地名の 1 行の高さの比 (モックの line-height)
+        let rowFontSize = PlacesPage.rowHeight(rowCount: names.count, size: size, hasMap: true) / 1.08
         for name in names {
-            // 0.3: 今の RecapPlaceName が縮める下限 (minimumScaleFactor)。これより小さくはならないため、この大きさで幅を超える地名は省略される
-            let drawnWidth = recapTextWidth(text: name, font: .zenKakuGothicNewBlack, size: PlacesPage.rowHeight(rowCount: names.count, size: size, hasMap: true) / 1.08 * 0.3, kerning: 0)
+            let fontSize = PlacesPage.placeNameFontSize(name: name, rowCount: names.count, size: size, hasMap: true)
+            let drawnWidth = recapTextWidth(text: name, font: .zenKakuGothicNewBlack, size: fontSize, kerning: 0)
             // 書体を登録できず幅が 0 になった時に、幅に収まったと見なさないため
             #expect(drawnWidth > 0)
             #expect(drawnWidth <= nameWidth, "\(name): \(drawnWidth) > \(nameWidth)")
+            if recapTextWidth(text: name, font: .zenKakuGothicNewBlack, size: rowFontSize, kerning: 0) <= nameWidth {
+                #expect(fontSize == rowFontSize, "\(name)")
+            }
         }
+        // 3 文字の地名 (京都市) は縮めず、長い英語の地名 (Rancho Palos Verdes) は縮める
+        #expect(PlacesPage.placeNameFontSize(name: "京都市", rowCount: names.count, size: size, hasMap: true) == rowFontSize)
+        #expect(PlacesPage.placeNameFontSize(name: "Rancho Palos Verdes", rowCount: names.count, size: size, hasMap: true) < rowFontSize)
     }
 
     /// 地名が返らない場所 (nil・空) は出さず、得られた地名だけを返す

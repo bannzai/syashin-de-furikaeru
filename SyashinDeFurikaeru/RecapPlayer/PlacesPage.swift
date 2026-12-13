@@ -85,6 +85,18 @@ nonisolated struct PlacesPage: RecapPage {
         columnWidth(rowCount: rowCount, size: size, hasMap: hasMap) - monthLabelWidth(rowCount: rowCount, size: size, hasMap: hasMap) - columnGap(size: size)
     }
 
+    /// size の画面に rowCount 行を並べる時に、地名 name を描く文字の大きさ (ポイント)。
+    /// 行の高さに合わせた大きさで地名の幅 (nameWidth(rowCount:size:hasMap:)) に収まる時はその大きさで、収まらない時は、その地名だけ幅に収まるまで下限を置かずに小さくする (issue #112)
+    @MainActor static func placeNameFontSize(name: String, rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        recapFittingFontSize(
+            text: name,
+            font: .zenKakuGothicNewBlack,
+            maximumSize: rowHeight(rowCount: rowCount, size: size, hasMap: hasMap) / placeLineHeightRatio,
+            kerningRatio: 0,
+            width: nameWidth(rowCount: rowCount, size: size, hasMap: hasMap)
+        )
+    }
+
     /// size の画面で、地名の行を並べる間の上の端 (ポイント)。0.02: 見出しの 2 行目と 1 行目の地名がくっついて見えない間の見当
     static func rowsTop(size: CGSize) -> CGFloat {
         size.height * (headingTop + headingHeight + 0.02)
@@ -172,8 +184,14 @@ nonisolated struct PlacesPage: RecapPage {
                                         .minimumScaleFactor(0.5)
                                         .frame(width: monthLabelWidth, alignment: .leading)
                                     // モックのとおり、2 行目から 1 行おきに縁取りの文字にする
-                                    RecapPlaceName(name: place.name, fontSize: nameFontSize, color: foregroundColor, backgroundColor: backgroundColor, isOutlined: index % 2 == 1)
-                                        .frame(width: nameWidth, alignment: .leading)
+                                    RecapPlaceName(
+                                        name: place.name,
+                                        fontSize: Self.placeNameFontSize(name: place.name, rowCount: places.count, size: size, hasMap: map != nil),
+                                        color: foregroundColor,
+                                        backgroundColor: backgroundColor,
+                                        isOutlined: index % 2 == 1
+                                    )
+                                    .frame(width: nameWidth, alignment: .leading)
                                 }
                                 .frame(height: rowHeight)
                             }
@@ -195,7 +213,7 @@ nonisolated func recapPlaceCount(places: [RecapPlace]) -> Int {
     Set(places.map(\.name)).count
 }
 
-/// 行った場所のページの 1 つの地名。1 行で、幅に収まらない時は収まるまで小さくする。
+/// 行った場所のページの 1 つの地名。1 行で描く。fontSize には幅に収まる大きさ (PlacesPage.placeNameFontSize(name:rowCount:size:hasMap:)) を渡す。
 /// isOutlined が true の時は、モックの縁取りの文字 (-webkit-text-stroke 2px) のように、color の縁の内側を backgroundColor で塗る。
 /// 縁は、同じ文字を周りの向きへずらして color で描き、その上に backgroundColor の文字を重ねて作る (画像の書き出し (ImageRenderer) でも同じ絵になるよう、SwiftUI の描画だけで作るため)
 struct RecapPlaceName: View {
@@ -234,7 +252,7 @@ struct RecapPlaceName: View {
         Text(verbatim: name)
             .font(RecapFont.zenKakuGothicNewBlack.font(size: fontSize))
             .lineLimit(1)
-            // 0.3: 長い地名 (英語の地名等) も省略せずに 1 行に収める見当
+            // 0.3: fontSize は計った幅で決めるため、描いた幅が計った幅とわずかに違って収まらない時に省略せず縮める分。計った幅との違いは recapFittingFontSize の余り (2%) ほどで、0.3 倍まで縮むことは無い
             .minimumScaleFactor(0.3)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
