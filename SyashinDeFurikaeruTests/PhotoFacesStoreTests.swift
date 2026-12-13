@@ -85,7 +85,12 @@ struct PhotoFacesStoreTests {
         try await saveFacesOfAAndB(store: PhotoFacesStore(fileURL: fileURL), photos: photos)
         let relaunched = PhotoFacesStore(fileURL: fileURL)
         await relaunched.prepare(photos: photos, version: version)
-        #expect(try await relaunched.faces(assetLocalIdentifier: "a") { _ in [] } == [face(assetLocalIdentifier: "a")])
+        let recorder = CallRecorder()
+        _ = try await relaunched.faces(assetLocalIdentifier: "a") {
+            recorder.record(assetLocalIdentifier: $0)
+            return []
+        }
+        #expect(recorder.recorded.isEmpty)
     }
 
     /// 版 (先に見る画像の長辺・顔を調べる画像の長辺・モデル・保存の形) が違う結果は全部捨てて調べ直し、保存するとファイルも今の版になる
@@ -119,7 +124,12 @@ struct PhotoFacesStoreTests {
         try Data("not a property list".utf8).write(to: fileURL)
         let store = PhotoFacesStore(fileURL: fileURL)
         await store.prepare(photos: [photo(identifier: "a")], version: version)
-        #expect(try await store.faces(assetLocalIdentifier: "a") { [self] in [face(assetLocalIdentifier: $0)] } == [face(assetLocalIdentifier: "a")])
+        let recorder = CallRecorder()
+        _ = try await store.faces(assetLocalIdentifier: "a") {
+            recorder.record(assetLocalIdentifier: $0)
+            return []
+        }
+        #expect(recorder.recorded == ["a"])
         try await store.save()
         #expect(try PropertyListDecoder().decode(SavedPhotoFaces.self, from: Data(contentsOf: fileURL)).entries.keys.sorted() == ["a"])
     }

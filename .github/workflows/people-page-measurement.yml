@@ -34,8 +34,9 @@ jobs:
       matrix:
         configuration: [Debug, Release]
     env:
-      # Release でもテストから関数を呼べるようにし (ENABLE_TESTABILITY)、テスト用の写真を足す処理 (#if DEBUG) を入れる。最適化は Release のまま
-      BUILD_SETTINGS: CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG
+      # Release でもテストから関数を呼べるようにし (ENABLE_TESTABILITY)、テスト用の写真を足す処理 (#if DEBUG) を入れる。最適化は Release のまま。
+      # ONLY_ACTIVE_ARCH: simulator で動かす arm64 だけをビルドし、使わない x86_64 のビルドの時間を省く
+      BUILD_SETTINGS: CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG
       TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -55,8 +56,6 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl privacy "$udid" grant photos com.bannzai.syashin-de-furikaeru
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
-      - name: 顔のある公開の写真を今年の日時にして simulator に入れる
-        run: bash scripts/people-page-measurement/prepare-simulator.sh photos tmp/face-measurement "$SIMULATOR_UDID"
       - name: 直す前のアプリとテストをビルドする
         # 直す前の main に、直す前の関数の形で書いた測るテストと、テストの時に最初の画面を出さないアプリの入口を写す (このブランチと同じ条件で、アプリの最初の画面と取り合わずに測るため)
         run: |
@@ -68,6 +67,8 @@ jobs:
         run: |
           xcodebuild build-for-testing -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
             -derivedDataPath tmp/DerivedData-after -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" $BUILD_SETTINGS
+      - name: 顔のある公開の写真を今年の日時にして simulator に入れる
+        run: bash scripts/people-page-measurement/prepare-simulator.sh photos tmp/face-measurement "$SIMULATOR_UDID"
       - name: 今年の写真が 20,000 枚になるまでテスト用の写真を足す
         run: |
           xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
