@@ -101,7 +101,13 @@ struct RecapPlayerView: View {
                 .ignoresSafeArea()
                 if pages.indices.contains(position.pageIndex), let sharePage = pages[position.pageIndex] as? ShareSummaryPage {
                     GeometryReader { geometry in
-                        RecapShareLayoutPicker(page: sharePage, screenSize: geometry.size, selectedLayout: $selectedShareLayout)
+                        RecapShareLayoutPicker(
+                            page: sharePage,
+                            screenSize: geometry.size,
+                            elapsedSeconds: min(position.elapsedSeconds, recapMotionFinishedSeconds(tuning: tuning)),
+                            motionSeconds: recapMotionFinishedSeconds(tuning: tuning),
+                            selectedLayout: $selectedShareLayout
+                        )
                     }
                     .ignoresSafeArea()
                     .opacity(recapPageActionOpacity(pages: pages, position: position, tuning: tuning))

@@ -11,9 +11,9 @@ nonisolated enum RecapShareLayout: String, CaseIterable, Identifiable, Sendable 
     case grid
     /// フィルムの帯に 5 枚 (縦長 9:16)
     case film
-    /// 撮った月の順に、月の名前を添えた帯で並べる (縦長 9:16)
+    /// 撮った月の順に、月の名前の札を載せた写真を 2 列に並べる (縦長 9:16)
     case months
-    /// 年の数字の形に写真を抜く (4:5)
+    /// 画像いっぱいの年の数字の形に、1 文字に 1 枚ずつ写真を抜く (4:5)
     case bigYear
     /// 白い縁の写真を斜めに重ねた束 (4:5)
     case printPile
@@ -234,97 +234,101 @@ extension View {
     }
 }
 
-/// film の形 (1080 × 1920)。橙の地に、上に年、まん中に黒いフィルムの帯 (両脇に送り穴) と 1〜5 枚目の駒、下にアプリの名前
+/// film の形 (1080 × 1920)。黄の地に、上に年とアプリの名前、その下に画像の下の端まで続く黒いフィルムの帯 (両脇に送り穴) と 1〜5 枚目の駒。
+/// 地は最後のページの橙と分かれる色にする (橙の地では札がページに溶け、寂しく見えたため。Carbon の見た目のレビューの指摘。poster・months の地も同じ)
 @MainActor private func filmShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
     ZStack(alignment: .topLeading) {
-        RecapColor.orange.color
-        recapShareYear(year: page.year, color: .ink, maximumPixels: 120, widthPixels: 920, size: size)
-            .recapSharePlaced(frame: recapShareFrame(x: 80, y: 70, width: 920, height: 130, size: size), alignment: .leading)
+        RecapColor.yellow.color
+        recapShareYear(year: page.year, color: .ink, maximumPixels: 130, widthPixels: 560, size: size)
+            .recapSharePlaced(frame: recapShareFrame(x: 75, y: 44, width: 560, height: 130, size: size), alignment: .leading)
+        recapShareAppMark(color: .ink, designPixels: 36, size: size)
+            .recapSharePlaced(frame: recapShareFrame(x: 655, y: 44, width: 350, height: 130, size: size), alignment: .trailing)
+        // 930: 画像の幅の 86%。帯の左右に地の色が見えて、フィルムの形だと分かる太さ。1714: 206 から画像の下の端まで
         RecapColor.ink.color
-            .recapSharePlaced(frame: recapShareFrame(x: 150, y: 240, width: 780, height: 1560, size: size))
-        // 送り穴: 帯の左右の端から 22 の所に、80 ごとに 28 × 40 の穴。19: 帯の高さ 1560 に入る数
-        ForEach(0..<19, id: \.self) { row in
-            ForEach([172, 880] as [CGFloat], id: \.self) { x in
-                RoundedRectangle(cornerRadius: recapShareScaled(designPixels: 6, size: size))
-                    .fill(RecapColor.orange.color)
-                    .recapSharePlaced(frame: recapShareFrame(x: x, y: 270 + CGFloat(row) * 80, width: 28, height: 40, size: size))
+            .recapSharePlaced(frame: recapShareFrame(x: 75, y: 206, width: 930, height: 1714, size: size))
+        // 送り穴: 帯の左右の端から 24 の所に、82 ごとに 32 × 44 の穴。21: 帯の高さ 1714 に入る数
+        ForEach(0..<21, id: \.self) { row in
+            ForEach([99, 949] as [CGFloat], id: \.self) { x in
+                RoundedRectangle(cornerRadius: recapShareScaled(designPixels: 7, size: size))
+                    .fill(RecapColor.yellow.color)
+                    .recapSharePlaced(frame: recapShareFrame(x: x, y: 225 + CGFloat(row) * 82, width: 32, height: 44, size: size))
             }
         }
-        // 5: 帯に入る駒の数。260・32: 駒の高さと駒の間
+        // 5: 帯に入る駒の数。312・22: 230 から帯の下の端の手前まで 5 枚を並べた駒の高さと駒の間
         ForEach(0..<5, id: \.self) { index in
-            recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 230, y: 290 + CGFloat(index) * (260 + 32), width: 620, height: 260, size: size), cornerRadiusPixels: 6, size: size)
+            recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 155, y: 230 + CGFloat(index) * (312 + 22), width: 770, height: 312, size: size), cornerRadiusPixels: 10, size: size)
         }
-        recapShareAppMark(color: .ink, designPixels: 32, size: size)
-            .recapSharePlaced(frame: recapShareFrame(x: 80, y: 1820, width: 920, height: 70, size: size), alignment: .leading)
     }
 }
 
-/// months の形 (1080 × 1920)。白い地に、上に年、その下に 12 選 (12 枚まで) を撮った日時の順に、撮った月の名前を添えた横長の帯で並べる。12 選が 0 枚の時は帯の場所を写真の代わりの色で埋める
+/// months の形で、count 枚の写真を置く枠 (横 1080 の画像でのピクセル)。count 個を、左上から右へ、次の段へと並べた順に返す。
+/// 4 枚以上は 2 列に並べ、奇数の時は最後の 1 枚を 2 列分の幅にする (右下に地の色だけの空きを作らないため)。3 枚以下は 1 列にする (2 列では写真が 2 段だけの細い縦長になるため)
+nonisolated func monthsShareTileFrames(count: Int) -> [CGRect] {
+    let columnCount = count > 3 ? 2 : 1
+    let rowCount = (max(count, 1) + columnCount - 1) / columnCount
+    // 984: 左右の余白 48 を除いた幅。1672: 上の年の下 (200) から、下の余白 48 の上までの高さ。16: 写真どうしが別の写真に見える隙間
+    let tileWidth = (984 - 16 * CGFloat(columnCount - 1)) / CGFloat(columnCount)
+    let tileHeight = (1672 - 16 * CGFloat(rowCount - 1)) / CGFloat(rowCount)
+    return (0..<max(count, 0)).map { index in
+        CGRect(
+            x: 48 + CGFloat(index % columnCount) * (tileWidth + 16),
+            y: 200 + CGFloat(index / columnCount) * (tileHeight + 16),
+            width: index == count - 1 && index % columnCount == 0 ? 984 : tileWidth,
+            height: tileHeight
+        )
+    }
+}
+
+/// months の形 (1080 × 1920)。薄紫の地に、上に年とアプリの名前、その下に 12 選 (12 枚まで) を撮った日時の順に 2 列で並べ、写真の左上の角に撮った月の名前の札を載せる。12 選が 0 枚の時は写真の場所を写真の代わりの色で埋める
 @MainActor private func monthsShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
     let ordered = Array(page.highlights.enumerated().sorted { $0.element.capturedAt < $1.element.capturedAt }.prefix(12))
-    // 1600: 帯を並べる高さ (240 から 1840 まで)。10: 帯の間
-    let bandHeight = (1600 - 10 * CGFloat(max(ordered.count - 1, 0))) / CGFloat(max(ordered.count, 1))
     return ZStack(alignment: .topLeading) {
-        RecapColor.white.color
-        recapShareYear(year: page.year, color: .ink, maximumPixels: 130, widthPixels: 984, size: size)
-            .recapSharePlaced(frame: recapShareFrame(x: 48, y: 60, width: 984, height: 150, size: size), alignment: .leading)
-        ForEach(Array(ordered.enumerated()), id: \.offset) { row, item in
-            let y = 240 + CGFloat(row) * (bandHeight + 10)
-            Text(verbatim: recapCalendar.shortMonthSymbols[recapCalendar.component(.month, from: item.element.capturedAt) - 1])
-                // 44: 帯の左の 170 の幅に、英語の省略形 (Sep) も 1 行で入る大きさ
-                .font(RecapFont.unboundedBlack.font(size: recapShareScaled(designPixels: min(44, bandHeight * 0.6), size: size)))
+        RecapColor.lavender.color
+        recapShareYear(year: page.year, color: .ink, maximumPixels: 130, widthPixels: 600, size: size)
+            .recapSharePlaced(frame: recapShareFrame(x: 48, y: 44, width: 600, height: 130, size: size), alignment: .leading)
+        recapShareAppMark(color: .ink, designPixels: 36, size: size)
+            .recapSharePlaced(frame: recapShareFrame(x: 682, y: 44, width: 350, height: 130, size: size), alignment: .trailing)
+        ForEach(Array(zip(ordered, monthsShareTileFrames(count: ordered.count)).enumerated()), id: \.offset) { _, tile in
+            recapSharePhoto(page: page, index: tile.0.offset, frame: recapShareFrame(x: tile.1.minX, y: tile.1.minY, width: tile.1.width, height: tile.1.height, size: size), cornerRadiusPixels: 24, size: size)
+            Text(verbatim: recapCalendar.shortMonthSymbols[recapCalendar.component(.month, from: tile.0.element.capturedAt) - 1])
+                // 40: 最後のページの札 (画像の約 3.7 分の 1) でも月を読める大きさ
+                .font(RecapFont.unboundedBlack.font(size: recapShareScaled(designPixels: 40, size: size)))
                 .foregroundStyle(RecapColor.ink.color)
                 .lineLimit(1)
-                // 0.4: 長い月の名前も帯の左に収める
+                // 0.4: 長い月の名前も写真の幅に収める
                 .minimumScaleFactor(0.4)
-                .recapSharePlaced(frame: recapShareFrame(x: 48, y: y, width: 170, height: bandHeight, size: size), alignment: .leading)
-            recapSharePhoto(page: page, index: item.offset, frame: recapShareFrame(x: 230, y: y, width: 802, height: bandHeight, size: size), cornerRadiusPixels: 14, size: size)
+                // 22・8: 札の中の文字の左右と上下の余白
+                .padding(.horizontal, recapShareScaled(designPixels: 22, size: size))
+                .padding(.vertical, recapShareScaled(designPixels: 8, size: size))
+                .background(RecapColor.white.color, in: Capsule())
+                // 16: 札を写真の角の丸みの内側に置く余白
+                .recapSharePlaced(frame: recapShareFrame(x: tile.1.minX + 16, y: tile.1.minY + 16, width: tile.1.width - 32, height: tile.1.height - 32, size: size))
         }
-        // 12 選が 0 枚の時も、ほかの形が写真の代わりの色の枠を出すのと同じに、帯を並べる場所を代わりの色で埋め、年の文字だけの白い画像にしない
+        // 12 選が 0 枚の時も、ほかの形が写真の代わりの色の枠を出すのと同じに、写真を並べる場所を代わりの色で埋め、年の文字だけの画像にしない
         if ordered.isEmpty {
-            recapSharePhoto(page: page, index: 0, frame: recapShareFrame(x: 48, y: 240, width: 984, height: 1600, size: size), cornerRadiusPixels: 14, size: size)
+            recapSharePhoto(page: page, index: 0, frame: recapShareFrame(x: 48, y: 200, width: 984, height: 1672, size: size), cornerRadiusPixels: 24, size: size)
         }
-        recapShareAppMark(color: .ink, designPixels: 28, size: size)
-            .recapSharePlaced(frame: recapShareFrame(x: 48, y: 1852, width: 984, height: 50, size: size), alignment: .trailing)
     }
 }
 
-/// bigYear の形 (1080 × 1350)。黄緑の地に、年の数字を上下 2 段の大きな文字にし、文字の形に 12 選の写真を抜く。下にアプリの名前
+/// bigYear の形 (1080 × 1350)。黄緑の地に、年の数字を上下 2 段で画像いっぱいの大きさに伸ばし、1 文字に 1 枚ずつ写真を抜く。下にアプリの名前
 @MainActor private func bigYearShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
     let yearText = String(page.year)
     let lines = [String(yearText.prefix(yearText.count / 2)), String(yearText.suffix(yearText.count - yearText.count / 2))]
-    // 540: 2 段の文字の 1 段の高さ。1000: 左右の余白 40 を除いた幅
-    let fontSize = lines.map { recapFittingFontSize(text: $0, font: .unboundedBlack, maximumSize: recapShareScaled(designPixels: 640, size: size), kerningRatio: recapBigNumberKerningRatio, width: recapShareScaled(designPixels: 1000, size: size)) }.min() ?? 0
     return ZStack(alignment: .topLeading) {
         RecapColor.lime.color
-        // 3 列 4 段: 文字の形の中に、どの段にも写真が入る並び
-        ZStack(alignment: .topLeading) {
-            ForEach(0..<12, id: \.self) { index in
-                recapSharePhoto(
-                    page: page,
-                    index: index,
-                    frame: recapShareFrame(x: 40 + CGFloat(index % 3) * 334, y: 40 + CGFloat(index / 3) * 270, width: 334, height: 270, size: size),
-                    cornerRadiusPixels: 0,
-                    size: size
-                )
+        ForEach(Array(lines.enumerated()), id: \.offset) { row, line in
+            // 1016・24: 左右の余白 32 を除いた幅と、文字の間。607: 上の余白 32 とアプリの名前の行 (80) を除いた高さに、24 の間で 2 段
+            let glyphWidth = (1016 - 24 * CGFloat(max(line.count - 1, 0))) / CGFloat(max(line.count, 1))
+            ForEach(Array(line.enumerated()), id: \.offset) { column, character in
+                let frame = recapShareFrame(x: 32 + CGFloat(column) * (glyphWidth + 24), y: 32 + CGFloat(row) * (607 + 24), width: glyphWidth, height: 607, size: size)
+                recapSharePhoto(page: page, index: row * lines[0].count + column, frame: frame, cornerRadiusPixels: 0, size: size)
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
+                    .clipShape(recapGlyphPath(character: character, font: .unboundedBlack, frame: frame))
             }
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .mask(alignment: .topLeading) {
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { row, line in
-                    Text(verbatim: line)
-                        .font(RecapFont.unboundedBlack.font(size: fontSize))
-                        .kerning(fontSize * recapBigNumberKerningRatio)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .recapSharePlaced(frame: recapShareFrame(x: 40, y: 40 + CGFloat(row) * 540, width: 1000, height: 540, size: size), alignment: .center)
-                }
-            }
-            .frame(width: size.width, height: size.height, alignment: .topLeading)
         }
         recapShareAppMark(color: .ink, designPixels: 40, size: size)
-            .recapSharePlaced(frame: recapShareFrame(x: 40, y: 1180, width: 1000, height: 120, size: size), alignment: .leading)
+            .recapSharePlaced(frame: recapShareFrame(x: 32, y: 1270, width: 1016, height: 72, size: size), alignment: .leading)
     }
 }
 
@@ -379,18 +383,18 @@ nonisolated func recapCenterCroppedImage(image: CGImage, aspectRatio: CGFloat) -
     return image.cropping(to: CGRect(x: ((imageWidth - cropSize.width) / 2).rounded(.down), y: ((imageHeight - cropSize.height) / 2).rounded(.down), width: cropSize.width.rounded(.down), height: cropSize.height.rounded(.down)))
 }
 
-/// poster の形 (1080 × 1920)。橙の地に、1 枚目を上半分いっぱいに置き、その下に大きな年、2〜4 枚目の 3 枚、アプリの名前
+/// poster の形 (1080 × 1920)。黒い地に、1 枚目を上半分いっぱいに置き、その下に大きな年、2〜4 枚目の 3 枚、アプリの名前
 @MainActor private func posterShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
     ZStack(alignment: .topLeading) {
-        RecapColor.orange.color
+        RecapColor.ink.color
         recapSharePhoto(page: page, index: 0, frame: recapShareFrame(x: 0, y: 0, width: 1080, height: 1180, size: size), cornerRadiusPixels: 0, size: size)
-        recapShareYear(year: page.year, color: .ink, maximumPixels: 300, widthPixels: 984, size: size)
+        recapShareYear(year: page.year, color: .lime, maximumPixels: 300, widthPixels: 984, size: size)
             .recapSharePlaced(frame: recapShareFrame(x: 48, y: 1210, width: 984, height: 300, size: size), alignment: .leading)
         // 3: 下の列の枚数。317: 984 の幅に 16 の隙間で 3 枚を並べた幅
         ForEach(1..<4, id: \.self) { index in
             recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 48 + CGFloat(index - 1) * (317 + 16), y: 1540, width: 317, height: 240, size: size), cornerRadiusPixels: 18, size: size)
         }
-        recapShareAppMark(color: .ink, designPixels: 32, size: size)
+        recapShareAppMark(color: .white, designPixels: 36, size: size)
             .recapSharePlaced(frame: recapShareFrame(x: 48, y: 1808, width: 984, height: 70, size: size), alignment: .leading)
     }
 }
@@ -449,30 +453,27 @@ nonisolated func recapSharePlaceCountText(placeCount: Int) -> String {
     placeCount > 0 ? placeCount.formatted() : "-"
 }
 
-/// numbers の形 (1080 × 1920)。1 年のまとめのページに近い説明的な形。黒い地の台に、見出し・12 選の 4 列 3 段・撮った写真の枚数・いちばん撮った月・行った場所の数・12 選の枚数の札と、
+/// numbers の形 (1080 × 1920)。1 年のまとめのページに近い説明的な形。黒い地に、見出し・12 選の 4 列 3 段・撮った写真の枚数・いちばん撮った月・行った場所の数・12 選の枚数の札と、
 /// 月ごとの枚数の棒を並べる
 @MainActor private func numbersShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
     let topMonth = busiestMonth(monthlyCounts: page.monthlyCounts)
     let maximumCount = max(page.monthlyCounts.max() ?? 0, 1)
     return ZStack(alignment: .topLeading) {
         RecapColor.ink.color
-        RoundedRectangle(cornerRadius: recapShareScaled(designPixels: 56, size: size))
-            .fill(RecapColor.card.color)
-            .recapSharePlaced(frame: recapShareFrame(x: 40, y: 40, width: 1000, height: 1840, size: size))
         // ja: わたしの %@
         Text("My \(String(page.year))")
-            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 84, size: size)))
+            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 92, size: size)))
             .foregroundStyle(RecapColor.white.color)
             .lineLimit(1)
             // 0.6: 長い言語でも 1 行に収まるまで縮められる見当
             .minimumScaleFactor(0.6)
-            .recapSharePlaced(frame: recapShareFrame(x: 88, y: 90, width: 904, height: 120, size: size), alignment: .leading)
-        // 4 列 3 段。215: 904 の幅に 14 の隙間で 4 枚を並べた 1 辺
+            .recapSharePlaced(frame: recapShareFrame(x: 48, y: 36, width: 984, height: 124, size: size), alignment: .leading)
+        // 4 列 3 段。235.5: 984 の幅 (左右の余白 48 を除いた幅) に 14 の隙間で 4 枚を並べた 1 辺
         ForEach(0..<12, id: \.self) { index in
-            recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 88 + CGFloat(index % 4) * (215 + 14), y: 236 + CGFloat(index / 4) * (215 + 14), width: 215, height: 215, size: size), cornerRadiusPixels: 20, size: size)
+            recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 48 + CGFloat(index % 4) * (235.5 + 14), y: 172 + CGFloat(index / 4) * (235.5 + 14), width: 235.5, height: 235.5, size: size), cornerRadiusPixels: 20, size: size)
         }
         // ja: 撮った写真
-        numbersTile(title: Text("Photos taken"), value: Text(verbatim: page.photoCount.formatted()), valueFont: .unboundedBlack, color: .lavender, frame: recapShareFrame(x: 88, y: 944, width: 444, height: 190, size: size), size: size)
+        numbersTile(title: Text("Photos taken"), value: Text(verbatim: page.photoCount.formatted()), valueFont: .unboundedBlack, color: .lavender, frame: recapShareFrame(x: 48, y: 922, width: 484, height: 208, size: size), size: size)
         numbersTile(
             // ja: いちばん撮った月
             title: Text("Top month"),
@@ -480,33 +481,33 @@ nonisolated func recapSharePlaceCountText(placeCount: Int) -> String {
             value: Text(verbatim: topMonth.map { recapCalendar.standaloneMonthSymbols[$0 - 1] } ?? "-"),
             valueFont: .zenKakuGothicNewBlack,
             color: .lime,
-            frame: recapShareFrame(x: 548, y: 944, width: 444, height: 190, size: size),
+            frame: recapShareFrame(x: 548, y: 922, width: 484, height: 208, size: size),
             size: size
         )
         // ja: 場所
-        numbersTile(title: Text("Places"), value: Text(verbatim: recapSharePlaceCountText(placeCount: page.placeCount)), valueFont: .unboundedBlack, color: .yellow, frame: recapShareFrame(x: 88, y: 1150, width: 444, height: 190, size: size), size: size)
+        numbersTile(title: Text("Places"), value: Text(verbatim: recapSharePlaceCountText(placeCount: page.placeCount)), valueFont: .unboundedBlack, color: .yellow, frame: recapShareFrame(x: 48, y: 1146, width: 484, height: 208, size: size), size: size)
         // ja: 12 選
-        numbersTile(title: Text("Top picks"), value: Text(verbatim: page.highlights.count.formatted()), valueFont: .unboundedBlack, color: .teal, frame: recapShareFrame(x: 548, y: 1150, width: 444, height: 190, size: size), size: size)
+        numbersTile(title: Text("Top picks"), value: Text(verbatim: page.highlights.count.formatted()), valueFont: .unboundedBlack, color: .teal, frame: recapShareFrame(x: 548, y: 1146, width: 484, height: 208, size: size), size: size)
         // 月ごとの枚数の棒。いちばん撮った月の棒を桃色にする (月ごとの枚数のページと同じ強調)
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: recapShareScaled(designPixels: 28, size: size))
                 .fill(RecapColor.white.color)
             // ja: 月ごと
             Text("By month")
-                .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 30, size: size)))
+                .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 33, size: size)))
                 .foregroundStyle(RecapColor.ink.color)
-                .recapSharePlaced(frame: recapShareFrame(x: 28, y: 20, width: 848, height: 50, size: size), alignment: .leading)
-            // 12: 月の数。60: 棒の幅。最初と最後の棒を台の内側の幅 848 の両端にそろえ、12 本を等しい間隔で並べる
+                .recapSharePlaced(frame: recapShareFrame(x: 28, y: 20, width: 928, height: 54, size: size), alignment: .leading)
+            // 12: 月の数。66: 棒の幅。最初と最後の棒を台の内側の幅 928 の両端にそろえ、12 本を等しい間隔で並べる
             ForEach(Array(page.monthlyCounts.prefix(12).enumerated()), id: \.offset) { month, count in
-                let barHeight = 300 * CGFloat(count) / CGFloat(maximumCount)
+                let barHeight = 336 * CGFloat(count) / CGFloat(maximumCount)
                 RoundedRectangle(cornerRadius: recapShareScaled(designPixels: 8, size: size))
                     .fill((topMonth == month + 1 ? RecapColor.pink : RecapColor.ink).color)
-                    .recapSharePlaced(frame: recapShareFrame(x: 28 + CGFloat(month) * (848 - 60) / 11, y: 90 + 300 - barHeight, width: 60, height: max(barHeight, 4), size: size))
+                    .recapSharePlaced(frame: recapShareFrame(x: 28 + CGFloat(month) * (928 - 66) / 11, y: 94 + 336 - barHeight, width: 66, height: max(barHeight, 4), size: size))
             }
         }
-        .recapSharePlaced(frame: recapShareFrame(x: 88, y: 1360, width: 904, height: 420, size: size))
+        .recapSharePlaced(frame: recapShareFrame(x: 48, y: 1370, width: 984, height: 460, size: size))
         recapShareAppMark(color: .lavender, designPixels: 30, size: size)
-            .recapSharePlaced(frame: recapShareFrame(x: 88, y: 1796, width: 904, height: 60, size: size), alignment: .trailing)
+            .recapSharePlaced(frame: recapShareFrame(x: 48, y: 1842, width: 984, height: 60, size: size), alignment: .trailing)
     }
 }
 
@@ -515,14 +516,14 @@ nonisolated func recapSharePlaceCountText(placeCount: Int) -> String {
     // 8: 札の名前と値の間
     VStack(alignment: .leading, spacing: recapShareScaled(designPixels: 8, size: size)) {
         title
-            // 30: 札の名前の大きさ
-            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 30, size: size)))
+            // 33: 札の名前の大きさ
+            .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 33, size: size)))
             .lineLimit(1)
             // 0.5: 長い言語でも札の 1 行に収まるまで縮められる見当
             .minimumScaleFactor(0.5)
         value
-            // 72: 札の値として目立つ大きさ
-            .font(valueFont.font(size: recapShareScaled(designPixels: 72, size: size)))
+            // 79: 札の値として目立つ大きさ
+            .font(valueFont.font(size: recapShareScaled(designPixels: 79, size: size)))
             .lineLimit(1)
             // 0.3: 長い月の名前・6 桁の枚数でも 1 行に収まるまで縮められる見当
             .minimumScaleFactor(0.3)

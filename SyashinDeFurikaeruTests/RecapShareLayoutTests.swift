@@ -187,6 +187,95 @@ struct RecapShareLayoutTests {
         #expect(layout.aspectRatio.height / layout.aspectRatio.width >= 1.25)
     }
 
+    /// 縦長 9:16 の形は、画像の四隅 (地の色) が最後のページの橙と違う色になる (橙の地では札がページに溶け、寂しく見えたため。Carbon の見た目のレビューの指摘)
+    @Test(arguments: RecapShareLayout.allCases.filter { $0.aspectRatio.height / $0.aspectRatio.width > 1.5 })
+    func tallLayoutBackgroundDiffersFromPage(layout: RecapShareLayout) throws {
+        registerRecapFonts()
+        var tuning = RecapTuning.standard
+        tuning.exportPixelWidth = 270
+        let image = try #require(renderRecapShareImage(layout: layout, page: sharePage(highlightCount: 12), tuning: tuning))
+        for (x, y) in [(2, 2), (image.width - 3, 2), (2, image.height - 3), (image.width - 3, image.height - 3)] {
+            let pixel = try #require(rgbPixel(image: image, x: x, y: y))
+            // 橙 (0xFF6A1F) と、赤・緑・青のどれかが 40 以上違う。40: 見て別の色と分かる差の見当
+            #expect(abs(Int(pixel.red) - 0xFF) >= 40 || abs(Int(pixel.green) - 0x6A) >= 40 || abs(Int(pixel.blue) - 0x1F) >= 40, "(\(x), \(y))")
+        }
+    }
+
+    /// 月めくりの写真の枠は、何枚でも 1080 × 1920 の画像の余白 48 の内側に収まり、重ならず、上から順に並び、いちばん下の段まで幅いっぱいに埋まる
+    @Test(arguments: 1...12)
+    func monthsTilesFillWithoutOverlap(count: Int) throws {
+        let frames = monthsShareTileFrames(count: count)
+        #expect(frames.count == count)
+        for (index, frame) in frames.enumerated() {
+            #expect(frame.minX >= 48 - 0.001 && frame.maxX <= 1032 + 0.001 && frame.minY >= 200 - 0.001 && frame.maxY <= 1872 + 0.001)
+            #expect(frames[(index + 1)...].allSatisfy { !$0.insetBy(dx: 1, dy: 1).intersects(frame) && $0.minY >= frame.minY })
+        }
+        let last = try #require(frames.last)
+        #expect(abs(last.maxX - 1032) < 0.001 && abs(last.maxY - 1872) < 0.001)
+        #expect(abs(frames.filter { $0.minY == last.minY }.map(\.minX).min()! - 48) < 0.001)
+    }
+
+    /// 月めくりは 12 枚なら 2 列 6 段、3 枚以下なら 1 列、奇数枚なら最後の 1 枚が 2 列分の幅になる。0 枚以下は枠が無い
+    @Test func monthsTilesSwitchColumns() {
+        #expect(Set(monthsShareTileFrames(count: 12).map(\.minX)).count == 2)
+        #expect(Set(monthsShareTileFrames(count: 12).map(\.minY)).count == 6)
+        #expect(monthsShareTileFrames(count: 3).allSatisfy { $0.width == 984 })
+        #expect(monthsShareTileFrames(count: 4).allSatisfy { $0.width == 484 })
+        #expect(monthsShareTileFrames(count: 5).map(\.width) == [484, 484, 484, 484, 984])
+        #expect(monthsShareTileFrames(count: 0).isEmpty)
+        #expect(monthsShareTileFrames(count: -1).isEmpty)
+    }
+
+    /// でっかい年の数字の輪郭は、どの数字も渡した枠いっぱいの大きさになり、上下が裏返らない (7 は上の辺が左の端まであり、下の左は空く)
+    @Test func glyphPathFillsFrame() {
+        registerRecapFonts()
+        let frame = CGRect(x: 30, y: 40, width: 100, height: 200)
+        for digit in 0...9 {
+            let bounds = recapGlyphPath(character: Character(String(digit)), font: .unboundedBlack, frame: frame).cgPath.boundingBoxOfPath
+            #expect(abs(bounds.minX - frame.minX) < 0.01 && abs(bounds.minY - frame.minY) < 0.01 && abs(bounds.maxX - frame.maxX) < 0.01 && abs(bounds.maxY - frame.maxY) < 0.01, "\(digit)")
+        }
+        let seven = recapGlyphPath(character: "7", font: .unboundedBlack, frame: frame)
+        #expect(seven.contains(CGPoint(x: 35, y: 50)))
+        #expect(!seven.contains(CGPoint(x: 35, y: 230)))
+    }
+
+    /// 着いた時の札は、1 倍より小さく現れ、途中で 1 倍を超え、動きが終わる秒数からはちょうど 1 倍で止まる
+    @Test func arrivalScaleBouncesAndStops() {
+        let scales = stride(from: 0.0, to: 1.2, by: 0.02).map { recapShareArrivalScale(elapsedSeconds: $0, motionSeconds: 1.2, reducesMotion: false) }
+        #expect(abs(scales[0] - 0.7) < 0.000_1)
+        #expect(scales.max()! > 1.03 && scales.max()! < 1.1)
+        #expect(scales.min()! >= 0.7 - 0.000_1)
+        #expect(abs(scales.last! - 1) < 0.01)
+        #expect(recapShareArrivalScale(elapsedSeconds: 1.2, motionSeconds: 1.2, reducesMotion: false) == 1)
+        #expect(recapShareArrivalScale(elapsedSeconds: 60, motionSeconds: 1.2, reducesMotion: false) == 1)
+    }
+
+    /// 視差効果を減らす設定と、動きの秒数が 0 以下の時は、着いた時も 1 倍のまま動かない
+    @Test func arrivalScaleStaysWithoutMotion() {
+        for elapsedSeconds in [0, 0.1, 0.4, 2] {
+            #expect(recapShareArrivalScale(elapsedSeconds: elapsedSeconds, motionSeconds: 1.2, reducesMotion: true) == 1)
+            #expect(recapShareArrivalScale(elapsedSeconds: elapsedSeconds, motionSeconds: 0, reducesMotion: false) == 1)
+        }
+    }
+
+    /// 横に送る間の札は、まん中ではちょうど 1 倍・傾き無しで、離れるほど縮み、離れた向きへ傾き、1 枚分より先は変わらない
+    @Test func swipeAppearanceShrinksAndTiltsAwayFromCenter() {
+        #expect(recapShareSwipeAppearance(distance: 0, reducesMotion: false) == (1, 0))
+        let half = recapShareSwipeAppearance(distance: 0.5, reducesMotion: false)
+        let full = recapShareSwipeAppearance(distance: 1, reducesMotion: false)
+        #expect(half.scale < 1 && full.scale < half.scale && full.scale > 0.5)
+        #expect(half.rotationDegrees > 0 && full.rotationDegrees > half.rotationDegrees)
+        #expect(recapShareSwipeAppearance(distance: -0.5, reducesMotion: false) == (half.scale, -half.rotationDegrees))
+        #expect(recapShareSwipeAppearance(distance: 3, reducesMotion: false) == full)
+    }
+
+    /// 視差効果を減らす設定では、横に送る間も札が縮まず、傾かない
+    @Test func swipeAppearanceStaysWithReducedMotion() {
+        for distance in [-1, -0.5, 0, 0.5, 1] {
+            #expect(recapShareSwipeAppearance(distance: distance, reducesMotion: true) == (1, 0))
+        }
+    }
+
     /// 形を見せる場所は画面の左右のまん中にある。ページの絵は札をこの場所に置き、入れ物が重ねる一覧は札を画面の幅のまん中に置くため、ずれるとページから一覧に替わる時に札が横に跳ねる
     @Test func previewFrameIsHorizontallyCentered() {
         #expect(abs(ShareSummaryPage.previewFrame.midX - 0.5) < 0.000_1)

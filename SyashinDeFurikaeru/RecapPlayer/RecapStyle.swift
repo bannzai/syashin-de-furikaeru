@@ -166,6 +166,27 @@ func recapBigNumberWidth(text: String, fontSize: CGFloat) -> CGFloat {
     recapTextWidth(text: text, font: .unboundedBlack, size: fontSize, kerning: fontSize * recapBigNumberKerningRatio)
 }
 
+/// character を font の書体の字の形にし、縦と横を別々に伸ばして frame いっぱいの大きさにした輪郭。書体を引けない時と、書体に字が無い時は空
+nonisolated func recapGlyphPath(character: Character, font: RecapFont, frame: CGRect) -> Path {
+    let characters = Array(String(character).utf16)
+    var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+    // 1000: 輪郭の端数の丸めが目立たない大きさ。この後で frame の大きさに直すため、返す輪郭の大きさは変わらない
+    guard let uiFont = UIFont(name: font.rawValue, size: 1000),
+        CTFontGetGlyphsForCharacters(uiFont as CTFont, characters, &glyphs, characters.count),
+        let glyphPath = CTFontCreatePathForGlyph(uiFont as CTFont, glyphs[0], nil)
+    else { return Path() }
+    let bounds = glyphPath.boundingBoxOfPath
+    // 空白のように輪郭の無い字では、伸ばす倍率を決められない
+    guard !bounds.isEmpty else { return Path() }
+    // 書体の輪郭は上が正、SwiftUI の絵は下が正の向きのため、縦を裏返す
+    return Path(glyphPath)
+        .applying(
+            CGAffineTransform(translationX: frame.minX, y: frame.maxY)
+                .scaledBy(x: frame.width / bounds.width, y: -frame.height / bounds.height)
+                .translatedBy(x: -bounds.minX, y: -bounds.minY)
+        )
+}
+
 /// モックの画面の幅 (ポイント)。モックの文字の大きさ・余白は幅 390 の画面での値のため、画面の幅をこの値で割った倍率を掛けて使う
 nonisolated let recapMockScreenWidth: CGFloat = 390
 

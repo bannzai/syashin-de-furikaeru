@@ -515,6 +515,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
                     .frame(width: size.width * recapPageContentWidth, height: size.height * 0.06, alignment: .leading)
                     .offset(x: size.width * recapPageSideInset, y: size.height * 0.12)
                 recapSharePreviewCard(layout: Self.firstLayout, page: self, screenSize: size)
+                    .modifier(RecapShareArrivalMotion(elapsedSeconds: elapsedSeconds, motionSeconds: recapMotionFinishedSeconds(tuning: tuning)))
                     .frame(width: Self.previewFrame.width * size.width, height: Self.previewFrame.height * size.height)
                     .offset(x: Self.previewFrame.minX * size.width, y: Self.previewFrame.minY * size.height)
             }
@@ -583,6 +584,30 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
     .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(RecapColor.ink.color, lineWidth: borderWidth))
     .background(RoundedRectangle(cornerRadius: cornerRadius).fill(RecapColor.ink.color).offset(shadowOffset))
     .offset(x: -shadowOffset.width / 2, y: -shadowOffset.height / 2)
+}
+
+/// 最後のページに着いてから elapsedSeconds 秒たった時の、札の大きさの倍率。0.7 倍で現れ、ばねのように 1 倍を少し超えてから、motionSeconds 秒でちょうど 1 倍に止まる。
+/// motionSeconds が 0 以下の時と、視差効果を減らす設定 (reducesMotion) の時は 1 倍のまま
+nonisolated func recapShareArrivalScale(elapsedSeconds: Double, motionSeconds: Double, reducesMotion: Bool) -> Double {
+    guard !reducesMotion, motionSeconds > 0, elapsedSeconds < motionSeconds else { return 1 }
+    let progress = max(elapsedSeconds / motionSeconds, 0)
+    // 0.3: ページの切り替わりで薄く現れる間に、小さい札が大きくなったと分かる差。4・3π: 1 倍を 1 度だけはっきり (約 6%) 超え、次の揺れは 1% 未満で収まる、弱まる速さと揺れの速さ
+    return 1 - 0.3 * (1 - progress) * exp(-4 * progress) * cos(3 * .pi * progress)
+}
+
+/// 最後のページの札に、着いた時の弾む動き (recapShareArrivalScale) を付ける。ページの絵の札と、入れ物が重ねる形の一覧に同じものを付け、2 つの札がずれて見えないようにする
+struct RecapShareArrivalMotion: ViewModifier {
+    /// 最後のページに着いてからの秒数
+    let elapsedSeconds: Double
+    /// 動きが終わる秒数
+    let motionSeconds: Double
+    /// 視差効果を減らす設定
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    /// content を、まん中を動かさずに倍率だけ変えた絵
+    func body(content: Content) -> some View {
+        content.scaleEffect(recapShareArrivalScale(elapsedSeconds: elapsedSeconds, motionSeconds: motionSeconds, reducesMotion: reducesMotion))
+    }
 }
 
 /// layout の形の画像を、大きさ areaSize の場所に比を保ったまま収めた時の大きさ
