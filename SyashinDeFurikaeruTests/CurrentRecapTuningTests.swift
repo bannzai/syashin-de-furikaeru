@@ -30,6 +30,7 @@ struct CurrentRecapTuningTests {
         pageDurationSeconds: 2,
         pageTransitionSeconds: 0.1,
         countUpSeconds: 0.5,
+        monthlyPhotoCountStyle: .bars,
         musicVolume: 0.3,
         waitingFlipSeconds: 2,
         waitingMessageSeconds: 5,
@@ -68,6 +69,7 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.pageDurationSeconds != RecapTuning.standard.pageDurationSeconds)
         #expect(changedTuning.pageTransitionSeconds != RecapTuning.standard.pageTransitionSeconds)
         #expect(changedTuning.countUpSeconds != RecapTuning.standard.countUpSeconds)
+        #expect(changedTuning.monthlyPhotoCountStyle != RecapTuning.standard.monthlyPhotoCountStyle)
         #expect(changedTuning.musicVolume != RecapTuning.standard.musicVolume)
         #expect(changedTuning.waitingFlipSeconds != RecapTuning.standard.waitingFlipSeconds)
         #expect(changedTuning.waitingMessageSeconds != RecapTuning.standard.waitingMessageSeconds)
