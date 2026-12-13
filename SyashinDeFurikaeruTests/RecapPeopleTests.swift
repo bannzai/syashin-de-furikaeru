@@ -493,13 +493,13 @@ struct RecapPeopleTests {
                         return try blankImage(side: 200)
                     },
                     loadThumbnail: { assetLocalIdentifier, longEdgePixels in
-                        #expect(longEdgePixels == gateLongEdgePixels)
-                        thumbnailRecorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                        thumbnailRecorder.record(assetLocalIdentifier: "\(assetLocalIdentifier)@\(longEdgePixels)")
                         return try blankImage(side: 100)
                     }
                 ).isEmpty)
         }
-        #expect(thumbnailRecorder.recorded == (readsThumbnail ? ["a"] : []))
+        // 先に見る画像は、長辺 gateLongEdgePixels で 1 度だけ読む
+        #expect(thumbnailRecorder.recorded == (readsThumbnail ? ["a@\(gateLongEdgePixels)"] : []))
         #expect(imageRecorder.recorded == (readsThumbnail ? [] : ["a"]))
     }
 
