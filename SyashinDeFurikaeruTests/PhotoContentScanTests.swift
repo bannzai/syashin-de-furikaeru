@@ -30,7 +30,7 @@ nonisolated final class ConcurrencyCounter: Sendable {
 }
 
 /// 呼ばれた識別子を呼ばれた順に覚える
-private nonisolated final class CallRecorder: Sendable {
+nonisolated final class CallRecorder: Sendable {
     /// 呼ばれた識別子
     private let calls = Mutex<[String]>([])
 

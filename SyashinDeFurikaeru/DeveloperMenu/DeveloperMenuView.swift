@@ -96,6 +96,8 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Minimum photos per person", value: $tuning.minimumPersonPhotoCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_minimum_person_photo_count", minimum: 1)
                 // ja: 顔を調べる写真の上限
                 numberField(titleKey: "Photos to scan for faces", value: $tuning.facePhotoLimit, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_face_photo_limit", minimum: 0)
+                // ja: 束ねる顔の最小の大きさ (px)
+                numberField(titleKey: "Minimum face size (px)", value: $tuning.minimumFaceSidePixels, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_minimum_face_side_pixels", minimum: 0)
                 // ja: 同じ人とみなす近さ (-1〜1)
                 numberField(titleKey: "Same face similarity (-1 to 1)", value: $tuning.sameFaceSimilarity, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_same_face_similarity", minimum: -1)
                 // ja: 書き出す幅 (px)

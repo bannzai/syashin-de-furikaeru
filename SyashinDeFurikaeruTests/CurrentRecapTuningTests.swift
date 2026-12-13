@@ -40,6 +40,7 @@ struct CurrentRecapTuningTests {
         peopleCount: 4,
         minimumPersonPhotoCount: 2,
         facePhotoLimit: 50,
+        minimumFaceSidePixels: 32,
         sameFaceSimilarity: 0.5,
         exportPixelWidth: 540,
         exportPixelHeight: 960
@@ -76,6 +77,7 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.peopleCount != RecapTuning.standard.peopleCount)
         #expect(changedTuning.minimumPersonPhotoCount != RecapTuning.standard.minimumPersonPhotoCount)
         #expect(changedTuning.facePhotoLimit != RecapTuning.standard.facePhotoLimit)
+        #expect(changedTuning.minimumFaceSidePixels != RecapTuning.standard.minimumFaceSidePixels)
         #expect(changedTuning.sameFaceSimilarity != RecapTuning.standard.sameFaceSimilarity)
         #expect(changedTuning.exportPixelWidth != RecapTuning.standard.exportPixelWidth)
         #expect(changedTuning.exportPixelHeight != RecapTuning.standard.exportPixelHeight)

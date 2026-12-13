@@ -1,7 +1,7 @@
 # 手動管理: 写真へのアクセスを許可した simulator でテストするため、setup-ci の雛形から手で変えた
 name: CI Test (xcode)
 
-# simulator で単体テストを流す job は macOS の runner を 5 分以上使うため、PR の push では起動しない (直近の成功は 5 分 43 秒〜7 分 55 秒)。
+# simulator で単体テストを流す job は macOS の runner を 5 分以上使うため、PR の push では起動しない (job の時間の実測は timeout-minutes の隣)。
 # 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる (文書だけの PR を除く)。
 # 手で起動する時: gh workflow run ci-test.yml --ref <ブランチ>
 # dispatch-before-merge: paths-ignore=\.md$
@@ -21,7 +21,10 @@ jobs:
   test:
     # iOS 27 の SDK と simulator が入っている GitHub-hosted runner は xcode-27 だけ
     runs-on: xcode-27
-    timeout-minutes: 20
+    # 30: job の時間 (startedAt → completedAt) の実測の最長 20 分 20 秒の約 1.5 倍 (2026-12-13 に測った)。
+    # 直近 20 本の成功した run の最長は 17 分 9 秒 (run 49030672080) だが、上限が 20 分だった間は 20 分を超える run が成功に残らない。
+    # 全 step が成功したのに上限の 20 分で cancelled になった run が 20 分 8 秒 (49030527224)・20 分 20 秒 (48990744833) にあり、これを最長とした
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: 写真へのアクセスを許可した simulator を用意する

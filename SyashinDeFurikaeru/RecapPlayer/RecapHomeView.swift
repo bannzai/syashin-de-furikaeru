@@ -34,8 +34,12 @@ nonisolated struct RecapSources: Sendable {
     private static let appleMapsPlaceNameMemory = PlaceNameMemory()
     /// アプリが動いている間に見た写真の中身 (live の analyzePhoto が使う)
     private static let photoContentAnalysisMemory = PhotoMemory<PhotoContentAnalysis>()
-    /// アプリに同梱した顔のモデル (live の detectFaces が使う。読み込みは最初に顔を調べる時に 1 回だけ)
-    private static let faceModel = SFaceModel()
+    /// アプリが動いている間に写真から見つけた顔 (live の detectFaces が使う)。
+    /// 振り返りを閉じると顔を調べるのを取り消し、調べた結果は端末に保存しないため、開き直した時に調べ終えた写真から調べ直さないように覚える
+    /// (テスト用の写真 20,000 枚の simulator で、全部を調べるのに 683 秒かかった。issue #92 の実測)
+    private static let photoFacesMemory = PhotoMemory<[DetectedFace]>()
+    /// アプリに同梱した顔のモデル (live の detectFaces と、開発者メニューの「開くまでの時間を測る」が使う。読み込みは最初に顔を調べる時に 1 回だけ)
+    static let faceModel = SFaceModel()
 
     /// アプリが使う本物
     static let live = RecapSources(
@@ -49,9 +53,10 @@ nonisolated struct RecapSources: Sendable {
         generateYearComment: { try await generateYearCommentWithPrivateCloudCompute(prompt: $0, instructions: $1) },
         unavailableReason: { privateCloudComputeUnavailableReason() },
         placeName: { await RecapSources.appleMapsPlaceNameMemory.name(coordinate: $0) { await cityNameWithAppleMaps(coordinate: $0) } },
-        detectFaces: { assetLocalIdentifier in
-            guard let image = try? await loadPhotoImage(localIdentifier: assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) else { return [] }
-            return await SyashinDeFurikaeru.detectFaces(image: image, assetLocalIdentifier: assetLocalIdentifier, model: RecapSources.faceModel)
+        detectFaces: {
+            await libraryPhotoFaces(
+                assetLocalIdentifier: $0, model: RecapSources.faceModel, memory: RecapSources.photoFacesMemory,
+                loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) })
         },
         loadFaceImage: { face in
             guard let image = try? await loadPhotoImage(localIdentifier: face.assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) else { return nil }
@@ -68,6 +73,17 @@ nonisolated let recapPagePhotoLongEdgePixels = 1024
 /// 1024: 顔のモデルが受け取る顔は 112 ピクセル四方で、長辺の 1/10 ほどの大きさで写った顔 (数人で撮った写真の顔) でも 100 ピクセルほどになる大きさ。
 /// 人のページの丸 (いちばん大きくて画面の幅の 34%) に入れる切り抜きにも同じ大きさで読む。iPhone で 1 枚を読んで調べる時間は実測していない
 nonisolated let facePhotoLongEdgePixels = 1024
+
+/// 写真ライブラリの assetLocalIdentifier の写真を loadImage (識別子と長辺のピクセル数から画像を読む) で長辺 facePhotoLongEdgePixels で読み、model で顔を見つけて返す。
+/// memory に覚えていればそれを返し、無ければ調べて memory に覚える。
+/// 読めない時 (取り消された時を含む) と顔を調べ損ねた時は空を返し、memory には覚えない (次に頼まれた時に調べ直すため)
+nonisolated func libraryPhotoFaces(
+    assetLocalIdentifier: String, model: SFaceModel, memory: PhotoMemory<[DetectedFace]>, loadImage: @Sendable (String, Int) async throws -> CGImage
+) async -> [DetectedFace] {
+    (try? await memory.value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) {
+        try await detectFaces(image: try await loadImage($0, $1), assetLocalIdentifier: $0, model: model)
+    }) ?? []
+}
 
 /// 開いている振り返りの元になる値。ページの並びは recapPages でこの値から作る
 struct OpenedRecap {
@@ -414,7 +430,7 @@ struct RecapHomeView: View {
 
     /// 保存してある評価を読み、ページに描く写真を読んで、places (行った場所) を待ち、振り返りを開く。people (一緒に写った人を求める処理) は待たず、開く時に調べ終えていなければ人のページを探している間の絵で開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
     /// 行った場所は unavailableReason によらず開くたびに 1 度求め、丸めた座標を sources.placeName (アプリでは Apple の地図のサービス。アプリが動いている間に求めた地名は PlaceNameMemory が覚えていて問い合わせない) へ送る。求めた地名は端末に保存しない。
-    /// 一緒に写った人も unavailableReason によらず開くたびに 1 度、sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
+    /// 一緒に写った人も unavailableReason によらず開くたびに 1 度、sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル。アプリが動いている間に写真から見つけた顔は覚えていて調べ直さない) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
     /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる (開くのを待たせない)。
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かない (画面に出ていない所から全画面の振り返りを出さないため)
     /// ページに描く写真は、評価で同じ大きさに読んだ画像が imageMemory にあればそれを使い、無ければ読む

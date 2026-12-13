@@ -64,6 +64,8 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var minimumPersonPhotoCount: Int
     /// 顔を調べる写真の上限。今年の写真からこの枚数まで、月に偏らないように選んで顔を調べる
     var facePhotoLimit: Int
+    /// 人を束ねる時に使う顔の大きさの下限。顔の枠の長い辺が、顔を調べる画像 (長辺 facePhotoLongEdgePixels) の上でこのピクセル数より小さい顔は束ねない
+    var minimumFaceSidePixels: Double
     /// 同じ人とみなす近さ。2 つの顔の数値のコサイン類似度 (-1〜1) がこの値以上なら同じ人の顔としてつなぐ
     var sameFaceSimilarity: Double
     /// 書き出す画像の幅 (ピクセル)。共有するまとめの画像の縦は、形の縦横の比から決める
@@ -154,10 +156,17 @@ extension RecapTuning {
         peopleCount: 8,
         // 3: 1〜2 枚だけ写り込んだ通りがかりの人を出さない見当で、根拠になる実測は無い
         minimumPersonPhotoCount: 3,
-        // 300: 1 か月に 25 枚で、振り返りを開くたびに調べ直しても待てる枚数の見当。iPhone でかかる時間は実測していない (issue #2)
-        facePhotoLimit: 300,
-        // 0.40: 有名人 21 人の写真の顔 (Vision で揃えた 138 顔) で、別の人の組が 1 つもつながらず、同じ人の組の 86% がつながった値 (Vision の目鼻の位置で揃えた Core ML の SFace。https://github.com/bannzai/syashin-de-furikaeru/issues/47#issuecomment-7495510112 )
-        sameFaceSimilarity: 0.40,
+        // 20,000: owner の今年の写真の枚数 (issue #75)。公開の写真 817 枚を 20,000 枚の写真ライブラリに散らした計測で、上限 300 では出るべき人が 1 人も出ず (調べた写真の組の写真は 13 枚)、
+        // 10,000 では 44%、全部を調べると 94% 出た (issue #92。scripts/face-measurement の計測)。
+        // 余った Mac の simulator のテスト用の写真 20,000 枚では、押してから開くまでは上限 300 と同じ (4.9 秒) で、顔を調べ終えるまでは 683 秒 (上限 300 は 11 秒)。
+        // 見つけた顔はアプリが動いている間だけ覚え、調べ終えた後に開き直すと顔の段は 0.17 秒だった (issue #92)
+        facePhotoLimit: 20_000,
+        // 64: 公開の写真 817 枚 (Wikimedia Commons の 97 人) で、これより小さい顔を外すと、近さ 0.48〜0.64 のどれでも別の人が 1 つの束に混ざらなかった (外さないと 0.60 まで 1 つ混ざる)。
+        // 96 まで上げると出る人が減る (issue #92。scripts/face-measurement の計測)
+        minimumFaceSidePixels: 64,
+        // 0.52: 同じ公開の写真で、正解の付いた別の人の顔の組 (28,421 組) の類似度の最大が 0.457 で、別の人が混ざらない近さ (0.48〜0.64) の内側。
+        // 出るべき人の 34/36 が出た (今までの 0.40 は 25/36 で、別の人が混ざった束が 3 つ)。顔の数を 4 倍にすると混ざらない近さの下限が 0.46 から 0.48 に上がったため、下限から間を空けた (issue #92)
+        sameFaceSimilarity: 0.52,
         // 1080: SNS の縦長の画像でよく使われる幅。1920: 1080 の幅で縦長の画面 (9:16) と同じ形にし、ページの見た目を画面と同じ比で確かめる
         exportPixelWidth: 1080,
         exportPixelHeight: 1920

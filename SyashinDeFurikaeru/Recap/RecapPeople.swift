@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import Foundation
 
@@ -9,6 +10,8 @@ nonisolated struct DetectedFace: Equatable, Sendable {
     let feature: [Float]
     /// 写真の中の顔の枠。写真の幅と高さをそれぞれ 1 とした割合で、左上が原点
     let boundingBox: CGRect
+    /// 顔の枠の長い辺の、顔を見つけた画像 (長辺 facePhotoLongEdgePixels) の上でのピクセル数
+    let sidePixels: Double
 }
 
 /// 振り返りのページ 4 に出す、一緒に写った 1 人
@@ -37,7 +40,8 @@ nonisolated func facePhotoAssetLocalIdentifiers(photos: [LibraryPhoto], year: In
     }
 }
 
-/// faces を、顔の数値のコサイン類似度が sameFaceSimilarity 以上の顔どうしをつないだ束 (似た顔を順につなぐ束ね方) にし、束を 1 人として返す。
+/// faces のうち顔の枠の長い辺 (sidePixels) が minimumFaceSidePixels 以上の顔を、顔の数値のコサイン類似度が sameFaceSimilarity 以上の顔どうしをつないだ束 (似た顔を順につなぐ束ね方) にし、束を 1 人として返す。
+/// 小さい顔を外すのは、小さく写った顔の数値が別の人の顔とも似やすく、別の人を 1 つの束につなぐため (issue #92 の実測)。
 ///
 /// 返す一覧が満たすこと:
 /// - 枚数は、束の顔が写っている写真の数 (同じ写真の顔は 1 と数える)
@@ -45,7 +49,10 @@ nonisolated func facePhotoAssetLocalIdentifiers(photos: [LibraryPhoto], year: In
 /// - 枚数の多い順。枚数が同じなら、いちばん大きく写った顔の枠が大きい人が先 (それも同じなら写真の識別子の順)
 /// - peopleCount 人まで。peopleCount が 0 以下の時と faces が空の時は空
 /// - largestFace は束の中で顔の枠 (写真に対する面積の割合) がいちばん大きい顔
-nonisolated func groupFaces(faces: [DetectedFace], sameFaceSimilarity: Double, minimumPhotoCount: Int, peopleCount: Int) -> [(photoCount: Int, largestFace: DetectedFace)] {
+nonisolated func groupFaces(
+    faces allFaces: [DetectedFace], minimumFaceSidePixels: Double, sameFaceSimilarity: Double, minimumPhotoCount: Int, peopleCount: Int
+) -> [(photoCount: Int, largestFace: DetectedFace)] {
+    let faces = allFaces.filter { $0.sidePixels >= minimumFaceSidePixels }
     guard peopleCount > 0, !faces.isEmpty else { return [] }
     let normalized = faces.map { face in
         let length = sqrt(face.feature.reduce(0) { $0 + $1 * $1 })
@@ -61,10 +68,26 @@ nonisolated func groupFaces(faces: [DetectedFace], sameFaceSimilarity: Double, m
         }
         return current
     }
-    for first in faces.indices {
-        for second in faces.indices where second > first && normalized[first].count == normalized[second].count {
-            if Double(zip(normalized[first], normalized[second]).reduce(0) { $0 + $1.0 * $1.1 }) >= sameFaceSimilarity {
-                parents[root(index: first)] = root(index: second)
+    // 顔の数値の長さが同じ顔どうしだけを比べる。類似度は行列の積でまとめて求める (今年の写真を全部調べると顔が数万になり、1 組ずつの内積では遅いため)
+    for (dimension, members) in Dictionary(grouping: faces.indices, by: { normalized[$0].count }) where dimension > 0 {
+        let rows = members.flatMap { normalized[$0] }
+        var columns = [Float](repeating: 0, count: rows.count)
+        vDSP_mtrans(rows, 1, &columns, 1, vDSP_Length(dimension), vDSP_Length(members.count))
+        // 512: 1 回の積で求める顔の行の数。512 × 顔の数の類似度 (顔 50,000 で約 100 MB) に収め、iPhone のメモリを使いすぎない見当
+        let blockRowCount = 512
+        var similarities = [Float](repeating: 0, count: blockRowCount * members.count)
+        for blockStart in stride(from: 0, to: members.count, by: blockRowCount) {
+            let blockRows = min(blockRowCount, members.count - blockStart)
+            rows.withUnsafeBufferPointer { rowPointer in
+                vDSP_mmul(
+                    rowPointer.baseAddress! + blockStart * dimension, 1, columns, 1, &similarities, 1, vDSP_Length(blockRows), vDSP_Length(members.count), vDSP_Length(dimension))
+            }
+            similarities.withUnsafeBufferPointer { similarityPointer in
+                for row in 0..<blockRows {
+                    for column in (blockStart + row + 1)..<members.count where Double(similarityPointer[row * members.count + column]) >= sameFaceSimilarity {
+                        parents[root(index: members[blockStart + row])] = root(index: members[column])
+                    }
+                }
             }
         }
     }
@@ -89,7 +112,7 @@ nonisolated func faceArea(face: DetectedFace) -> Double {
 }
 
 /// photos から year 年の顔を調べる写真 (facePhotoAssetLocalIdentifiers。上限は tuning.facePhotoLimit) を選んで detectFaces で顔を見つけ (同時に調べるのは tuning.concurrentScanCount 枚まで。見つけた顔は写真の順に並べる)、
-/// groupFaces で人ごとに束ね (近さは tuning.sameFaceSimilarity、最少の枚数は tuning.minimumPersonPhotoCount、人数は tuning.peopleCount)、
+/// groupFaces で人ごとに束ね (外す顔の大きさは tuning.minimumFaceSidePixels、近さは tuning.sameFaceSimilarity、最少の枚数は tuning.minimumPersonPhotoCount、人数は tuning.peopleCount)、
 /// 人ごとにいちばん大きく写った顔を loadFaceImage で切り抜いて返す。顔の数値と切り抜きは返り値にだけ置き、端末に保存せず端末の外へ送らない。
 /// 途中で取り消された時は、まだ調べ始めていない写真を調べず、そこまでに見つけた顔で束ねる。
 /// @concurrent: 顔の検出・束ね・切り抜きは重い同期の処理で、呼んだ側 (振り返りを開く画面、MainActor) で動くと読み込みの表示と操作が止まるため、呼んだ側の外で動かす
@@ -109,7 +132,8 @@ nonisolated func faceArea(face: DetectedFace) -> Double {
             operation: detectFaces
         )
         .flatMap { $0 },
-        sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount, peopleCount: tuning.peopleCount)
+        minimumFaceSidePixels: tuning.minimumFaceSidePixels, sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount,
+        peopleCount: tuning.peopleCount)
     {
         people.append(RecapPerson(photoCount: group.photoCount, faceImage: await loadFaceImage(group.largestFace)))
     }

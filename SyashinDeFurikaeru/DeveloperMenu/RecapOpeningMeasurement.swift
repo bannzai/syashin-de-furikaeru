@@ -23,23 +23,31 @@ nonisolated func resetRecapOpeningMeasurementStores(generation: Int) -> Int {
     return generation + 1
 }
 
-/// 「開くまでの時間を測る」で写真ライブラリの写真の中身を見た結果を覚える置き場と、その置き場の保存先の番号。今の番号の 1 つだけを持つ
-nonisolated private let recapOpeningMeasurementAnalysisMemory = Mutex<(generation: Int, memory: PhotoMemory<PhotoContentAnalysis>)?>(nil)
+/// 「開くまでの時間を測る」で写真ライブラリの写真から求めた結果を覚える置き場の組 (保存先の番号ごとに 1 組)
+nonisolated struct RecapOpeningMeasurementMemories: Sendable {
+    /// 写真の中身を見た結果
+    let photoContentAnalyses = PhotoMemory<PhotoContentAnalysis>()
+    /// 写真から見つけた顔
+    let faces = PhotoMemory<[DetectedFace]>()
+}
 
-/// 「開くまでの時間を測る」で写真ライブラリの写真の中身を見た結果を覚える置き場を返す。同じ generation には同じ置き場を、より新しい generation には新しい置き場を返して今の置き場にする。
-/// 今の番号より古い generation (消す前に始めた処理) には、今の置き場を入れ替えない使い捨ての置き場を返す (測り直した回の置き場を作り直して、中身を見る段の秒数を大きくしないため)。
-/// 最初の画面が覚えた結果 (RecapSources.live) と分け、「測った評価を消す」で番号を変えたら中身を見る段も初めて開く時から測り直すため
-nonisolated func recapOpeningMeasurementAnalysisMemory(generation: Int) -> PhotoMemory<PhotoContentAnalysis> {
-    recapOpeningMeasurementAnalysisMemory.withLock { current in
+/// 「開くまでの時間を測る」で写真ライブラリの写真から求めた結果を覚える置き場の組と、その組の保存先の番号。今の番号の 1 組だけを持つ
+nonisolated private let recapOpeningMeasurementMemories = Mutex<(generation: Int, memories: RecapOpeningMeasurementMemories)?>(nil)
+
+/// 「開くまでの時間を測る」で写真ライブラリの写真から求めた結果 (中身を見た結果と顔) を覚える置き場の組を返す。同じ generation には同じ組を、より新しい generation には新しい組を返して今の組にする。
+/// 今の番号より古い generation (消す前に始めた処理) には、今の組を入れ替えない使い捨ての組を返す (測り直した回の置き場を作り直して、中身を見る段と顔を調べる段の秒数を大きくしないため)。
+/// 最初の画面が覚えた結果 (RecapSources.live) と分け、「測った評価を消す」で番号を変えたら中身を見る段と顔を調べる段も初めて開く時から測り直すため
+nonisolated func recapOpeningMeasurementMemories(generation: Int) -> RecapOpeningMeasurementMemories {
+    recapOpeningMeasurementMemories.withLock { current in
         if let current, current.generation == generation {
-            return current.memory
+            return current.memories
         }
         if let current, current.generation > generation {
-            return PhotoMemory<PhotoContentAnalysis>()
+            return RecapOpeningMeasurementMemories()
         }
-        let memory = PhotoMemory<PhotoContentAnalysis>()
-        current = (generation, memory)
-        return memory
+        let memories = RecapOpeningMeasurementMemories()
+        current = (generation, memories)
+        return memories
     }
 }
 
@@ -49,7 +57,7 @@ nonisolated func recapOpeningMeasurementAnalysisMemory(generation: Int) -> Photo
 /// skipsPCC が true の時は PCC を呼ばずに見本の評価と 1 年のひとことを待たずに返し、PCC を使えるかの判定も「使える」にする
 /// (PCC の応答は見本では測れないため、ほかの段だけを比べる。PCC の利用の上限も使わない)。
 /// false の時は、本物を選べば PCC を呼び、見本を選べば見本の評価を sampleRecapEvaluationSeconds 待って返す。
-/// 本物を選んだ時に差し替えるのは保存先・PCC・中身を見た結果を覚える置き場 (recapOpeningMeasurementAnalysisMemory(generation:)) だけで、写真の読み出し・中身を見る処理・地名・顔の検出は最初の画面と同じものを通る。
+/// 本物を選んだ時に差し替えるのは保存先・PCC・中身を見た結果と見つけた顔を覚える置き場 (recapOpeningMeasurementMemories(generation:)) だけで、写真の読み出し・中身を見る処理・地名・顔の検出は最初の画面と同じものを通る。
 /// 見本を選んだ時は、写真の一覧・画像の読み出し・中身を見る処理・地名・顔の検出も見本 (sampleRecapSources) になる。
 /// どちらでも、候補の選び方とページを作る処理は最初の画面と同じ RecapHomeView の処理を通る
 nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC: Bool, generation: Int) -> RecapSources {
@@ -69,7 +77,7 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
                 await photoContentAnalysis(
                     assetLocalIdentifier: assetLocalIdentifier,
                     longEdgePixels: longEdgePixels,
-                    memory: recapOpeningMeasurementAnalysisMemory(generation: generation)
+                    memory: recapOpeningMeasurementMemories(generation: generation).photoContentAnalyses
                 )
             }
             : base.analyzePhoto,
@@ -79,7 +87,16 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
         generateYearComment: skipsPCC ? { @Sendable (_: String, _: String) async throws -> String in sampleRecapYearComment } : base.generateYearComment,
         unavailableReason: skipsPCC ? { @Sendable () -> RecapUnavailableReason? in nil } : base.unavailableReason,
         placeName: base.placeName,
-        detectFaces: base.detectFaces,
+        detectFaces: usesPhotoLibrary
+            ? { @Sendable (assetLocalIdentifier: String) async -> [DetectedFace] in
+                await libraryPhotoFaces(
+                    assetLocalIdentifier: assetLocalIdentifier,
+                    model: RecapSources.faceModel,
+                    memory: recapOpeningMeasurementMemories(generation: generation).faces,
+                    loadImage: base.loadImage
+                )
+            }
+            : base.detectFaces,
         loadFaceImage: base.loadFaceImage
     )
 }
