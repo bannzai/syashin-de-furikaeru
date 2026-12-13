@@ -1,0 +1,232 @@
+import AVFoundation
+import SwiftUI
+import Testing
+
+@testable import SyashinDeFurikaeru
+
+/// 上の 4 分の 1 が白で、残りが 1 色のページ。動画のどの時刻にどのページが出ているかと、上下が逆になっていないかを色で見分けるためのもの
+private nonisolated struct ColorStubPage: RecapPage {
+    /// ページの色
+    let backgroundColor: RecapColor
+    /// 黒
+    var foregroundColor: RecapColor { .ink }
+    /// 名前は使わない
+    var pageName: LocalizedStringResource { "Stub" }
+
+    /// 画面の上の 4 分の 1 を覆う白い四角
+    func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
+        [RecapHeroElement(id: "stub", kind: .roundedRectangle(cornerRadius: 0), frame: CGRect(x: 0, y: 0, width: 1, height: 0.25), color: RecapColor(red: 1, green: 1, blue: 1))]
+    }
+
+    /// ページだけの要素は描かない
+    @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView { AnyView(EmptyView()) }
+}
+
+/// 赤・緑・青のページ。動画の圧縮で色が少し変わっても、いちばん強い色で見分けられる
+private let colorPages: [any RecapPage] = [
+    ColorStubPage(backgroundColor: RecapColor(red: 1, green: 0, blue: 0)),
+    ColorStubPage(backgroundColor: RecapColor(red: 0, green: 1, blue: 0)),
+    ColorStubPage(backgroundColor: RecapColor(red: 0, green: 0, blue: 1)),
+]
+
+/// 同梱の曲 (133 秒)
+private var musicURL: URL? {
+    Bundle.main.url(forResource: recapMusicResourceName, withExtension: "m4a")
+}
+
+/// 小さい絵 (90 × 160) で 1 ページを pageDurationSeconds 秒見せる、テストの時間を短くした調整する値
+private func smallVideoTuning(pageDurationSeconds: Double, framesPerSecond: Int) -> RecapTuning {
+    var tuning = RecapTuning.standard
+    tuning.exportPixelWidth = 90
+    tuning.exportPixelHeight = 160
+    tuning.pageDurationSeconds = pageDurationSeconds
+    tuning.videoFramesPerSecond = framesPerSecond
+    return tuning
+}
+
+/// テストごとの空のフォルダを作って返す
+private func makeVideoDirectory() throws -> URL {
+    let directory = URL.temporaryDirectory.appending(path: "RecapVideoTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory
+}
+
+/// asset の音の、startSeconds 秒から durationSeconds 秒の間でいちばん大きい音の大きさ (0〜1)。音が無い時は 0
+private func audioPeak(asset: AVURLAsset, startSeconds: Double, durationSeconds: Double) async throws -> Float {
+    let reader = try AVAssetReader(asset: asset)
+    reader.timeRange = CMTimeRange(start: CMTime(seconds: startSeconds, preferredTimescale: 44_100), duration: CMTime(seconds: durationSeconds, preferredTimescale: 44_100))
+    let output = AVAssetReaderTrackOutput(
+        track: try #require(try await asset.loadTracks(withMediaType: .audio).first),
+        outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false]
+    )
+    reader.add(output)
+    #expect(reader.startReading())
+    var peak: Float = 0
+    while let sampleBuffer = output.copyNextSampleBuffer() {
+        guard let blockBuffer = sampleBuffer.dataBuffer else { continue }
+        peak = max(peak, try blockBuffer.dataBytes().withUnsafeBytes { $0.bindMemory(to: Float.self).map(abs).max() ?? 0 })
+    }
+    return peak
+}
+
+/// 振り返りの動画を書き出す処理 (writeRecapVideo) のテスト
+@MainActor
+struct RecapVideoTests {
+    /// 渡した順にページが入り、上下が逆にならず、長さは「ページの数 × 1 ページを見せる秒数」、大きさとコマ数は調整する値になる。進み具合は増え続けて 1 で終わる
+    @Test func videoShowsPagesInOrder() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var progressValues: [Double] = []
+        let asset = AVURLAsset(
+            url: try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 2, framesPerSecond: 10), musicURL: musicURL, directory: directory, fileName: "video.mp4") {
+                progressValues.append($0)
+            }
+        )
+        #expect(abs(try await asset.load(.duration).seconds - 6) < 0.05)
+        let videoTrack = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        #expect(try await videoTrack.load(.naturalSize) == CGSize(width: 90, height: 160))
+        #expect(abs(try await videoTrack.load(.nominalFrameRate) - 10) < 0.1)
+
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        // 各ページの、切り替わりが終わった後の時刻 (1.5 秒) と、次のページへ替わる直前の時刻 (1.9 秒)
+        for (pageIndex, strongest) in [\(red: UInt8, green: UInt8, blue: UInt8).red, \.green, \.blue].enumerated() {
+            for seconds in [1.5, 1.9] {
+                let image = try await generator.image(at: CMTime(seconds: Double(pageIndex) * 2 + seconds, preferredTimescale: 600)).image
+                let bottom = try #require(rgbPixel(image: image, x: 45, y: 120))
+                // 200・80: 圧縮で変わった色でも、そのページの色 (255) とほかの色 (0) を見分けられる境
+                #expect(bottom[keyPath: strongest] > 200)
+                #expect([bottom.red, bottom.green, bottom.blue].count { $0 < 80 } == 2)
+                let top = try #require(rgbPixel(image: image, x: 45, y: 15))
+                #expect(min(top.red, top.green, top.blue) > 200)
+            }
+        }
+        #expect(progressValues.count == 60)
+        #expect(progressValues == progressValues.sorted())
+        #expect(progressValues.last == 1)
+    }
+
+    /// 見本の振り返りでは、最後の共有のページだけを除いた全部のページが、アプリの中と同じ順で動画に入り、音も入る
+    @Test func sampleRecapVideoContainsEveryPageButLast() async throws {
+        registerRecapFonts()
+        let pages = try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 })
+        let videoPages = pages.filter(\.isIncludedInVideo)
+        #expect(pages.last is ShareSummaryPage)
+        #expect(videoPages.map { String(localized: $0.pageName) } == pages.dropLast().map { String(localized: $0.pageName) })
+        #expect(videoPages.count == 18)
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let asset = AVURLAsset(url: try await writeRecapVideo(pages: videoPages, tuning: smallVideoTuning(pageDurationSeconds: 2, framesPerSecond: 2), musicURL: musicURL, directory: directory, fileName: "video.mp4") { _ in })
+        #expect(abs(try await asset.load(.duration).seconds - 36) < 0.05)
+        #expect(try await audioPeak(asset: asset, startSeconds: 10, durationSeconds: 5) > 0.01)
+    }
+
+    /// 顔を調べている間の人のページは動画に入れず、調べ終えたページ (誰もいなかった時を含む) は入れる
+    @Test func peoplePageIsLeftOutWhileFinding() {
+        #expect(!PeoplePage(people: nil).isIncludedInVideo)
+        #expect(PeoplePage(people: []).isIncludedInVideo)
+    }
+
+    /// 動画が曲 (133 秒) より長い時は、曲を頭から繰り返して動画の終わりまで鳴らし、終わりで音を小さくする
+    @Test func musicRepeatsAndFadesOutInLongVideo() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // 50 秒 × 3 ページ = 150 秒
+        var tuning = smallVideoTuning(pageDurationSeconds: 50, framesPerSecond: 1)
+        tuning.videoMusicFadeOutSeconds = 4
+        let asset = AVURLAsset(url: try await writeRecapVideo(pages: colorPages, tuning: tuning, musicURL: musicURL, directory: directory, fileName: "video.mp4") { _ in })
+        #expect(abs(try await asset.load(.duration).seconds - 150) < 0.05)
+        let repeatedPeak = try await audioPeak(asset: asset, startSeconds: 136, durationSeconds: 9)
+        #expect(repeatedPeak > 0.01)
+        #expect(try await audioPeak(asset: asset, startSeconds: 149.8, durationSeconds: 0.2) < repeatedPeak * 0.2)
+    }
+
+    /// 曲を渡さない時は、音のトラックが無い動画になる
+    @Test func videoWithoutMusicHasNoAudioTrack() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let asset = AVURLAsset(url: try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 1, framesPerSecond: 5), musicURL: nil, directory: directory, fileName: "video.mp4") { _ in })
+        #expect(try await asset.loadTracks(withMediaType: .audio).isEmpty)
+        #expect(try await asset.loadTracks(withMediaType: .video).count == 1)
+    }
+
+    /// 同じ名前のファイルがある時は、上書きする
+    @Test func overwritesSameName() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data("old".utf8).write(to: directory.appending(path: "video.mp4"))
+        _ = try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 1, framesPerSecond: 5), musicURL: nil, directory: directory, fileName: "video.mp4") { _ in }
+        #expect(abs(try await AVURLAsset(url: directory.appending(path: "video.mp4")).load(.duration).seconds - 3) < 0.05)
+    }
+
+    /// 書いている途中で取り消すと、取り消しのエラーを投げ、書きかけのファイルを残さない
+    @Test func cancellationRemovesFile() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var task: Task<URL, any Error>?
+        var lastProgress = 0.0
+        task = Task {
+            try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 5, framesPerSecond: 10), musicURL: musicURL, directory: directory, fileName: "video.mp4") {
+                lastProgress = $0
+                if $0 > 0.2 {
+                    task?.cancel()
+                }
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await task?.value }
+        #expect(lastProgress > 0.2)
+        #expect(lastProgress < 0.5)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).isEmpty)
+    }
+
+    /// 曲のファイルを読めない時はエラーを投げ、書きかけのファイルを残さない
+    @Test func unreadableMusicThrowsAndRemovesFile() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        await #expect(throws: (any Error).self) {
+            try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 1, framesPerSecond: 5), musicURL: directory.appending(path: "missing.m4a"), directory: directory, fileName: "video.mp4") { _ in }
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).isEmpty)
+    }
+
+    /// 入れるページが無い時はエラーを投げ、ファイルを作らない
+    @Test func noPagesThrows() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        await #expect(throws: RecapVideoError.noPages) {
+            try await writeRecapVideo(pages: [], tuning: .standard, musicURL: nil, directory: directory, fileName: "video.mp4") { _ in }
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).isEmpty)
+    }
+
+    /// 動画の大きさは偶数に切り下げ、2 より小さくしない
+    @Test(arguments: [(1080, 1080), (1081, 1080), (3, 2), (1, 2), (0, 2), (-5, 2)])
+    func pixelLengthIsEven(length: Int, expected: Int) {
+        #expect(recapVideoPixelLength(length: length) == expected)
+    }
+
+    /// 動画に入るどのページも、動きが終わった時の絵と次のページへ替わる直前の絵が同じ (書き出しは、動きが終わった後のコマを描き直さずに使い回す)
+    @Test func pagesStandStillAfterMotionFinishes() async throws {
+        registerRecapFonts()
+        let pages = try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 }).filter(\.isIncludedInVideo)
+        let tuning = RecapTuning.standard
+        for pageIndex in pages.indices {
+            let images = try [recapMotionFinishedSeconds(tuning: tuning), tuning.pageDurationSeconds - 0.01].map { elapsedSeconds in
+                try #require(
+                    renderRecapImage(
+                        content: RecapFrameView(
+                            pages: pages,
+                            position: RecapPlaybackPosition(pageIndex: pageIndex, fromPageIndex: pageIndex == 0 ? nil : pageIndex - 1, elapsedSeconds: elapsedSeconds),
+                            tuning: tuning,
+                            size: CGSize(width: 270, height: 480)
+                        ),
+                        pixelWidth: 270,
+                        pixelHeight: 480
+                    )?.dataProvider?.data as Data?
+                )
+            }
+            #expect(images[0] == images[1], "ページ \(pageIndex + 1)")
+        }
+    }
+}

@@ -1,0 +1,232 @@
+import AVFoundation
+import SwiftUI
+
+/// 振り返りの動画を書き出せなかった理由 (AVFoundation が返したエラー以外)
+nonisolated enum RecapVideoError: Error, Equatable {
+    /// 動画に入れるページが 1 つも無い
+    case noPages
+    /// コマを描けなかった
+    case renderFailed
+    /// 曲のファイルに音が入っていない
+    case musicTrackMissing
+    /// 動画のファイルを書き終えられず、AVFoundation も理由を返さなかった
+    case writeFailed
+}
+
+/// 動画の音を読み書きする時の 1 秒あたりのサンプルの数。44,100: 同梱の曲 (recap-music.m4a) の値 (afinfo で確かめた)。変えると音の高さを変えない変換が余分に入る
+private nonisolated let recapVideoAudioSampleRate = 44_100
+
+/// 動画の音の左右のチャンネルの数。2: 同梱の曲がステレオのため (afinfo で確かめた)
+private nonisolated let recapVideoAudioChannelCount = 2
+
+/// pages が順に移り変わる動画の長さ (秒)。1 ページの長さは、アプリの中で次のページへ進むまでの秒数と同じ
+nonisolated func recapVideoDurationSeconds(pageCount: Int, tuning: RecapTuning) -> Double {
+    Double(pageCount) * max(tuning.pageDurationSeconds, minimumRecapPageDurationSeconds)
+}
+
+/// 書き出す大きさの length (ピクセル) を、動画に使える偶数に切り下げた値 (2 以上)。H.264 の 4:2:0 は縦と横の 2 ピクセルごとに 1 つの色を持つため、奇数の大きさを表せない
+nonisolated func recapVideoPixelLength(length: Int) -> Int {
+    max(length, 2) / 2 * 2
+}
+
+/// pages を渡した順に、アプリの中と同じ進み方で移り変わらせた動画 (MP4) を directory の fileName に書き、そのファイルの URL を返す。同じ名前のファイルがあれば上書きする。
+/// musicURL の曲を音に入れる。nil の時は音を入れない。1 コマ書くごとに、書き終えた割合 (0〜1) を渡して onProgress を呼ぶ。
+/// 書き終えられない時と、呼び出し元の Task が取り消された時は、書きかけのファイルを消してエラーを投げる
+@MainActor func writeRecapVideo(pages: [any RecapPage], tuning: RecapTuning, musicURL: URL?, directory: URL, fileName: String, onProgress: (Double) -> Void) async throws -> URL {
+    guard !pages.isEmpty else {
+        throw RecapVideoError.noPages
+    }
+    let fileURL = directory.appending(path: fileName)
+    // AVAssetWriter は既にあるファイルに書けない
+    try? FileManager.default.removeItem(at: fileURL)
+    let writer = try AVAssetWriter(outputURL: fileURL, fileType: .mp4)
+    do {
+        try await writeRecapVideoSamples(writer: writer, pages: pages, tuning: tuning, musicURL: musicURL, onProgress: onProgress)
+        await writer.finishWriting()
+        try Task.checkCancellation()
+        guard writer.status == .completed else {
+            throw writer.error ?? RecapVideoError.writeFailed
+        }
+        return fileURL
+    } catch {
+        if writer.status == .writing {
+            writer.cancelWriting()
+        }
+        try? FileManager.default.removeItem(at: fileURL)
+        throw error
+    }
+}
+
+/// writer に pages の全部のコマと musicURL の音を足し終え、動画の終わりの時刻を決める。writer を始めるが、書き終える (finishWriting) のは呼び出し元
+@MainActor private func writeRecapVideoSamples(writer: AVAssetWriter, pages: [any RecapPage], tuning: RecapTuning, musicURL: URL?, onProgress: (Double) -> Void) async throws {
+    let pixelSize = CVImageSize(width: recapVideoPixelLength(length: tuning.exportPixelWidth), height: recapVideoPixelLength(length: tuning.exportPixelHeight))
+    let framesPerSecond = max(tuning.videoFramesPerSecond, 1)
+    let durationSeconds = recapVideoDurationSeconds(pageCount: pages.count, tuning: tuning)
+    let duration = CMTime(seconds: durationSeconds, preferredTimescale: CMTimeScale(recapVideoAudioSampleRate))
+
+    let pixelBufferAttributes = CVPixelBufferCreationAttributes(pixelFormatType: CVPixelFormatType(rawValue: kCVPixelFormatType_32BGRA), size: pixelSize)
+    let videoReceiver = writer.inputPixelBufferReceiver(for: recapVideoInput(pixelSize: pixelSize), pixelBufferAttributes: pixelBufferAttributes)
+    // 音の読み手 (AVAssetReader) は、読み終えるまで持っておく
+    var music: (reader: AVAssetReader, provider: AVAssetReaderOutput.Provider<CMReadySampleBuffer<CMSampleBuffer.DynamicContent>>, receiver: AVAssetWriterInput.SampleBufferReceiver)?
+    if let musicURL {
+        let (reader, output) = try await recapVideoMusicReader(musicURL: musicURL, duration: duration, tuning: tuning)
+        music = (reader, reader.outputProvider(for: output), writer.inputReceiver(for: recapVideoAudioInput()))
+        try reader.start()
+    }
+    try writer.start()
+    writer.startSession(atSourceTime: .zero)
+
+    // 0 秒から始めた時計に、コマの時刻を渡す。画面と同じ時計を使い、ページの進み方を画面と同じにする
+    let startDate = Date(timeIntervalSinceReferenceDate: 0)
+    let clock = RecapPlaybackClock(pageCount: pages.count, startDate: startDate)
+    let frameCount = max(Int((durationSeconds * Double(framesPerSecond)).rounded()), 1)
+    // 動きが終わったページの絵。ページが替わるまで同じ絵のため、描き直さずに使う
+    var stillFrame: (pageIndex: Int, pixelBuffer: CVReadOnlyPixelBuffer)?
+    for frameIndex in 0..<frameCount {
+        try Task.checkCancellation()
+        let frameTime = CMTime(value: CMTimeValue(frameIndex), timescale: CMTimeScale(framesPerSecond))
+        // 音をコマの時刻まで先に足す。片方だけを先へ進めると、writer がもう片方を待って受け取らなくなるため
+        while let currentMusic = music {
+            guard let sampleBuffer = try await currentMusic.provider.next() else {
+                currentMusic.receiver.finish()
+                music = nil
+                break
+            }
+            try await currentMusic.receiver.append(sampleBuffer)
+            if sampleBuffer.presentationTimeStamp > frameTime {
+                break
+            }
+        }
+        let position = clock.position(now: startDate.addingTimeInterval(Double(frameIndex) / Double(framesPerSecond)), pageDurationSeconds: tuning.pageDurationSeconds)
+        if let stillFrame, stillFrame.pageIndex == position.pageIndex {
+            try await videoReceiver.append(stillFrame.pixelBuffer, with: frameTime)
+        } else {
+            let pixelBuffer = try renderRecapVideoFrame(pages: pages, position: position, tuning: tuning, attributes: pixelBufferAttributes)
+            try await videoReceiver.append(pixelBuffer, with: frameTime)
+            if position.elapsedSeconds >= recapMotionFinishedSeconds(tuning: tuning) {
+                stillFrame = (position.pageIndex, pixelBuffer)
+            }
+        }
+        onProgress(Double(frameIndex + 1) / Double(frameCount))
+        // コマを描く処理は画面と同じ MainActor で動くため、コマごとに譲り、進み具合の表示と取り消しのボタンが動くようにする
+        await Task.yield()
+    }
+    videoReceiver.finish()
+    while let currentMusic = music {
+        try Task.checkCancellation()
+        guard let sampleBuffer = try await currentMusic.provider.next() else {
+            currentMusic.receiver.finish()
+            music = nil
+            break
+        }
+        try await currentMusic.receiver.append(sampleBuffer)
+    }
+    writer.endSession(atSourceTime: duration)
+}
+
+/// pixelSize (ピクセル。縦横とも偶数) の絵を H.264 にして書く入力。H.264 にするのは、共有した先のアプリと端末が HEVC を読めるとは限らないため
+private nonisolated func recapVideoInput(pixelSize: CVImageSize) -> AVAssetWriterInput {
+    AVAssetWriterInput(
+        mediaType: .video,
+        outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: pixelSize.width,
+            AVVideoHeightKey: pixelSize.height,
+            // BT.709: HD の動画の標準の色。付けないと、再生する側が大きさから色を推測する
+            AVVideoColorPropertiesKey: [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ],
+        ]
+    )
+}
+
+/// 音を AAC にして書く入力
+private nonisolated func recapVideoAudioInput() -> AVAssetWriterInput {
+    AVAssetWriterInput(
+        mediaType: .audio,
+        outputSettings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: recapVideoAudioSampleRate,
+            AVNumberOfChannelsKey: recapVideoAudioChannelCount,
+            // 128,000: 同梱の曲 (約 98 kbps の AAC。afinfo で確かめた) を圧縮し直すため、元より少し高くする
+            AVEncoderBitRateKey: 128_000,
+        ]
+    )
+}
+
+/// musicURL の曲を頭から duration の長さだけ読む読み手と、その出力。曲が duration より短い時は頭から繰り返し (アプリの中の振り返りと同じ)、長い時は duration で切る。
+/// 大きさはアプリの中と同じ tuning.musicVolume (0〜1 に収める) にし、終わりの tuning.videoMusicFadeOutSeconds 秒で 0 まで下げる
+@MainActor private func recapVideoMusicReader(musicURL: URL, duration: CMTime, tuning: RecapTuning) async throws -> (reader: AVAssetReader, output: AVAssetReaderAudioMixOutput) {
+    let composition = AVMutableComposition()
+    let asset = AVURLAsset(url: musicURL)
+    guard
+        let musicTrack = try await asset.loadTracks(withMediaType: .audio).first,
+        let compositionTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+    else {
+        throw RecapVideoError.musicTrackMissing
+    }
+    let musicTimeRange = try await musicTrack.load(.timeRange)
+    guard musicTimeRange.duration > .zero else {
+        throw RecapVideoError.musicTrackMissing
+    }
+    var insertedDuration = CMTime.zero
+    while insertedDuration < duration {
+        let insertingDuration = min(musicTimeRange.duration, duration - insertedDuration)
+        // トラックは元の asset を弱く参照する (AVAssetTrack.h の asset が weak) ため、トラックを使い終えるまで asset を残す
+        try withExtendedLifetime(asset) {
+            try compositionTrack.insertTimeRange(CMTimeRange(start: musicTimeRange.start, duration: insertingDuration), of: musicTrack, at: insertedDuration)
+        }
+        insertedDuration = insertedDuration + insertingDuration
+    }
+
+    let volume = Float(min(max(tuning.musicVolume, 0), 1))
+    let volumeParameters = AVMutableAudioMixInputParameters(track: compositionTrack)
+    volumeParameters.setVolume(volume, at: .zero)
+    let fadeOutDuration = min(CMTime(seconds: max(tuning.videoMusicFadeOutSeconds, 0), preferredTimescale: duration.timescale), duration)
+    if fadeOutDuration > .zero {
+        volumeParameters.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0, timeRange: CMTimeRange(start: duration - fadeOutDuration, duration: fadeOutDuration))
+    }
+    let audioMix = AVMutableAudioMix()
+    audioMix.inputParameters = [volumeParameters]
+
+    let output = AVAssetReaderAudioMixOutput(
+        audioTracks: [compositionTrack],
+        audioSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: recapVideoAudioSampleRate,
+            AVNumberOfChannelsKey: recapVideoAudioChannelCount,
+        ]
+    )
+    output.audioMix = audioMix
+    return (try AVAssetReader(asset: composition), output)
+}
+
+/// pages の position の時点の絵を、attributes の大きさの動画の 1 コマに描いて返す
+@MainActor private func renderRecapVideoFrame(pages: [any RecapPage], position: RecapPlaybackPosition, tuning: RecapTuning, attributes: CVPixelBufferCreationAttributes) throws -> CVReadOnlyPixelBuffer {
+    let pixelBuffer = try CVMutablePixelBuffer(attributes)
+    try pixelBuffer.withUnsafeBuffer { buffer in
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        guard
+            let context = CGContext(
+                data: CVPixelBufferGetBaseAddress(buffer),
+                width: attributes.size.width,
+                height: attributes.size.height,
+                bitsPerComponent: 8,
+                bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                // kCVPixelFormatType_32BGRA の並び
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+            )
+        else {
+            throw RecapVideoError.renderFailed
+        }
+        drawRecapContent(
+            content: RecapFrameView(pages: pages, position: position, tuning: tuning, size: CGSize(width: attributes.size.width, height: attributes.size.height)),
+            context: context
+        )
+    }
+    return CVReadOnlyPixelBuffer(pixelBuffer)
+}

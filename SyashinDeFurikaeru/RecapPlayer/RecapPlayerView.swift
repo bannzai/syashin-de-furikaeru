@@ -5,13 +5,13 @@ import UIKit
 /// 0.3: iOS の標準の長押しの判定 (UILongPressGestureRecognizer の minimumPressDuration の既定 0.5 秒) より短くし、止めたつもりの操作がページを送らないようにした見当
 nonisolated let recapTapMaximumSeconds = 0.3
 
-/// ページだけの要素 (ページのボタン RecapPage.action と 12 選の写真の枠) を押せるようになる濃さ。これより薄い間 (ページが切り替わって要素が現れる途中) は、その場所もほかの場所と同じにページを送る・戻す。
+/// ページだけの要素 (ページのボタン RecapPage.actions と 12 選の写真の枠) を押せるようになる濃さ。これより薄い間 (ページが切り替わって要素が現れる途中) は、その場所もほかの場所と同じにページを送る・戻す。
 /// 0.5: 切り替わりの進み具合 (recapTransitionProgress) が半分を過ぎた所で、要素が半分見えている。濃さが 0 より大きいだけでは、続けてタップしてページを飛ばした指が、ほぼ透明な要素を押してしまうため
 nonisolated let recapPageContentTouchMinimumOpacity = 0.5
 
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
 /// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。12 選のページでは、写真の枠のタップでその枠を選び直すシートを開く。
-/// ページが求めるボタン (RecapPage.action) を画面の下に出し、最後のページでは形を選んだまとめの画像を共有シートに渡す。pages は 1 ページ以上を渡す。
+/// ページが求めるボタン (RecapPage.actions) を画面の下に出し、最後のページでは形を選んだまとめの画像か、書き出した振り返りの動画を共有シートに渡す。pages は 1 ページ以上を渡す。
 /// 設定の「音楽」が入の時は、画面が出ている間に曲を流し続け、アプリが前に出ていない間だけ曲を止める (指・長押し・シートでページの進み方を止めている間も流す)
 struct RecapPlayerView: View {
     /// 振り返りのページの並び
@@ -24,8 +24,12 @@ struct RecapPlayerView: View {
     @State private var clock: RecapPlaybackClock
     /// 指を置いた時刻。指が離れている時は nil
     @State private var touchStartDate: Date?
-    /// 共有シートに渡しているまとめの画像のファイル。共有シートを開いている間だけ値があり、閉じると nil に戻す
-    @State private var sharedPageImageURL: URL?
+    /// 共有シートに渡しているファイル (まとめの画像か振り返りの動画)。共有シートを開いている間だけ値があり、閉じると nil に戻す
+    @State private var sharedFileURL: URL?
+    /// 振り返りの動画を書き出しているか。書き出し中の表示 (RecapVideoExportView) を出している間だけ true
+    @State private var isExportingVideo = false
+    /// 動画を書き出せなかったことを伝えるアラートを出しているか
+    @State private var isShowingVideoExportFailure = false
     /// 最後のページで選んでいる、まとめの画像の形
     @State private var selectedShareLayout = ShareSummaryPage.firstLayout
     /// 12 選の写真を入れ替えるシートに渡しているページ。シートを開いている間だけ値があり、閉じると nil に戻す
@@ -34,7 +38,7 @@ struct RecapPlayerView: View {
     @State private var swappingYearHighlightSlotIndex: Int?
     /// ページの絵 (RecapFrameView) の、画面全体 (.global) の座標での位置と大きさ。ページのボタンの位置をページの絵の座標に直すのに使う
     @State private var recapFrameGlobalFrame: CGRect = .zero
-    /// ページのボタン (RecapPage.action) ごとの、画面全体 (.global) の座標での位置と大きさ。ボタンを出しているページで測る
+    /// ページのボタン (RecapPage.actions) ごとの、画面全体 (.global) の座標での位置と大きさ。ボタンを出しているページで測る
     @State private var pageActionGlobalFrames: [RecapPageAction: CGRect] = [:]
     /// 閉じるボタンを押した時に呼ぶ。呼び出し側が振り返りを閉じる
     let onClose: () -> Void
@@ -143,23 +147,49 @@ struct RecapPlayerView: View {
                     // 8: 安全な領域の上の端 (状態表示の下) に線が付きすぎない最小の見当
                     .padding(.top, 8)
                 }
-                if pages.indices.contains(position.pageIndex), let action = pages[position.pageIndex].action {
-                    pageActionButton(action: action, pageIndex: position.pageIndex)
-                        .opacity(recapPageActionOpacity(pages: pages, position: position, tuning: tuning))
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .padding(.horizontal, recapMockSideMargin)
-                        // 16: 安全な領域の下の端 (ホームインジケータの上) からボタンを離す見当
-                        .padding(.bottom, 16)
+                if pages.indices.contains(position.pageIndex) {
+                    // 10: 2 つのボタンが 1 つに見えず、文字の入る幅を減らしすぎない間の見当
+                    HStack(spacing: 10) {
+                        ForEach(pages[position.pageIndex].actions, id: \.self) { action in
+                            pageActionButton(action: action, pageIndex: position.pageIndex)
+                        }
+                    }
+                    .opacity(recapPageActionOpacity(pages: pages, position: position, tuning: tuning))
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.horizontal, recapMockSideMargin)
+                    // 16: 安全な領域の下の端 (ホームインジケータの上) からボタンを離す見当
+                    .padding(.bottom, 16)
                 }
             }
         }
+        .overlay {
+            if isExportingVideo {
+                RecapVideoExportView(
+                    pages: pages.filter(\.isIncludedInVideo),
+                    tuning: tuning,
+                    // 設定の「音楽」を切っている時は、動画にも音を入れない。音の無い動画を共有したい人が選べる手段になる
+                    musicURL: isMusicEnabled ? Bundle.main.url(forResource: recapMusicResourceName, withExtension: "m4a") : nil,
+                    onFinish: { finishVideoExport(fileURL: $0) },
+                    onCancel: { cancelVideoExport() }
+                )
+            }
+        }
         .statusBarHidden()
+        // ja: 動画を作れませんでした
+        .alert("Couldn't make the video", isPresented: $isShowingVideoExportFailure) {
+            // ja: OK
+            Button("OK", role: .cancel) {}
+                .accessibilityIdentifier("recap_video_failed_ok")
+        } message: {
+            // ja: 作り終わるまでこの画面を開いたまま、もう一度試してください。続く時は iPhone の空き容量を確かめてください。
+            Text("Keep this screen open until it's done and try again. If it keeps happening, check that your iPhone has free storage.")
+        }
         .sheet(
             isPresented: Binding(
-                get: { sharedPageImageURL != nil },
+                get: { sharedFileURL != nil },
                 set: { isPresented in
                     if !isPresented {
-                        removeSharedPageImage()
+                        removeSharedFile()
                     }
                 }
             ),
@@ -167,9 +197,9 @@ struct RecapPlayerView: View {
                 clock.resume(reason: .sharing, now: .now)
             }
         ) {
-            if let sharedPageImageURL {
-                RecapShareSheet(fileURL: sharedPageImageURL) {
-                    removeSharedPageImage()
+            if let sharedFileURL {
+                RecapShareSheet(fileURL: sharedFileURL) {
+                    removeSharedFile()
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -224,11 +254,35 @@ struct RecapPlayerView: View {
                 page: page,
                 tuning: tuning,
                 directory: .temporaryDirectory,
-                fileName: "\(sharedRecapPageImagePrefix)\(selectedShareLayout.rawValue).png"
+                fileName: "\(sharedRecapFilePrefix)page-\(selectedShareLayout.rawValue).png"
             )
         else { return }
         clock.pause(reason: .sharing, now: .now)
-        sharedPageImageURL = fileURL
+        sharedFileURL = fileURL
+    }
+
+    /// 時計を止めて、振り返りの動画の書き出し (RecapVideoExportView) を始める。書き出している間は何もしない
+    private func startVideoExport() {
+        clock.pause(reason: .exportingVideo, now: .now)
+        isExportingVideo = true
+    }
+
+    /// 書き出しの表示を消し、書き出した動画 fileURL の共有シートを開く。fileURL が nil (書き出せなかった) の時は、書き出せなかったことを伝える
+    private func finishVideoExport(fileURL: URL?) {
+        isExportingVideo = false
+        if let fileURL {
+            clock.pause(reason: .sharing, now: .now)
+            sharedFileURL = fileURL
+        } else {
+            isShowingVideoExportFailure = true
+        }
+        clock.resume(reason: .exportingVideo, now: .now)
+    }
+
+    /// 書き出しの表示を消して、書き出しを取り消す (表示が消えると RecapVideoExportView が書き出しを取り消す)
+    private func cancelVideoExport() {
+        isExportingVideo = false
+        clock.resume(reason: .exportingVideo, now: .now)
     }
 
     /// page の 12 選を選び直すシートを、slotIndex の枠 (nil の時は先に枠を選ぶ画面) から開き、開いている間は時計を止める (シートを閉じると sheet の onDismiss が理由を外す)
@@ -238,13 +292,13 @@ struct RecapPlayerView: View {
         swappingYearHighlightsPage = page
     }
 
-    /// 共有シートに渡した画像のファイルを消し、共有シートを閉じる。共有しても取りやめても消す (共有に渡した画像のファイルは共有シートを閉じたら消す決まり。.claude/rules/keep-photo-data-within-apple.md)。
+    /// 共有シートに渡したファイルを消し、共有シートを閉じる。共有しても取りやめても消す (共有に渡したファイルは共有シートを閉じたら消す決まり。.claude/rules/keep-photo-data-within-apple.md)。
     /// ファイルが既に無い時も共有シートを閉じる
-    private func removeSharedPageImage() {
-        if let sharedPageImageURL {
-            try? FileManager.default.removeItem(at: sharedPageImageURL)
+    private func removeSharedFile() {
+        if let sharedFileURL {
+            try? FileManager.default.removeItem(at: sharedFileURL)
         }
-        sharedPageImageURL = nil
+        sharedFileURL = nil
     }
 
     /// pageIndex のページが求める操作 action のボタンの見た目。ページの絵の上に重ね、共有する画像には入れない。
@@ -262,14 +316,23 @@ struct RecapPlayerView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("recap_swap_year_highlight")
             case .shareSummaryImage:
-                // ja: まとめの画像を共有
+                // ja: 画像を共有
                 // モックの白い台は載せない。台が画面の下に重い白い塊を作り、上の札が浮いて寂しく見えたため (Carbon の見た目のレビューの指摘)
-                Label("Share your recap image", systemImage: "square.and.arrow.up")
+                Label("Share image", systemImage: "photo")
                     .modifier(RecapCapsuleButtonLabel(style: .filled))
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("recap_share_summary_image")
+            case .shareVideo:
+                // ja: 動画を共有
+                Label("Share video", systemImage: "video")
+                    .modifier(RecapCapsuleButtonLabel(style: .filled))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("recap_share_video")
             }
         }
+        .lineLimit(1)
+        // 0.7: 文字の大きさの設定を上げた時も、2 つ並べたボタンの文字が 1 行に収まるまで縮められる見当
+        .minimumScaleFactor(0.7)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { performPageAction(action: action, pageIndex: pageIndex) }
         .onGeometryChange(for: CGRect.self) {
@@ -282,7 +345,7 @@ struct RecapPlayerView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    /// pageIndex のページのボタン action を押した時の操作。12 選のページでは選び直すシートを枠を選ぶ画面から開き、最後のページでは選んでいる形のまとめの画像を共有する。
+    /// pageIndex のページのボタン action を押した時の操作。12 選のページでは選び直すシートを枠を選ぶ画面から開き、最後のページでは選んでいる形のまとめの画像を共有するか、振り返りの動画の書き出しを始める。
     /// pageIndex のページが action に合うページでない時は何もしない
     private func performPageAction(action: RecapPageAction, pageIndex: Int) {
         guard pages.indices.contains(pageIndex) else { return }
@@ -293,6 +356,8 @@ struct RecapPlayerView: View {
         case .shareSummaryImage:
             guard let page = pages[pageIndex] as? ShareSummaryPage else { return }
             shareSummaryImage(page: page)
+        case .shareVideo:
+            startVideoExport()
         }
     }
 
@@ -340,7 +405,7 @@ struct RecapPlayerView: View {
                     location: value.location,
                     size: size,
                     pressedSeconds: now.timeIntervalSince(touchStartDate),
-                    actionFrame: page.action.flatMap { pageActionGlobalFrames[$0] }?.offsetBy(dx: -recapFrameGlobalFrame.minX, dy: -recapFrameGlobalFrame.minY),
+                    actionFrames: pageActionGlobalFrames.mapValues { $0.offsetBy(dx: -recapFrameGlobalFrame.minX, dy: -recapFrameGlobalFrame.minY) },
                     // 指を置いた時にページの進み方を止めているため、今の位置の濃さは触れた時の濃さと同じ
                     contentOpacity: recapPageActionOpacity(pages: pages, position: clock.position(now: now, pageDurationSeconds: tuning.pageDurationSeconds), tuning: tuning)
                 ) {
@@ -401,7 +466,7 @@ nonisolated func recapTouchAction(touchX: Double, width: Double, pressedSeconds:
 
 /// 振り返りの画面を指で触って離した時に、何をするか
 nonisolated enum RecapTouchTarget: Equatable, Sendable {
-    /// ページのボタン (RecapPage.action) を押した
+    /// ページのボタン (RecapPage.actions の 1 つ) を押した
     case pageAction(RecapPageAction)
     /// 12 選のページの写真の枠 (12 選の中の位置。0 から) を押した
     case yearHighlightSlot(Int)
@@ -411,16 +476,16 @@ nonisolated enum RecapTouchTarget: Equatable, Sendable {
 
 /// page (今のページ。ページの絵の大きさ size) の上の startLocation で触れ、location で離した (どちらもページの絵の座標) 時の操作。pressedSeconds は押していた秒数。
 /// contentOpacity は触れた時のページだけの要素 (ページのボタンと 12 選の写真の枠) の濃さで、recapPageContentTouchMinimumOpacity 以上の時だけ要素を押せる。
-/// ページのボタン (位置 actionFrame はページの絵の座標。ボタンが無いページは nil) の上で触れた時は SwiftUI の Button と同じく、
-/// ボタンの上で離せば押していた長さにかかわらずボタンを返し、ボタンの外で離せば recapTouchAction の .none (何もしない) を返す。
+/// page のボタン (操作ごとの位置 actionFrames はページの絵の座標。page に無い操作の位置は使わない) の上で触れた時は SwiftUI の Button と同じく、
+/// 同じボタンの上で離せば押していた長さにかかわらずそのボタンを返し、外 (隣のボタンを含む) で離せば recapTouchAction の .none (何もしない) を返す。
 /// それ以外は、短いタップ (recapTapMaximumSeconds 秒より短い) なら 12 選のページの写真の枠の上でその枠を、ほかは recapTouchAction を返し、長押しは recapTouchAction (ページを変えない) を返す。
 /// ボタンは写真の枠とページを送る操作より優先する。要素がまだ薄い間 (ページが切り替わって要素が現れる途中) は、ボタンと写真の枠の場所もほかの場所と同じに扱う
 nonisolated func recapTouchTarget(
-    page: any RecapPage, startLocation: CGPoint, location: CGPoint, size: CGSize, pressedSeconds: Double, actionFrame: CGRect?, contentOpacity: Double
+    page: any RecapPage, startLocation: CGPoint, location: CGPoint, size: CGSize, pressedSeconds: Double, actionFrames: [RecapPageAction: CGRect], contentOpacity: Double
 ) -> RecapTouchTarget {
     let contentIsTouchable = contentOpacity >= recapPageContentTouchMinimumOpacity
-    if let action = page.action, let actionFrame, contentIsTouchable, actionFrame.contains(startLocation) {
-        return actionFrame.contains(location) ? .pageAction(action) : .page(.none)
+    if contentIsTouchable, let action = page.actions.first(where: { actionFrames[$0]?.contains(startLocation) == true }) {
+        return actionFrames[action]?.contains(location) == true ? .pageAction(action) : .page(.none)
     }
     guard pressedSeconds < recapTapMaximumSeconds else {
         return .page(recapTouchAction(touchX: location.x, width: size.width, pressedSeconds: pressedSeconds))
@@ -442,7 +507,7 @@ nonisolated func recapPageProgress(pageIndex: Int, position: RecapPlaybackPositi
     return min(position.elapsedSeconds / max(pageDurationSeconds, minimumRecapPageDurationSeconds), 1)
 }
 
-/// pages の position の時点の、今のページのボタン (RecapPage.action) の濃さ (0〜1)。
+/// pages の position の時点の、今のページのボタン (RecapPage.actions) の濃さ (0〜1)。
 /// ページが切り替わる間は、今のページだけの要素 (RecapFrameAppearance.contentOpacity) と同じ進み具合で現れ、前のページの絵の上にボタンだけが先に出ないようにする
 nonisolated func recapPageActionOpacity(pages: [any RecapPage], position: RecapPlaybackPosition, tuning: RecapTuning) -> Double {
     recapFrameAppearance(pages: pages, position: position, tuning: tuning).contentOpacity

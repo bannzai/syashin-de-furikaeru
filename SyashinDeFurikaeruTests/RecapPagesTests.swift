@@ -183,7 +183,7 @@ struct RecapPagesTests {
         #expect(summary.photoCount == 3)
         #expect(summary.busiestMonth == 1)
         let share = try #require(result[6] as? ShareSummaryPage)
-        #expect(share.action == .shareSummaryImage)
+        #expect(share.actions == [.shareSummaryImage, .shareVideo])
         #expect(share.highlights == summary.highlights)
         #expect(share.photoCount == 3)
         #expect(share.monthlyCounts == [2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
@@ -285,7 +285,7 @@ struct RecapPagesTests {
         )
         #expect(yearPage.highlights.map(\.assetLocalIdentifier) == ["photo-1-10"])
         #expect(yearPage.monthlyEvaluations.map { $0.map(\.assetLocalIdentifier) } == [["photo-1-20", "photo-1-10"], [], ["photo-3-10"], [], [], [], [], [], [], [], [], []])
-        #expect(yearPage.action == .swapYearHighlight)
+        #expect(yearPage.actions == [.swapYearHighlight])
     }
 
     /// ページに描く写真は、月ごとのハイライトと 12 選の写真で、写真ライブラリに無い写真は含まない

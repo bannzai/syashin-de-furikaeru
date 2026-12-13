@@ -112,6 +112,11 @@ nonisolated struct PeoplePage: RecapPage {
         "People"
     }
 
+    /// 顔を調べ終えていれば動画に入れる。調べている間は、探している途中の画面が共有した相手に渡る動画に残るため入れない
+    var isIncludedInVideo: Bool {
+        people != nil
+    }
+
     /// 動く要素は無い (前のページの四角は消えていく)
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
         []

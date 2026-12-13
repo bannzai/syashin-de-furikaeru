@@ -129,15 +129,15 @@ struct RecapPageImageTests {
         #expect(image.height == 80)
     }
 
-    /// 起動した時に、共有シートに渡したページの画像だけを消し、ほかのファイルは残す
-    @Test func removeLeftoverSharedRecapPageImagesRemovesOnlyPageImages() throws {
+    /// 起動した時に、共有シートに渡したまとめの画像と振り返りの動画だけを消し、ほかのファイルは残す
+    @Test func removeLeftoverSharedRecapFilesRemovesOnlySharedFiles() throws {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for name in ["\(sharedRecapPageImagePrefix)4.png", "\(sharedRecapPageImagePrefix)8.png", "other.png", "\(sharedRecapPageImagePrefix)4.txt"] {
+        for name in ["\(sharedRecapFilePrefix)page-grid.png", "\(sharedRecapFilePrefix)video.mp4", "other.png", "other.mp4", "\(sharedRecapFilePrefix)4.txt"] {
             try Data().write(to: directory.appending(path: name))
         }
-        removeLeftoverSharedRecapPageImages(directory: directory)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).sorted() == ["other.png", "\(sharedRecapPageImagePrefix)4.txt"])
+        removeLeftoverSharedRecapFiles(directory: directory)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).sorted() == ["other.mp4", "other.png", "\(sharedRecapFilePrefix)4.txt"])
     }
 }
 

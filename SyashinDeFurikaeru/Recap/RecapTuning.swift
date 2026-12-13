@@ -72,10 +72,14 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var minimumFaceSidePixels: Double
     /// 同じ人とみなす近さ。2 つの顔の数値のコサイン類似度 (-1〜1) がこの値以上なら同じ人の顔としてつなぐ
     var sameFaceSimilarity: Double
-    /// 書き出す画像の幅 (ピクセル)。共有するまとめの画像の縦は、形の縦横の比から決める
+    /// 書き出す画像と動画の幅 (ピクセル)。共有するまとめの画像の縦は、形の縦横の比から決める
     var exportPixelWidth: Int
-    /// 振り返りのページ 1 枚を画像に描く時の高さ (ピクセル)。共有する画像には使わず、ページの見た目を確かめるテストの画像だけに使うため、開発者メニューでは変えない
+    /// 振り返りの動画の縦 (ピクセル)。横は exportPixelWidth。共有するまとめの画像には使わない
     var exportPixelHeight: Int
+    /// 振り返りの動画の 1 秒あたりのコマ数
+    var videoFramesPerSecond: Int
+    /// 振り返りの動画の終わりで、曲の大きさを 0 まで下げるのにかける秒数。0 なら下げずに終わる
+    var videoMusicFadeOutSeconds: Double
 }
 
 /// 月ごとの写真のページ (ページ 2) の、月ごとの枚数の見せ方
@@ -176,8 +180,12 @@ extension RecapTuning {
         // 0.52: 同じ公開の写真で、正解の付いた別の人の顔の組 (28,421 組) の類似度の最大が 0.457 で、別の人が混ざらない近さ (0.48〜0.64) の内側。
         // 出るべき人の 34/36 が出た (今までの 0.40 は 25/36 で、別の人が混ざった束が 3 つ)。顔の数を 4 倍にすると混ざらない近さの下限が 0.46 から 0.48 に上がったため、下限から間を空けた (issue #92)
         sameFaceSimilarity: 0.52,
-        // 1080: SNS の縦長の画像でよく使われる幅。1920: 1080 の幅で縦長の画面 (9:16) と同じ形にし、ページの見た目を画面と同じ比で確かめる
+        // 1080: SNS の縦長の画像と動画でよく使われる幅。1920: 1080 の幅で SNS の縦長の動画の形 (9:16) にする
         exportPixelWidth: 1080,
-        exportPixelHeight: 1920
+        exportPixelHeight: 1920,
+        // 30: ページのいちばん長い動き (countUpSeconds) が 36 コマになり、なめらかに見える見当。60 にすると描くコマが 2 倍になり、書き出しを待つ時間が延びる
+        videoFramesPerSecond: 30,
+        // 2: 曲が途中で急に切れて聞こえない見当で、最後の 1 ページ (pageDurationSeconds) の中に収まる長さ。実機で聴いて決め直す
+        videoMusicFadeOutSeconds: 2
     )
 }

@@ -200,8 +200,8 @@ nonisolated struct YearHighlightsPage: RecapPage {
     }
 
     /// 写真を入れ替えるボタンを出す
-    var action: RecapPageAction? {
-        .swapYearHighlight
+    var actions: [RecapPageAction] {
+        [.swapYearHighlight]
     }
 
     /// 左上の枚数の数字
@@ -489,9 +489,14 @@ nonisolated struct ShareSummaryPage: RecapPage {
         "Share"
     }
 
-    /// 選んだ形の画像を共有するボタンを出す
-    var action: RecapPageAction? {
-        .shareSummaryImage
+    /// 選んだ形の画像を共有するボタンと、振り返りの動画を共有するボタンを出す
+    var actions: [RecapPageAction] {
+        [.shareSummaryImage, .shareVideo]
+    }
+
+    /// 動画に入れない (共有のボタンのページで、振り返りの中身ではないため)
+    var isIncludedInVideo: Bool {
+        false
     }
 
     /// 動く要素は無い (形の画像は入れ物が重ねる一覧で入れ替わるため、ページの間で形を変えて動かす要素を置かない)
