@@ -13,7 +13,7 @@ nonisolated extension RecapColor {
     static let lime = RecapColor(hex: 0xC6F432)
     /// 青。ページ 2 の背景
     static let blue = RecapColor(hex: 0x2B2BF0)
-    /// 桃色。いちばん多い月の数字と棒・1 年のひとことの札・ページ 7 の進み具合の線
+    /// 桃色。いちばん多い月の数字と棒とタイル・1 年のひとことの札・ページ 7 の進み具合の線
     static let pink = RecapColor(hex: 0xFF3EA5)
     /// 薄紫。ページ 7 の 2 つ目の札
     static let lavender = RecapColor(hex: 0xC4A8FF)
@@ -35,6 +35,27 @@ nonisolated extension RecapColor {
     init(hex: UInt32) {
         self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
+}
+
+/// background の地に書く文字の色として、黒 (ink) と白 (white) のうち、地との明るさの比 (WCAG 2 のコントラスト比) が大きい方を返す。
+/// 地の色が枚数などで変わる面で、どの地でも文字を読めるようにするため
+nonisolated func recapReadableTextColor(background: RecapColor) -> RecapColor {
+    recapContrastRatio(color: background, otherColor: .ink) >= recapContrastRatio(color: background, otherColor: .white) ? .ink : .white
+}
+
+/// color と otherColor の明るさの比 (1〜21)。WCAG 2 の contrast ratio の式 (https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio ) で、2 つを入れ替えても同じ値
+nonisolated func recapContrastRatio(color: RecapColor, otherColor: RecapColor) -> Double {
+    // 0.05: WCAG 2 の式が明るさに足す値 (画面の映り込みの見込み)
+    (max(recapRelativeLuminance(color: color), recapRelativeLuminance(color: otherColor)) + 0.05) / (min(recapRelativeLuminance(color: color), recapRelativeLuminance(color: otherColor)) + 0.05)
+}
+
+/// color の相対的な明るさ (0〜1)。WCAG 2 の relative luminance の式 (https://www.w3.org/TR/WCAG22/#dfn-relative-luminance ) で、sRGB の成分を線形の値に戻して重みを掛けて足す
+nonisolated func recapRelativeLuminance(color: RecapColor) -> Double {
+    // 0.04045・12.92・0.055・1.055・2.4: sRGB の成分を線形の値に戻す式の定数。0.2126・0.7152・0.0722: 赤・緑・青の重み (どちらも WCAG 2 の式のまま)
+    func linear(component: Double) -> Double {
+        component <= 0.04045 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * linear(component: color.red) + 0.7152 * linear(component: color.green) + 0.0722 * linear(component: color.blue)
 }
 
 /// アプリに同梱した書体 (出どころとライセンスは assets/CREDITS.md)。rawValue は書体のファイルの PostScript 名で、ファイル名 (拡張子 .ttf を除く) も同じにしてある

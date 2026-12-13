@@ -88,6 +88,7 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
         generateYearComment: skipsPCC ? { @Sendable (_: String, _: String) async throws -> String in sampleRecapYearComment } : base.generateYearComment,
         unavailableReason: skipsPCC ? { @Sendable () -> RecapUnavailableReason? in nil } : base.unavailableReason,
         placeName: base.placeName,
+        loadLandRings: base.loadLandRings,
         detectFaces: usesPhotoLibrary
             ? { @Sendable (assetLocalIdentifier: String, gateLongEdgePixels: Int) async throws -> [DetectedFace] in
                 try await libraryPhotoFaces(
