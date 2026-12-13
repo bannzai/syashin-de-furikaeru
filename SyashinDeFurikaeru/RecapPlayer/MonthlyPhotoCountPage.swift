@@ -163,7 +163,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                         tileShape.strokeBorder(RecapColor.white.color.opacity(0.3), lineWidth: recapScaled(mockPoints: 2, size: size))
                     }
                 }
-                // 0.6: 現れ始めのタイルの大きさ。小さく出て弾むように広がって見える見当
+                // 0.6: 現れ始めのタイルの大きさ。小さく出て広がりながら現れて見える見当
                 .scaleEffect(0.6 + 0.4 * progress)
                 .opacity(progress)
                 .offset(x: tileFrame.minX, y: tileFrame.minY)
