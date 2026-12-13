@@ -234,6 +234,22 @@ nonisolated struct LoadRecapPeopleMetrics: Encodable {
     let finalPhotoCounts: [Int]
 }
 
+/// 写真ごとの顔を調べた結果を保存する置き場 (PhotoFacesStore) を、写真ライブラリの大きさで読み書きした結果
+nonisolated struct PhotoFacesStoreMetrics: Encodable {
+    /// 写真ごとの顔の付け方。measured は写真の組の写真に測った顔を付け、ほかの写真は顔なし。twoFacesEveryPhoto は全部の写真に顔を 2 つずつ付ける (顔の多い写真ライブラリの見当)
+    let faces: String
+    /// 保存した写真の枚数
+    let photoCount: Int
+    /// 保存した顔の数
+    let faceCount: Int
+    /// 全部の写真の結果を 1 回で保存した秒数
+    let saveSeconds: Double
+    /// 保存したファイルを、次にアプリを開いた時と同じく新しい置き場で読んで整えた秒数
+    let prepareSeconds: Double
+    /// 保存したファイルのバイト数
+    let fileBytes: Int
+}
+
 /// 束ねる計算の時間を、顔の数を変えて測った結果
 nonisolated struct ScaleMetrics: Encodable {
     /// 束ね方の名前
@@ -284,6 +300,8 @@ nonisolated struct MeasurementSummary: Encodable {
     let scanOrder: [ScanOrderMetrics]
     /// アプリの loadRecapPeople を動かした結果
     let loadRecapPeople: [LoadRecapPeopleMetrics]
+    /// 顔を調べた結果を保存する置き場の読み書き
+    let photoFacesStore: [PhotoFacesStoreMetrics]
 }
 
 /// 乱数の種から同じ並びを返す乱数 (SplitMix64)。測るたびに同じ結果にするため
@@ -757,6 +775,7 @@ func measure(arguments: [String]) async throws {
     let scannedFractions = [0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0]
     var scanOrderResults: [String: [Double: [(scannedDataset: Int, found: Double, shown: Int, mixed: Int)]]] = [:]
     var loadRecapPeopleMetrics: [LoadRecapPeopleMetrics] = []
+    var photoFacesStoreMetrics: [PhotoFacesStoreMetrics] = []
     // 5: 乱数の種を変えて繰り返す回数。写真の組の写真を 1 年に散らす置き方による揺れをならす見当 (上の写真ライブラリの計測と同じ)
     for seed in 0..<5 {
         var generator = SeededGenerator(state: UInt64(seed))
@@ -802,6 +821,33 @@ func measure(arguments: [String]) async throws {
                         sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount, peopleCount: tuning.peopleCount
                     ).map(\.photoCount),
                 finalPhotoCounts: finalPeople.map(\.photoCount)))
+
+        // 保存する置き場の読み書き: 1 つ目の種の写真ライブラリで、全部の写真の結果を保存して、新しい置き場で読み直す
+        if seed == 0 {
+            for facePlacement in ["measured", "twoFacesEveryPhoto"] {
+                let storeFileURL = FileManager.default.temporaryDirectory.appendingPathComponent("face-measurement-store-\(facePlacement)/faces.plist")
+                let version = currentPhotoFacesVersion(faceGateLongEdgePixels: tuning.faceGateLongEdgePixels)
+                let store = PhotoFacesStore(fileURL: storeFileURL)
+                await store.prepare(photos: libraryPhotos, version: version)
+                var storedFaceCount = 0
+                for (photoIndex, photo) in libraryPhotos.enumerated() {
+                    let photoFaces =
+                        facePlacement == "measured"
+                        ? Int(photo.localIdentifier).map { (facesByPhoto[$0] ?? []).map { faces[$0].face } } ?? []
+                        : (0..<2).map { faces[(photoIndex * 2 + $0) % faces.count].face }
+                    storedFaceCount += photoFaces.count
+                    _ = try await store.faces(assetLocalIdentifier: photo.localIdentifier) { _ in photoFaces }
+                }
+                let (_, saveSeconds) = await timed { try? await store.save() }
+                let (_, prepareSeconds) = await timed { await PhotoFacesStore(fileURL: storeFileURL).prepare(photos: libraryPhotos, version: version) }
+                photoFacesStoreMetrics.append(
+                    PhotoFacesStoreMetrics(
+                        faces: facePlacement, photoCount: libraryPhotos.count, faceCount: storedFaceCount, saveSeconds: saveSeconds, prepareSeconds: prepareSeconds,
+                        fileBytes: try storeFileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0))
+                // 測った顔の数値を runner に残さない (顔の数値は測る間だけ扱う)
+                try FileManager.default.removeItem(at: storeFileURL.deletingLastPathComponent())
+            }
+        }
     }
     let scanOrderMetrics = ["evenly", "taken"].flatMap { order in
         scannedFractions.map { fraction in
@@ -860,7 +906,8 @@ func measure(arguments: [String]) async throws {
         ),
         gate: gateMetrics,
         scanOrder: scanOrderMetrics,
-        loadRecapPeople: loadRecapPeopleMetrics
+        loadRecapPeople: loadRecapPeopleMetrics,
+        photoFacesStore: photoFacesStoreMetrics
     )
     try FileManager.default.createDirectory(at: resultDirectory, withIntermediateDirectories: true)
     let encoder = JSONEncoder()
@@ -933,6 +980,10 @@ func measure(arguments: [String]) async throws {
         lines.append(
             "| \(row.seed) | \(row.peopleUpdates) | \(row.firstPersonScannedPhotos.map(String.init) ?? "-") | \(row.finalMatchesGroupFaces) | \(row.finalPhotoCounts.map(String.init).joined(separator: ", ")) |"
         )
+    }
+    lines += ["", "| 保存する顔 | 写真 | 顔 | 保存の秒 | 読み直しの秒 | ファイルのバイト数 |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for row in photoFacesStoreMetrics {
+        lines.append(String(format: "| %@ | %d | %d | %.3f | %.3f | %d |", row.faces, row.photoCount, row.faceCount, row.saveSeconds, row.prepareSeconds, row.fileBytes))
     }
     lines += ["", "| 束ね方 | 顔の数 | 秒 |", "| --- | ---: | ---: |"]
     for row in scaleMetrics {

@@ -1,10 +1,11 @@
 import Accelerate
 import CoreGraphics
 import Foundation
+import Vision
 
 /// 写真の中で見つけた 1 つの顔。端末の中だけで作り、端末の外へ送らない。
 /// 次にアプリを開いた時に調べ直さないよう端末の中にだけ保存する (PhotoFacesStore。端末のバックアップから外し、設定から消せる)
-nonisolated struct DetectedFace: Codable, Equatable, Sendable {
+nonisolated struct DetectedFace: Equatable, Sendable {
     /// 顔が写っている写真の、写真ライブラリの識別子
     let assetLocalIdentifier: String
     /// 人を見分けるための顔の数値 (同梱した顔のモデル SFace が返す 128 個の数値)。同じ人の顔ほど向きが近い
@@ -13,6 +14,41 @@ nonisolated struct DetectedFace: Codable, Equatable, Sendable {
     let boundingBox: CGRect
     /// 顔の枠の長い辺の、顔を見つけた画像 (長辺 facePhotoLongEdgePixels) の上でのピクセル数
     let sidePixels: Double
+}
+
+/// 端末の中に保存する形。顔の数値は 128 個の数を 1 つずつではなく、まとめて 1 つのバイト列 (Float の 4 バイトを並べたもの) にして書く。
+/// 数を 1 つずつ書くと、保存するファイルの中で数の 1 つ 1 つが別の値になり、写真 20,000 枚分の読み書きが遅くなるため
+nonisolated extension DetectedFace: Codable {
+    /// 保存する時のキー
+    private enum CodingKeys: String, CodingKey {
+        case assetLocalIdentifier
+        case feature
+        case boundingBox
+        case sidePixels
+    }
+
+    /// 保存した形から読む。memberwise initializer を残すため extension に書いている
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let featureData = try container.decode(Data.self, forKey: .feature)
+        guard featureData.count.isMultiple(of: MemoryLayout<Float>.size) else {
+            throw DecodingError.dataCorruptedError(forKey: .feature, in: container, debugDescription: "顔の数値のバイト数が Float の大きさの倍数でない")
+        }
+        self.init(
+            assetLocalIdentifier: try container.decode(String.self, forKey: .assetLocalIdentifier),
+            feature: featurePrintValues(data: featureData, elementType: .float),
+            boundingBox: try container.decode(CGRect.self, forKey: .boundingBox),
+            sidePixels: try container.decode(Double.self, forKey: .sidePixels))
+    }
+
+    /// 保存する形に書く
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(assetLocalIdentifier, forKey: .assetLocalIdentifier)
+        try container.encode(feature.withUnsafeBytes { Data($0) }, forKey: .feature)
+        try container.encode(boundingBox, forKey: .boundingBox)
+        try container.encode(sidePixels, forKey: .sidePixels)
+    }
 }
 
 /// 振り返りのページ 4 に出す、一緒に写った 1 人

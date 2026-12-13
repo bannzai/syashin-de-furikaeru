@@ -122,6 +122,52 @@ struct PhotoFacesStoreTests {
         #expect(try PropertyListDecoder().decode(SavedPhotoFaces.self, from: Data(contentsOf: fileURL)).entries.keys.sorted() == ["a"])
     }
 
+    /// 保存した顔の 1 つを、顔の数値をバイト列のまま読み書きする形。DetectedFace と同じキーを持つ
+    private struct SavedFaceBytes: Codable {
+        /// 顔が写っている写真の識別子
+        let assetLocalIdentifier: String
+        /// 顔の数値を並べたバイト列
+        let feature: Data
+        /// 写真の中の顔の枠
+        let boundingBox: CGRect
+        /// 顔の枠の長い辺のピクセル数
+        let sidePixels: Double
+    }
+
+    /// 顔の数値を featureByteCount バイトの 0 にした、保存した顔 1 つ
+    private func savedFace(featureByteCount: Int) throws -> Data {
+        try PropertyListEncoder().encode(
+            SavedFaceBytes(assetLocalIdentifier: "a", feature: Data(count: featureByteCount), boundingBox: CGRect(x: 0, y: 0, width: 1, height: 1), sidePixels: 64))
+    }
+
+    /// 顔の数値 128 個は、1 つのバイト列 (1 つにつき 4 バイト) として保存し、読み戻すと同じ数値に戻る (負の数・小さな数・大きな数を含む)
+    @Test func detectedFaceFeatureIsSavedAsOneByteSequence() throws {
+        let saved = DetectedFace(
+            assetLocalIdentifier: "a",
+            // 128: SFace が返す顔の数値の個数
+            feature: (0..<128).map { [Float(-0.5), 1e-7, Float.greatestFiniteMagnitude, Float($0) / 128][$0 % 4] },
+            boundingBox: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4), sidePixels: 307.2)
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let data = try encoder.encode(saved)
+        #expect(try PropertyListDecoder().decode(DetectedFace.self, from: data) == saved)
+        #expect(try PropertyListDecoder().decode(SavedFaceBytes.self, from: data).feature.count == 128 * MemoryLayout<Float>.size)
+    }
+
+    /// 顔の数値のバイト数が 4 の倍数でない保存は、途中まで読まずに読めないとする (そのファイルは捨てて調べ直す)
+    @Test(arguments: [1, 5, 511])
+    func detectedFaceWithBrokenFeatureIsUnreadable(byteCount: Int) throws {
+        #expect(throws: DecodingError.self) { try PropertyListDecoder().decode(DetectedFace.self, from: try savedFace(featureByteCount: byteCount)) }
+    }
+
+    /// 顔の数値のバイト数が 4 の倍数なら読める (上の読めない場合と隣り合う長さ)
+    @Test(arguments: [0, 4, 512])
+    func detectedFaceWithWholeFeatureIsReadable(byteCount: Int) throws {
+        #expect(
+            try PropertyListDecoder().decode(DetectedFace.self, from: try savedFace(featureByteCount: byteCount)).feature
+                == Array(repeating: 0, count: byteCount / MemoryLayout<Float>.size))
+    }
+
     /// 保存したファイルのディレクトリは端末のバックアップから外す
     @Test func directoryIsExcludedFromBackup() async throws {
         try await saveFacesOfAAndB(store: PhotoFacesStore(fileURL: fileURL), photos: [photo(identifier: "a"), photo(identifier: "b")])
