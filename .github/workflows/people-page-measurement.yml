@@ -97,6 +97,16 @@ jobs:
           xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
             -derivedDataPath tmp/DerivedData-after -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -only-testing:SyashinDeFurikaeruTests/PeoplePageMeasurementTests/addsMeasurementPhotos\(\) $BUILD_SETTINGS
+      - name: 測っている間に、アプリのプロセスが何を待っているかの記録を取り続ける
+        # 測るテストが、落ちずに何十分も 1 枚も進まないことがあった (run 49146652743)。止まった場所を知るため、5 分ごとに全部のスレッドの呼び出しの並びを書く
+        run: |
+          mkdir -p people-page-measurement-results
+          nohup bash -c '
+            while sleep 300; do
+              for pid in $(pgrep -x SyashinDeFurikaeru); do
+                sample "$pid" 2 -mayDie -file "people-page-measurement-results/sample-$(date +%H%M%S)-$pid.txt"
+              done
+            done' > /dev/null 2>&1 &
       - name: 直す前のアプリで測る
         if: ${{ matrix.purpose == 'speed' }}
         timeout-minutes: ${{ matrix.step_minutes }}

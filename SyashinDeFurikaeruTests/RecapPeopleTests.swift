@@ -370,6 +370,18 @@ struct RecapPeopleTests {
             visionFace(boundingBox: .zero, leftPupil: [.zero], rightPupil: [.zero], nose: [.zero], outerLips: [], imageHeight: 100) == nil)
     }
 
+    /// 壊れた目鼻の点 (桁の外れた値・数でない値) の時は、落ちずに nil を返す (simulator の計測で、Vision の返した点からアプリが落ちた。issue #110)。
+    /// 桁が大きくても Int32 に収まる時は、画像の外として 0 で埋めた入力を返す
+    @Test(arguments: [
+        (scale: 1e30, isNil: true),
+        (scale: .infinity, isNil: true),
+        (scale: .nan, isNil: true),
+        (scale: 1e5, isNil: false),
+    ])
+    func sfaceInputIsNilWithBrokenLandmarks(scale: Double, isNil: Bool) {
+        #expect((sfaceInput(pixels: horizontalGradientPixels(), landmarks: sfaceAlignedLandmarks.map { CGPoint(x: $0.x * scale, y: $0.y * scale) }) == nil) == isNil)
+    }
+
     /// 目鼻の点が 5 つ揃っていない時は、向きを揃えられないため入力を作らない
     @Test func sfaceInputIsNilWithoutFiveLandmarks() {
         #expect(sfaceInput(pixels: horizontalGradientPixels(), landmarks: Array(sfaceAlignedLandmarks.prefix(4))) == nil)

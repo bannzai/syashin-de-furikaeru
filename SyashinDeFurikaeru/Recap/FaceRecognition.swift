@@ -140,11 +140,18 @@ nonisolated func rgbaPixels(image: CGImage) -> RGBAPixels? {
 
 /// pixels の顔を、landmarks (VisionFace.landmarks の 5 点) が sfaceAlignedLandmarks に重なるように 112 × 112 へ写し、SFace の入力 (赤・緑・青の順の 3 枚の面。値は 0〜255) にして返す。
 /// 写した先の画素は、元の画像の 4 つの画素から位置で重みを付けて混ぜる。元の画像の外に当たる画素は 0。
-/// OpenCV の warpAffine (線形の補間・外は 0) と同じ作り方にする (実測した数値と同じになるようにするため)。5 点で変換を求められない時は nil
+/// OpenCV の warpAffine (線形の補間・外は 0) と同じ作り方にする (実測した数値と同じになるようにするため)。5 点で変換を求められない時と、5 点が壊れていて 112 × 112 の隅が画像から Int32 で表せないほど離れた所に写る時は nil
 nonisolated func sfaceInput(pixels: RGBAPixels, landmarks: [CGPoint]) -> [Float]? {
     guard let transform = similarityTransform(source: landmarks, destination: sfaceAlignedLandmarks) else { return nil }
     let inverse = transform.inverted()
     let side = sfaceInputSide
+    // 写る先は隅で最も遠くなるため、隅だけを見る。Vision が返す目鼻の点が壊れていることがあり (simulator の計測で、写る先が Int の範囲を外れてアプリが落ちた。issue #110)、整数にする前に外す
+    guard
+        [(0, 0), (side, 0), (0, side), (side, side)].allSatisfy({ x, y in
+            let corner = CGPoint(x: x, y: y).applying(inverse)
+            return Int32(exactly: corner.x.rounded(.down)) != nil && Int32(exactly: corner.y.rounded(.down)) != nil
+        })
+    else { return nil }
     var input = [Float](repeating: 0, count: 3 * side * side)
     for y in 0..<side {
         for x in 0..<side {
