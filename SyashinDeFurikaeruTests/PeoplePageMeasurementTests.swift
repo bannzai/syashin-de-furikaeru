@@ -50,7 +50,8 @@ struct PeoplePageMeasurementTests {
         let photoCount = urls.count * copyCount
         // 200: テスト用の写真と同じ、1 回の変更で足す枚数
         for batchStart in stride(from: 0, to: photoCount, by: 200) {
-            try await PHPhotoLibrary.shared().performChanges {
+            // @Sendable: 写真ライブラリは変更の処理を自分のキューで呼ぶため。付けないとメインアクターの処理として扱われ、呼ばれた時にテストのプロセスが落ちる
+            try await PHPhotoLibrary.shared().performChanges { @Sendable in
                 for index in batchStart..<min(batchStart + 200, photoCount) {
                     let request = PHAssetCreationRequest.forAsset()
                     request.addResource(with: .photo, fileURL: urls[index % urls.count], options: nil)
