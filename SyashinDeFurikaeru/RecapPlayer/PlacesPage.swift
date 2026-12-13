@@ -64,6 +64,44 @@ nonisolated struct PlacesPage: RecapPage {
         )
     }
 
+    /// size の画面で、列と列の間、月の印と地名の間 (ポイント)
+    static func columnGap(size: CGSize) -> CGFloat {
+        recapScaled(mockPoints: monthLabelMockGap, size: size)
+    }
+
+    /// size の画面に rowCount 行を columnCount (columnCount(rowCount:size:hasMap:)) 列に分けて並べる時の 1 列の幅 (ポイント)。ページの中身の幅から列の間を除いて等分する
+    static func columnWidth(rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        let columnCount = columnCount(rowCount: rowCount, size: size, hasMap: hasMap)
+        return (size.width * recapPageContentWidth - columnGap(size: size) * Double(columnCount - 1)) / Double(columnCount)
+    }
+
+    /// size の画面に rowCount 行を並べる時の月の印の幅 (ポイント)。列を分けた時は、列の幅の 4 分の 1 までにする (地名の幅を残すため)
+    static func monthLabelWidth(rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        min(recapScaled(mockPoints: monthLabelMockWidth, size: size), columnWidth(rowCount: rowCount, size: size, hasMap: hasMap) / 4)
+    }
+
+    /// size の画面に rowCount 行を並べる時の、1 つの地名を描く幅 (ポイント)。列の幅から月の印と、月の印と地名の間を除いた幅
+    static func nameWidth(rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        columnWidth(rowCount: rowCount, size: size, hasMap: hasMap) - monthLabelWidth(rowCount: rowCount, size: size, hasMap: hasMap) - columnGap(size: size)
+    }
+
+    /// size の画面に rowCount 行を並べる時の、行の高さに合わせた地名の文字の大きさ (ポイント)。幅に収まらない地名を小さくする前の大きさ
+    static func rowFontSize(rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        rowHeight(rowCount: rowCount, size: size, hasMap: hasMap) / placeLineHeightRatio
+    }
+
+    /// size の画面に rowCount 行を並べる時に、地名 name を描く文字の大きさ (ポイント)。
+    /// 行の高さに合わせた大きさ (rowFontSize(rowCount:size:hasMap:)) で地名の幅 (nameWidth(rowCount:size:hasMap:)) に収まる時はその大きさで、収まらない時は、その地名だけ幅に収まるまで下限を置かずに小さくする (issue #112)
+    @MainActor static func placeNameFontSize(name: String, rowCount: Int, size: CGSize, hasMap: Bool) -> CGFloat {
+        recapFittingFontSize(
+            text: name,
+            font: .zenKakuGothicNewBlack,
+            maximumSize: rowFontSize(rowCount: rowCount, size: size, hasMap: hasMap),
+            kerningRatio: 0,
+            width: nameWidth(rowCount: rowCount, size: size, hasMap: hasMap)
+        )
+    }
+
     /// size の画面で、地名の行を並べる間の上の端 (ポイント)。0.02: 見出しの 2 行目と 1 行目の地名がくっついて見えない間の見当
     static func rowsTop(size: CGSize) -> CGFloat {
         size.height * (headingTop + headingHeight + 0.02)
@@ -114,12 +152,10 @@ nonisolated struct PlacesPage: RecapPage {
         let columnCount = Self.columnCount(rowCount: places.count, size: size, hasMap: map != nil)
         let rowCountPerColumn = (places.count + columnCount - 1) / columnCount
         let rowHeight = Self.rowHeight(rowCount: places.count, size: size, hasMap: map != nil)
-        let nameFontSize = rowHeight / Self.placeLineHeightRatio
-        let columnGap = recapScaled(mockPoints: Self.monthLabelMockGap, size: size)
-        let columnWidth = (size.width * recapPageContentWidth - columnGap * Double(columnCount - 1)) / Double(columnCount)
-        // 列を分けた時は、月の印の幅を列の幅の 4 分の 1 までにする (地名の幅を残すため)
-        let monthLabelWidth = min(recapScaled(mockPoints: Self.monthLabelMockWidth, size: size), columnWidth / 4)
-        let nameWidth = columnWidth - monthLabelWidth - columnGap
+        let columnGap = Self.columnGap(size: size)
+        let columnWidth = Self.columnWidth(rowCount: places.count, size: size, hasMap: map != nil)
+        let monthLabelWidth = Self.monthLabelWidth(rowCount: places.count, size: size, hasMap: map != nil)
+        let nameWidth = Self.nameWidth(rowCount: places.count, size: size, hasMap: map != nil)
         let countedUpPlaceCount = recapCountedUpValue(target: recapPlaceCount(places: places), elapsedSeconds: elapsedSeconds, countUpSeconds: tuning.countUpSeconds)
         let mapFrame = Self.mapFrame(size: size)
         return AnyView(
@@ -146,14 +182,20 @@ nonisolated struct PlacesPage: RecapPage {
                                 HStack(alignment: .firstTextBaseline, spacing: columnGap) {
                                     Text(verbatim: recapCalendar.shortMonthSymbols[place.month - 1])
                                         // 12: モックの月の印の大きさ。地名がそれより小さくなる時は地名に合わせる
-                                        .font(RecapFont.unboundedBlack.font(size: min(recapScaled(mockPoints: 12, size: size), nameFontSize)))
+                                        .font(RecapFont.unboundedBlack.font(size: min(recapScaled(mockPoints: 12, size: size), Self.rowFontSize(rowCount: places.count, size: size, hasMap: map != nil))))
                                         .lineLimit(1)
                                         // 0.5: 長い月の名前 (英語の省略形等) も幅に収める
                                         .minimumScaleFactor(0.5)
                                         .frame(width: monthLabelWidth, alignment: .leading)
                                     // モックのとおり、2 行目から 1 行おきに縁取りの文字にする
-                                    RecapPlaceName(name: place.name, fontSize: nameFontSize, color: foregroundColor, backgroundColor: backgroundColor, isOutlined: index % 2 == 1)
-                                        .frame(width: nameWidth, alignment: .leading)
+                                    RecapPlaceName(
+                                        name: place.name,
+                                        fontSize: Self.placeNameFontSize(name: place.name, rowCount: places.count, size: size, hasMap: map != nil),
+                                        color: foregroundColor,
+                                        backgroundColor: backgroundColor,
+                                        isOutlined: index % 2 == 1
+                                    )
+                                    .frame(width: nameWidth, alignment: .leading)
                                 }
                                 .frame(height: rowHeight)
                             }
@@ -175,7 +217,7 @@ nonisolated func recapPlaceCount(places: [RecapPlace]) -> Int {
     Set(places.map(\.name)).count
 }
 
-/// 行った場所のページの 1 つの地名。1 行で、幅に収まらない時は収まるまで小さくする。
+/// 行った場所のページの 1 つの地名。1 行で描く。fontSize には幅に収まる大きさ (PlacesPage.placeNameFontSize(name:rowCount:size:hasMap:)) を渡す。
 /// isOutlined が true の時は、モックの縁取りの文字 (-webkit-text-stroke 2px) のように、color の縁の内側を backgroundColor で塗る。
 /// 縁は、同じ文字を周りの向きへずらして color で描き、その上に backgroundColor の文字を重ねて作る (画像の書き出し (ImageRenderer) でも同じ絵になるよう、SwiftUI の描画だけで作るため)
 struct RecapPlaceName: View {
@@ -214,7 +256,7 @@ struct RecapPlaceName: View {
         Text(verbatim: name)
             .font(RecapFont.zenKakuGothicNewBlack.font(size: fontSize))
             .lineLimit(1)
-            // 0.3: 長い地名 (英語の地名等) も省略せずに 1 行に収める見当
+            // 0.3: fontSize は計った幅で決めるため、描いた幅が計った幅とわずかに違って収まらない時に省略せず縮める分。計った幅との違いは recapFittingFontSize が取る余りほどで、0.3 倍まで縮むことは無い
             .minimumScaleFactor(0.3)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
