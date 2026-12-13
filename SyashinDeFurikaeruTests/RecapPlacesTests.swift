@@ -359,7 +359,7 @@ struct RecapPlacesTests {
         var tuning = RecapTuning.standard
         tuning.exportPixelWidth = 402
         tuning.exportPixelHeight = 874
-        // 24 行とも name のページの画素
+        /// 24 行とも name のページの画素
         func pagePixels(name: String) throws -> Data {
             try #require(
                 renderRecapPageImage(
