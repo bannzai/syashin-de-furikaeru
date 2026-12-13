@@ -71,11 +71,6 @@ nonisolated struct RecapSources: Sendable {
 /// 1024: ページ 5 のいちばん大きい写真 (画面の幅の 57%) を、幅 440 ポイント・3 倍の画面 (iPhone の Pro Max) で描くと約 750 ピクセルになり、それを下回らない大きさ。PCC に渡す画像の長辺の既定と同じ
 nonisolated let recapPagePhotoLongEdgePixels = 1024
 
-/// 顔を調べる時に読む写真の長辺のピクセル数。
-/// 1024: 顔のモデルが受け取る顔は 112 ピクセル四方で、長辺の 1/10 ほどの大きさで写った顔 (数人で撮った写真の顔) でも 100 ピクセルほどになる大きさ。
-/// 人のページの丸 (いちばん大きくて画面の幅の 34%) に入れる切り抜きにも同じ大きさで読む。iPhone で 1 枚を読んで調べる時間は実測していない
-nonisolated let facePhotoLongEdgePixels = 1024
-
 /// 写真ライブラリの assetLocalIdentifier の写真を loadImage (識別子と長辺のピクセル数から画像を読む) で長辺 facePhotoLongEdgePixels で読み、model で顔を見つけて返す。
 /// gateLongEdgePixels が 1 以上で facePhotoLongEdgePixels より小さい時は、その前に loadThumbnail (写真ライブラリが持つ縮めた画像を読む) で長辺およそ gateLongEdgePixels の画像を読み、
 /// 顔の枠が 1 つも無ければ長辺 facePhotoLongEdgePixels では読まずに空を返す (縮めた画像を読めない時は、先に見ずに長辺 facePhotoLongEdgePixels で調べる)。

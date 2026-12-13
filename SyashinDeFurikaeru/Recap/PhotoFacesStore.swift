@@ -72,15 +72,15 @@ actor PhotoFacesStore {
             saved = try? PropertyListDecoder().decode(SavedPhotoFaces.self, from: data)
             hasUnsavedChanges = saved == nil
         }
-        if saved?.version != version {
-            hasUnsavedChanges = hasUnsavedChanges || saved != nil
-            saved = SavedPhotoFaces(version: version, entries: [:])
-        }
+        // 版の違うファイルは丸ごと捨てる
+        let sameVersionEntries = saved?.version == version ? saved?.entries : nil
+        hasUnsavedChanges = hasUnsavedChanges || (saved != nil && sameVersionEntries == nil)
         modificationDates = Dictionary(photos.map { ($0.localIdentifier, $0.modificationDate) }, uniquingKeysWith: { first, _ in first })
-        let entryCount = saved?.entries.count
-        // false: photos に無い写真 (消えた・今年の写真でなくなった) の結果は捨てる。[:]: saved は上で nil でなくしてあり、使われない
-        saved?.entries = saved?.entries.filter { identifier, entry in modificationDates[identifier].map { $0 == entry.modificationDate } ?? false } ?? [:]
-        hasUnsavedChanges = hasUnsavedChanges || saved?.entries.count != entryCount
+        // [:]: 読めたファイルが無いか版が違う時は、覚えている結果が無いところから始める。
+        // false: photos に無い写真 (消えた・今年の写真でなくなった) の結果は捨てる
+        let keptEntries = (sameVersionEntries ?? [:]).filter { identifier, entry in modificationDates[identifier].map { $0 == entry.modificationDate } ?? false }
+        hasUnsavedChanges = hasUnsavedChanges || keptEntries.count != (sameVersionEntries?.count ?? 0)
+        saved = SavedPhotoFaces(version: version, entries: keptEntries)
     }
 
     /// assetLocalIdentifier の写真の顔を、覚えていればそれを返し、覚えていなければ load で調べて覚える。

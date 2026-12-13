@@ -276,3 +276,8 @@ nonisolated func faceCropRect(boundingBox: CGRect, imageWidth: Int, imageHeight:
 nonisolated func croppedFaceImage(image: CGImage, face: DetectedFace) -> CGImage? {
     image.cropping(to: faceCropRect(boundingBox: face.boundingBox, imageWidth: image.width, imageHeight: image.height))
 }
+
+/// 顔を調べる時に読む写真の長辺のピクセル数。
+/// 1024: 顔のモデルが受け取る顔は 112 ピクセル四方で、長辺の 1/10 ほどの大きさで写った顔 (数人で撮った写真の顔) でも 100 ピクセルほどになる大きさ。
+/// 人のページの丸 (いちばん大きくて画面の幅の 34%) に入れる切り抜きにも同じ大きさで読む。iPhone で 1 枚を読んで調べる時間は実測していない
+nonisolated let facePhotoLongEdgePixels = 1024

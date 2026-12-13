@@ -23,7 +23,7 @@ struct PhotoFacesStoreTests {
     }
 
     /// 写真 assetLocalIdentifier の顔 1 つ (数値は x 軸の向き、枠は左上の一辺 0.2 の正方形)
-    private func face(assetLocalIdentifier: String) -> DetectedFace {
+    private nonisolated func face(assetLocalIdentifier: String) -> DetectedFace {
         DetectedFace(assetLocalIdentifier: assetLocalIdentifier, feature: [1, 0], boundingBox: CGRect(x: 0.1, y: 0.2, width: 0.2, height: 0.2), sidePixels: 204.8)
     }
 
