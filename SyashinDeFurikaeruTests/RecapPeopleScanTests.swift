@@ -58,7 +58,7 @@ struct RecapPeopleScanTests {
         let scan = RecapPeopleScan()
         scan.start(
             photos: photos(count: 40), year: 2026, tuning: sequentialTuning,
-            detectFaces: { identifier, _ in
+            detectFaces: { identifier in
                 while detectedCount.withLock({ $0 }) >= 20, !released.withLock({ $0 }), !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(10))
                 }
@@ -92,7 +92,7 @@ struct RecapPeopleScanTests {
         let scan = RecapPeopleScan()
         scan.start(
             photos: photos(count: 20), year: 2026, tuning: sequentialTuning,
-            detectFaces: { _, _ in
+            detectFaces: { _ in
                 while detectedCount.withLock({ $0 }) >= 19, !released.withLock({ $0 }), !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(10))
                 }
@@ -117,7 +117,7 @@ struct RecapPeopleScanTests {
         for _ in 0..<2 {
             scan.start(
                 photos: photos(count: 3), year: 2026, tuning: sequentialTuning,
-                detectFaces: { identifier, _ in
+                detectFaces: { identifier in
                     recorder.record(assetLocalIdentifier: identifier)
                     return [samePersonFace(assetLocalIdentifier: identifier)]
                 },
@@ -139,7 +139,7 @@ struct RecapPeopleScanTests {
             tuning.minimumPersonPhotoCount = minimumPersonPhotoCount
             scan.start(
                 photos: photos(count: 2), year: 2026, tuning: tuning,
-                detectFaces: { identifier, _ in [samePersonFace(assetLocalIdentifier: identifier)] },
+                detectFaces: { identifier in [samePersonFace(assetLocalIdentifier: identifier)] },
                 photoFacesStore: PhotoFacesStore(fileURL: nil),
                 loadFaceImage: { _ in nil },
                 timingRecorder: nil
@@ -160,7 +160,7 @@ struct RecapPeopleScanTests {
         let start = {
             scan.start(
                 photos: self.photos(count: 2), year: 2026, tuning: self.sequentialTuning,
-                detectFaces: { identifier, _ in
+                detectFaces: { identifier in
                     recorder.record(assetLocalIdentifier: identifier)
                     while !released.withLock({ $0 }), !Task.isCancelled {
                         try? await Task.sleep(for: .milliseconds(10))
@@ -197,7 +197,7 @@ struct RecapPeopleScanTests {
             let scan = RecapPeopleScan()
             scan.start(
                 photos: photos(count: 3), year: 2026, tuning: sequentialTuning,
-                detectFaces: { identifier, _ in
+                detectFaces: { identifier in
                     (try? await store.faces(assetLocalIdentifier: identifier) { identifier in
                         recorder.record(assetLocalIdentifier: identifier)
                         return [self.samePersonFace(assetLocalIdentifier: identifier)]

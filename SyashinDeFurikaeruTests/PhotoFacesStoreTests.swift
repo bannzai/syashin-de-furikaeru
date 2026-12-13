@@ -27,12 +27,9 @@ struct PhotoFacesStoreTests {
         DetectedFace(assetLocalIdentifier: assetLocalIdentifier, feature: [1, 0], boundingBox: CGRect(x: 0.1, y: 0.2, width: 0.2, height: 0.2), sidePixels: 204.8)
     }
 
-    /// アプリの今の調べ方で、先に見る画像の長辺を 512 にした時の版 (アプリの既定と同じ)
-    private let version = currentPhotoFacesVersion(faceGateLongEdgePixels: 512)
-
     /// store から、写真 "a" に顔 1 つ・写真 "b" に顔が無い結果を調べて覚えさせ、保存する
     private func saveFacesOfAAndB(store: PhotoFacesStore, photos: [LibraryPhoto]) async throws {
-        await store.prepare(photos: photos, version: version)
+        await store.prepare(photos: photos, version: currentPhotoFacesVersion)
         _ = try await store.faces(assetLocalIdentifier: "a") { [self] in [face(assetLocalIdentifier: $0)] }
         _ = try await store.faces(assetLocalIdentifier: "b") { _ in [] }
         try await store.save()
@@ -43,7 +40,7 @@ struct PhotoFacesStoreTests {
         let photos = [photo(identifier: "a"), photo(identifier: "b")]
         try await saveFacesOfAAndB(store: PhotoFacesStore(fileURL: fileURL), photos: photos)
         let relaunched = PhotoFacesStore(fileURL: fileURL)
-        await relaunched.prepare(photos: photos, version: version)
+        await relaunched.prepare(photos: photos, version: currentPhotoFacesVersion)
         let recorder = CallRecorder()
         let load: @Sendable (String) async throws -> [DetectedFace] = {
             recorder.record(assetLocalIdentifier: $0)
@@ -68,7 +65,7 @@ struct PhotoFacesStoreTests {
         try await saveFacesOfAAndB(store: PhotoFacesStore(fileURL: fileURL), photos: [photo(identifier: "a"), photo(identifier: "b")])
         let relaunched = PhotoFacesStore(fileURL: fileURL)
         await relaunched.prepare(
-            photos: zip(identifiers, modifiedSeconds).map { photo(identifier: $0, modifiedSeconds: $1) }, version: version)
+            photos: zip(identifiers, modifiedSeconds).map { photo(identifier: $0, modifiedSeconds: $1) }, version: currentPhotoFacesVersion)
         let recorder = CallRecorder()
         for identifier in identifiers {
             _ = try await relaunched.faces(assetLocalIdentifier: identifier) {
@@ -84,7 +81,7 @@ struct PhotoFacesStoreTests {
         let photos = [photo(identifier: "a", modifiedSeconds: nil), photo(identifier: "b", modifiedSeconds: nil)]
         try await saveFacesOfAAndB(store: PhotoFacesStore(fileURL: fileURL), photos: photos)
         let relaunched = PhotoFacesStore(fileURL: fileURL)
-        await relaunched.prepare(photos: photos, version: version)
+        await relaunched.prepare(photos: photos, version: currentPhotoFacesVersion)
         let recorder = CallRecorder()
         _ = try await relaunched.faces(assetLocalIdentifier: "a") {
             recorder.record(assetLocalIdentifier: $0)
@@ -93,12 +90,11 @@ struct PhotoFacesStoreTests {
         #expect(recorder.recorded.isEmpty)
     }
 
-    /// 版 (先に見る画像の長辺・顔を調べる画像の長辺・モデル・保存の形) が違う結果は全部捨てて調べ直し、保存するとファイルも今の版になる
+    /// 版 (顔を調べる画像の長辺・モデル・保存の形) が違う結果は全部捨てて調べ直し、保存するとファイルも今の版になる
     @Test(arguments: [
-        currentPhotoFacesVersion(faceGateLongEdgePixels: 256),
-        PhotoFacesVersion(format: 1, faceModel: "face_recognition_sface_2021dec fp16", facePhotoLongEdgePixels: 2048, faceGateLongEdgePixels: 512),
-        PhotoFacesVersion(format: 1, faceModel: "another model", facePhotoLongEdgePixels: facePhotoLongEdgePixels, faceGateLongEdgePixels: 512),
-        PhotoFacesVersion(format: 2, faceModel: "face_recognition_sface_2021dec fp16", facePhotoLongEdgePixels: facePhotoLongEdgePixels, faceGateLongEdgePixels: 512),
+        PhotoFacesVersion(format: 1, faceModel: "face_recognition_sface_2021dec fp16", facePhotoLongEdgePixels: 2048),
+        PhotoFacesVersion(format: 1, faceModel: "another model", facePhotoLongEdgePixels: facePhotoLongEdgePixels),
+        PhotoFacesVersion(format: 2, faceModel: "face_recognition_sface_2021dec fp16", facePhotoLongEdgePixels: facePhotoLongEdgePixels),
     ])
     func otherVersionIsDiscarded(otherVersion: PhotoFacesVersion) async throws {
         let photos = [photo(identifier: "a"), photo(identifier: "b")]
@@ -123,7 +119,7 @@ struct PhotoFacesStoreTests {
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("not a property list".utf8).write(to: fileURL)
         let store = PhotoFacesStore(fileURL: fileURL)
-        await store.prepare(photos: [photo(identifier: "a")], version: version)
+        await store.prepare(photos: [photo(identifier: "a")], version: currentPhotoFacesVersion)
         let recorder = CallRecorder()
         _ = try await store.faces(assetLocalIdentifier: "a") {
             recorder.record(assetLocalIdentifier: $0)
@@ -189,7 +185,7 @@ struct PhotoFacesStoreTests {
     /// 調べ損ねた写真 (load が投げた) は覚えずに、次は調べ直す
     @Test func failedLoadIsNotRemembered() async throws {
         let store = PhotoFacesStore(fileURL: fileURL)
-        await store.prepare(photos: [photo(identifier: "a")], version: version)
+        await store.prepare(photos: [photo(identifier: "a")], version: currentPhotoFacesVersion)
         await #expect(throws: CocoaError.self) {
             try await store.faces(assetLocalIdentifier: "a") { _ in throw CocoaError(.fileReadUnknown) }
         }
@@ -206,23 +202,23 @@ struct PhotoFacesStoreTests {
     @Test(
         arguments: [
             // 写真 "a" を変えた (日時が 1 秒進んだ)
-            (["a"], 1.0, 512, ["a"]),
-            // 先に見る画像の長辺を変えた
-            (["a"], 0.0, 0, ["a"]),
+            (["a"], 1.0, currentPhotoFacesVersion, ["a"]),
+            // 顔を調べる画像の長辺を変えた
+            (["a"], 0.0, PhotoFacesVersion(format: 1, faceModel: "face_recognition_sface_2021dec fp16", facePhotoLongEdgePixels: 2048), ["a"]),
             // 写真 "a" が消えた
-            ([], 0.0, 512, ["a"]),
+            ([], 0.0, currentPhotoFacesVersion, ["a"]),
             // 何も変わっていない
-            (["a"], 0.0, 512, []),
-        ] as [([String], Double, Int, [String])])
+            (["a"], 0.0, currentPhotoFacesVersion, []),
+        ] as [([String], Double, PhotoFacesVersion, [String])])
     func resultIsNotRememberedWhenPhotoChangesDuringLoad(
-        identifiers: [String], modifiedSeconds: Double, faceGateLongEdgePixels: Int, reloaded: [String]
+        identifiers: [String], modifiedSeconds: Double, versionDuringLoad: PhotoFacesVersion, reloaded: [String]
     ) async throws {
         let store = PhotoFacesStore(fileURL: nil)
-        await store.prepare(photos: [photo(identifier: "a")], version: version)
+        await store.prepare(photos: [photo(identifier: "a")], version: currentPhotoFacesVersion)
         _ = try await store.faces(assetLocalIdentifier: "a") { [self] identifier in
             await store.prepare(
                 photos: identifiers.map { photo(identifier: $0, modifiedSeconds: modifiedSeconds) },
-                version: currentPhotoFacesVersion(faceGateLongEdgePixels: faceGateLongEdgePixels))
+                version: versionDuringLoad)
             return [face(assetLocalIdentifier: identifier)]
         }
         let recorder = CallRecorder()
@@ -268,7 +264,7 @@ struct PhotoFacesStoreTests {
     /// ファイルに保存しない置き場 (fileURL が nil) は、prepare の後は覚えて読み直さず、保存しても何も書かない
     @Test func memoryOnlyStoreRemembersWithoutFile() async throws {
         let store = PhotoFacesStore(fileURL: nil)
-        await store.prepare(photos: [photo(identifier: "a")], version: version)
+        await store.prepare(photos: [photo(identifier: "a")], version: currentPhotoFacesVersion)
         let recorder = CallRecorder()
         for _ in 0..<2 {
             _ = try await store.faces(assetLocalIdentifier: "a") {

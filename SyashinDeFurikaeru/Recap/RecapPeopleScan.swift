@@ -35,7 +35,7 @@ import UIKit
         photos: [LibraryPhoto],
         year: Int,
         tuning: RecapTuning,
-        detectFaces: @escaping @Sendable (String, Int) async throws -> [DetectedFace],
+        detectFaces: @escaping @Sendable (String) async throws -> [DetectedFace],
         photoFacesStore: PhotoFacesStore,
         loadFaceImage: @escaping @Sendable (DetectedFace) async -> CGImage?,
         timingRecorder: RecapTimingRecorder?
@@ -57,7 +57,7 @@ import UIKit
         }
         task = Task { [weak self, generation = self.generation] in
             let found = await measured(recorder: timingRecorder, stage: .people) {
-                await photoFacesStore.prepare(photos: photos, version: currentPhotoFacesVersion(faceGateLongEdgePixels: tuning.faceGateLongEdgePixels))
+                await photoFacesStore.prepare(photos: photos, version: currentPhotoFacesVersion)
                 return await loadRecapPeople(
                     photos: photos,
                     year: year,

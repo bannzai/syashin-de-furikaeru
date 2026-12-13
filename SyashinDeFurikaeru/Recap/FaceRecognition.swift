@@ -50,16 +50,6 @@ nonisolated func detectVisionFaces(image: CGImage) async throws -> [VisionFace] 
     }
 }
 
-/// image に Vision の VNDetectFaceRectanglesRequest で顔の枠が 1 つ以上見つかるかを返す。目鼻の位置と顔の数値は求めない
-/// (顔の数値を求める大きさで読む前に、小さい画像で顔の無い写真を見切るため)。Vision が失敗した時は Vision のエラーを投げる
-nonisolated func imageHasFaceRectangle(image: CGImage) async throws -> Bool {
-    try await onVisionQueue {
-        let request = VNDetectFaceRectanglesRequest()
-        try VNImageRequestHandler(cgImage: image).perform([request])
-        return !(request.results ?? []).isEmpty
-    }
-}
-
 /// Vision の同期の処理 (VNImageRequestHandler.perform) を動かすキュー
 nonisolated private let visionQueue = DispatchQueue(label: "com.bannzai.syashin-de-furikaeru.vision", attributes: .concurrent)
 

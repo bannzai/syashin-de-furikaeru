@@ -21,10 +21,6 @@ nonisolated enum RecapStage: String, CaseIterable, Sendable {
     case places
     /// 一緒に写った人を求める
     case people
-    /// 顔があるかを先に見るための、小さい画像を読む (写真 1 枚ごと)
-    case faceGateImage
-    /// 小さい画像で、顔があるかを先に見る (写真 1 枚ごと)
-    case faceGate
     /// 顔の数値を求める大きさ (長辺 facePhotoLongEdgePixels) で写真を読む (写真 1 枚ごと)
     case faceImage
     /// 顔と目鼻の位置を見つける (写真 1 枚ごと)

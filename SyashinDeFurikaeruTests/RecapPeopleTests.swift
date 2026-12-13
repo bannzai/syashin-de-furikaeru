@@ -210,7 +210,7 @@ struct RecapPeopleTests {
                 year: 2026,
                 calendar: tokyoCalendar,
                 tuning: tuning,
-                detectFaces: { identifier, _ in
+                detectFaces: { identifier in
                     detected.withLock { $0.append(identifier) }
                     caller.withLock { $0?.cancel() }
                     return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
@@ -236,7 +236,7 @@ struct RecapPeopleTests {
             year: 2026,
             calendar: tokyoCalendar,
             tuning: tuning,
-            detectFaces: { identifier, _ in
+            detectFaces: { identifier in
                 detected.withLock { $0.append(identifier) }
                 return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0), side: identifier == "p4" ? 0.4 : 0.2)]
             },
@@ -262,7 +262,7 @@ struct RecapPeopleTests {
                 year: 2026,
                 calendar: tokyoCalendar,
                 tuning: tuning,
-                detectFaces: { identifier, _ in
+                detectFaces: { identifier in
                     guard identifier == "p1" || identifier == "p3" else { throw CocoaError(.fileReadUnknown) }
                     return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
                 },
@@ -283,7 +283,7 @@ struct RecapPeopleTests {
             year: 2026,
             calendar: tokyoCalendar,
             tuning: .standard,
-            detectFaces: { _, _ in [] },
+            detectFaces: { _ in [] },
             loadFaceImage: { _ in nil },
             onProgress: { progress in progresses.withLock { $0.append(progress) } }
         )
@@ -408,8 +408,8 @@ struct RecapPeopleTests {
     @Test(.timeLimit(.minutes(1))) func visionFinishesWithMoreConcurrentCallsThanCores() async throws {
         let image = try blankImage(side: 200)
         try await withThrowingTaskGroup(of: Bool.self) { group in
-            for index in 0..<ProcessInfo.processInfo.activeProcessorCount * 4 {
-                group.addTask { index.isMultiple(of: 2) ? try await imageHasFaceRectangle(image: image) : try await !detectVisionFaces(image: image).isEmpty }
+            for _ in 0..<ProcessInfo.processInfo.activeProcessorCount * 4 {
+                group.addTask { try await !detectVisionFaces(image: image).isEmpty }
             }
             for try await hasFace in group {
                 #expect(!hasFace)
@@ -436,7 +436,7 @@ struct RecapPeopleTests {
     /// 写真 "a" (2026 年 1 月 1 日に撮った写真) に合わせて整えた、ファイルに保存しない顔の置き場 (整えた後は調べた結果を覚える)
     private func preparedPhotoFacesStore() async -> PhotoFacesStore {
         let store = PhotoFacesStore(fileURL: nil)
-        await store.prepare(photos: [photo(identifier: "a", month: 1, day: 1)], version: currentPhotoFacesVersion(faceGateLongEdgePixels: 0))
+        await store.prepare(photos: [photo(identifier: "a", month: 1, day: 1)], version: currentPhotoFacesVersion)
         return store
     }
 
@@ -454,12 +454,11 @@ struct RecapPeopleTests {
         for _ in 0..<2 {
             await #expect(throws: CocoaError.self) {
                 try await libraryPhotoFaces(
-                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), store: store,
+                    assetLocalIdentifier: "a", model: SFaceModel(), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         recorder.record(assetLocalIdentifier: assetLocalIdentifier)
                         throw CocoaError(.fileReadUnknown)
-                    },
-                    loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
+                    }
                 )
             }
         }
@@ -473,12 +472,11 @@ struct RecapPeopleTests {
         for _ in 0..<2 {
             await #expect(throws: FaceDetectionError.unavailableFeature) {
                 try await libraryPhotoFaces(
-                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(modelURL: nil), store: store,
+                    assetLocalIdentifier: "a", model: SFaceModel(modelURL: nil), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         recorder.record(assetLocalIdentifier: assetLocalIdentifier)
                         return try blankImage(side: 200)
-                    },
-                    loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
+                    }
                 )
             }
         }
@@ -492,56 +490,14 @@ struct RecapPeopleTests {
         for _ in 0..<2 {
             #expect(
                 try await libraryPhotoFaces(
-                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), store: store,
+                    assetLocalIdentifier: "a", model: SFaceModel(), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         recorder.record(assetLocalIdentifier: assetLocalIdentifier)
                         return try blankImage(side: 200)
-                    },
-                    loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
-                ).isEmpty)
-        }
-        #expect(recorder.recorded == ["a"])
-    }
-
-    /// 顔があるかを先に見る大きさ gateLongEdgePixels が 1 以上で facePhotoLongEdgePixels より小さい時だけ、先に縮めた画像を読む。
-    /// 縮めた画像に顔の枠が無ければ、長辺 facePhotoLongEdgePixels では読まずに顔が無い結果を覚え、2 回目はどちらも読まない
-    @Test(arguments: [(512, true), (facePhotoLongEdgePixels - 1, true), (facePhotoLongEdgePixels, false), (0, false), (-1, false)])
-    func libraryPhotoFacesChecksSmallImageFirst(gateLongEdgePixels: Int, readsThumbnail: Bool) async throws {
-        let store = await preparedPhotoFacesStore()
-        let imageRecorder = CallRecorder()
-        let thumbnailRecorder = CallRecorder()
-        for _ in 0..<2 {
-            #expect(
-                try await libraryPhotoFaces(
-                    assetLocalIdentifier: "a", gateLongEdgePixels: gateLongEdgePixels, model: SFaceModel(), store: store,
-                    loadImage: { assetLocalIdentifier, _ in
-                        imageRecorder.record(assetLocalIdentifier: assetLocalIdentifier)
-                        return try blankImage(side: 200)
-                    },
-                    loadThumbnail: { assetLocalIdentifier, longEdgePixels in
-                        thumbnailRecorder.record(assetLocalIdentifier: "\(assetLocalIdentifier)@\(longEdgePixels)")
-                        return try blankImage(side: 100)
                     }
                 ).isEmpty)
         }
-        // 先に見る画像は、長辺 gateLongEdgePixels で 1 度だけ読む
-        #expect(thumbnailRecorder.recorded == (readsThumbnail ? ["a@\(gateLongEdgePixels)"] : []))
-        #expect(imageRecorder.recorded == (readsThumbnail ? [] : ["a"]))
-    }
-
-    /// 縮めた画像を読めない時は、先に見ずに長辺 facePhotoLongEdgePixels で調べる (縮めた画像が無いだけで人を落とさないため)
-    @Test func libraryPhotoFacesReadsFullImageWhenThumbnailIsUnreadable() async throws {
-        let imageRecorder = CallRecorder()
-        #expect(
-            try await libraryPhotoFaces(
-                assetLocalIdentifier: "a", gateLongEdgePixels: 512, model: SFaceModel(), store: await preparedPhotoFacesStore(),
-                loadImage: { assetLocalIdentifier, _ in
-                    imageRecorder.record(assetLocalIdentifier: assetLocalIdentifier)
-                    return try blankImage(side: 200)
-                },
-                loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
-            ).isEmpty)
-        #expect(imageRecorder.recorded == ["a"])
+        #expect(recorder.recorded == ["a"])
     }
 
     /// 番号を 2 進数で上下の桁を逆にした順に並べ、元の要素を 1 つずつ持つ。10 個は 0, 8, 4, 2, 6, 1, 9, 5, 3, 7 の順 (4 桁で 10 以上になる番号は飛ばす)
@@ -575,7 +531,7 @@ struct RecapPeopleTests {
             year: 2026,
             calendar: tokyoCalendar,
             tuning: tuning,
-            detectFaces: { identifier, _ in
+            detectFaces: { identifier in
                 detected.withLock { $0.append(identifier) }
                 return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
             },
@@ -609,7 +565,7 @@ struct RecapPeopleTests {
                 year: 2026,
                 calendar: tokyoCalendar,
                 tuning: tuning,
-                detectFaces: { identifier, _ in identifier == "p0" ? [] : [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))] },
+                detectFaces: { identifier in identifier == "p0" ? [] : [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))] },
                 loadFaceImage: { face in
                     cropped.withLock { $0.append(face.assetLocalIdentifier) }
                     return nil

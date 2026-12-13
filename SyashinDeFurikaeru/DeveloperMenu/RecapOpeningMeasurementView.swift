@@ -164,10 +164,6 @@ struct RecapOpeningMeasurementView: View {
         case .places: String(localized: "Places")
         // ja: 人
         case .people: String(localized: "People")
-        // ja: 顔を先に見る画像を読む
-        case .faceGateImage: String(localized: "Face check image")
-        // ja: 顔を先に見る
-        case .faceGate: String(localized: "Face check")
         // ja: 顔を調べる写真を読む
         case .faceImage: String(localized: "Face image")
         // ja: 顔と目鼻を見つける

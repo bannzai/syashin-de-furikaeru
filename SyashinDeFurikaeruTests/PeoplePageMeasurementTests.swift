@@ -64,15 +64,14 @@ struct PeoplePageMeasurementTests {
 
     /// アプリと同じ RecapPeopleScan で、今年の写真の顔を調べ始めてから、人のページに 1 人目が出るまでと、全部を調べ終えるまでを測る。
     /// 同じ保存先を読み直した RecapPeopleScan でもう一度測り、アプリを開き直した時 (調べた結果を保存した後) の秒数にする。
-    /// 顔があるかを先に見る画像の長辺は環境変数 PEOPLE_PAGE_MEASUREMENT_GATE 、同時に調べる写真の数は PEOPLE_PAGE_MEASUREMENT_CONCURRENCY (どちらも無い時は RecapTuning.standard の値)、結果のファイル名は PEOPLE_PAGE_MEASUREMENT_LABEL で決める
+    /// 同時に調べる写真の数は環境変数 PEOPLE_PAGE_MEASUREMENT_CONCURRENCY (無い時は RecapTuning.standard の値)、結果のファイル名は PEOPLE_PAGE_MEASUREMENT_LABEL で決める
     @Test func measuresPeopleScan() async throws {
         let environment = ProcessInfo.processInfo.environment
         // アプリの最初の画面が同時に顔を調べていないこと (SyashinDeFurikaeruApp が最初の画面を出さない条件) を確かめる
         #expect(environment["XCTestConfigurationFilePath"] != nil)
         var tuning = RecapTuning.standard
-        tuning.faceGateLongEdgePixels = environment["PEOPLE_PAGE_MEASUREMENT_GATE"].flatMap(Int.init) ?? tuning.faceGateLongEdgePixels
         tuning.concurrentScanCount = environment["PEOPLE_PAGE_MEASUREMENT_CONCURRENCY"].flatMap(Int.init) ?? tuning.concurrentScanCount
-        let label = environment["PEOPLE_PAGE_MEASUREMENT_LABEL"] ?? "after-gate\(tuning.faceGateLongEdgePixels)"
+        let label = environment["PEOPLE_PAGE_MEASUREMENT_LABEL"] ?? "after"
         let directory = FileManager.default.temporaryDirectory.appending(path: "people-page-measurement")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let storeURL = directory.appending(path: "faces-\(label).plist")
@@ -91,7 +90,7 @@ struct PeoplePageMeasurementTests {
         }
         try JSONEncoder().encode(
             PeopleScanMeasurementResult(
-                label: label, faceGateLongEdgePixels: tuning.faceGateLongEdgePixels, concurrentScanCount: tuning.concurrentScanCount, photoCount: photos.count,
+                label: label, concurrentScanCount: tuning.concurrentScanCount, photoCount: photos.count,
                 storeFileBytes: (try? storeURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0, runs: runs)
         ).write(to: directory.appending(path: "result-\(label).json"), options: .atomic)
         #expect(runs.allSatisfy { $0.firstPeopleSeconds != nil })
@@ -112,11 +111,10 @@ struct PeoplePageMeasurementTests {
             photos: photos,
             year: year,
             tuning: tuning,
-            detectFaces: { assetLocalIdentifier, gateLongEdgePixels in
+            detectFaces: { assetLocalIdentifier in
                 try await libraryPhotoFaces(
-                    assetLocalIdentifier: assetLocalIdentifier, gateLongEdgePixels: gateLongEdgePixels, model: RecapSources.faceModel, store: store,
+                    assetLocalIdentifier: assetLocalIdentifier, model: RecapSources.faceModel, store: store,
                     loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
-                    loadThumbnail: { try await loadPhotoThumbnail(localIdentifier: $0, longEdgePixels: $1) },
                     timingRecorder: recorder)
             },
             photoFacesStore: store,
@@ -147,7 +145,7 @@ struct PeoplePageMeasurementTests {
         }
         let stageTimings = recapStageTimings(intervals: recorder.snapshot.intervals)
         if expectsNoImageLoads {
-            #expect(!stageTimings.contains { $0.stage == .faceImage || $0.stage == .faceGateImage })
+            #expect(!stageTimings.contains { $0.stage == .faceImage })
         }
         return PeopleScanMeasurement(
             firstPeopleSeconds: firstPeople?.seconds,
@@ -162,12 +160,10 @@ struct PeoplePageMeasurementTests {
     }
 }
 
-/// 1 回の測定 (measuresPeopleScan の 1 つの長辺) の結果。workflow が artifact に上げる JSON の形
+/// 1 回の測定 (measuresPeopleScan) の結果。workflow が artifact に上げる JSON の形
 nonisolated struct PeopleScanMeasurementResult: Codable {
     /// 測り方の名前 (結果のファイル名に使う)
     let label: String
-    /// 顔があるかを先に見る画像の長辺 (0 は先に見ない)
-    let faceGateLongEdgePixels: Int
     /// 同時に調べた写真の数
     let concurrentScanCount: Int
     /// 今年の写真の枚数

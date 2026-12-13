@@ -8,21 +8,16 @@ nonisolated struct PhotoFacesVersion: Codable, Equatable, Sendable {
     let faceModel: String
     /// 顔を調べた画像の長辺のピクセル数 (facePhotoLongEdgePixels)
     let facePhotoLongEdgePixels: Int
-    /// 顔があるかを先に見た画像の長辺のピクセル数 (RecapTuning.faceGateLongEdgePixels)。先に見て顔が無いとした写真は、顔の無い写真として保存するため版に入れる
-    let faceGateLongEdgePixels: Int
 }
 
-/// 今のアプリの調べ方で、顔があるかを先に見る画像の長辺を faceGateLongEdgePixels にした時の版
-nonisolated func currentPhotoFacesVersion(faceGateLongEdgePixels: Int) -> PhotoFacesVersion {
-    PhotoFacesVersion(
-        // 1: 最初の保存の形
-        format: 1,
-        // アプリに同梱した SFace の配布元のファイル名と、変換した時の数値の精度 (assets/CREDITS.md)。モデルを替えた時に変える
-        faceModel: "face_recognition_sface_2021dec fp16",
-        facePhotoLongEdgePixels: facePhotoLongEdgePixels,
-        faceGateLongEdgePixels: faceGateLongEdgePixels
-    )
-}
+/// 今のアプリの調べ方の版
+nonisolated let currentPhotoFacesVersion = PhotoFacesVersion(
+    // 1: 最初の保存の形
+    format: 1,
+    // アプリに同梱した SFace の配布元のファイル名と、変換した時の数値の精度 (assets/CREDITS.md)。モデルを替えた時に変える
+    faceModel: "face_recognition_sface_2021dec fp16",
+    facePhotoLongEdgePixels: facePhotoLongEdgePixels
+)
 
 /// 写真 1 枚の顔を調べた結果として端末に保存する値
 nonisolated struct SavedPhotoFacesEntry: Codable, Equatable, Sendable {

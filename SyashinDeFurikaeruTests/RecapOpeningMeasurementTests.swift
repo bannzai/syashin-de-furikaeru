@@ -95,7 +95,7 @@ struct RecapOpeningMeasurementTests {
         _ = try await memories.photoContentAnalyses.value(assetLocalIdentifier: "p0", longEdgePixels: 512) { _, _ in
             PhotoContentAnalysis(overallScore: 1, isUtility: false, featurePrint: [1])
         }
-        await memories.faces.prepare(photos: [measuredPhoto], version: currentPhotoFacesVersion(faceGateLongEdgePixels: 0))
+        await memories.faces.prepare(photos: [measuredPhoto], version: currentPhotoFacesVersion)
         _ = try await memories.faces.faces(assetLocalIdentifier: "p0") { _ in [] }
         #expect(isSameMemories(memories: recapOpeningMeasurementMemories(generation: generation), otherMemories: memories))
         let renewed = recapOpeningMeasurementMemories(generation: generation + 1)
@@ -108,7 +108,7 @@ struct RecapOpeningMeasurementTests {
         }
         #expect(analysisLoads.withLock { $0 } == 1)
         let faceLoads = Mutex(0)
-        await renewed.faces.prepare(photos: [measuredPhoto], version: currentPhotoFacesVersion(faceGateLongEdgePixels: 0))
+        await renewed.faces.prepare(photos: [measuredPhoto], version: currentPhotoFacesVersion)
         _ = try await renewed.faces.faces(assetLocalIdentifier: "p0") { _ in
             faceLoads.withLock { $0 += 1 }
             return []

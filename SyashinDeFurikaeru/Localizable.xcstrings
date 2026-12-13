@@ -129,36 +129,6 @@
         }
       }
     },
-    "Face check" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔を先に見る"
-          }
-        }
-      }
-    },
-    "Face check image" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔を先に見る画像を読む"
-          }
-        }
-      }
-    },
-    "Face check image size (px)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔があるかを先に見る画像の大きさ (px)"
-          }
-        }
-      }
-    },
     "Face features" : {
       "localizations" : {
         "ja" : {

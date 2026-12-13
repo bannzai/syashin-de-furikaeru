@@ -182,7 +182,7 @@ nonisolated let recapPeopleRegroupMinimumIntervalSeconds = 1.0
 nonisolated let recapPeopleRegroupIntervalMultiplier = 20
 
 /// photos から year 年の顔を調べる写真 (facePhotoAssetLocalIdentifiers。上限は tuning.facePhotoLimit) を選び、1 年に均等に散らばる順 (撮った順を evenlySpreadOrder で並べ替えた順) に detectFaces で顔を見つける
-/// (同時に調べるのは tuning.concurrentScanCount 枚まで。detectFaces には写真の識別子と、顔があるかを先に見る画像の長辺 tuning.faceGateLongEdgePixels を渡す)。
+/// (同時に調べるのは tuning.concurrentScanCount 枚まで)。
 /// 顔は groupFaces で人ごとに束ね (外す顔の大きさは tuning.minimumFaceSidePixels、近さは tuning.sameFaceSimilarity、最少の枚数は tuning.minimumPersonPhotoCount、人数は tuning.peopleCount)、
 /// 人ごとにいちばん大きく写った顔を loadFaceImage で切り抜く。
 ///
@@ -199,7 +199,7 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
     year: Int,
     calendar: Calendar,
     tuning: RecapTuning,
-    detectFaces: @escaping @Sendable (String, Int) async throws -> [DetectedFace],
+    detectFaces: @escaping @Sendable (String) async throws -> [DetectedFace],
     loadFaceImage: @Sendable (DetectedFace) async -> CGImage?,
     onProgress: @Sendable (RecapPeopleProgress) async -> Void = { _ in },
     onPeople: @Sendable ([RecapPerson]) async -> Void = { _ in }
@@ -231,7 +231,7 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
         var order = evenlySpreadOrder(items: Array(identifiers.indices)).makeIterator()
         var startedCount = 0
         while startedCount < max(tuning.concurrentScanCount, 1), !Task.isCancelled, let index = order.next() {
-            group.addTask { (index, try? await detectFaces(identifiers[index], tuning.faceGateLongEdgePixels)) }
+            group.addTask { (index, try? await detectFaces(identifiers[index])) }
             startedCount += 1
         }
         var nextRegroupCount = recapPeopleFirstRegroupPhotoCount
@@ -242,7 +242,7 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
             facesByIndex[index] = faces ?? []
             failedPhotoCount += faces == nil ? 1 : 0
             if !Task.isCancelled, let next = order.next() {
-                group.addTask { (next, try? await detectFaces(identifiers[next], tuning.faceGateLongEdgePixels)) }
+                group.addTask { (next, try? await detectFaces(identifiers[next])) }
             }
             await onProgress(
                 RecapPeopleProgress(

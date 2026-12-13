@@ -70,9 +70,6 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var facePhotoLimit: Int
     /// 人を束ねる時に使う顔の大きさの下限。顔の枠の長い辺が、顔を調べる画像 (長辺 facePhotoLongEdgePixels) の上でこのピクセル数より小さい顔は束ねない
     var minimumFaceSidePixels: Double
-    /// 顔を調べる前に、顔があるかだけを先に見る小さい画像の長辺 (ピクセル)。この大きさで顔が見つからなかった写真は、顔の数値を求める大きさ (長辺 facePhotoLongEdgePixels) で読まない。
-    /// 0 の時は先に見ず、全部の写真を長辺 facePhotoLongEdgePixels で読んで調べる
-    var faceGateLongEdgePixels: Int
     /// 同じ人とみなす近さ。2 つの顔の数値のコサイン類似度 (-1〜1) がこの値以上なら同じ人の顔としてつなぐ
     var sameFaceSimilarity: Double
     /// 書き出す画像の幅 (ピクセル)。共有するまとめの画像の縦は、形の縦横の比から決める
@@ -176,8 +173,6 @@ extension RecapTuning {
         // 64: 公開の写真 817 枚 (Wikimedia Commons の 97 人) で、これより小さい顔を外すと、近さ 0.48〜0.64 のどれでも別の人が 1 つの束に混ざらなかった (外さないと 0.60 まで 1 つ混ざる)。
         // 96 まで上げると出る人が減る (issue #92。scripts/face-measurement の計測)
         minimumFaceSidePixels: 64,
-        // FACE_GATE_RATIONALE
-        faceGateLongEdgePixels: 512,
         // 0.52: 同じ公開の写真で、正解の付いた別の人の顔の組 (28,421 組) の類似度の最大が 0.457 で、別の人が混ざらない近さ (0.48〜0.64) の内側。
         // 出るべき人の 34/36 が出た (今までの 0.40 は 25/36 で、別の人が混ざった束が 3 つ)。顔の数を 4 倍にすると混ざらない近さの下限が 0.46 から 0.48 に上がったため、下限から間を空けた (issue #92)
         sameFaceSimilarity: 0.52,
