@@ -179,8 +179,9 @@ nonisolated let recapMapSmallestSpanDegrees = 0.01
 /// 経度の範囲は、場所どうしのいちばん広い経度の隙間の反対側 (場所が全部入るいちばん短い弧) から取り、場所の並びで変わらない。
 /// 範囲の幅は 360 度まで (超える時は枠の比を保って緯度の幅も同じ割合で縮める。同じ陸地を 1 つの枠に 2 回描かないため) にし、
 /// 緯度の幅が 180 度以下の時は、範囲が北極・南極を越えないように中心をずらす。
-/// 180 度を超える時 (南北に極の近くまで離れた場所の年) は幅を縮めず、極の外まで範囲に入れる (極の外は陸地が無く空白で描かれる)。
-/// 幅を 180 度に縮めると、端の場所の周りの余白が無くなって円が枠で切れ、経度の幅も合わせて縮めると陸地が歪むため
+/// 180 度を超える時 (南北に極の近くまで離れた場所、または東西に広く離れた場所を枠の比に合わせた時) は幅を縮めず、
+/// 極の外まで範囲に入れる (極の外は陸地が無く空白で描かれる)。幅を 180 度に縮めると、端の場所の周りの余白が無くなって円が枠で切れ、
+/// 場所が入るように経度の幅を残すと枠の比が崩れて陸地が歪むため
 nonisolated func recapMapRegion(spots: [RecapMapSpot], aspectRatio: Double, minimumSpanDegrees: Double) -> RecapMapRegion {
     let longitudes = shortestArcLongitudes(longitudes: spots.map(\.coordinate.longitude))
     let latitudes = spots.map(\.coordinate.latitude)
