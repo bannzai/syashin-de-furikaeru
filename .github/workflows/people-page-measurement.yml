@@ -37,12 +37,14 @@ jobs:
         include:
           # face_copies 1: 3,000 枚の 27% に人の顔がある写真ライブラリになる。page-turn の割合 (25%) に近づける
           # step_minutes 45: 3 つの測る step が全部上限まで使っても、写真を足す時間とビルドを合わせて 180 分に収まる上限
-          - { name: speed-Debug, purpose: speed, configuration: Debug, photo_count: "3000", face_copies: "1", gates: "512 0", step_minutes: 45 }
-          - { name: speed-Release, purpose: speed, configuration: Release, photo_count: "3000", face_copies: "1", gates: "512 0", step_minutes: 45 }
+          - { name: speed-Debug, purpose: speed, configuration: Debug, photo_count: "3000", face_copies: "1", scans: "512:2 0:2 512:4", step_minutes: 45 }
+          - { name: speed-Release, purpose: speed, configuration: Release, photo_count: "3000", face_copies: "1", scans: "512:2 0:2 512:4", step_minutes: 45 }
+          # scans: このブランチのアプリで測る、「顔があるかを先に見る長辺:同時に調べる写真の数」。長辺 512 と 4 枚は RecapTuning.standard の既定。長辺 0 は先に見ずに、全部の写真を長辺 1024 で調べる。
+          # 前と後は 2 枚で比べる (この runner では、直す前のアプリは既定の 4 枚で途中から 1 枚も進まなくなり、最後まで測れなかったため。run 49123949768)
           # photo_count 20000: owner の iPhone の今年の写真の枚数 (issue #75)
           # face_copies 6: 817 枚の 6 回分で、20,000 枚の 4 分の 1 ほどに人の顔がある写真ライブラリにする見当 (owner の写真のうち顔のある割合は測っていない)。
           # 1 回分だけ (4%) では、いちばん多い人でも 20,000 枚のうち 19 枚にしか写っておらず、家族や友人を撮りためた写真ライブラリより人が少なすぎる
-          - { name: page-turn, purpose: page-turn, configuration: Release, photo_count: "20000", face_copies: "6", gates: "512", step_minutes: 100 }
+          - { name: page-turn, purpose: page-turn, configuration: Release, photo_count: "20000", face_copies: "6", scans: "512:4", step_minutes: 100 }
     env:
       # Release でもテストから関数を呼べるようにし (ENABLE_TESTABILITY)、テスト用の写真を足す処理 (#if DEBUG) を入れる。最適化は Release のまま。
       # ONLY_ACTIVE_ARCH: simulator で動かす arm64 だけをビルドし、使わない x86_64 のビルドの時間を省く
@@ -74,6 +76,7 @@ jobs:
         run: |
           cp scripts/people-page-measurement/BeforePeoplePageMeasurementTests.swift before/SyashinDeFurikaeruTests/
           cp SyashinDeFurikaeru/SyashinDeFurikaeruApp.swift before/SyashinDeFurikaeru/
+          python3 scripts/people-page-measurement/copy-landmark-guard.py SyashinDeFurikaeru/Recap/FaceRecognition.swift before/SyashinDeFurikaeru/Recap/FaceRecognition.swift
           xcodebuild build-for-testing -project before/SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
             -derivedDataPath tmp/DerivedData-before -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" $BUILD_SETTINGS
       - name: このブランチのアプリとテストをビルドする
@@ -112,6 +115,7 @@ jobs:
         timeout-minutes: ${{ matrix.step_minutes }}
         env:
           TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_LABEL: before-${{ matrix.configuration }}
+          TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_CONCURRENCY: "2"
         run: |
           xcodebuild test-without-building -project before/SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
             -derivedDataPath tmp/DerivedData-before -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
@@ -135,15 +139,15 @@ jobs:
           xcrun simctl install "$SIMULATOR_UDID" "tmp/DerivedData-after/Build/Products/${{ matrix.configuration }}-iphonesimulator/SyashinDeFurikaeru.app"
           xcrun simctl privacy "$SIMULATOR_UDID" grant photos com.bannzai.syashin-de-furikaeru
           python3 scripts/people-page-measurement/open-recap.py "$SIMULATOR_UDID" http://127.0.0.1:8100 people-page-measurement-results
-      - name: このブランチのアプリで、顔があるかを先に見る長辺ごとに測る
+      - name: このブランチのアプリで、顔があるかを先に見る長辺と、同時に調べる数ごとに測る
         # 直す前のアプリのテストが途中で落ちても、このブランチの数字は単独で読めるため測る
         if: ${{ !cancelled() && steps.add-photos.outcome == 'success' }}
         timeout-minutes: ${{ matrix.step_minutes }}
-        # 512: RecapTuning.standard の既定。0: 先に見ずに、全部の写真を長辺 1024 で調べる
         run: |
           status=0
-          for gate in ${{ matrix.gates }}; do
-            TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_GATE=$gate TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_LABEL="after-${{ matrix.configuration }}-gate$gate" \
+          for scan in ${{ matrix.scans }}; do
+            TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_GATE=${scan%:*} TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_CONCURRENCY=${scan#*:} \
+              TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_LABEL="after-${{ matrix.configuration }}-gate${scan%:*}-concurrency${scan#*:}" \
               xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
               -derivedDataPath tmp/DerivedData-after -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
               -only-testing:SyashinDeFurikaeruTests/PeoplePageMeasurementTests/measuresPeopleScan\(\) $BUILD_SETTINGS || status=$?
@@ -155,6 +159,7 @@ jobs:
         # 写真ライブラリが写真の縮めた画像を作り終えた後の秒数も測り、最初に測った直す前の秒数が、初めて読む写真の分だけ遅く出ていないかを見る
         env:
           TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_LABEL: before-${{ matrix.configuration }}-again
+          TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_CONCURRENCY: "2"
         run: |
           xcodebuild test-without-building -project before/SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
             -derivedDataPath tmp/DerivedData-before -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \

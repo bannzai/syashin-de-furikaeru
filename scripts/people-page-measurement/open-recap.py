@@ -60,11 +60,12 @@ def main() -> int:
     output = pathlib.Path(output_path)
     output.mkdir(parents=True, exist_ok=True)
     subprocess.run(["xcrun", "simctl", "terminate", udid, BUNDLE_IDENTIFIER], check=False)
-    launched_at = time.monotonic()
-    subprocess.run(["xcrun", "simctl", "launch", udid, BUNDLE_IDENTIFIER, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"], check=True)
+    # 写真の多いアプリが動き出した後では WebDriverAgent の準備が 60 秒で終わらないことがあったため (run 49146652743)、アプリを起動する前に済ませる
     session = request(base_url, "POST", "/session", {"capabilities": {"alwaysMatch": {}}})["value"]["sessionId"]
     # 動き続ける画面 (振り返りは毎コマ描き直す) が止まるのを待たずに、文字を読む・押すため
     request(base_url, "POST", f"/session/{session}/appium/settings", {"settings": {"waitForIdleTimeout": 0, "animationCoolOffTimeout": 0}})
+    launched_at = time.monotonic()
+    subprocess.run(["xcrun", "simctl", "launch", udid, BUNDLE_IDENTIFIER, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"], check=True)
     pressed_seconds = None
     frames = []
     while time.monotonic() - launched_at < TIMEOUT_SECONDS:

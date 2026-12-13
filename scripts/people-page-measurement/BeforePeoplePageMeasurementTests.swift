@@ -15,9 +15,12 @@ import Testing
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["PEOPLE_PAGE_MEASUREMENT"] == "1"))
 struct BeforePeoplePageMeasurementTests {
     /// 直す前のアプリと同じ loadRecapPeople と libraryPhotoFaces で今年の写真の顔を調べ、調べ終えるまでの秒数と、写真を読む秒数と顔を調べる秒数の合計を測る。
-    /// 結果のファイル名は環境変数 PEOPLE_PAGE_MEASUREMENT_LABEL で決める
+    /// 結果のファイル名は環境変数 PEOPLE_PAGE_MEASUREMENT_LABEL、同時に調べる写真の数は PEOPLE_PAGE_MEASUREMENT_CONCURRENCY (無い時は RecapTuning.standard の値) で決める
     @Test func measuresPeopleScanBeforeIssue110() async throws {
-        let label = ProcessInfo.processInfo.environment["PEOPLE_PAGE_MEASUREMENT_LABEL"] ?? "before"
+        let environment = ProcessInfo.processInfo.environment
+        let label = environment["PEOPLE_PAGE_MEASUREMENT_LABEL"] ?? "before"
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = environment["PEOPLE_PAGE_MEASUREMENT_CONCURRENCY"].flatMap(Int.init) ?? tuning.concurrentScanCount
         let directory = FileManager.default.temporaryDirectory.appending(path: "people-page-measurement")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let year = recapCalendar.component(.year, from: .now)
@@ -31,7 +34,7 @@ struct BeforePeoplePageMeasurementTests {
             photos: photos,
             year: year,
             calendar: recapCalendar,
-            tuning: .standard,
+            tuning: tuning,
             detectFaces: { assetLocalIdentifier in
                 let detectStartedAt = clock.now
                 let faces = await libraryPhotoFaces(
@@ -64,6 +67,7 @@ struct BeforePeoplePageMeasurementTests {
         try JSONSerialization.data(
             withJSONObject: [
                 "label": label,
+                "concurrentScanCount": tuning.concurrentScanCount,
                 "photoCount": photos.count,
                 "finishedSeconds": durationSeconds(duration: clock.now - startedAt),
                 "finalPeoplePhotoCounts": people.map(\.photoCount),
