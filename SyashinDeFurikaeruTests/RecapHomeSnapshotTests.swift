@@ -179,6 +179,25 @@ struct RecapHomeSnapshotTests {
         #expect(height(width: 375, visibleHeight: 667 - 20, dynamicTypeSize: .accessibility5) > 667 - 20)
     }
 
+    /// 待つ間の画面 (RecapWaitingView) を段ごとに書き出す。評価中だけ「やめる」が出て、最後まで終えた段だけ「できた！」の締めになり、終えずに開く段はどちらも出ないことを画像で確かめる
+    @Test(arguments: [RecapWaitingPhase.evaluating, .finished, .opening])
+    func writesWaitingViewForEachPhase(phase: RecapWaitingPhase) throws {
+        registerRecapFonts()
+        #expect(
+            FileManager.default.fileExists(
+                atPath: try writeHomeSnapshot(
+                    // 0.5: 評価の途中の進み具合の見当
+                    content: RecapWaitingView(progress: 0.5, images: [], flipSeconds: RecapTuning.standard.waitingFlipSeconds, messageSeconds: RecapTuning.standard.waitingMessageSeconds, phase: phase, onStop: {})
+                        .background(RecapColor.lime.color),
+                    // (402, 874): iPhone 17 の画面の大きさ
+                    width: 402,
+                    height: 874,
+                    fileName: "home-waiting-phase-\(phase).png"
+                ).path()
+            )
+        )
+    }
+
     /// RecapAtLeastHeightLayout は、中身が縮められる時と中身が低い時は minHeight にし、中身が minHeight より高さを要る時は中身の高さにする。minHeight が nil の時は中身の高さのまま
     @Test func atLeastHeightLayoutTakesLargerOfMinHeightAndContent() {
         /// 幅 375 で、minHeight の RecapAtLeastHeightLayout に content を入れた時の高さ
