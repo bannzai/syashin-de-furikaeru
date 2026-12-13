@@ -30,7 +30,7 @@ When a user starts a recap in the app and grants access to photos, the Service h
 - The number of photos and the number of photos per month are counted on the device. They are not sent off the device
 - Showing the people you were photographed with (on the device): The app detects faces in photos on the device, groups similar faces using a face recognition model bundled with the app, and shows the cropped faces side by side. This processing happens only on the device. Photos and face information are not sent off the device and are not stored. Faces are never given names
 - The app does not copy and store photos. It stores only the Evaluations, the text summing up the year, the order of photos the user chose, and the photo library identifiers that point to those photos, in an area on the device that only the app can read
-- Sharing: Only when the user performs a share action does the app export what is shown on screen (including photos) as an image or video and pass it to the device's share screen. The user chooses whom to share with and which app to use. The app itself never sends the exported file off the device. The exported image is deleted from the device when the share screen is closed (if the app quits while the share screen is open, it is deleted the next time the app starts)
+- Sharing: Only when the user performs a share action does the app export what is shown on screen (including photos) as an image or video and pass it to the device's share screen. The user chooses whom to share with and which app to use. The app itself never sends the exported file off the device. The exported image or video is deleted from the device when the share screen is closed (if the app quits while the share screen is open or while a video is being exported, it is deleted the next time the app starts)
 
 ### Location information in photos
 
@@ -89,4 +89,4 @@ For opinions, questions, complaints and other inquiries about the handling of Us
 The Provider will change this Policy as needed. However, if a change to this Policy requires the user's consent under laws and regulations, the changed Policy applies only to users who have consented to the change in the manner specified by the Provider. When changing this Policy, the Provider will make the effective date and content of the changed Policy known, or notify users, by showing them in the app or by other appropriate means.
 
 Established: December 6, 2026
-Last revised: December 10, 2026
+Last revised: December 13, 2026
