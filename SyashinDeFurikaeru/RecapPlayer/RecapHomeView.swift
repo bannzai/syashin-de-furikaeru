@@ -336,8 +336,8 @@ struct RecapHomeView: View {
         )
     }
 
-    /// photos から loadRecapCandidates で候補を選び (写真の中身を端末の中で見る)、そのうち評価していないものを PCC で評価し、終わり方を返す。候補を選び始めた時から進み具合 (evaluationProgress) を出す (消すのは振り返りを開き終えた openRecap)。
-    /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す。
+    /// photos から loadRecapCandidates で候補を選び (写真の中身を端末の中で見る)、そのうち評価していないものを PCC で評価し、終わり方を返す。候補を選び始めた時から進み具合 (evaluationProgress) を出す (消すのは振り返りを開き終えた時かやめて戻った時の openRecap)。
+    /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後も、取り消しの終わり方を受け取り、評価を保存できずに止めた時のアラートを出すため)。保存してある評価を読めない時は nil を返す。
     /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる。PCC に渡すために読んだ画像は imageMemory に覚える。
     /// 評価と並べて、待つ間の画面のためだけに小さい写真を数枚読んで流し (loadRecapWaitingPreviewImages)、評価が終わった時と、評価を「やめる」で取り消した時に読むのをやめる
     private func evaluate(photos: [LibraryPhoto], imageMemory: PhotoMemory<CGImage>) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
