@@ -128,7 +128,6 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
         let tileSize = monthlyTileFrame(monthIndex: 0, area: area, gap: gap).size
         return ZStack(alignment: .topLeading) {
             ForEach(0..<12, id: \.self) { monthIndex in
-                let count = monthlyCounts.indices.contains(monthIndex) ? monthlyCounts[monthIndex] : 0
                 let fillColor = monthlyTileFillColor(monthlyCounts: monthlyCounts, monthIndex: monthIndex, busiestMonth: busiest)
                 // 0 枚の月の文字は、縁と同じく地の青に沈めた白 (0.55: 縁より読める濃さの見当)
                 let textColor = fillColor.map { recapReadableTextColor(background: $0).color } ?? RecapColor.white.color.opacity(0.55)
@@ -144,7 +143,7 @@ nonisolated struct MonthlyPhotoCountPage: RecapPage {
                         .minimumScaleFactor(0.6)
                     Spacer(minLength: 0)
                     RecapBigNumberText(
-                        text: Int((Double(count) * progress).rounded(.down)).formatted(),
+                        text: Int((Double(monthlyCounts.indices.contains(monthIndex) ? monthlyCounts[monthIndex] : 0) * progress).rounded(.down)).formatted(),
                         // どのタイルの枚数も同じ大きさで描くため、いちばん多い月の枚数の桁で大きさを決める (少ない月の数字だけが大きくならず、5 桁の月も幅に収まる)
                         finalText: (monthlyCounts.max() ?? 0).formatted(),
                         maximumSize: recapScaled(mockPoints: Self.tileNumberMockPoints, size: size),
