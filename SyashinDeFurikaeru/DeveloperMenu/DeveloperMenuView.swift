@@ -70,6 +70,14 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Page transition (s)", value: $tuning.pageTransitionSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_page_transition_seconds", minimum: 0)
                 // ja: 数字が数え上がる秒数
                 numberField(titleKey: "Count-up (s)", value: $tuning.countUpSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_count_up_seconds", minimum: 0)
+                // ja: 月ごとの写真の形
+                Picker("Photos by month style", selection: $tuning.monthlyPhotoCountStyle) {
+                    // ja: タイル
+                    Text("Tiles").tag(MonthlyPhotoCountStyle.tiles)
+                    // ja: 棒グラフ
+                    Text("Bar chart").tag(MonthlyPhotoCountStyle.bars)
+                }
+                .accessibilityIdentifier("debug_tuning_monthly_photo_count_style")
                 // ja: 音楽の音量 (0〜1)
                 numberField(titleKey: "Music volume (0-1)", value: $tuning.musicVolume, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_music_volume", minimum: 0)
                 // ja: 待つ間の写真の速さの秒数
@@ -82,6 +90,11 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Coordinate decimal digits", value: $tuning.coordinateDecimalDigits, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_coordinate_decimal_digits", minimum: 0)
                 // ja: 同じ場所とみなす距離 (km)
                 numberField(titleKey: "Same place distance (km)", value: $tuning.samePlaceDistanceKilometers, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_same_place_distance_kilometers", minimum: 0)
+                // ja: 地図の 1 つの枠に入れる範囲の上限 (度)
+                numberField(titleKey: "Map frame maximum span (°)", value: $tuning.placesMapMaximumSpanDegrees, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_places_map_maximum_span_degrees", minimum: 0)
+                // 下限の 0.01: 同梱した陸地の形と座標の刻み (1/100 度)。0 では 1 つの街だけの年の範囲の幅が 0 になり、地図の座標を幅で割れない
+                // ja: 地図の 1 つの枠の範囲の下限 (度)
+                numberField(titleKey: "Map frame minimum span (°)", value: $tuning.placesMapMinimumSpanDegrees, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_places_map_minimum_span_degrees", minimum: recapMapSmallestSpanDegrees)
                 // ja: 人のページに出す人数
                 numberField(titleKey: "People on the page", value: $tuning.peopleCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_people_count", minimum: 1)
                 // ja: 人として数える最少の枚数

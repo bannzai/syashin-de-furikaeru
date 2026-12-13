@@ -17,7 +17,7 @@ nonisolated func loadRecapPhotos(library: some PhotoLibrary, year: Int, calendar
 /// unavailableReason (PCC を使えなかった理由) がある時は、評価があってもページ 5〜8 の代わりに理由を伝えるページを 1 つ出す (issue #28 の「やること」6)。
 /// 評価が 1 枚も無く理由も無い時 (候補にできる写真が無い年) は、ページ 1〜4 だけを返す。ページ 3・4 は PCC を使わないため、理由がある時も出す。
 /// 1 年のひとことは、今の 12 選について書いたもの (isYearCommentCurrent) の時だけページ 7 に出す。photoImages は写真ライブラリの識別子ごとの、ページに描く写真。
-/// places は地名を付けた行った場所 (loadRecapPlaces)。people は写真の多い順の一緒に写った人 (loadRecapPeople) で、顔を調べている間は nil (人のページは探していることを書く)。
+/// places は地名を付けた行った場所 (loadRecapPlaces)、placesMap はその場所を塗った地図 (loadRecapPlacesMap。陸地の形を読めない時は nil で、行った場所のページを地図なしで出す)。people は写真の多い順の一緒に写った人 (loadRecapPeople) で、顔を調べている間は nil (人のページは探していることを書く)。
 /// keepsPeoplePage は、people が空でも人のページを出すか (顔を調べ終える前に開いた振り返りは、開いた後にページの数を変えないため true にする。RecapPlayerView)
 nonisolated func recapPages(
     year: Int,
@@ -27,6 +27,7 @@ nonisolated func recapPages(
     unavailableReason: RecapUnavailableReason?,
     photoImages: [String: CGImage],
     places: [RecapPlace],
+    placesMap: RecapPlacesMap?,
     people: [RecapPerson]?,
     keepsPeoplePage: Bool,
     tuning: RecapTuning
@@ -37,7 +38,7 @@ nonisolated func recapPages(
         [
             PhotoCountPage(year: year, photoCount: photoCount),
             MonthlyPhotoCountPage(year: year, monthlyCounts: monthlyCounts),
-        ] + (places.isEmpty ? [] : [PlacesPage(places: places)]) + (people?.isEmpty == true && !keepsPeoplePage ? [] : [PeoplePage(people: people)])
+        ] + (places.isEmpty ? [] : [PlacesPage(places: places, map: placesMap)]) + (people?.isEmpty == true && !keepsPeoplePage ? [] : [PeoplePage(people: people)])
     if let unavailableReason {
         return pages + [RecapUnavailablePage(reason: unavailableReason)]
     }
@@ -134,7 +135,7 @@ nonisolated func recapPhotoAssetLocalIdentifiers(
     try? await loadImage(assetLocalIdentifier, recapPagePhotoLongEdgePixels)
 }
 
-/// 開発者メニューの見本の月ごとの写真の枚数 (1 月から 12 月の順)。いちばん多い月 (8 月) が 1 つに決まり、少ない月と多い月の差が棒で見分けられる枚数にした
+/// 開発者メニューの見本の月ごとの写真の枚数 (1 月から 12 月の順)。いちばん多い月 (8 月) が 1 つに決まり、少ない月と多い月の差がタイルの明るさと棒の高さで見分けられる枚数にした
 nonisolated let sampleRecapMonthlyPhotoCounts = [86, 64, 152, 210, 98, 77, 143, 265, 120, 91, 58, 134]
 
 /// 開発者メニューの見本の写真ライブラリの、既定の 1 年の写真の枚数 (開発者メニューで枚数を変えていない時の見本)。月ごとの見本の枚数の合計
@@ -142,10 +143,17 @@ nonisolated let sampleRecapDefaultPhotoCount = sampleRecapMonthlyPhotoCounts.red
 
 /// 開発者メニューの見本の写真に付ける位置の組。見本の写真ライブラリと、通信しない見本の地名 (sampleRecapPlaceName) が使う
 nonisolated enum SampleRecapPlaceSet: String, CaseIterable, Sendable {
-    /// モックの「03 行った場所」の 6 か所 (8 月だけ 2 か所)
+    /// モックの「03 行った場所」の 6 か所 (8 月だけ 2 か所)。海外 (台北市) を含む
     case mock
+    /// 1 つの街 (鎌倉市) だけに 3 つの月で行った年
+    case singleCity
+    /// 国内の 6 か所 (北海道から九州まで)
+    case domestic
     /// 月ごとに 2 か所の 24 か所 (調整する値の既定で出せるいちばん多い数)。長い地名を含む (いちばん多い時と長い地名でもページからはみ出さないかを確かめるため)
     case maximum
+    /// 6 つの地域 (日本・アメリカの西海岸・イギリス・南アメリカ・アフリカ・オーストラリア) の 6 か所。
+    /// 大きい枠と小さい枠 (1 + 3) より地域が多い時に、残りの地域を最後の小さい枠にまとめて全部の場所を塗るかを確かめるため
+    case worldwide
     /// 位置情報の無い写真だけ (行った場所のページが出ない時を確かめるため)
     case noLocation
 
@@ -160,6 +168,21 @@ nonisolated enum SampleRecapPlaceSet: String, CaseIterable, Sendable {
                 (8, "台北市"),
                 (8, "那覇市"),
                 (11, "京都市"),
+            ]
+        case .singleCity:
+            [
+                (1, "鎌倉市"),
+                (5, "鎌倉市"),
+                (10, "鎌倉市"),
+            ]
+        case .domestic:
+            [
+                (2, "札幌市"),
+                (4, "京都市"),
+                (4, "大阪市"),
+                (7, "鎌倉市"),
+                (9, "金沢市"),
+                (12, "福岡市"),
             ]
         case .maximum:
             [
@@ -187,6 +210,15 @@ nonisolated enum SampleRecapPlaceSet: String, CaseIterable, Sendable {
                 (11, "静岡市"),
                 (12, "函館市"),
                 (12, "Llanfairpwllgwyngyll"),
+            ]
+        case .worldwide:
+            [
+                (1, "鎌倉市"),
+                (3, "Los Angeles"),
+                (5, "Llanfairpwllgwyngyll"),
+                (7, "Rio de Janeiro"),
+                (9, "Cape Town"),
+                (11, "Sydney"),
             ]
         case .noLocation:
             []
@@ -227,6 +259,9 @@ private nonisolated let sampleRecapPlaceCoordinates: [String: PhotoCoordinate] =
     "静岡市": PhotoCoordinate(latitude: 34.975, longitude: 138.383),
     "函館市": PhotoCoordinate(latitude: 41.769, longitude: 140.729),
     "Llanfairpwllgwyngyll": PhotoCoordinate(latitude: 53.221, longitude: -4.209),
+    "Rio de Janeiro": PhotoCoordinate(latitude: -22.907, longitude: -43.173),
+    "Cape Town": PhotoCoordinate(latitude: -33.925, longitude: 18.424),
+    "Sydney": PhotoCoordinate(latitude: -33.869, longitude: 151.209),
 ]
 
 /// placeSet の場所のうち、座標を coordinate と同じ桁に丸めると coordinate になる場所の見本の地名。当たる場所が無い時は nil (通信できない・地名が返らない時と同じ)

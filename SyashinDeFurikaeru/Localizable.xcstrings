@@ -69,12 +69,32 @@
         }
       }
     },
+    "1 city only" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 つの街だけ"
+          }
+        }
+      }
+    },
     "24 places (maximum)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "24 か所 (いちばん多い時)"
+          }
+        }
+      }
+    },
+    "6 domestic places" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "国内の 6 か所"
           }
         }
       }
@@ -99,6 +119,16 @@
         }
       }
     },
+    "6 regions worldwide" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "世界の 6 地域"
+          }
+        }
+      }
+    },
     "Highlights" : {
       "localizations" : {
         "ja" : {
@@ -115,6 +145,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ハイライトを出せません"
+          }
+        }
+      }
+    },
+    "Map frame maximum span (°)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地図の 1 つの枠に入れる範囲の上限 (度)"
+          }
+        }
+      }
+    },
+    "Map frame minimum span (°)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地図の 1 つの枠の範囲の下限 (度)"
           }
         }
       }
@@ -205,6 +255,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使える"
+          }
+        }
+      }
+    },
+    "Bar chart" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棒グラフ"
           }
         }
       }
@@ -999,6 +1059,16 @@
         }
       }
     },
+    "Photos by month style" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月ごとの写真の形"
+          }
+        }
+      }
+    },
     "Photos taken" : {
       "localizations" : {
         "ja" : {
@@ -1495,6 +1565,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この iPhone では「%@」を使えません"
+          }
+        }
+      }
+    },
+    "Tiles" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイル"
           }
         }
       }

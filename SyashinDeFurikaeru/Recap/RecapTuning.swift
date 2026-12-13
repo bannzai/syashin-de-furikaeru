@@ -41,8 +41,10 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var pageDurationSeconds: Double
     /// ページの切り替わりで、前のページの要素が次のページの位置へ動き終わるまでの秒数
     var pageTransitionSeconds: Double
-    /// ページの数字が 0 から本当の値まで数え上がる秒数 (棒が伸び切るまでの秒数も同じ)
+    /// ページの数字が 0 から本当の値まで数え上がる秒数 (月ごとの写真のページの、棒が伸び切るまでの秒数と、タイルが全部現れ終わるまでの秒数も同じ)
     var countUpSeconds: Double
+    /// 月ごとの写真のページ (ページ 2) の形
+    var monthlyPhotoCountStyle: MonthlyPhotoCountStyle
     /// 振り返りで流す曲の大きさ (0〜1。1 が曲のファイルのままの大きさ)
     var musicVolume: Double
     /// AI が写真を選ぶのを待つ間の画面の写真の速さを決める秒数。流れる写真は、列の速さの倍率をこの秒数で割った速さ (1 秒に画面の幅の何倍か) で流れる。
@@ -56,6 +58,10 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var coordinateDecimalDigits: Int
     /// 同じ月の中で、この距離 (km) 以内の写真を 1 つの場所にまとめる
     var samePlaceDistanceKilometers: Double
+    /// 行った場所のページの地図で、1 つの枠に入れる場所の範囲の上限 (経度・緯度とも、度)。これより離れた場所は小さい別の枠に出す
+    var placesMapMaximumSpanDegrees: Double
+    /// 行った場所のページの地図の 1 つの枠に出す範囲の下限 (経度・緯度とも、度。余白を足す前)。1 つの街だけの年に、周りの海岸線が見えるようにする広さ
+    var placesMapMinimumSpanDegrees: Double
     /// 人のページに出す人数 (写真の多い人から)
     var peopleCount: Int
     /// 人として数える最少の写真の枚数。写っている写真がこれより少ない人は人のページに出さない
@@ -70,6 +76,14 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var exportPixelWidth: Int
     /// 振り返りのページ 1 枚を画像に描く時の高さ (ピクセル)。共有する画像には使わず、ページの見た目を確かめるテストの画像だけに使うため、開発者メニューでは変えない
     var exportPixelHeight: Int
+}
+
+/// 月ごとの写真のページ (ページ 2) の、月ごとの枚数の見せ方
+nonisolated enum MonthlyPhotoCountStyle: String, Codable, CaseIterable, Sendable {
+    /// カレンダーのように 12 か月のタイルを 3 列 4 段に並べ、タイルの中に月の名前と枚数を書く。枚数の多い月ほどタイルを白に近い色にし、いちばん多い月を桃色にする
+    case tiles
+    /// 12 本の棒を伸ばし、いちばん多い月の棒を桃色にする (モックの「02 月ごとの枚数」)
+    case bars
 }
 
 extension RecapTuning {
@@ -127,6 +141,9 @@ extension RecapTuning {
         pageTransitionSeconds: 0.6,
         // 1.2: 数え上がるのが分かり、ページを見せる秒数の約 5 分の 1 で止まる見当。根拠になる実測は無い
         countUpSeconds: 1.2,
+        // tiles: owner の案「「月ごとの写真」は棒グラフよりもカレンダーUIのようなタイル型で数字がタイルの中に入っている感じでもみてみたい」
+        // (https://github.com/bannzai/syashin-de-furikaeru/issues/7#issuecomment-7661166918 )。棒は見比べて決められるように開発者メニューで選べる (issue #107)
+        monthlyPhotoCountStyle: .tiles,
         // 0.8: ほかのアプリの音と重なった時に大きすぎない見当で、実機で聴いて決め直す
         musicVolume: 0.8,
         // 1.4: 小さい写真は約 3 秒・大きい写真は約 11 秒で画面を横切り (列の倍率 0.53・0.21 から)、流れる写真を目で追える見当。動きを控える時も 1 枚を見て取れる長さ。根拠になる実測は無い
@@ -139,6 +156,11 @@ extension RecapTuning {
         coordinateDecimalDigits: 2,
         // 20: 1 つの市の中を動き回った写真を 1 か所にまとめられる見当で、根拠になる実測は無い
         samePlaceDistanceKilometers: 20,
+        // 40: 日本と台湾・韓国 (経度・緯度とも約 21 度に収まる) を 1 枚に入れ、ハワイ・東南アジアの奥・ヨーロッパ・アメリカを別の枠にする見当。根拠になる実測は無い
+        placesMapMaximumSpanDegrees: 40,
+        // 2: 約 220 km。1 つの街だけの年に、その街のある半島・湾の形が見える見当 (鎌倉なら東京湾・相模湾・伊豆半島)。
+        // 1 では同梱の陸地の形の細かさ (1/100 度) で海岸線が階段のように見えた (2026-12-12 の CI の画像で見比べた)
+        placesMapMinimumSpanDegrees: 2,
         // 8: モックの丸 (6 人) に 2 人を足しても 1 画面に収まる見当
         peopleCount: 8,
         // 3: 1〜2 枚だけ写り込んだ通りがかりの人を出さない見当で、根拠になる実測は無い
