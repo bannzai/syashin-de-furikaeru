@@ -179,7 +179,8 @@ struct RecapHomeSnapshotTests {
         #expect(height(width: 375, visibleHeight: 667 - 20, dynamicTypeSize: .accessibility5) > 667 - 20)
     }
 
-    /// 待つ間の画面 (RecapWaitingView) を段ごとに書き出す。評価中だけ「やめる」が出て、最後まで終えた段だけ「できた！」の締めになり、終えずに開く段はどちらも出ないことを画像で確かめる
+    /// 待つ間の画面 (RecapWaitingView) を段ごとに PNG に書き出す (目で見て PR に貼るため。このテストが確かめるのは書き出せたことだけ)。
+    /// 段ごとに出すものの分かれ道は recapWaitingPhaseAfterEvaluation の単体テスト (RecapWaitingTests) が確かめる
     @Test(arguments: [RecapWaitingPhase.evaluating, .finished, .opening])
     func writesWaitingViewForEachPhase(phase: RecapWaitingPhase) throws {
         registerRecapFonts()
