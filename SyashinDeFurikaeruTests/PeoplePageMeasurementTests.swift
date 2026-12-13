@@ -1,4 +1,5 @@
 import CoreGraphics
+import CryptoKit
 import Foundation
 import Photos
 import Testing
@@ -11,11 +12,17 @@ import Testing
 @MainActor
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["PEOPLE_PAGE_MEASUREMENT"] == "1"))
 struct PeoplePageMeasurementTests {
-    /// 今年の写真が 20,000 枚になるまで、テスト用の写真 (顔の無い 512 × 384 の写真) を写真ライブラリに足す。
-    /// 20,000: owner の iPhone の今年の写真の枚数 (issue #75)。顔のある公開の写真は workflow が先に simctl addmedia で入れておき、その枚数を差し引いて足す。
-    /// 足した写真はアルバムの枚数で数えるため、何度流しても 20,000 枚より増えない
+    /// 顔のある公開の写真を写真ライブラリに足し、残りを今年の写真が 20,000 枚になるまでテスト用の写真 (顔の無い 512 × 384 の写真) で埋める。
+    /// 20,000: owner の iPhone の今年の写真の枚数 (issue #75)。
+    /// 顔のある写真は、環境変数 PEOPLE_PAGE_MEASUREMENT_FACE_PHOTOS のディレクトリ (workflow が runner に取った写真) の JPEG を、PEOPLE_PAGE_MEASUREMENT_FACE_COPIES 回ずつ足す。
+    /// 冪等でない: もう一度流すと、顔のある写真を重ねて足す (workflow が毎回新しい simulator で 1 回だけ流すため)
     @Test func addsMeasurementPhotos() async throws {
+        let environment = ProcessInfo.processInfo.environment
         let year = recapCalendar.component(.year, from: .now)
+        try await addFacePhotos(
+            directory: URL(filePath: try #require(environment["PEOPLE_PAGE_MEASUREMENT_FACE_PHOTOS"]), directoryHint: .isDirectory),
+            copyCount: try #require(environment["PEOPLE_PAGE_MEASUREMENT_FACE_COPIES"].flatMap(Int.init)),
+            year: year)
         let photoCount = await PhotoKitLibrary().photos(year: year, calendar: recapCalendar).count
         try await addTestPhotos(
             set: .many,
@@ -28,6 +35,30 @@ struct PeoplePageMeasurementTests {
             onProgress: { _ in }
         )
         #expect(await PhotoKitLibrary().photos(year: year, calendar: recapCalendar).count >= 20_000)
+    }
+
+    /// directory の JPEG を copyCount 回ずつ、撮った日時を year 年の 1 月 1 日から今日の 0 時までに等しい間隔で散らして写真ライブラリに足す。
+    /// 並びはファイル名の MD5 の順に混ぜる (写真のファイル名は人ごとに並んでおり、そのままでは同じ人の写真が同じ時期に固まるため)
+    private func addFacePhotos(directory: URL, copyCount: Int, year: Int) async throws {
+        // MD5 は混ぜる順を決めるためだけに使い、安全のためには使わない
+        let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "jpg" }
+            .sorted { Insecure.MD5.hash(data: Data($0.lastPathComponent.utf8)).description < Insecure.MD5.hash(data: Data($1.lastPathComponent.utf8)).description }
+        try #require(!urls.isEmpty)
+        let yearStart = try #require(recapCalendar.date(from: DateComponents(year: year, month: 1, day: 1)))
+        let rangeSeconds = recapCalendar.startOfDay(for: .now).timeIntervalSince(yearStart)
+        let photoCount = urls.count * copyCount
+        // 200: テスト用の写真と同じ、1 回の変更で足す枚数
+        for batchStart in stride(from: 0, to: photoCount, by: 200) {
+            try await PHPhotoLibrary.shared().performChanges {
+                for index in batchStart..<min(batchStart + 200, photoCount) {
+                    let request = PHAssetCreationRequest.forAsset()
+                    request.addResource(with: .photo, fileURL: urls[index % urls.count], options: nil)
+                    // 0.5: 間の真ん中の時刻にする (1 月 1 日の 0 時ちょうどを避ける)
+                    request.creationDate = yearStart.addingTimeInterval(rangeSeconds * (Double(index) + 0.5) / Double(photoCount))
+                }
+            }
+        }
     }
 
     /// アプリと同じ RecapPeopleScan で、今年の写真の顔を調べ始めてから、人のページに 1 人目が出るまでと、全部を調べ終えるまでを測る。
