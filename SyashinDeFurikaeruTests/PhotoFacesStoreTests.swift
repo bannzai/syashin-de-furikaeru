@@ -107,8 +107,10 @@ struct PhotoFacesStoreTests {
         }
         try await relaunched.save()
         #expect(recorder.recorded == ["a"])
-        #expect(try PropertyListDecoder().decode(SavedPhotoFaces.self, from: Data(contentsOf: fileURL)) == SavedPhotoFaces(
-            version: otherVersion, entries: ["a": SavedPhotoFacesEntry(modificationDate: photos[0].modificationDate, faces: [])]))
+        #expect(
+            try PropertyListDecoder().decode(SavedPhotoFaces.self, from: Data(contentsOf: fileURL))
+                == SavedPhotoFaces(
+                    version: otherVersion, entries: ["a": SavedPhotoFacesEntry(modificationDate: photos[0].modificationDate, faces: [])]))
     }
 
     /// 読めないファイル (壊れたファイル・保存の形を変える前のファイル) は使わずに調べ直し、保存すると読めるファイルに置き換える

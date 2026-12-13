@@ -1,0 +1,110 @@
+# 人のページに 1 人目が出るまでと、全部の写真の顔を調べ終えるまでを、simulator の今年の写真 20,000 枚で測る (issue #110)。
+# 顔のある公開の写真 (Wikimedia Commons。scripts/face-measurement/dataset.json) の撮った日時を今年に書き換えて simctl addmedia で入れ、
+# 残りをテスト用の写真 (顔の無い写真) で 20,000 枚にしてから、直す前の main と、このブランチのアプリで同じ写真ライブラリを測る。
+# 写真は runner・GitHub Actions の cache・simulator にだけ置き、artifact には測った数字と、顔の丸を色で塗った人のページの絵だけを上げる。
+# macOS の runner を長く使うため、PR の push では起動しない。手で起動する時: gh workflow run people-page-measurement.yml --ref <ブランチ>
+name: People Page Measurement
+
+on:
+  workflow_dispatch:
+    inputs:
+      before_ref:
+        description: 直す前として測る ref
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    # iOS 27 の SDK と simulator が入っている GitHub-hosted runner は xcode-27 だけ
+    runs-on: xcode-27
+    # 180: 余った Mac の simulator の Debug ビルドで、20,000 枚を調べ終えるまでが 683 秒 (issue #92)。直す前・先に見る長辺 2 通り・開き直しの 4 回と、写真を足す時間を合わせた見当で、未実測
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    env:
+      # Release でもテストから関数を呼べるようにし (ENABLE_TESTABILITY)、テスト用の写真を足す処理 (#if DEBUG) を入れる。最適化は Release のまま
+      BUILD_SETTINGS: CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG
+      TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.before_ref }}
+          path: before
+      - name: 測る写真を前回の取得から戻す
+        id: restore-images
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: tmp/face-measurement/images
+          key: face-measurement-images-${{ hashFiles('scripts/face-measurement/dataset.json', 'scripts/face-measurement/download-dataset.py') }}
+      - name: 写真へのアクセスを許可した simulator を用意する
+        run: |
+          udid=$(xcrun simctl create people-page-measurement "iPhone 17")
+          xcrun simctl boot "$udid"
+          xcrun simctl privacy "$udid" grant photos com.bannzai.syashin-de-furikaeru
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      - name: 顔のある公開の写真を今年の日時にして simulator に入れる
+        run: bash scripts/people-page-measurement/prepare-simulator.sh photos tmp/face-measurement "$SIMULATOR_UDID"
+      - name: 直す前のアプリとテストをビルドする
+        # 直す前の main に、直す前の関数の形で書いた測るテストと、テストの時に最初の画面を出さないアプリの入口を写す (このブランチと同じ条件で、アプリの最初の画面と取り合わずに測るため)
+        run: |
+          cp scripts/people-page-measurement/BeforePeoplePageMeasurementTests.swift before/SyashinDeFurikaeruTests/
+          cp SyashinDeFurikaeru/SyashinDeFurikaeruApp.swift before/SyashinDeFurikaeru/
+          xcodebuild build-for-testing -project before/SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
+            -derivedDataPath tmp/DerivedData-before -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" $BUILD_SETTINGS
+      - name: このブランチのアプリとテストをビルドする
+        run: |
+          xcodebuild build-for-testing -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
+            -derivedDataPath tmp/DerivedData-after -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" $BUILD_SETTINGS
+      - name: 今年の写真が 20,000 枚になるまでテスト用の写真を足す
+        run: |
+          xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
+            -derivedDataPath tmp/DerivedData-after -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -only-testing:SyashinDeFurikaeruTests/PeoplePageMeasurementTests/addsMeasurementPhotos\(\) $BUILD_SETTINGS
+      - name: 直す前のアプリで測る
+        env:
+          TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_LABEL: before-${{ matrix.configuration }}
+        run: |
+          xcodebuild test-without-building -project before/SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
+            -derivedDataPath tmp/DerivedData-before -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -only-testing:SyashinDeFurikaeruTests/BeforePeoplePageMeasurementTests $BUILD_SETTINGS
+      - name: このブランチのアプリで、顔があるかを先に見る長辺ごとに測る
+        # 512: RecapTuning.standard の既定。0: 先に見ずに、全部の写真を長辺 1024 で調べる
+        run: |
+          for gate in 512 0; do
+            TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_GATE=$gate TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_LABEL="after-${{ matrix.configuration }}-gate$gate" \
+              xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
+              -derivedDataPath tmp/DerivedData-after -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+              -only-testing:SyashinDeFurikaeruTests/PeoplePageMeasurementTests/measuresPeopleScan\(\) $BUILD_SETTINGS
+          done
+      - name: 直す前のアプリでもう一度測る
+        # 写真ライブラリが写真の縮めた画像を作り終えた後の秒数も測り、最初に測った直す前の秒数が、初めて読む写真の分だけ遅く出ていないかを見る
+        env:
+          TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_LABEL: before-${{ matrix.configuration }}-again
+        run: |
+          xcodebuild test-without-building -project before/SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
+            -derivedDataPath tmp/DerivedData-before -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -only-testing:SyashinDeFurikaeruTests/BeforePeoplePageMeasurementTests $BUILD_SETTINGS
+      - name: 測った数字と人のページの絵を集める
+        if: always()
+        run: |
+          mkdir -p people-page-measurement-results
+          find "$HOME/Library/Developer/CoreSimulator/Devices/$SIMULATOR_UDID" -path '*people-page-measurement/*' \( -name '*.json' -o -name '*.png' \) -exec cp {} people-page-measurement-results/ \;
+          ls -l people-page-measurement-results
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: people-page-measurement-${{ matrix.configuration }}
+          path: people-page-measurement-results
+          if-no-files-found: ignore
+          # 7: 測った数字を PR に書き写すまでの間だけあればよい
+          retention-days: 7
