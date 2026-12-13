@@ -210,7 +210,7 @@ struct RecapPeopleTests {
                 year: 2026,
                 calendar: tokyoCalendar,
                 tuning: tuning,
-                detectFaces: { identifier in
+                detectFaces: { identifier, _ in
                     detected.withLock { $0.append(identifier) }
                     caller.withLock { $0?.cancel() }
                     return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
@@ -236,7 +236,7 @@ struct RecapPeopleTests {
             year: 2026,
             calendar: tokyoCalendar,
             tuning: tuning,
-            detectFaces: { identifier in
+            detectFaces: { identifier, _ in
                 detected.withLock { $0.append(identifier) }
                 return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0), side: identifier == "p4" ? 0.4 : 0.2)]
             },
@@ -381,10 +381,14 @@ struct RecapPeopleTests {
         let recorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
-                await libraryPhotoFaces(assetLocalIdentifier: "a", model: SFaceModel(), memory: memory) { assetLocalIdentifier, _ in
-                    recorder.record(assetLocalIdentifier: assetLocalIdentifier)
-                    throw CocoaError(.fileReadUnknown)
-                }.isEmpty)
+                await libraryPhotoFaces(
+                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), memory: memory,
+                    loadImage: { assetLocalIdentifier, _ in
+                        recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                        throw CocoaError(.fileReadUnknown)
+                    },
+                    loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
+                ).isEmpty)
         }
         #expect(recorder.recorded == ["a", "a"])
     }
@@ -395,10 +399,14 @@ struct RecapPeopleTests {
         let recorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
-                await libraryPhotoFaces(assetLocalIdentifier: "a", model: SFaceModel(modelURL: nil), memory: memory) { assetLocalIdentifier, _ in
-                    recorder.record(assetLocalIdentifier: assetLocalIdentifier)
-                    return try blankImage(side: 200)
-                }.isEmpty)
+                await libraryPhotoFaces(
+                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(modelURL: nil), memory: memory,
+                    loadImage: { assetLocalIdentifier, _ in
+                        recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                        return try blankImage(side: 200)
+                    },
+                    loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
+                ).isEmpty)
         }
         #expect(recorder.recorded == ["a", "a"])
     }
@@ -409,12 +417,127 @@ struct RecapPeopleTests {
         let recorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
-                await libraryPhotoFaces(assetLocalIdentifier: "a", model: SFaceModel(), memory: memory) { assetLocalIdentifier, _ in
-                    recorder.record(assetLocalIdentifier: assetLocalIdentifier)
-                    return try blankImage(side: 200)
-                }.isEmpty)
+                await libraryPhotoFaces(
+                    assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), memory: memory,
+                    loadImage: { assetLocalIdentifier, _ in
+                        recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                        return try blankImage(side: 200)
+                    },
+                    loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
+                ).isEmpty)
         }
         #expect(recorder.recorded == ["a"])
+    }
+
+    /// 顔があるかを先に見る大きさ gateLongEdgePixels が 1 以上で facePhotoLongEdgePixels より小さい時だけ、先に縮めた画像を読む。
+    /// 縮めた画像に顔の枠が無ければ、長辺 facePhotoLongEdgePixels では読まずに顔が無い結果を覚え、2 回目はどちらも読まない
+    @Test(arguments: [(512, true), (facePhotoLongEdgePixels - 1, true), (facePhotoLongEdgePixels, false), (0, false), (-1, false)])
+    func libraryPhotoFacesChecksSmallImageFirst(gateLongEdgePixels: Int, readsThumbnail: Bool) async throws {
+        let memory = PhotoMemory<[DetectedFace]>()
+        let imageRecorder = CallRecorder()
+        let thumbnailRecorder = CallRecorder()
+        for _ in 0..<2 {
+            #expect(
+                await libraryPhotoFaces(
+                    assetLocalIdentifier: "a", gateLongEdgePixels: gateLongEdgePixels, model: SFaceModel(), memory: memory,
+                    loadImage: { assetLocalIdentifier, _ in
+                        imageRecorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                        return try blankImage(side: 200)
+                    },
+                    loadThumbnail: { assetLocalIdentifier, longEdgePixels in
+                        #expect(longEdgePixels == gateLongEdgePixels)
+                        thumbnailRecorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                        return try blankImage(side: 100)
+                    }
+                ).isEmpty)
+        }
+        #expect(thumbnailRecorder.recorded == (readsThumbnail ? ["a"] : []))
+        #expect(imageRecorder.recorded == (readsThumbnail ? [] : ["a"]))
+    }
+
+    /// 縮めた画像を読めない時は、先に見ずに長辺 facePhotoLongEdgePixels で調べる (縮めた画像が無いだけで人を落とさないため)
+    @Test func libraryPhotoFacesReadsFullImageWhenThumbnailIsUnreadable() async throws {
+        let imageRecorder = CallRecorder()
+        #expect(
+            await libraryPhotoFaces(
+                assetLocalIdentifier: "a", gateLongEdgePixels: 512, model: SFaceModel(), memory: PhotoMemory<[DetectedFace]>(),
+                loadImage: { assetLocalIdentifier, _ in
+                    imageRecorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                    return try blankImage(side: 200)
+                },
+                loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
+            ).isEmpty)
+        #expect(imageRecorder.recorded == ["a"])
+    }
+
+    /// 番号を 2 進数で上下の桁を逆にした順に並べ、元の要素を 1 つずつ持つ。10 個は 0, 8, 4, 2, 6, 1, 9, 5, 3, 7 の順 (4 桁で 10 以上になる番号は飛ばす)
+    @Test func evenlySpreadOrderReversesBits() {
+        #expect(evenlySpreadOrder(items: Array(0..<10)) == [0, 8, 4, 2, 6, 1, 9, 5, 3, 7])
+    }
+
+    /// どの数でも元の要素を 1 つずつ持ち、先頭の 1/8 を取ると、全体を 8 つに分けたどの区間からも拾っている
+    @Test(arguments: [0, 1, 2, 3, 17, 1000, 20_000])
+    func evenlySpreadOrderKeepsItemsAndSpreadsPrefix(count: Int) {
+        let order = evenlySpreadOrder(items: Array(0..<count))
+        #expect(order.sorted() == Array(0..<count))
+        guard count >= 8 else { return }
+        #expect(Set(order.prefix(count / 8).map { $0 * 8 / count }) == Set(0..<8))
+    }
+
+    /// 全部を調べ終える前にも、調べた枚数が 16 になった時から途中の結果を渡し、最後に全部の顔で束ねた結果を渡して返す。
+    /// 調べる順は 1 年に均等に散らばる順 (撮った順の 0 番目の次は真ん中の 32 番目) で、進み具合は 1 枚ごとに渡す
+    @Test func loadRecapPeoplePassesPartialPeopleWhileScanning() async {
+        let detected = Mutex<[String]>([])
+        let updates = Mutex<[[Int]]>([])
+        let progresses = Mutex<[RecapPeopleProgress]>([])
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = 1
+        let photos = (1...31).map { photo(identifier: String(format: "p%02d", $0 - 1), month: 1, day: $0) } + (1...9).map { photo(identifier: String(format: "p%02d", $0 + 30), month: 2, day: $0) }
+        let people = await loadRecapPeople(
+            photos: photos,
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: tuning,
+            detectFaces: { identifier, _ in
+                detected.withLock { $0.append(identifier) }
+                return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
+            },
+            loadFaceImage: { _ in nil },
+            onProgress: { progress in progresses.withLock { $0.append(progress) } },
+            onPeople: { people in updates.withLock { $0.append(people.map(\.photoCount)) } }
+        )
+        #expect(people == [RecapPerson(photoCount: 40, faceImage: nil)])
+        #expect(Array(detected.withLock { $0 }.prefix(3)) == ["p00", "p32", "p16"])
+        let photoCounts = updates.withLock { $0 }
+        // 16 枚・32 枚で途中の結果を渡す (1 秒ごとの束ね直しが挟まっても、途中の結果の人は 1 人で、枚数は減らない)
+        #expect(photoCounts.first == [16])
+        #expect(photoCounts.contains([32]))
+        #expect(photoCounts.last == [40])
+        #expect(photoCounts.allSatisfy { $0.count == 1 })
+        #expect(photoCounts.map { $0[0] } == photoCounts.map { $0[0] }.sorted())
+        #expect(progresses.withLock { $0.map(\.scannedPhotoCount) } == Array(1...40))
+        #expect(progresses.withLock { $0.allSatisfy { $0.totalPhotoCount == 40 } })
+    }
+
+    /// 調べる順によらず、顔を撮った順に並べて束ねる (いちばん大きい顔が同じ大きさで並んだ時に、撮った順で先の写真の顔を切り抜く)。
+    /// 撮った順で 1 番目の写真 p0 には顔が無く、調べる順は p0 → p2 → p1 → p3 になる
+    @Test func loadRecapPeopleGroupsFacesInTakenOrder() async {
+        let cropped = Mutex<[String]>([])
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = 1
+        #expect(
+            await loadRecapPeople(
+                photos: (0...3).map { photo(identifier: "p\($0)", month: 1, day: $0 + 1) },
+                year: 2026,
+                calendar: tokyoCalendar,
+                tuning: tuning,
+                detectFaces: { identifier, _ in identifier == "p0" ? [] : [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))] },
+                loadFaceImage: { face in
+                    cropped.withLock { $0.append(face.assetLocalIdentifier) }
+                    return nil
+                }
+            ) == [RecapPerson(photoCount: 3, faceImage: nil)])
+        #expect(cropped.withLock { $0 } == ["p1"])
     }
 
     /// 顔の切り抜きは、faceCropRect の正方形の大きさの画像になる

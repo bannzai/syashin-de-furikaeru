@@ -48,6 +48,14 @@ nonisolated func detectVisionFaces(image: CGImage) throws -> [VisionFace] {
     }
 }
 
+/// image に Vision の VNDetectFaceRectanglesRequest で顔の枠が 1 つ以上見つかるかを返す。目鼻の位置と顔の数値は求めない
+/// (顔の数値を求める大きさで読む前に、小さい画像で顔の無い写真を見切るため)。Vision が失敗した時は Vision のエラーを投げる
+nonisolated func imageHasFaceRectangle(image: CGImage) throws -> Bool {
+    let request = VNDetectFaceRectanglesRequest()
+    try VNImageRequestHandler(cgImage: image).perform([request])
+    return !(request.results ?? []).isEmpty
+}
+
 /// Vision が返した 1 つの顔の枠 boundingBox (写真の幅と高さを 1 とした割合) と目鼻の点 (ピクセル) を、左上を原点にした VisionFace にする。
 /// 点と枠は Vision の座標 (左下が原点) で受け取る。高さ imageHeight の写真の上下を反転して左上を原点にする。
 /// 瞳は x の小さい方を先 (画像の上で左) にし、口は唇の外側の点の左端と右端を使う。唇の点が 1 つも無い時は nil
@@ -215,12 +223,14 @@ enum FaceDetectionError: Error {
 
 /// image (写真ライブラリの識別子 assetLocalIdentifier の写真) の顔を Vision で見つけ、顔ごとに SFace の数値を出して返す。
 /// 調べ損ねた時 (Vision の失敗・画素を読めない・顔のモデルを使えない) は投げ、顔が無かった時の空と分ける (調べ損ねた結果を覚えて、次に開いた時に調べ直さなくなるのを防ぐため)。
-/// 写真と顔の数値は端末の中だけで扱い、端末の外へ送らない
-nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model: SFaceModel) async throws -> [DetectedFace] {
+/// 写真と顔の数値は端末の中だけで扱い、端末の外へ送らない。timingRecorder がある時は、顔と目鼻を見つける段 (faceLandmarks) と顔の数値を求める段 (faceFeatures) の時間を記録する
+nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model: SFaceModel, timingRecorder: RecapTimingRecorder? = nil) async throws -> [DetectedFace] {
     guard await model.canLoad() else { throw FaceDetectionError.unavailableFeature }
-    guard let pixels = rgbaPixels(image: image) else { throw FaceDetectionError.unreadablePixels }
-    return try await detectedFaces(
-        visionFaces: try detectVisionFaces(image: image), image: image, pixels: pixels, assetLocalIdentifier: assetLocalIdentifier, model: model)
+    let visionFaces = try await measured(recorder: timingRecorder, stage: .faceLandmarks) { try detectVisionFaces(image: image) }
+    return try await measured(recorder: timingRecorder, stage: .faceFeatures) {
+        guard let pixels = rgbaPixels(image: image) else { throw FaceDetectionError.unreadablePixels }
+        return try await detectedFaces(visionFaces: visionFaces, image: image, pixels: pixels, assetLocalIdentifier: assetLocalIdentifier, model: model)
+    }
 }
 
 /// visionFaces (image の中に Vision が見つけた顔) ごとに、pixels (image の画素) から model で SFace の数値を出し、DetectedFace にして返す。

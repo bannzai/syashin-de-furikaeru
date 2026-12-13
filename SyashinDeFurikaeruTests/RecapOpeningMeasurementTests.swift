@@ -64,7 +64,7 @@ struct RecapOpeningMeasurementTests {
     /// PCC を呼ばない時は、PCC を「使える」と判定し、評価と 1 年のひとことに見本を返す。保存先は測るための保存先で、本物の評価の保存先ではない
     @Test(arguments: [true, false])
     func skippingPCCReturnsSampleEvaluations(usesPhotoLibrary: Bool) async throws {
-        let sources = recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true, generation: generation)
+        let sources = recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true, generation: generation, timingRecorder: RecapTimingRecorder())
         let image = try #require(
             CGContext(
                 data: nil,

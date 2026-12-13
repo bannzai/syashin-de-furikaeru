@@ -111,31 +111,134 @@ nonisolated func faceArea(face: DetectedFace) -> Double {
     face.boundingBox.width * face.boundingBox.height
 }
 
-/// photos から year 年の顔を調べる写真 (facePhotoAssetLocalIdentifiers。上限は tuning.facePhotoLimit) を選んで detectFaces で顔を見つけ (同時に調べるのは tuning.concurrentScanCount 枚まで。見つけた顔は写真の順に並べる)、
-/// groupFaces で人ごとに束ね (外す顔の大きさは tuning.minimumFaceSidePixels、近さは tuning.sameFaceSimilarity、最少の枚数は tuning.minimumPersonPhotoCount、人数は tuning.peopleCount)、
-/// 人ごとにいちばん大きく写った顔を loadFaceImage で切り抜いて返す。顔の数値と切り抜きは返り値にだけ置き、端末に保存せず端末の外へ送らない。
+/// items を、先頭からどこで切っても items の全体から均等に拾った並びになる順に並べ替えて返す (並べ替えた結果は items と同じ要素を 1 つずつ持つ)。
+/// 番号を 2 進数で上下の桁を逆にした順 (0 → 1/2 → 1/4 → 3/4 → 1/8 …) で拾う。items を撮った順に渡すと、先頭の何枚かは 1 年に均等に散らばり、続くほど間を埋めていく
+nonisolated func evenlySpreadOrder<Item>(items: [Item]) -> [Item] {
+    guard items.count > 1 else { return items }
+    let bitCount = Int.bitWidth - (items.count - 1).leadingZeroBitCount
+    return (0..<(1 << bitCount)).compactMap { number in
+        let reversed = (0..<bitCount).reduce(0) { result, bit in result | ((number >> bit) & 1) << (bitCount - 1 - bit) }
+        return reversed < items.count ? items[reversed] : nil
+    }
+}
+
+/// 顔を調べる処理 (loadRecapPeople) の進み具合
+nonisolated struct RecapPeopleProgress: Equatable, Sendable {
+    /// 顔を調べる写真の枚数
+    let totalPhotoCount: Int
+    /// 調べ終えた写真の枚数
+    let scannedPhotoCount: Int
+    /// 調べ始めてからの秒数
+    let elapsedSeconds: Double
+}
+
+/// 途中の結果で人を束ね直す最初の枚数。16: 束ねる計算は顔が数十では 1 ミリ秒に満たず (issue #92 の束ねる計算の時間の表)、最初の人をなるべく早く出すため小さくする。以後は調べた枚数が倍になるたびに束ね直す
+nonisolated let recapPeopleFirstRegroupPhotoCount = 16
+
+/// 途中の結果で人を束ね直す時間の間隔の下限 (秒)。1: 人のページを見ている間に、人が増えるのが分かる見当
+nonisolated let recapPeopleRegroupMinimumIntervalSeconds = 1.0
+
+/// 束ね直しの間隔を、直前の束ね直しにかかった時間の何倍以上空けるか。
+/// 20: 束ね直しに使う時間を、顔を調べる時間の 5% ほどに抑える見当 (顔が数万になると 1 回の束ね直しが数秒かかるため。issue #92 の束ねる計算の時間の表)
+nonisolated let recapPeopleRegroupIntervalMultiplier = 20
+
+/// photos から year 年の顔を調べる写真 (facePhotoAssetLocalIdentifiers。上限は tuning.facePhotoLimit) を選び、1 年に均等に散らばる順 (撮った順を evenlySpreadOrder で並べ替えた順) に detectFaces で顔を見つける
+/// (同時に調べるのは tuning.concurrentScanCount 枚まで。detectFaces には写真の識別子と、顔があるかを先に見る画像の長辺 tuning.faceGateLongEdgePixels を渡す)。
+/// 顔は groupFaces で人ごとに束ね (外す顔の大きさは tuning.minimumFaceSidePixels、近さは tuning.sameFaceSimilarity、最少の枚数は tuning.minimumPersonPhotoCount、人数は tuning.peopleCount)、
+/// 人ごとにいちばん大きく写った顔を loadFaceImage で切り抜く。
+///
+/// 全部を調べ終える前にも、調べた枚数が recapPeopleFirstRegroupPhotoCount から倍になるたびと、前の束ね直しから recapPeopleRegroupMinimumIntervalSeconds 秒
+/// (直前の束ね直しにかかった時間の recapPeopleRegroupIntervalMultiplier 倍の方が長ければその時間) たつたびに、そこまでに見つけた顔で束ねた人を onPeople に渡す。
+/// 最後に全部の顔で束ねた人を onPeople に渡して返す。1 枚を調べ終えるたびに、進み具合を onProgress に渡す。
+/// 束ねる時の顔の並びは、調べた順によらず撮った順にする (全部を調べ終えた時の結果を、撮った順に調べていた時と同じにするため。束ね方の同点の扱いが顔の並びで決まる)。
+/// 切り抜きは同じ顔の分を使い回す。顔の数値と切り抜きは返り値と onPeople にだけ渡し、端末に保存せず端末の外へ送らない。
 /// 途中で取り消された時は、まだ調べ始めていない写真を調べず、そこまでに見つけた顔で束ねる。
-/// @concurrent: 顔の検出・束ね・切り抜きは重い同期の処理で、呼んだ側 (振り返りを開く画面、MainActor) で動くと読み込みの表示と操作が止まるため、呼んだ側の外で動かす
+/// @concurrent: 顔の検出・束ね・切り抜きは重い同期の処理で、呼んだ側 (MainActor) で動くと画面の操作が止まるため、呼んだ側の外で動かす
 @concurrent nonisolated func loadRecapPeople(
     photos: [LibraryPhoto],
     year: Int,
     calendar: Calendar,
     tuning: RecapTuning,
-    detectFaces: @escaping @Sendable (String) async -> [DetectedFace],
-    loadFaceImage: @Sendable (DetectedFace) async -> CGImage?
+    detectFaces: @escaping @Sendable (String, Int) async -> [DetectedFace],
+    loadFaceImage: @Sendable (DetectedFace) async -> CGImage?,
+    onProgress: @Sendable (RecapPeopleProgress) async -> Void = { _ in },
+    onPeople: @Sendable ([RecapPerson]) async -> Void = { _ in }
 ) async -> [RecapPerson] {
-    var people: [RecapPerson] = []
-    for group in groupFaces(
-        faces: await concurrentlyMapped(
-            inputs: facePhotoAssetLocalIdentifiers(photos: photos, year: year, calendar: calendar, limit: tuning.facePhotoLimit),
-            concurrentCount: tuning.concurrentScanCount,
-            operation: detectFaces
-        )
-        .flatMap { $0 },
-        minimumFaceSidePixels: tuning.minimumFaceSidePixels, sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount,
-        peopleCount: tuning.peopleCount)
-    {
-        people.append(RecapPerson(photoCount: group.photoCount, faceImage: await loadFaceImage(group.largestFace)))
+    let identifiers = facePhotoAssetLocalIdentifiers(photos: photos, year: year, calendar: calendar, limit: tuning.facePhotoLimit)
+    let clock = ContinuousClock()
+    let startInstant = clock.now
+    var facesByIndex: [Int: [DetectedFace]] = [:]
+    var faceImages: [FaceImageKey: CGImage?] = [:]
+    /// そこまでに見つけた顔を撮った順に並べて束ね、人ごとの切り抜きを付けて返す
+    func groupedPeople() async -> [RecapPerson] {
+        var people: [RecapPerson] = []
+        for group in groupFaces(
+            faces: facesByIndex.keys.sorted().flatMap { facesByIndex[$0]! },
+            minimumFaceSidePixels: tuning.minimumFaceSidePixels, sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount,
+            peopleCount: tuning.peopleCount)
+        {
+            let key = FaceImageKey(face: group.largestFace)
+            if faceImages[key] == nil {
+                faceImages[key] = .some(await loadFaceImage(group.largestFace))
+            }
+            people.append(RecapPerson(photoCount: group.photoCount, faceImage: faceImages[key]!))
+        }
+        return people
     }
+    await withTaskGroup(of: (Int, [DetectedFace]).self) { group in
+        var order = evenlySpreadOrder(items: Array(identifiers.indices)).makeIterator()
+        var startedCount = 0
+        while startedCount < max(tuning.concurrentScanCount, 1), !Task.isCancelled, let index = order.next() {
+            group.addTask { (index, await detectFaces(identifiers[index], tuning.faceGateLongEdgePixels)) }
+            startedCount += 1
+        }
+        var nextRegroupCount = recapPeopleFirstRegroupPhotoCount
+        var lastRegroupInstant = startInstant
+        var lastRegroupDuration = Duration.zero
+        while let (index, faces) = await group.next() {
+            facesByIndex[index] = faces
+            if !Task.isCancelled, let next = order.next() {
+                group.addTask { (next, await detectFaces(identifiers[next], tuning.faceGateLongEdgePixels)) }
+            }
+            await onProgress(
+                RecapPeopleProgress(totalPhotoCount: identifiers.count, scannedPhotoCount: facesByIndex.count, elapsedSeconds: (clock.now - startInstant) / .seconds(1)))
+            guard facesByIndex.count < identifiers.count, !Task.isCancelled,
+                facesByIndex.count >= nextRegroupCount
+                    || clock.now - lastRegroupInstant >= max(.seconds(recapPeopleRegroupMinimumIntervalSeconds), lastRegroupDuration * recapPeopleRegroupIntervalMultiplier)
+            else { continue }
+            let regroupStart = clock.now
+            await onPeople(await groupedPeople())
+            lastRegroupInstant = clock.now
+            lastRegroupDuration = lastRegroupInstant - regroupStart
+            while nextRegroupCount <= facesByIndex.count {
+                nextRegroupCount *= 2
+            }
+        }
+    }
+    let people = await groupedPeople()
+    await onPeople(people)
     return people
+}
+
+/// 切り抜きを使い回すために顔を見分ける値 (同じ写真の同じ枠の顔は同じ切り抜きになる)
+nonisolated private struct FaceImageKey: Hashable {
+    /// 顔が写っている写真の識別子
+    let assetLocalIdentifier: String
+    /// 顔の枠の左
+    let x: Double
+    /// 顔の枠の上
+    let y: Double
+    /// 顔の枠の幅
+    let width: Double
+    /// 顔の枠の高さ
+    let height: Double
+
+    /// face の写真と枠から作る (呼ぶ側で枠の 4 つの値を並べ直さないため、memberwise とは別に置く)
+    init(face: DetectedFace) {
+        assetLocalIdentifier = face.assetLocalIdentifier
+        x = face.boundingBox.minX
+        y = face.boundingBox.minY
+        width = face.boundingBox.width
+        height = face.boundingBox.height
+    }
 }

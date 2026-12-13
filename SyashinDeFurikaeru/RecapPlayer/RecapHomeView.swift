@@ -25,8 +25,8 @@ nonisolated struct RecapSources: Sendable {
     let unavailableReason: @Sendable () -> RecapUnavailableReason?
     /// 丸めた座標から地名 (市区町村) を求める。求められない時は nil
     let placeName: @Sendable (RoundedCoordinate) async -> String?
-    /// 写真ライブラリの識別子の写真から、顔と人を見分けるための顔の数値を端末の中で求める。読めない写真は空
-    let detectFaces: @Sendable (String) async -> [DetectedFace]
+    /// 写真ライブラリの識別子の写真から、顔と人を見分けるための顔の数値を端末の中で求める。2 つ目の値は、顔があるかを先に見る小さい画像の長辺 (RecapTuning.faceGateLongEdgePixels)。読めない写真は空
+    let detectFaces: @Sendable (String, Int) async -> [DetectedFace]
     /// 顔が写っている写真から、その顔を丸に入れるために切り抜く。読めない時は nil
     let loadFaceImage: @Sendable (DetectedFace) async -> CGImage?
 
@@ -35,8 +35,7 @@ nonisolated struct RecapSources: Sendable {
     /// アプリが動いている間に見た写真の中身 (live の analyzePhoto が使う)
     private static let photoContentAnalysisMemory = PhotoMemory<PhotoContentAnalysis>()
     /// アプリが動いている間に写真から見つけた顔 (live の detectFaces が使う)。
-    /// 振り返りを閉じると顔を調べるのを取り消し、調べた結果は端末に保存しないため、開き直した時に調べ終えた写真から調べ直さないように覚える
-    /// (テスト用の写真 20,000 枚の simulator で、全部を調べるのに 683 秒かかった。issue #92 の実測)
+    /// 調べた結果は端末に保存しないため、調整する値を変えて調べ直す時と、調べている途中で写真が増えて調べ直す時に、調べ終えた写真から調べ直さないように覚える
     private static let photoFacesMemory = PhotoMemory<[DetectedFace]>()
     /// アプリに同梱した顔のモデル (live の detectFaces と、開発者メニューの「開くまでの時間を測る」が使う。読み込みは最初に顔を調べる時に 1 回だけ)
     static let faceModel = SFaceModel()
@@ -55,8 +54,9 @@ nonisolated struct RecapSources: Sendable {
         placeName: { await RecapSources.appleMapsPlaceNameMemory.name(coordinate: $0) { await cityNameWithAppleMaps(coordinate: $0) } },
         detectFaces: {
             await libraryPhotoFaces(
-                assetLocalIdentifier: $0, model: RecapSources.faceModel, memory: RecapSources.photoFacesMemory,
-                loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) })
+                assetLocalIdentifier: $0, gateLongEdgePixels: $1, model: RecapSources.faceModel, memory: RecapSources.photoFacesMemory,
+                loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
+                loadThumbnail: { try await loadPhotoThumbnail(localIdentifier: $0, longEdgePixels: $1) })
         },
         loadFaceImage: { face in
             guard let image = try? await loadPhotoImage(localIdentifier: face.assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) else { return nil }
@@ -75,13 +75,30 @@ nonisolated let recapPagePhotoLongEdgePixels = 1024
 nonisolated let facePhotoLongEdgePixels = 1024
 
 /// 写真ライブラリの assetLocalIdentifier の写真を loadImage (識別子と長辺のピクセル数から画像を読む) で長辺 facePhotoLongEdgePixels で読み、model で顔を見つけて返す。
+/// gateLongEdgePixels が 1 以上で facePhotoLongEdgePixels より小さい時は、その前に loadThumbnail (写真ライブラリが持つ縮めた画像を読む) で長辺およそ gateLongEdgePixels の画像を読み、
+/// 顔の枠が 1 つも無ければ長辺 facePhotoLongEdgePixels では読まずに空を返す (縮めた画像を読めない時は、先に見ずに長辺 facePhotoLongEdgePixels で調べる)。
 /// memory に覚えていればそれを返し、無ければ調べて memory に覚える。
-/// 読めない時 (取り消された時を含む) と顔を調べ損ねた時は空を返し、memory には覚えない (次に頼まれた時に調べ直すため)
+/// 読めない時 (取り消された時を含む) と顔を調べ損ねた時は空を返し、memory には覚えない (次に頼まれた時に調べ直すため)。
+/// timingRecorder がある時は、写真 1 枚ごとの段 (小さい画像を読む・顔があるかを見る・写真を読む・顔と目鼻を見つける・顔の数値を求める) の時間を記録する (開発者メニューの「開くまでの時間を測る」)
 nonisolated func libraryPhotoFaces(
-    assetLocalIdentifier: String, model: SFaceModel, memory: PhotoMemory<[DetectedFace]>, loadImage: @Sendable (String, Int) async throws -> CGImage
+    assetLocalIdentifier: String,
+    gateLongEdgePixels: Int,
+    model: SFaceModel,
+    memory: PhotoMemory<[DetectedFace]>,
+    loadImage: @Sendable (String, Int) async throws -> CGImage,
+    loadThumbnail: @Sendable (String, Int) async throws -> CGImage,
+    timingRecorder: RecapTimingRecorder? = nil
 ) async -> [DetectedFace] {
-    (try? await memory.value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) {
-        try await detectFaces(image: try await loadImage($0, $1), assetLocalIdentifier: $0, model: model)
+    (try? await memory.value(assetLocalIdentifier: assetLocalIdentifier, longEdgePixels: facePhotoLongEdgePixels) { identifier, longEdgePixels in
+        if gateLongEdgePixels > 0, gateLongEdgePixels < longEdgePixels,
+            let gateImage = try? await measured(recorder: timingRecorder, stage: .faceGateImage, operation: { try await loadThumbnail(identifier, gateLongEdgePixels) }),
+            !(try await measured(recorder: timingRecorder, stage: .faceGate) { try imageHasFaceRectangle(image: gateImage) })
+        {
+            return []
+        }
+        return try await detectFaces(
+            image: try await measured(recorder: timingRecorder, stage: .faceImage) { try await loadImage(identifier, longEdgePixels) },
+            assetLocalIdentifier: identifier, model: model, timingRecorder: timingRecorder)
     }) ?? []
 }
 
@@ -97,10 +114,8 @@ struct OpenedRecap {
     var photoImages: [String: CGImage]
     /// 行った場所のページに並べる地名。振り返りを開く時に 1 回だけ求め、開いている間は使い回す (端末には保存しない)
     let places: [RecapPlace]
-    /// 一緒に写った人のページに並べる人。振り返りを開く時に 1 回だけ端末の中で求め、開いている間は使い回す (顔の数値と切り抜きは端末に保存しない)。
-    /// 振り返りは顔を調べ終えるのを待たずに開き、調べている間は nil
-    var people: [RecapPerson]?
-    /// people が空でも人のページを出すか。顔を調べ終える前に開いた時は true (開いた後にページの数を変えないため。RecapPlayerView)
+    /// 一緒に写った人が空でも人のページを出すか。顔を調べ終える前に開いた時は true (開いた後にページの数を変えないため。RecapPlayerView)。
+    /// 人のページに並べる人は、開いている間も調べ進む RecapPeopleScan の途中の結果を読む
     let keepsPeoplePage: Bool
 }
 
@@ -129,10 +144,8 @@ struct RecapHomeView: View {
     @State private var waitingImages: [CGImage] = []
     /// 振り返りを開く間に進めている、行った場所の地名を求める処理。画面が消えたら取り消す
     @State private var placesTask: Task<[RecapPlace], Never>?
-    /// 振り返りを開く間と、開いた振り返りを閉じるまで進めている、一緒に写った人を求める処理。開く前に画面が消えた時と、振り返りを閉じた時に取り消す
-    @State private var peopleTask: Task<Void, Never>?
-    /// 振り返りを開く前に調べ終えた、一緒に写った人。顔を調べている間と、開き始める前は nil
-    @State private var foundPeople: [RecapPerson]?
+    /// 一緒に写った人を求める処理と、その途中と最後の結果。この画面が出た時 (写真へのアクセスが許可されていれば) と、許可されて写真を読み出した直後に始め、振り返りを開いている間と閉じた後も続ける
+    @State private var peopleScan = RecapPeopleScan()
     /// 開いている振り返りの読み直し。重なった読み直しのうち最後のものだけを反映する
     @State private var reloadApplier = LatestReloadApplier()
     /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
@@ -212,15 +225,22 @@ struct RecapHomeView: View {
         .onAppear {
             isOnScreen = true
         }
+        // 写真へのアクセスが許可されていれば、「振り返りを見る」を押す前から顔を調べ始める (人のページの番までに人を見つけておくため。issue #110)。
+        // 許可を求めるダイアログは出さない (許可がまだの時は、「振り返りを見る」で許可されて写真を読み出した直後に始める)
+        .task {
+            guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else { return }
+            startPeopleScan(photos: photos)
+        }
         // 画面が消えたら (開発者メニューへ進んだ時・見本で作り直した時を含む)、進めている評価を取り消す。画面を離れている間は進み具合と「やめる」が見えず止められないため。
         // 戻った時は、評価を 1 枚以上保存していれば「残りの写真からも選ぶ」、1 枚も保存していなければ「振り返りを見る」で評価し直せる
         .onDisappear {
             isOnScreen = false
             evaluationTask?.cancel()
             placesTask?.cancel()
-            // 振り返りを開いている間は取り消さない (全画面の振り返りを出した時にこの画面の onDisappear が呼ばれても、人のページを埋めるまで続けるため)
+            // 振り返りを開いている間は止めない (全画面の振り返りを出した時にこの画面の onDisappear が呼ばれても、人のページを埋めるまで続けるため)。
+            // それ以外で画面を離れた時 (開発者メニューへ進んだ時) は止める (開発者メニューの測る処理と端末の資源を取り合わないため)。戻った時に .task が調べ直す (調べ終えた写真の顔は覚えていて読み直さない)
             if openedRecap == nil {
-                peopleTask?.cancel()
+                peopleScan.stop()
             }
         }
         .photoAccessDeniedAlert(isPresented: $isShowingPhotoAccessDenied)
@@ -243,7 +263,7 @@ struct RecapHomeView: View {
                         unavailableReason: openedRecap.unavailableReason,
                         photoImages: openedRecap.photoImages,
                         places: openedRecap.places,
-                        people: openedRecap.people,
+                        people: peopleScan.people,
                         keepsPeoplePage: openedRecap.keepsPeoplePage,
                         tuning: tuning
                     ),
@@ -266,8 +286,9 @@ struct RecapHomeView: View {
     /// 写真へのアクセスの許可を求め、許可されたら振り返りを開く。許可されない時は理由を知らせる。
     /// continuesEvaluation が false で評価が保存されている年は、評価せずに開く。そうでない時は、PCC を使えれば評価していない候補を評価してから開き、使えなければ理由を添えて開く。
     /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせる。
-    /// 行った場所と一緒に写った人は、写真を読み出したらすぐ (評価を待たずに) 求め始め、開かずに終わる時は取り消す。
-    /// 一緒に写った人は待たずに開き、開いた後に調べ終えたら開いている振り返りの人のページに入れる (顔を調べる時間が開くまでの時間の大半を占めたため。issue #75 の実測)。
+    /// 行った場所は、写真を読み出したらすぐ (評価を待たずに) 求め始め、開かずに終わる時は取り消す。
+    /// 一緒に写った人は、写真を読み出したら peopleScan で調べ始め (この画面が出た時から調べていれば続け)、開かずに終わっても止めない。
+    /// 待たずに開き、開いている振り返りの人のページは、調べ進むにつれて peopleScan の途中の結果で描き直す (顔を調べる時間が開くまでの時間の大半を占めたため。issue #75・#110)。
     /// 評価で PCC に渡すために読んだ画像は imageMemory に覚え、同じ大きさで描くページの写真に使い回す
     private func openRecap(continuesEvaluation: Bool) async {
         isLoadingRecap = true
@@ -286,45 +307,25 @@ struct RecapHomeView: View {
             isShowingPhotoAccessDenied = true
             return
         }
-        // 地名の問い合わせと顔を調べるのは、評価とページの写真を読むのを待たずに始める (順に待つと、その分だけ振り返りが開くのが遅れるため)。
+        // 写真へのアクセスを許可された直後のために、ここでも顔を調べ始める (この画面が出た時から同じ写真で調べていれば何もしない)
+        if isOnScreen {
+            startPeopleScan(photos: photos)
+        }
+        // 地名の問い合わせは、評価とページの写真を読むのを待たずに始める (順に待つと、その分だけ振り返りが開くのが遅れるため)。
         // 別のタスクにするのは、画面が消えた時と開かずに終わる時にこれだけを取り消すため (開く処理の全体を取り消すと、保存した評価の読み出しまで取り消すことになる)
         let places = Task { [sources, year, tuning, timingRecorder] in
             await measured(recorder: timingRecorder, stage: .places) {
                 await loadRecapPlaces(photos: photos, year: year, calendar: recapCalendar, tuning: tuning, placeName: sources.placeName)
             }
         }
-        foundPeople = nil
-        let people = Task { [sources, year, tuning, timingRecorder] in
-            let found = await measured(recorder: timingRecorder, stage: .people) {
-                await loadRecapPeople(
-                    photos: photos,
-                    year: year,
-                    calendar: recapCalendar,
-                    tuning: tuning,
-                    detectFaces: sources.detectFaces,
-                    loadFaceImage: sources.loadFaceImage
-                )
-            }
-            // 取り消した回 (開かずに終わった・振り返りを閉じた) の、途中で止めた結果は入れない
-            guard !Task.isCancelled else { return }
-            foundPeople = found
-            openedRecap?.people = found
-        }
         placesTask = places
-        peopleTask = people
         // 写真の許可と読み出しを待つ間に画面を離れた時は、画面が消えた時の取り消し (onDisappear) がまだ作っていないタスクに届かないため、ここで取り消す
         if !isOnScreen {
             places.cancel()
-            people.cancel()
         }
         defer {
             places.cancel()
             placesTask = nil
-            // 開いた回は、人のページを埋めるまで続ける (振り返りを閉じた時に closeRecap が取り消す)
-            if openedRecap == nil {
-                people.cancel()
-                peopleTask = nil
-            }
         }
         let imageMemory = PhotoMemory<CGImage>()
         if await measured(
@@ -339,11 +340,11 @@ struct RecapHomeView: View {
                 )
             }
         ) {
-            await open(photos: photos, unavailableReason: nil, places: places, people: people, imageMemory: imageMemory)
+            await open(photos: photos, unavailableReason: nil, places: places, imageMemory: imageMemory)
             return
         }
         if let unavailableReason = sources.unavailableReason() {
-            await open(photos: photos, unavailableReason: unavailableReason, places: places, people: people, imageMemory: imageMemory)
+            await open(photos: photos, unavailableReason: unavailableReason, places: places, imageMemory: imageMemory)
             return
         }
         // 写真の許可と読み出しを待つ間に画面を離れた時は評価を始めない (始めた評価は、画面の外では進み具合も「やめる」も見えず止められないため)
@@ -353,7 +354,6 @@ struct RecapHomeView: View {
                 photos: photos,
                 unavailableReason: await evaluate(photos: photos, imageMemory: imageMemory)?.unavailableReason,
                 places: places,
-                people: people,
                 imageMemory: imageMemory,
                 evaluationFinishedDate: .now
             )
@@ -428,9 +428,9 @@ struct RecapHomeView: View {
         }
     }
 
-    /// 保存してある評価を読み、ページに描く写真を読んで、places (行った場所) を待ち、振り返りを開く。people (一緒に写った人を求める処理) は待たず、開く時に調べ終えていなければ人のページを探している間の絵で開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
+    /// 保存してある評価を読み、ページに描く写真を読んで、places (行った場所) を待ち、振り返りを開く。一緒に写った人 (peopleScan) は待たず、開く時に 1 人も決まっていなければ人のページを探している間の絵で開く。unavailableReason は PCC を使えなかった理由で、ある時は写真を描くページを出さないため写真を読まない。
     /// 行った場所は unavailableReason によらず開くたびに 1 度求め、丸めた座標を sources.placeName (アプリでは Apple の地図のサービス。アプリが動いている間に求めた地名は PlaceNameMemory が覚えていて問い合わせない) へ送る。求めた地名は端末に保存しない。
-    /// 一緒に写った人も unavailableReason によらず開くたびに 1 度、sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル。アプリが動いている間に写真から見つけた顔は覚えていて調べ直さない) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
+    /// 一緒に写った人は unavailableReason によらず、peopleScan が sources.detectFaces (アプリでは端末の中の Vision と同梱した顔のモデル。アプリが動いている間に写真から見つけた顔は覚えていて調べ直さない) で求める。顔の数値と切り抜きは端末の外へ送らず、端末に保存しない。
     /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる (開くのを待たせない)。
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かない (画面に出ていない所から全画面の振り返りを出さないため)
     /// ページに描く写真は、評価で同じ大きさに読んだ画像が imageMemory にあればそれを使い、無ければ読む
@@ -439,7 +439,6 @@ struct RecapHomeView: View {
         photos: [LibraryPhoto],
         unavailableReason: RecapUnavailableReason?,
         places: Task<[RecapPlace], Never>,
-        people: Task<Void, Never>,
         imageMemory: PhotoMemory<CGImage>,
         evaluationFinishedDate: Date? = nil
     ) async {
@@ -464,26 +463,29 @@ struct RecapHomeView: View {
         }
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)。画面を離れて地名と顔を取り消した回は、戻っていても場所と人のページが欠けるため開かない
         let opening = recapOpeningAfterLoading(isOnScreen: isOnScreen, unavailableReason: unavailableReason)
-        guard opening.opens, !places.isCancelled, !people.isCancelled else { return }
+        guard opening.opens, !places.isCancelled else { return }
         openedRecap = OpenedRecap(
             photos: photos,
             yearEvaluations: yearEvaluations,
             unavailableReason: unavailableReason,
             photoImages: photoImages,
             places: openedPlaces,
-            people: foundPeople,
-            keepsPeoplePage: foundPeople == nil
+            keepsPeoplePage: !peopleScan.isFinished
         )
         guard opening.requestsYearComment else { return }
         // ひとことは待たずに書かせる (書かせている間も「振り返りを見る」を押せるようにするため。同時に 1 回だけにするのは YearCommentRequester)
         Task { await requestYearCommentIfNeeded() }
     }
 
-    /// 開いている振り返りを閉じ、開いた後も続けていた一緒に写った人を求める処理を取り消す
+    /// 開いている振り返りを閉じる。一緒に写った人を求める処理は止めない (次に開いた時に人が揃っているようにするため)
     private func closeRecap() {
-        peopleTask?.cancel()
-        peopleTask = nil
         openedRecap = nil
+    }
+
+    /// photos (振り返る年の写真) の顔を、今の調整する値で peopleScan に調べさせる (同じ写真と値で調べていれば続ける)
+    private func startPeopleScan(photos: [LibraryPhoto]) {
+        peopleScan.start(
+            photos: photos, year: year, tuning: tuning, detectFaces: sources.detectFaces, loadFaceImage: sources.loadFaceImage, timingRecorder: timingRecorder)
     }
 
     /// 12 選の並びを assetLocalIdentifiers にして保存し、開いている振り返りに反映する。並びが変わって 1 年のひとことが今の 12 選のものでなくなったら書かせ直す

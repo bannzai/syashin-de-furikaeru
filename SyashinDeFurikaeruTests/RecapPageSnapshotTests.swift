@@ -74,7 +74,7 @@ struct RecapPageSnapshotTests {
                 tuning.peopleCount = peopleCount
                 return tuning
             }(),
-            detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: peopleSet) },
+            detectFaces: { assetLocalIdentifier, _ in sampleRecapFaces(assetLocalIdentifier: assetLocalIdentifier, peopleSet: peopleSet) },
             loadFaceImage: { drawsFaces ? sampleRecapFaceImage(face: $0) : nil }
         )
         #expect(people.count == peopleCount)
@@ -204,7 +204,7 @@ struct RecapPageSnapshotTests {
             year: 2026,
             calendar: tokyoCalendar,
             tuning: .standard,
-            detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: .mock) },
+            detectFaces: { assetLocalIdentifier, _ in sampleRecapFaces(assetLocalIdentifier: assetLocalIdentifier, peopleSet: .mock) },
             loadFaceImage: { _ in nil }
         ),
         keepsPeoplePage: false,

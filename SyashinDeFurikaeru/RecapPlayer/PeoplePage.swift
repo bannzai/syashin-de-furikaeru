@@ -28,9 +28,10 @@ nonisolated func peoplePageRows(diameters: [CGFloat], rowWidth: CGFloat, spacing
 /// 振り返りのページ 4。今年一緒に写った人 (people) を写真の多い順に、顔を切り抜いた丸と枚数で並べる。見た目はモックの「04 人」。
 /// 名前は出さない (写真ライブラリの人の名前を読まず、顔は端末の中で束ねただけのため)。顔を切り抜けなかった人の丸は色で塗る。
 /// モックの下の行「丸は顔の写真が入る場所 名前は出ない」はモックの説明書きで、出さない。
-/// 振り返りは顔を調べ終えるのを待たずに開くため、調べている間は探していることを、調べ終えて誰もいなかった時は見つからなかったことを、丸の代わりに書く
+/// 振り返りは顔を調べ終えるのを待たずに開くため、まだ 1 人も決まっていない間は探していることを、調べ終えて誰もいなかった時は見つからなかったことを、丸の代わりに書く。
+/// 調べている途中の結果で people が変わった時は、丸が増える・並びが変わる動きで描き直す
 nonisolated struct PeoplePage: RecapPage {
-    /// 写真の多い順の人。顔を調べている間は nil、調べ終えて誰も束ねられなかった時は空
+    /// 写真の多い順の人。顔を調べている間は、1 人も決まっていなければ nil で、決まっていればそこまでの途中の結果。調べ終えて誰も束ねられなかった時は空
     let people: [RecapPerson]?
 
     /// 小さい見出しの上の端 (画面の高さに対する割合)。0.13: ページ 2・3 の見出しと同じ、上の進み具合の線とページの名前の行の下
@@ -144,6 +145,8 @@ nonisolated struct PeoplePage: RecapPage {
                         }
                     }
                 }
+                // 0.5: 途中の結果で丸が増える・並びが変わるのを、ページを見ている間に目で追える長さの見当
+                .animation(.spring(duration: 0.5), value: people)
                 .frame(width: size.width * recapPageContentWidth, height: Self.circlesBottom(size: size) - Self.circlesTop(size: size))
                 .offset(x: size.width * recapPageSideInset, y: Self.circlesTop(size: size))
             }

@@ -1,0 +1,181 @@
+import CoreGraphics
+import Foundation
+import Synchronization
+import Testing
+
+@testable import SyashinDeFurikaeru
+
+/// 最初の画面が振り返りを開く前から一緒に写った人を調べ、途中の結果を人のページに渡す処理 (RecapPeopleScan) のテスト。
+/// 写真の読み出しと顔の検出は見本の関数に差し替え、顔は数値と枠だけで作る (実在の人の写真をリポジトリに入れないため)
+@MainActor
+struct RecapPeopleScanTests {
+    /// 2026 年 1 月 day 日 12 時 (東京の時刻) に撮った写真。12 時: 日付が変わる境目から離れた時刻で、どの暦でも同じ日に数えるため
+    private func photo(identifier: String, day: Int) -> LibraryPhoto {
+        LibraryPhoto(
+            localIdentifier: identifier,
+            creationDate: tokyoCalendar.date(from: DateComponents(year: 2026, month: 1, day: day, hour: 12))!,
+            isFavorite: false,
+            isScreenshot: false
+        )
+    }
+
+    /// 1 月 1 日から count 日間、1 日 1 枚ずつ撮った写真 (識別子は p0, p1, …)
+    private func photos(count: Int) -> [LibraryPhoto] {
+        (0..<count).map { photo(identifier: "p\($0)", day: $0 + 1) }
+    }
+
+    /// 写真 assetLocalIdentifier に写った、いつも同じ人の顔 (枠は一辺 0.2 の正方形で、束ねる顔の大きさの下限より大きい)
+    private nonisolated func samePersonFace(assetLocalIdentifier: String) -> DetectedFace {
+        DetectedFace(
+            assetLocalIdentifier: assetLocalIdentifier, feature: [1, 0], boundingBox: CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2),
+            sidePixels: 0.2 * Double(facePhotoLongEdgePixels))
+    }
+
+    /// 同時に調べる数を 1 にした調整する値 (調べる順と途中の結果を決まったものにするため)
+    private var sequentialTuning: RecapTuning {
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = 1
+        return tuning
+    }
+
+    /// condition が true になるまで、10 ミリ秒ごとに見直して待つ。5 秒: 見本の顔を数十枚調べるのに十分に長く、壊れた時にテストが止まり続けない長さ。
+    /// 5 秒たっても true にならなければ false を返す
+    private func waitUntil(condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !condition() {
+            guard ContinuousClock.now < deadline else { return false }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return true
+    }
+
+    /// 調べ終える前に、そこまでに見つけた人を people に入れる (人のページは調べている間も人を並べ直す)。調べ終えると全部の写真で束ねた人に変わる。
+    /// 20 枚を調べた所で顔の検出を止めて、途中の状態を見る
+    @Test func partialPeopleAreShownBeforeFinishing() async {
+        let released = Mutex(false)
+        let detectedCount = Mutex(0)
+        let scan = RecapPeopleScan()
+        scan.start(
+            photos: photos(count: 40), year: 2026, tuning: sequentialTuning,
+            detectFaces: { identifier, _ in
+                while detectedCount.withLock({ $0 }) >= 20, !released.withLock({ $0 }), !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+                detectedCount.withLock { $0 += 1 }
+                return [samePersonFace(assetLocalIdentifier: identifier)]
+            },
+            loadFaceImage: { _ in nil },
+            timingRecorder: nil
+        )
+        #expect(await waitUntil { scan.progress?.scannedPhotoCount == 20 })
+        #expect(!scan.isFinished)
+        // 16 枚で束ね直した後、1 秒ごとの束ね直しが 20 枚までの間に挟まることがある (21 枚目を待たせている間は 20 枚まで)
+        #expect((16...20).contains(scan.people?.first?.photoCount ?? 0))
+        #expect(scan.people?.count == 1)
+        released.withLock { $0 = true }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(scan.people == [RecapPerson(photoCount: 40, faceImage: nil)])
+        #expect(scan.progress?.scannedPhotoCount == 40)
+        #expect(scan.progress?.totalPhotoCount == 40)
+    }
+
+    /// まだ 1 人も決まっていない途中の結果は入れず、people は nil のまま (人のページが「顔を探しています」を出し続けるため)。
+    /// 調べ終えて誰もいなければ空になる
+    @Test func peopleStayNilUntilSomeoneIsFound() async {
+        let released = Mutex(false)
+        let detectedCount = Mutex(0)
+        let scan = RecapPeopleScan()
+        scan.start(
+            photos: photos(count: 20), year: 2026, tuning: sequentialTuning,
+            detectFaces: { _, _ in
+                while detectedCount.withLock({ $0 }) >= 19, !released.withLock({ $0 }), !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+                detectedCount.withLock { $0 += 1 }
+                return []
+            },
+            loadFaceImage: { _ in nil },
+            timingRecorder: nil
+        )
+        #expect(await waitUntil { scan.progress?.scannedPhotoCount == 19 })
+        #expect(scan.people == nil)
+        released.withLock { $0 = true }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(scan.people == [])
+    }
+
+    /// 同じ写真と調整する値で start を呼び直しても調べ直さない (最初の画面が出直すたびに呼ぶため)
+    @Test func startIsIdempotentForSameInput() async {
+        let recorder = CallRecorder()
+        let scan = RecapPeopleScan()
+        for _ in 0..<2 {
+            scan.start(
+                photos: photos(count: 3), year: 2026, tuning: sequentialTuning,
+                detectFaces: { identifier, _ in
+                    recorder.record(assetLocalIdentifier: identifier)
+                    return [samePersonFace(assetLocalIdentifier: identifier)]
+                },
+                loadFaceImage: { _ in nil },
+                timingRecorder: nil
+            )
+        }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(recorder.recorded.sorted() == ["p0", "p1", "p2"])
+        #expect(scan.people == [RecapPerson(photoCount: 3, faceImage: nil)])
+    }
+
+    /// 調整する値が変わったら、前の結果を消して調べ直す (開発者メニューで値を変えた時に、前の値の人を残さないため)
+    @Test func startWithChangedTuningRescans() async {
+        let scan = RecapPeopleScan()
+        var tuning = sequentialTuning
+        for minimumPersonPhotoCount in [2, 3] {
+            tuning.minimumPersonPhotoCount = minimumPersonPhotoCount
+            scan.start(
+                photos: photos(count: 2), year: 2026, tuning: tuning,
+                detectFaces: { identifier, _ in [samePersonFace(assetLocalIdentifier: identifier)] },
+                loadFaceImage: { _ in nil },
+                timingRecorder: nil
+            )
+            #expect(scan.people == nil)
+            #expect(!scan.isFinished)
+            #expect(await waitUntil { scan.isFinished })
+        }
+        // 2 枚の人は、最少の枚数 3 では出ない
+        #expect(scan.people == [])
+    }
+
+    /// 調べ終える前に stop すると取り消し、同じ写真でもう一度 start すると調べ直す。調べ終えた後の stop は結果を残し、次の start でも調べ直さない
+    @Test func stopCancelsOnlyUnfinishedScan() async {
+        let recorder = CallRecorder()
+        let released = Mutex(false)
+        let scan = RecapPeopleScan()
+        let start = {
+            scan.start(
+                photos: self.photos(count: 2), year: 2026, tuning: self.sequentialTuning,
+                detectFaces: { identifier, _ in
+                    recorder.record(assetLocalIdentifier: identifier)
+                    while !released.withLock({ $0 }), !Task.isCancelled {
+                        try? await Task.sleep(for: .milliseconds(10))
+                    }
+                    return [self.samePersonFace(assetLocalIdentifier: identifier)]
+                },
+                loadFaceImage: { _ in nil },
+                timingRecorder: nil
+            )
+        }
+        start()
+        #expect(await waitUntil { !recorder.recorded.isEmpty })
+        scan.stop()
+        released.withLock { $0 = true }
+        start()
+        #expect(await waitUntil { scan.isFinished })
+        // 取り消した回の 1 枚目と、調べ直した回の 2 枚
+        #expect(recorder.recorded == ["p0", "p0", "p1"])
+        scan.stop()
+        start()
+        #expect(scan.isFinished)
+        #expect(recorder.recorded.count == 3)
+        // 最少の枚数 (RecapTuning.standard の 3) に満たないため人はいない
+        #expect(scan.people == [])
+    }
+}

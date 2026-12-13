@@ -59,8 +59,9 @@ nonisolated func recapOpeningMeasurementMemories(generation: Int) -> RecapOpenin
 /// false の時は、本物を選べば PCC を呼び、見本を選べば見本の評価を sampleRecapEvaluationSeconds 待って返す。
 /// 本物を選んだ時に差し替えるのは保存先・PCC・中身を見た結果と見つけた顔を覚える置き場 (recapOpeningMeasurementMemories(generation:)) だけで、写真の読み出し・中身を見る処理・地名・顔の検出は最初の画面と同じものを通る。
 /// 見本を選んだ時は、写真の一覧・画像の読み出し・中身を見る処理・地名・顔の検出も見本 (sampleRecapSources) になる。
-/// どちらでも、候補の選び方とページを作る処理は最初の画面と同じ RecapHomeView の処理を通る
-nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC: Bool, generation: Int) -> RecapSources {
+/// どちらでも、候補の選び方とページを作る処理は最初の画面と同じ RecapHomeView の処理を通る。
+/// 本物を選んだ時は、顔を調べる写真 1 枚ごとの段の時間を timingRecorder に記録する
+nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC: Bool, generation: Int, timingRecorder: RecapTimingRecorder) -> RecapSources {
     let base =
         usesPhotoLibrary
         ? RecapSources.live
@@ -88,12 +89,15 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
         unavailableReason: skipsPCC ? { @Sendable () -> RecapUnavailableReason? in nil } : base.unavailableReason,
         placeName: base.placeName,
         detectFaces: usesPhotoLibrary
-            ? { @Sendable (assetLocalIdentifier: String) async -> [DetectedFace] in
+            ? { @Sendable (assetLocalIdentifier: String, gateLongEdgePixels: Int) async -> [DetectedFace] in
                 await libraryPhotoFaces(
                     assetLocalIdentifier: assetLocalIdentifier,
+                    gateLongEdgePixels: gateLongEdgePixels,
                     model: RecapSources.faceModel,
                     memory: recapOpeningMeasurementMemories(generation: generation).faces,
-                    loadImage: base.loadImage
+                    loadImage: base.loadImage,
+                    loadThumbnail: base.loadThumbnail,
+                    timingRecorder: timingRecorder
                 )
             }
             : base.detectFaces,

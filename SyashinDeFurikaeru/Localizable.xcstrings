@@ -99,6 +99,76 @@
         }
       }
     },
+    "Face check" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を先に見る"
+          }
+        }
+      }
+    },
+    "Face check image" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を先に見る画像を読む"
+          }
+        }
+      }
+    },
+    "Face check image size (px)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔があるかを先に見る画像の大きさ (px)"
+          }
+        }
+      }
+    },
+    "Face features" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔の数値を求める"
+          }
+        }
+      }
+    },
+    "Face image" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を調べる写真を読む"
+          }
+        }
+      }
+    },
+    "Face landmarks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔と目鼻を見つける"
+          }
+        }
+      }
+    },
+    "Face scan: %lld / %lld photos, %@ s, %@ s per photo" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を調べた写真: %1$lld / %2$lld 枚・%3$@ 秒・1 枚あたり %4$@ 秒"
+          }
+        }
+      }
+    },
     "Highlights" : {
       "localizations" : {
         "ja" : {

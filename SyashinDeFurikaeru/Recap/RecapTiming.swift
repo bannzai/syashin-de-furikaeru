@@ -21,6 +21,16 @@ nonisolated enum RecapStage: String, CaseIterable, Sendable {
     case places
     /// 一緒に写った人を求める
     case people
+    /// 顔があるかを先に見るための、小さい画像を読む (写真 1 枚ごと)
+    case faceGateImage
+    /// 小さい画像で、顔があるかを先に見る (写真 1 枚ごと)
+    case faceGate
+    /// 顔の数値を求める大きさ (長辺 facePhotoLongEdgePixels) で写真を読む (写真 1 枚ごと)
+    case faceImage
+    /// 顔と目鼻の位置を見つける (写真 1 枚ごと)
+    case faceLandmarks
+    /// 見つけた顔の数値を求める (写真 1 枚ごと)
+    case faceFeatures
     /// 保存してある評価を読み、評価せずに開くかを決める
     case savedEvaluations
     /// 開き終えた後に、評価していない候補が残っているかを決め直す (「残りの写真からも選ぶ」を出すか。最初のページが出た後も裏で続く)
@@ -96,9 +106,22 @@ nonisolated final class RecapTimingRecorder: Sendable {
         (nil, nil, nil, [], [])
     )
 
+    /// 顔を調べる処理の最後の進み具合。顔を調べる処理は「振り返りを見る」を押す前 (この画面が出た時) から進むため、start では消さない
+    private let peopleProgressState = Mutex<RecapPeopleProgress?>(nil)
+
     /// 「振り返りを見る」を押した時刻を今にし、前の記録を消す
     func start() {
         state.withLock { $0 = (clock.now, nil, nil, [], []) }
+    }
+
+    /// 顔を調べる処理の進み具合 progress を、最後の進み具合として記録する
+    func recordPeopleProgress(progress: RecapPeopleProgress) {
+        peopleProgressState.withLock { $0 = progress }
+    }
+
+    /// 顔を調べる処理の最後の進み具合。まだ 1 枚も調べ終えていない時は nil
+    var peopleProgress: RecapPeopleProgress? {
+        peopleProgressState.withLock { $0 }
     }
 
     /// 待つ間の画面が出た時刻を今にする。この回で既に出た時は何もしない (最初に出た時刻を測るため)。start の前に書いた時刻は start が消し、押した時刻の無い間は snapshot に出ない

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 開発者メニューの「開くまでの時間を測る」の画面。最初の画面と同じ RecapHomeView を、測るための RecapSources (recapOpeningMeasurementSources) と時刻の記録先で出し、
-/// 「振り返りを見る」を押してから振り返りが開くまでの秒数と、段ごとの秒数を並べる。
+/// 「振り返りを見る」を押してから振り返りが開くまでの秒数と、段ごとの秒数と、顔を調べる処理の進み具合 (調べた枚数・1 枚あたりの秒数) を並べる。
 /// 写真は見本か本物の写真ライブラリを選べ、PCC を呼ばずに見本の評価をすぐ返す切り替えがある。「測った評価を消す」で、評価の前の状態 (初めて開く時) から測り直せる。
 /// 評価を消さずにもう一度押すと、保存してある評価で開く時を測れる
 struct RecapOpeningMeasurementView: View {
@@ -50,7 +50,7 @@ struct RecapOpeningMeasurementView: View {
                     Section {
                         // 1: 測っている間も、終わった時刻と段の秒数が 1 秒ごとに見えるようにする間隔
                         TimelineView(.periodic(from: .now, by: 1)) { _ in
-                            timingRows(snapshot: recorder.snapshot)
+                            timingRows(snapshot: recorder.snapshot, peopleProgress: recorder.peopleProgress)
                         }
                     } header: {
                         // ja: 測った秒数
@@ -59,7 +59,7 @@ struct RecapOpeningMeasurementView: View {
                 }
             }
             RecapHomeView(
-                sources: recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: skipsPCC, generation: generation),
+                sources: recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: skipsPCC, generation: generation, timingRecorder: recorder),
                 year: recapCalendar.component(.year, from: .now),
                 tuning: tuning,
                 timingRecorder: recorder,
@@ -75,8 +75,11 @@ struct RecapOpeningMeasurementView: View {
         .navigationTitle("Recap opening time")
     }
 
-    /// snapshot の、押してから最初のページが出るまでの秒数・待つ間の画面が出るまでの秒数・待つ間の画面に写真を足した時刻と段ごとの秒数の行
-    private func timingRows(snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval], waitingPhotoSeconds: [Double])) -> some View {
+    /// snapshot の、押してから最初のページが出るまでの秒数・待つ間の画面が出るまでの秒数・待つ間の画面に写真を足した時刻と段ごとの秒数の行と、
+    /// peopleProgress (顔を調べる処理の最後の進み具合) の、調べた枚数・調べ始めてからの秒数・1 枚あたりの秒数の行
+    private func timingRows(
+        snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval], waitingPhotoSeconds: [Double]), peopleProgress: RecapPeopleProgress?
+    ) -> some View {
         // 8: 段ごとの行を、Form の行の中で詰まりすぎず 1 画面に収まるように離す間隔
         VStack(alignment: .leading, spacing: 8) {
             if let openSeconds = snapshot.openSeconds {
@@ -99,6 +102,14 @@ struct RecapOpeningMeasurementView: View {
                     .font(.footnote.monospacedDigit())
                     .accessibilityIdentifier("debug_recap_opening_measurement_waiting_photo_seconds")
             }
+            if let peopleProgress {
+                // ja: 顔を調べた写真: %1$lld / %2$lld 枚・%3$@ 秒・1 枚あたり %4$@ 秒
+                Text(
+                    "Face scan: \(peopleProgress.scannedPhotoCount) / \(peopleProgress.totalPhotoCount) photos, \(secondsText(seconds: peopleProgress.elapsedSeconds)) s, \(perPhotoSecondsText(progress: peopleProgress)) s per photo"
+                )
+                .font(.footnote.monospacedDigit())
+                .accessibilityIdentifier("debug_recap_opening_measurement_people_progress")
+            }
             ForEach(recapStageTimings(intervals: snapshot.intervals), id: \.stage) { timing in
                 // ja: %1$@: 実時間 %2$@ 秒・合計 %3$@ 秒・%4$lld 回 (%5$@〜%6$@ 秒)
                 Text(
@@ -113,6 +124,11 @@ struct RecapOpeningMeasurementView: View {
     /// seconds を小数点以下 2 桁の文字にする (0.01 秒: 段どうしの差を見分けられ、測るたびのばらつきより細かい桁)
     private func secondsText(seconds: Double) -> String {
         seconds.formatted(.number.precision(.fractionLength(2)))
+    }
+
+    /// progress の、調べ始めてからの秒数を調べた枚数で割った 1 枚あたりの秒数を、小数点以下 4 桁の文字にする (0.0001 秒: 1 枚あたり数ミリ秒〜数十ミリ秒の差を見分ける桁)
+    private func perPhotoSecondsText(progress: RecapPeopleProgress) -> String {
+        (progress.elapsedSeconds / Double(max(progress.scannedPhotoCount, 1))).formatted(.number.precision(.fractionLength(4)))
     }
 
     /// stage の、画面に出す名前
@@ -136,6 +152,16 @@ struct RecapOpeningMeasurementView: View {
         case .places: String(localized: "Places")
         // ja: 人
         case .people: String(localized: "People")
+        // ja: 顔を先に見る画像を読む
+        case .faceGateImage: String(localized: "Face check image")
+        // ja: 顔を先に見る
+        case .faceGate: String(localized: "Face check")
+        // ja: 顔を調べる写真を読む
+        case .faceImage: String(localized: "Face image")
+        // ja: 顔と目鼻を見つける
+        case .faceLandmarks: String(localized: "Face landmarks")
+        // ja: 顔の数値を求める
+        case .faceFeatures: String(localized: "Face features")
         // ja: 保存した評価
         case .savedEvaluations: String(localized: "Saved evaluations")
         // ja: 残りの候補の決め直し

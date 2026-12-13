@@ -1,0 +1,119 @@
+import CoreGraphics
+import Foundation
+import Observation
+import UIKit
+
+/// 今年の写真から一緒に写った人を求める処理 (loadRecapPeople) と、その途中と最後の結果。
+/// 最初の画面は、振り返りを開く前 (アプリを起動して写真へのアクセスが許可されている時) から調べ始め、振り返りを開いている間と閉じた後も調べ続ける (人のページの番が来た時に人が並んでいるようにするため。issue #110)。
+/// 顔の数値と切り抜きはこのオブジェクトがアプリの動いている間だけ持ち、端末に保存せず、端末の外へ送らない。
+/// @Observable のクラスにするのは、調べている処理が書く途中の結果を、開いている振り返りの人のページが読んで描き直すため (SwiftUI の画面の状態として持つ)
+@MainActor @Observable final class RecapPeopleScan {
+    /// 人のページに並べる人 (写真の多い順)。調べている間に 1 人も決まっていない時 (調べ始める前を含む) は nil で、決まった人がいれば途中の結果を入れる。
+    /// 調べ終えた時は、誰もいなくても空の配列
+    private(set) var people: [RecapPerson]?
+    /// 今の写真と調整する値で、全部の写真を調べ終えたか
+    private(set) var isFinished = false
+    /// 調べている処理の進み具合。調べ始める前は nil
+    private(set) var progress: RecapPeopleProgress?
+    /// 進めている処理。同じ写真と調整する値で start された時は続け、違う時は取り消して調べ直す
+    @ObservationIgnored private var task: Task<Void, Never>?
+    /// 進めている (か調べ終えた) 処理の、写真と年と調整する値
+    @ObservationIgnored private var scanningInput: (photos: [LibraryPhoto], year: Int, tuning: RecapTuning)?
+    /// start で調べ直した回数。取り消した前の処理が遅れて書く結果を見分けて捨てるために使う
+    @ObservationIgnored private var generation = 0
+    /// アプリが裏に回った後も調べ続けるために OS からもらっている時間の識別子。もらっていない時は .invalid
+    @ObservationIgnored private var backgroundTaskIdentifier = UIBackgroundTaskIdentifier.invalid
+
+    /// photos (year 年の写真の一覧) の顔を loadRecapPeople で調べ始める。同じ写真と年と調整する値で調べている (か調べ終えた) 時は何もしない (冪等)。
+    /// 違う時は進めている処理を取り消し、結果を消してから調べ直す (detectFaces がアプリの動いている間に見つけた顔を覚えていれば、調べ終えた写真は読み直さない)。
+    /// 調べている間は、アプリが裏に回っても OS が許す間 (UIApplication.beginBackgroundTask。数十秒の見込みで、長さは OS が決める) 調べ続ける。
+    /// 低電力モードの時は裏で続けない (電池を使う処理を利用者が控えたいと選んでいるため)。OS がくれた時間が尽きた時は、取り消さずに OS に止められるままにし、アプリが前に出た時に続きから進む
+    /// timingRecorder がある時は、全部を調べ終えるまでを人の段 (RecapStage.people) として記録し、進み具合も記録する (開発者メニューの「開くまでの時間を測る」)
+    func start(
+        photos: [LibraryPhoto],
+        year: Int,
+        tuning: RecapTuning,
+        detectFaces: @escaping @Sendable (String, Int) async -> [DetectedFace],
+        loadFaceImage: @escaping @Sendable (DetectedFace) async -> CGImage?,
+        timingRecorder: RecapTimingRecorder?
+    ) {
+        if let scanningInput, scanningInput.photos == photos, scanningInput.year == year, scanningInput.tuning == tuning {
+            return
+        }
+        task?.cancel()
+        generation += 1
+        scanningInput = (photos, year, tuning)
+        people = nil
+        isFinished = false
+        progress = nil
+        endBackgroundTask()
+        if !ProcessInfo.processInfo.isLowPowerModeEnabled {
+            backgroundTaskIdentifier = UIApplication.shared.beginBackgroundTask(withName: "RecapPeopleScan") { [weak self] in
+                MainActor.assumeIsolated { self?.endBackgroundTask() }
+            }
+        }
+        task = Task { [weak self, generation = self.generation] in
+            let found = await measured(recorder: timingRecorder, stage: .people) {
+                await loadRecapPeople(
+                    photos: photos,
+                    year: year,
+                    calendar: recapCalendar,
+                    tuning: tuning,
+                    detectFaces: detectFaces,
+                    loadFaceImage: loadFaceImage,
+                    onProgress: { [weak self] progress in
+                        timingRecorder?.recordPeopleProgress(progress: progress)
+                        await self?.receive(progress: progress, generation: generation)
+                    },
+                    onPeople: { [weak self] people in await self?.receive(people: people, generation: generation) }
+                )
+            }
+            // 取り消した回 (調べ直した・この画面の状態を捨てた) の、途中で止めた結果は入れない
+            guard !Task.isCancelled else { return }
+            self?.finish(people: found, generation: generation)
+        }
+    }
+
+    /// 調べ終えていなければ、進めている処理を取り消し、次の start で調べ直すようにする。調べ終えていれば何もしない (結果を残す)
+    func stop() {
+        guard !isFinished else { return }
+        task?.cancel()
+        task = nil
+        scanningInput = nil
+        endBackgroundTask()
+    }
+
+    /// 調べている処理を取り消す (この画面の状態を捨てた時に、調べ続けて端末の資源を使わないため)
+    isolated deinit {
+        task?.cancel()
+        endBackgroundTask()
+    }
+
+    /// 裏で調べ続けるために OS からもらっている時間があれば返す。何度呼んでもよい
+    private func endBackgroundTask() {
+        guard backgroundTaskIdentifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTaskIdentifier)
+        backgroundTaskIdentifier = .invalid
+    }
+
+    /// generation の回の進み具合 progress を入れる。取り消した前の回の値は捨てる
+    private func receive(progress: RecapPeopleProgress, generation: Int) {
+        guard generation == self.generation else { return }
+        self.progress = progress
+    }
+
+    /// generation の回の途中の結果 people を入れる。1 人も決まっていない途中の結果は入れない (人のページは、まだ 1 人も決まっていない間だけ探していることを書くため)。
+    /// 取り消した前の回の値は捨てる
+    private func receive(people: [RecapPerson], generation: Int) {
+        guard generation == self.generation, !people.isEmpty else { return }
+        self.people = people
+    }
+
+    /// generation の回の最後の結果 people を入れ、調べ終えたことにする。取り消した前の回の値は捨てる
+    private func finish(people: [RecapPerson], generation: Int) {
+        guard generation == self.generation else { return }
+        self.people = people
+        isFinished = true
+        endBackgroundTask()
+    }
+}
