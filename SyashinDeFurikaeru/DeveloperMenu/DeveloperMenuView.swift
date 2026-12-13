@@ -90,6 +90,11 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Coordinate decimal digits", value: $tuning.coordinateDecimalDigits, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_coordinate_decimal_digits", minimum: 0)
                 // ja: 同じ場所とみなす距離 (km)
                 numberField(titleKey: "Same place distance (km)", value: $tuning.samePlaceDistanceKilometers, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_same_place_distance_kilometers", minimum: 0)
+                // ja: 地図の 1 つの枠に入れる範囲の上限 (度)
+                numberField(titleKey: "Map frame maximum span (°)", value: $tuning.placesMapMaximumSpanDegrees, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_places_map_maximum_span_degrees", minimum: 0)
+                // 下限の 0.01: 同梱した陸地の形と座標の刻み (1/100 度)。0 では 1 つの街だけの年の範囲の幅が 0 になり、地図の座標を幅で割れない
+                // ja: 地図の 1 つの枠の範囲の下限 (度)
+                numberField(titleKey: "Map frame minimum span (°)", value: $tuning.placesMapMinimumSpanDegrees, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_places_map_minimum_span_degrees", minimum: recapMapSmallestSpanDegrees)
                 // ja: 人のページに出す人数
                 numberField(titleKey: "People on the page", value: $tuning.peopleCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_people_count", minimum: 1)
                 // ja: 人として数える最少の枚数
