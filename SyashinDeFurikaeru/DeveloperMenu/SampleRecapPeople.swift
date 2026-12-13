@@ -28,7 +28,7 @@ nonisolated enum SampleRecapPeopleSet: String, CaseIterable, Sendable {
 
 /// 見本の写真 assetLocalIdentifier (「sample-<月>-<月の中の番号>」) に写っているものとする peopleSet の人の顔。
 /// 人ごとに、写真の通し番号 (月 × 100000 + 月の中の番号) が photoIntervals で割り切れる写真に写る。
-/// 顔の数値は人ごとに別の向きの 128 個の数値 (同じ人どうしは類似度 1、別の人どうしは 0) で、顔の枠は前の人ほど大きい。
+/// 顔の数値は人ごとに別の向きの 128 個の数値 (同じ人どうしは類似度 1、別の人どうしは 0) で、顔の枠は前の人ほど大きい (いちばん小さい顔も、顔を調べる正方形の画像の上で一辺 100 ピクセルを超える)。
 /// 見本の形でない識別子は誰も写っていないものとして空を返す
 nonisolated func sampleRecapFaces(assetLocalIdentifier: String, peopleSet: SampleRecapPeopleSet) -> [DetectedFace] {
     let parts = assetLocalIdentifier.split(separator: "-")
@@ -42,7 +42,8 @@ nonisolated func sampleRecapFaces(assetLocalIdentifier: String, peopleSet: Sampl
         return DetectedFace(
             assetLocalIdentifier: assetLocalIdentifier,
             feature: (0..<128).map { $0 == person ? 1 : 0 },
-            boundingBox: CGRect(x: 0.1, y: 0.1, width: side, height: side)
+            boundingBox: CGRect(x: 0.1, y: 0.1, width: side, height: side),
+            sidePixels: side * Double(facePhotoLongEdgePixels)
         )
     }
 }
