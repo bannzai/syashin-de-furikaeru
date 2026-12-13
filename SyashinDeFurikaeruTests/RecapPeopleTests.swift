@@ -475,13 +475,16 @@ struct RecapPeopleTests {
         #expect(evenlySpreadOrder(items: Array(0..<10)) == [0, 8, 4, 2, 6, 1, 9, 5, 3, 7])
     }
 
-    /// どの数でも元の要素を 1 つずつ持ち、先頭の 1/8 を取ると、全体を 8 つに分けたどの区間からも拾っている
+    /// どの数でも元の要素を 1 つずつ持つ (空・1 個・2 の累乗でない数・2 の累乗 + 1 を含む)
     @Test(arguments: [0, 1, 2, 3, 17, 1000, 20_000])
-    func evenlySpreadOrderKeepsItemsAndSpreadsPrefix(count: Int) {
-        let order = evenlySpreadOrder(items: Array(0..<count))
-        #expect(order.sorted() == Array(0..<count))
-        guard count >= 8 else { return }
-        #expect(Set(order.prefix(count / 8).map { $0 * 8 / count }) == Set(0..<8))
+    func evenlySpreadOrderKeepsItems(count: Int) {
+        #expect(evenlySpreadOrder(items: Array(0..<count)).sorted() == Array(0..<count))
+    }
+
+    /// 8 の倍数の数では、先頭の 1/8 を取ると、全体を 8 つに分けたどの区間からも拾っている (調べ始めてすぐの途中の結果が 1 年の一部に偏らない)
+    @Test(arguments: [64, 1000, 20_000])
+    func evenlySpreadOrderSpreadsPrefix(count: Int) {
+        #expect(Set(evenlySpreadOrder(items: Array(0..<count)).prefix(count / 8).map { $0 * 8 / count }) == Set(0..<8))
     }
 
     /// 全部を調べ終える前にも、調べた枚数が 16 になった時から途中の結果を渡し、最後に全部の顔で束ねた結果を渡して返す。
@@ -509,12 +512,13 @@ struct RecapPeopleTests {
         #expect(people == [RecapPerson(photoCount: 40, faceImage: nil)])
         #expect(Array(detected.withLock { $0 }.prefix(3)) == ["p00", "p32", "p16"])
         let photoCounts = updates.withLock { $0 }
-        // 16 枚・32 枚で途中の結果を渡す (1 秒ごとの束ね直しが挟まっても、途中の結果の人は 1 人で、枚数は減らない)
-        #expect(photoCounts.first == [16])
+        // 16 枚・32 枚で途中の結果を渡す。テストを動かす端末が遅く 1 秒ごとの束ね直しが挟まった時は、最少の枚数 (3 枚) に満たない間の空の結果と、
+        // 16 枚・32 枚以外の枚数の結果が増えるが、人は 1 人のままで枚数は減らない
+        #expect(photoCounts.contains([16]))
         #expect(photoCounts.contains([32]))
         #expect(photoCounts.last == [40])
-        #expect(photoCounts.allSatisfy { $0.count == 1 })
-        #expect(photoCounts.map { $0[0] } == photoCounts.map { $0[0] }.sorted())
+        #expect(photoCounts.filter { !$0.isEmpty }.allSatisfy { $0.count == 1 })
+        #expect(photoCounts.flatMap { $0 } == photoCounts.flatMap { $0 }.sorted())
         #expect(progresses.withLock { $0.map(\.scannedPhotoCount) } == Array(1...40))
         #expect(progresses.withLock { $0.allSatisfy { $0.totalPhotoCount == 40 } })
     }
