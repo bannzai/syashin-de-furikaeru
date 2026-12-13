@@ -183,14 +183,21 @@ nonisolated struct PlacesPage: RecapPage {
                                         // 0.5: 長い月の名前 (英語の省略形等) も幅に収める
                                         .minimumScaleFactor(0.5)
                                         .frame(width: monthLabelWidth, alignment: .leading)
-                                    // モックのとおり、2 行目から 1 行おきに縁取りの文字にする
-                                    RecapPlaceName(
-                                        name: place.name,
-                                        fontSize: Self.placeNameFontSize(name: place.name, rowCount: places.count, size: size, hasMap: map != nil),
-                                        color: foregroundColor,
-                                        backgroundColor: backgroundColor,
-                                        isOutlined: index % 2 == 1
-                                    )
+                                    ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                                        // 縮めない地名の大きさの見えない文字。地名が縮んだ行も、行の高さと月の印の高さの位置をほかの行とそろえるため
+                                        Text(verbatim: "0")
+                                            .font(RecapFont.zenKakuGothicNewBlack.font(size: nameFontSize))
+                                            .lineLimit(1)
+                                            .hidden()
+                                        // モックのとおり、2 行目から 1 行おきに縁取りの文字にする
+                                        RecapPlaceName(
+                                            name: place.name,
+                                            fontSize: Self.placeNameFontSize(name: place.name, rowCount: places.count, size: size, hasMap: map != nil),
+                                            color: foregroundColor,
+                                            backgroundColor: backgroundColor,
+                                            isOutlined: index % 2 == 1
+                                        )
+                                    }
                                     .frame(width: nameWidth, alignment: .leading)
                                 }
                                 .frame(height: rowHeight)
