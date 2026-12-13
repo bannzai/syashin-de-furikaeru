@@ -166,7 +166,7 @@ struct MonthlyPhotoCountPageTests {
     // MARK: - 描いた絵
 
     /// 書き出した画像で、いちばん多い月 (8 月) のタイルは桃色、0 枚の月 (6 月) のタイルの中は地の青、4 月のタイルは枚数の割合から決めた地の色になる。
-    /// 棒の形にすると、同じ場所は地の青になる (調整する値で形が変わる)
+    /// 棒の形にすると、4 月のタイルの右の端の 1 月の段の高さの場所 (タイルの形ではタイルの中) は、棒より上の地の青になる (調整する値で形が変わる)
     @Test func rendersTilesWithStyle() throws {
         registerRecapFonts()
         let size = CGSize(width: 1080, height: 1920)
