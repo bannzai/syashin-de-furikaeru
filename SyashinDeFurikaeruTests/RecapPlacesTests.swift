@@ -333,6 +333,9 @@ struct RecapPlacesTests {
             #expect(drawnWidth <= nameWidth, "\(name): \(drawnWidth) > \(nameWidth)")
             if recapTextWidth(text: name, font: .zenKakuGothicNewBlack, size: rowFontSize, kerning: 0) <= nameWidth {
                 #expect(fontSize == rowFontSize, "\(name)")
+            } else {
+                // 0.95: 必要以上に小さくしていないことを確かめる下限。recapFittingFontSize が端数のために残す余り (2%) より広く取った値
+                #expect(drawnWidth >= nameWidth * 0.95, "\(name): \(drawnWidth) < \(nameWidth) * 0.95")
             }
         }
         // 2 文字の地名 (京都) は縮めず、長い英語の地名 (Rancho Palos Verdes) は縮める
@@ -349,11 +352,13 @@ struct RecapPlacesTests {
         let drawnWidth = recapTextWidth(text: "Llanfairpwllgwyngyll", font: .zenKakuGothicNewBlack, size: fontSize, kerning: 0)
         #expect(drawnWidth > 0)
         #expect(drawnWidth <= PlacesPage.nameWidth(rowCount: 1, size: size, hasMap: false))
+        // 0.95: 必要以上に小さくしていないことを確かめる下限。recapFittingFontSize が端数のために残す余り (2%) より広く取った値
+        #expect(drawnWidth >= PlacesPage.nameWidth(rowCount: 1, size: size, hasMap: false) * 0.95)
         #expect(fontSize < PlacesPage.rowFontSize(rowCount: 1, size: size, hasMap: false))
     }
 
     /// 24 か所・3 列のページに描かれた長い地名は、最後の文字まで出る (issue #112)。
-    /// 最後の 1 文字だけが違う 2 つの地名のページを、iPhone 17 の画面の大きさ (402 × 874) で描いて比べる。末尾が「…」に省略されると、違う文字が描かれず 2 枚は同じ絵になる
+    /// 最後の 1 文字だけが違い、幅が同じ (= 文字の大きさも同じ) 2 つの地名のページを、iPhone 17 の画面の大きさ (402 × 874) で描いて比べる。末尾が「…」に省略されると、違う文字が描かれず 2 枚は同じ絵になる
     @MainActor @Test func placesPageDrawsLongPlaceNameToLastCharacter() throws {
         registerRecapFonts()
         var tuning = RecapTuning.standard
@@ -369,10 +374,15 @@ struct RecapPlacesTests {
                 .dataProvider?.data
             ) as Data
         }
-        let pixels = try pagePixels(name: "Rancho Palos Verdes")
+        // 文字の大きさの違いを、最後の文字の違いと見なさないため。この書体の n と h は幅が同じ
+        #expect(
+            PlacesPage.placeNameFontSize(name: "Rancho Palos Verden", rowCount: 24, size: CGSize(width: 402, height: 874), hasMap: true)
+                == PlacesPage.placeNameFontSize(name: "Rancho Palos Verdeh", rowCount: 24, size: CGSize(width: 402, height: 874), hasMap: true)
+        )
+        let pixels = try pagePixels(name: "Rancho Palos Verden")
         // 同じ地名なら同じ絵になる (描くたびに変わる絵の違いを、地名の違いと見なさないため)
-        #expect(try pagePixels(name: "Rancho Palos Verdes") == pixels)
-        #expect(try pagePixels(name: "Rancho Palos Verden") != pixels)
+        #expect(try pagePixels(name: "Rancho Palos Verden") == pixels)
+        #expect(try pagePixels(name: "Rancho Palos Verdeh") != pixels)
     }
 
     /// 地名が返らない場所 (nil・空) は出さず、得られた地名だけを返す
