@@ -78,7 +78,7 @@ struct RecapTouchTargetTests {
         #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: CGPoint(x: 381, y: 798), location: CGPoint(x: 381, y: 798), size: size, pressedSeconds: 0.1, actionFrames: [.swapYearHighlight: swapButtonFrame], contentOpacity: 1) == .page(.showNextPage))
     }
 
-    /// 12 選のページの写真の枠の短いタップは、その枠を返す。ボタンの位置が分からない時 (nil) も枠は選べる
+    /// 12 選のページの写真の枠の短いタップは、その枠を返す。ボタンの位置が分からない時 (空) も枠は選べる
     @Test func shortTapOnPhotoFrameReturnsSlot() {
         for index in [0, 5, 11] {
             #expect(recapTouchTarget(page: yearHighlightsPage, startLocation: slotCenter(index: index), location: slotCenter(index: index), size: size, pressedSeconds: 0.1, actionFrames: [.swapYearHighlight: swapButtonFrame], contentOpacity: 1) == .yearHighlightSlot(index))

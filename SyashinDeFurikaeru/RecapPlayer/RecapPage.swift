@@ -2,7 +2,7 @@ import CoreGraphics
 import SwiftUI
 
 /// 振り返りの 1 ページ。振り返りの入れ物 (RecapPlayerView) はこの形のページの並びを受け取って順に見せるため、ページを足す時に入れ物を変えなくてよい。
-/// ページの絵は、ページが出てからの秒数 (elapsedSeconds) と調整する値だけで決まる。同じ秒数を渡せば同じ絵になる (後で動画のコマとして書き出すため)
+/// ページの絵は、ページが出てからの秒数 (elapsedSeconds) と調整する値だけで決まる。同じ秒数を渡せば同じ絵になる (動画のコマとしても書き出すため)
 nonisolated protocol RecapPage: Sendable {
     /// ページの背景色。切り替わりの間は前のページの背景色から変わっていく
     var backgroundColor: RecapColor { get }

@@ -51,7 +51,7 @@ private let colorPages: [any RecapPage] = [
 
 /// 同梱の曲 (133 秒)
 private var musicURL: URL? {
-    Bundle.main.url(forResource: recapMusicResourceName, withExtension: "m4a")
+    recapVideoMusicURL(isMusicEnabled: true)
 }
 
 /// 小さい絵 (90 × 160) で 1 ページを pageDurationSeconds 秒見せる、テストの時間を短くした調整する値
@@ -222,6 +222,19 @@ struct RecapVideoTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         await #expect(throws: (any Error).self) {
             try await writeRecapVideo(pages: colorPages, tuning: smallVideoTuning(pageDurationSeconds: 1, framesPerSecond: 5), musicURL: directory.appending(path: "missing.m4a"), directory: directory, fileName: "video.mp4") { _ in }
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).isEmpty)
+    }
+
+    /// 動画のコマを書けない大きさの時はエラーを投げ、書きかけのファイルを残さない
+    @Test func unwritableFrameSizeThrowsAndRemovesFile() async throws {
+        let directory = try makeVideoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var tuning = smallVideoTuning(pageDurationSeconds: 1, framesPerSecond: 5)
+        // 100000: H.264 で書ける大きさを大きく超え、開発者メニューで失敗のアラートを出した時と同じ値
+        tuning.exportPixelHeight = 100_000
+        await #expect(throws: (any Error).self) {
+            try await writeRecapVideo(pages: colorPages, tuning: tuning, musicURL: musicURL, directory: directory, fileName: "video.mp4") { _ in }
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).isEmpty)
     }
