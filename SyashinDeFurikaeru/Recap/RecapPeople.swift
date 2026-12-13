@@ -167,6 +167,8 @@ nonisolated struct RecapPeopleProgress: Equatable, Sendable {
     let scannedPhotoCount: Int
     /// 調べ始めてからの秒数
     let elapsedSeconds: Double
+    /// 調べ終えた写真のうち、調べ損ねた (detectFaces が投げた) 写真の枚数。顔が無い写真と見分けて、人が出ない理由を開発者メニューで確かめるため
+    let failedPhotoCount: Int
 }
 
 /// 途中の結果で人を束ね直す最初の枚数。16: 束ねる計算は顔が数十では 1 ミリ秒に満たず (issue #92 の束ねる計算の時間の表)、最初の人をなるべく早く出すため小さくする。以後は調べた枚数が倍になるたびに束ね直す
@@ -188,7 +190,8 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
 /// (直前の束ね直しにかかった時間の recapPeopleRegroupIntervalMultiplier 倍の方が長ければその時間) たつたびに、そこまでに見つけた顔で束ねた人を onPeople に渡す。
 /// 最後に全部の顔で束ねた人を onPeople に渡して返す。1 枚を調べ終えるたびに、進み具合を onProgress に渡す。
 /// 束ねる時の顔の並びは、調べた順によらず撮った順にする (全部を調べ終えた時の結果を、撮った順に調べていた時と同じにするため。束ね方の同点の扱いが顔の並びで決まる)。
-/// 切り抜きは同じ顔の分を使い回す。顔の数値と切り抜きは返り値と onPeople にだけ渡し、端末に保存せず端末の外へ送らない。
+/// 切り抜きは同じ顔の分を使い回す。顔の数値と切り抜きは返り値と onPeople にだけ渡し、端末の外へ送らない (顔の数値を端末に保存するのは detectFaces の受け持ち)。
+/// detectFaces が投げた写真は、顔が無かった写真と同じく顔を足さずに調べ終えたと数え、その枚数を進み具合の failedPhotoCount に入れる。
 /// 途中で取り消された時は、まだ調べ始めていない写真を調べず、そこまでに見つけた顔で束ねる。
 /// @concurrent: 顔の検出・束ね・切り抜きは重い同期の処理で、呼んだ側 (MainActor) で動くと画面の操作が止まるため、呼んだ側の外で動かす
 @concurrent nonisolated func loadRecapPeople(
@@ -196,7 +199,7 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
     year: Int,
     calendar: Calendar,
     tuning: RecapTuning,
-    detectFaces: @escaping @Sendable (String, Int) async -> [DetectedFace],
+    detectFaces: @escaping @Sendable (String, Int) async throws -> [DetectedFace],
     loadFaceImage: @Sendable (DetectedFace) async -> CGImage?,
     onProgress: @Sendable (RecapPeopleProgress) async -> Void = { _ in },
     onPeople: @Sendable ([RecapPerson]) async -> Void = { _ in }
@@ -205,6 +208,7 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
     let clock = ContinuousClock()
     let startInstant = clock.now
     var facesByIndex: [Int: [DetectedFace]] = [:]
+    var failedPhotoCount = 0
     var faceImages: [FaceImageKey: CGImage?] = [:]
     /// そこまでに見つけた顔を撮った順に並べて束ね、人ごとの切り抜きを付けて返す
     func groupedPeople() async -> [RecapPerson] {
@@ -222,23 +226,28 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
         }
         return people
     }
-    await withTaskGroup(of: (Int, [DetectedFace]).self) { group in
+    // nil: 調べ損ねた写真
+    await withTaskGroup(of: (Int, [DetectedFace]?).self) { group in
         var order = evenlySpreadOrder(items: Array(identifiers.indices)).makeIterator()
         var startedCount = 0
         while startedCount < max(tuning.concurrentScanCount, 1), !Task.isCancelled, let index = order.next() {
-            group.addTask { (index, await detectFaces(identifiers[index], tuning.faceGateLongEdgePixels)) }
+            group.addTask { (index, try? await detectFaces(identifiers[index], tuning.faceGateLongEdgePixels)) }
             startedCount += 1
         }
         var nextRegroupCount = recapPeopleFirstRegroupPhotoCount
         var lastRegroupInstant = startInstant
         var lastRegroupDuration = Duration.zero
         while let (index, faces) = await group.next() {
-            facesByIndex[index] = faces
+            // []: 調べ損ねた写真からは顔を足さない
+            facesByIndex[index] = faces ?? []
+            failedPhotoCount += faces == nil ? 1 : 0
             if !Task.isCancelled, let next = order.next() {
-                group.addTask { (next, await detectFaces(identifiers[next], tuning.faceGateLongEdgePixels)) }
+                group.addTask { (next, try? await detectFaces(identifiers[next], tuning.faceGateLongEdgePixels)) }
             }
             await onProgress(
-                RecapPeopleProgress(totalPhotoCount: identifiers.count, scannedPhotoCount: facesByIndex.count, elapsedSeconds: (clock.now - startInstant) / .seconds(1)))
+                RecapPeopleProgress(
+                    totalPhotoCount: identifiers.count, scannedPhotoCount: facesByIndex.count, elapsedSeconds: (clock.now - startInstant) / .seconds(1),
+                    failedPhotoCount: failedPhotoCount))
             guard facesByIndex.count < identifiers.count, !Task.isCancelled,
                 facesByIndex.count >= nextRegroupCount
                     || clock.now - lastRegroupInstant >= max(.seconds(recapPeopleRegroupMinimumIntervalSeconds), lastRegroupDuration * recapPeopleRegroupIntervalMultiplier)

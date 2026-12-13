@@ -25,8 +25,8 @@ nonisolated struct RecapSources: Sendable {
     let unavailableReason: @Sendable () -> RecapUnavailableReason?
     /// 丸めた座標から地名 (市区町村) を求める。求められない時は nil
     let placeName: @Sendable (RoundedCoordinate) async -> String?
-    /// 写真ライブラリの識別子の写真から、顔と人を見分けるための顔の数値を端末の中で求める。2 つ目の値は、顔があるかを先に見る小さい画像の長辺 (RecapTuning.faceGateLongEdgePixels)。読めない写真は空
-    let detectFaces: @Sendable (String, Int) async -> [DetectedFace]
+    /// 写真ライブラリの識別子の写真から、顔と人を見分けるための顔の数値を端末の中で求める。2 つ目の値は、顔があるかを先に見る小さい画像の長辺 (RecapTuning.faceGateLongEdgePixels)。調べ損ねた写真 (読めない・顔のモデルや Vision が失敗した) は投げる
+    let detectFaces: @Sendable (String, Int) async throws -> [DetectedFace]
     /// detectFaces が調べた結果を覚える置き場。顔を調べ始める前に今の写真に合わせて整え (古い結果を捨て)、調べている間と調べ終えた時に保存する
     let photoFacesStore: PhotoFacesStore
     /// 顔が写っている写真から、その顔を丸に入れるために切り抜く。読めない時は nil
@@ -54,7 +54,7 @@ nonisolated struct RecapSources: Sendable {
         unavailableReason: { privateCloudComputeUnavailableReason() },
         placeName: { await RecapSources.appleMapsPlaceNameMemory.name(coordinate: $0) { await cityNameWithAppleMaps(coordinate: $0) } },
         detectFaces: {
-            await libraryPhotoFaces(
+            try await libraryPhotoFaces(
                 assetLocalIdentifier: $0, gateLongEdgePixels: $1, model: RecapSources.faceModel, store: RecapSources.livePhotoFacesStore,
                 loadImage: { try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1) },
                 loadThumbnail: { try await loadPhotoThumbnail(localIdentifier: $0, longEdgePixels: $1) })
@@ -73,9 +73,9 @@ nonisolated let recapPagePhotoLongEdgePixels = 1024
 
 /// 写真ライブラリの assetLocalIdentifier の写真を loadImage (識別子と長辺のピクセル数から画像を読む) で長辺 facePhotoLongEdgePixels で読み、model で顔を見つけて返す。
 /// gateLongEdgePixels が 1 以上で facePhotoLongEdgePixels より小さい時は、その前に loadThumbnail (写真ライブラリが持つ縮めた画像を読む) で長辺およそ gateLongEdgePixels の画像を読み、
-/// 顔の枠が 1 つも無ければ長辺 facePhotoLongEdgePixels では読まずに空を返す (縮めた画像を読めない時は、先に見ずに長辺 facePhotoLongEdgePixels で調べる)。
+/// 顔の枠が 1 つも無ければ長辺 facePhotoLongEdgePixels では読まずに空を返す (縮めた画像を読めない時と、縮めた画像で顔の枠を探せなかった時は、先に見ずに長辺 facePhotoLongEdgePixels で調べる)。
 /// store に覚えていればそれを返し、無ければ調べて store に覚える (store を今の写真に合わせて整える前は覚えない)。
-/// 読めない時 (取り消された時を含む) と顔を調べ損ねた時は空を返し、store には覚えない (次に頼まれた時に調べ直すため)。
+/// 読めない時 (取り消された時を含む) と顔を調べ損ねた時は投げ、store には覚えない (次に頼まれた時に調べ直すため。投げた写真の枚数は loadRecapPeople が数える)。
 /// timingRecorder がある時は、写真 1 枚ごとの段 (小さい画像を読む・顔があるかを見る・写真を読む・顔と目鼻を見つける・顔の数値を求める) の時間を記録する (開発者メニューの「開くまでの時間を測る」)
 nonisolated func libraryPhotoFaces(
     assetLocalIdentifier: String,
@@ -85,18 +85,19 @@ nonisolated func libraryPhotoFaces(
     loadImage: @Sendable (String, Int) async throws -> CGImage,
     loadThumbnail: @Sendable (String, Int) async throws -> CGImage,
     timingRecorder: RecapTimingRecorder? = nil
-) async -> [DetectedFace] {
-    (try? await store.faces(assetLocalIdentifier: assetLocalIdentifier) { identifier in
+) async throws -> [DetectedFace] {
+    try await store.faces(assetLocalIdentifier: assetLocalIdentifier) { identifier in
+        // 縮めた画像を読めない時と、縮めた画像で顔の枠を探せなかった時は、先に見るのをやめて長辺 facePhotoLongEdgePixels で調べる (先に見るのは近道で、失敗で人を落とさないため)
         if gateLongEdgePixels > 0, gateLongEdgePixels < facePhotoLongEdgePixels,
             let gateImage = try? await measured(recorder: timingRecorder, stage: .faceGateImage, operation: { try await loadThumbnail(identifier, gateLongEdgePixels) }),
-            !(try await measured(recorder: timingRecorder, stage: .faceGate) { try imageHasFaceRectangle(image: gateImage) })
+            (try? await measured(recorder: timingRecorder, stage: .faceGate) { try imageHasFaceRectangle(image: gateImage) }) == false
         {
             return []
         }
         return try await detectFaces(
             image: try await measured(recorder: timingRecorder, stage: .faceImage) { try await loadImage(identifier, facePhotoLongEdgePixels) },
             assetLocalIdentifier: identifier, model: model, timingRecorder: timingRecorder)
-    }) ?? []
+    }
 }
 
 /// 開いている振り返りの元になる値。ページの並びは recapPages でこの値から作る

@@ -251,6 +251,45 @@ struct RecapPeopleTests {
         #expect(cropped.withLock { $0.map(\.assetLocalIdentifier) } == ["p4"])
     }
 
+    /// detectFaces が投げた写真は、顔を足さずに調べ終えたと数え、その枚数を進み具合の failedPhotoCount に入れる。投げなかった写真の顔だけで束ねる
+    @Test func loadRecapPeopleCountsFailedPhotos() async {
+        let progresses = Mutex<[RecapPeopleProgress]>([])
+        var tuning = RecapTuning.standard
+        tuning.minimumPersonPhotoCount = 1
+        #expect(
+            await loadRecapPeople(
+                photos: (1...4).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+                year: 2026,
+                calendar: tokyoCalendar,
+                tuning: tuning,
+                detectFaces: { identifier, _ in
+                    guard identifier == "p1" || identifier == "p3" else { throw CocoaError(.fileReadUnknown) }
+                    return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
+                },
+                loadFaceImage: { _ in nil },
+                onProgress: { progress in progresses.withLock { $0.append(progress) } }
+            ) == [RecapPerson(photoCount: 2, faceImage: nil)])
+        #expect(progresses.withLock { $0.last.map { [$0.scannedPhotoCount, $0.failedPhotoCount] } } == [4, 2])
+        // 調べ損ねた枚数は調べ終えた枚数を超えず、減らない
+        #expect(progresses.withLock { $0.allSatisfy { $0.failedPhotoCount <= $0.scannedPhotoCount } })
+        #expect(progresses.withLock { zip($0, $0.dropFirst()).allSatisfy { $0.failedPhotoCount <= $1.failedPhotoCount } })
+    }
+
+    /// どの写真も投げなかった時は failedPhotoCount が 0 のまま (投げた写真だけを数える)
+    @Test func loadRecapPeopleCountsNoFailedPhotosWhenAllSucceed() async {
+        let progresses = Mutex<[RecapPeopleProgress]>([])
+        _ = await loadRecapPeople(
+            photos: (1...4).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: .standard,
+            detectFaces: { _, _ in [] },
+            loadFaceImage: { _ in nil },
+            onProgress: { progress in progresses.withLock { $0.append(progress) } }
+        )
+        #expect(progresses.withLock { $0.map(\.failedPhotoCount) } == [0, 0, 0, 0])
+    }
+
     /// 拡大縮小・回転・平行移動で写した点から、その変換をそのまま求める
     @Test func similarityTransformRecoversKnownTransform() throws {
         let known = CGAffineTransform(rotationAngle: .pi / 6).scaledBy(x: 2, y: 2).concatenating(CGAffineTransform(translationX: 5, y: -3))
@@ -382,38 +421,40 @@ struct RecapPeopleTests {
         }
     }
 
-    /// 写真を読めなかった時は顔が無い扱いにし、その結果を覚えずに次は読み直す (一時的に読めなかった写真の人を、アプリを動かしている間ずっと落とさないため)
+    /// 写真を読めなかった時は投げ、その結果を覚えずに次は読み直す (一時的に読めなかった写真の人を、アプリを動かしている間ずっと落とさないため)
     @Test func libraryPhotoFacesRetriesWhenImageIsUnreadable() async throws {
         let store = await preparedPhotoFacesStore()
         let recorder = CallRecorder()
         for _ in 0..<2 {
-            #expect(
-                await libraryPhotoFaces(
+            await #expect(throws: CocoaError.self) {
+                try await libraryPhotoFaces(
                     assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         recorder.record(assetLocalIdentifier: assetLocalIdentifier)
                         throw CocoaError(.fileReadUnknown)
                     },
                     loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
-                ).isEmpty)
+                )
+            }
         }
         #expect(recorder.recorded == ["a", "a"])
     }
 
-    /// 顔のモデルを使えない時は顔が無い扱いにし、その結果を覚えずに次は調べ直す
+    /// 顔のモデルを使えない時は投げ、その結果を覚えずに次は調べ直す
     @Test func libraryPhotoFacesRetriesWhenModelIsUnavailable() async throws {
         let store = await preparedPhotoFacesStore()
         let recorder = CallRecorder()
         for _ in 0..<2 {
-            #expect(
-                await libraryPhotoFaces(
+            await #expect(throws: FaceDetectionError.unavailableFeature) {
+                try await libraryPhotoFaces(
                     assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(modelURL: nil), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         recorder.record(assetLocalIdentifier: assetLocalIdentifier)
                         return try blankImage(side: 200)
                     },
                     loadThumbnail: { _, _ in throw CocoaError(.fileReadUnknown) }
-                ).isEmpty)
+                )
+            }
         }
         #expect(recorder.recorded == ["a", "a"])
     }
@@ -424,7 +465,7 @@ struct RecapPeopleTests {
         let recorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
-                await libraryPhotoFaces(
+                try await libraryPhotoFaces(
                     assetLocalIdentifier: "a", gateLongEdgePixels: 0, model: SFaceModel(), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         recorder.record(assetLocalIdentifier: assetLocalIdentifier)
@@ -445,7 +486,7 @@ struct RecapPeopleTests {
         let thumbnailRecorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
-                await libraryPhotoFaces(
+                try await libraryPhotoFaces(
                     assetLocalIdentifier: "a", gateLongEdgePixels: gateLongEdgePixels, model: SFaceModel(), store: store,
                     loadImage: { assetLocalIdentifier, _ in
                         imageRecorder.record(assetLocalIdentifier: assetLocalIdentifier)
@@ -466,7 +507,7 @@ struct RecapPeopleTests {
     @Test func libraryPhotoFacesReadsFullImageWhenThumbnailIsUnreadable() async throws {
         let imageRecorder = CallRecorder()
         #expect(
-            await libraryPhotoFaces(
+            try await libraryPhotoFaces(
                 assetLocalIdentifier: "a", gateLongEdgePixels: 512, model: SFaceModel(), store: await preparedPhotoFacesStore(),
                 loadImage: { assetLocalIdentifier, _ in
                     imageRecorder.record(assetLocalIdentifier: assetLocalIdentifier)

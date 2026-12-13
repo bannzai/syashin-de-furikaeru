@@ -35,7 +35,7 @@ import UIKit
         photos: [LibraryPhoto],
         year: Int,
         tuning: RecapTuning,
-        detectFaces: @escaping @Sendable (String, Int) async -> [DetectedFace],
+        detectFaces: @escaping @Sendable (String, Int) async throws -> [DetectedFace],
         photoFacesStore: PhotoFacesStore,
         loadFaceImage: @escaping @Sendable (DetectedFace) async -> CGImage?,
         timingRecorder: RecapTimingRecorder?

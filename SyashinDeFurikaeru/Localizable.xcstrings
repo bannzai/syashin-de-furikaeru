@@ -439,6 +439,16 @@
         }
       }
     },
+    "Couldn't check: %lld photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "調べられなかった写真: %lld 枚"
+          }
+        }
+      }
+    },
     "Couldn't connect to '%@'" : {
       "localizations" : {
         "ja" : {

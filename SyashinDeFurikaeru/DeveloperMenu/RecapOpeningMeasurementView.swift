@@ -66,8 +66,9 @@ struct RecapOpeningMeasurementView: View {
                 isShowingWaiting: $isShowingWaiting
             )
             .padding()
-            // 保存先と写真の選択を切り替えたら作り直し、「残りの写真からも選ぶ」の表示を決め直させる
-            .id(measurementSetting)
+            // 保存先と写真の選択を切り替えたら作り直し、「残りの写真からも選ぶ」の表示を決め直させる。
+            // 記録先を新しくした時も作り直し、作り直した画面が始めた顔を調べる処理を新しい記録先に記録させる
+            .id("\(measurementSetting)-\(ObjectIdentifier(recorder).hashValue)")
             // 作り直す前の画面の振り返りを開く処理は、作り直した後もしばらく続いて時刻を記録するため、記録先も新しくして前の回の記録を混ぜない
             .onChange(of: measurementSetting) { recorder = RecapTimingRecorder() }
         }
@@ -110,6 +111,10 @@ struct RecapOpeningMeasurementView: View {
                 )
                 .font(.footnote.monospacedDigit())
                 .accessibilityIdentifier("debug_recap_opening_measurement_people_progress")
+                // ja: 調べられなかった写真: %lld 枚
+                Text("Couldn't check: \(peopleProgress.failedPhotoCount) photos")
+                    .font(.footnote.monospacedDigit())
+                    .accessibilityIdentifier("debug_recap_opening_measurement_people_failed")
             }
             if let peoplePhotoCounts {
                 // ja: 束ねた人: %1$lld 人 (写真 %2$@ 枚)
