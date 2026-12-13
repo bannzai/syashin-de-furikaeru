@@ -171,18 +171,16 @@ struct RecapPlacesMapTests {
         #expect((0...1).contains(region.unitPoint(longitude: 0, latitude: 89).y))
     }
 
-    /// 南北に極の近くまで離れた場所 (緯度 −80 度と 80 度) は、余白を足すと 180 度を超えるが、範囲を北極から南極までに止め、場所は枠の中に入る。
-    /// 経度にも離れた場所 (0 度と 100 度) を混ぜ、緯度に合わせて経度の幅を縮めても場所の経度の広がりより狭くならないことを確かめる
-    @Test(arguments: [[0.0, 0], [0.0, 100]])
-    func regionLimitsLatitudeSpanToPoles(longitudes: [Double]) {
-        let spots = zip([-80.0, 80], longitudes).map { spot(latitude: $0, longitude: $1) }
+    /// 南北に極の近くまで離れた場所 (緯度 −80 度と 80 度) も、範囲を北極から南極までに縮めず、どの場所も余白の内側 (枠の 0.1〜0.9) に入る。
+    /// 経度の広がりが 240 度 (−120 度・0 度・120 度) の並びも含め、端の場所の円が枠で切れないことを確かめる
+    @Test(arguments: [[(-80.0, 0.0), (80, 0)], [(-80.0, -120.0), (80, 0), (0, 120)]])
+    func regionKeepsPaddingForSpotsNearPoles(coordinates: [(Double, Double)]) {
+        let spots = coordinates.map { spot(latitude: $0.0, longitude: $0.1) }
         let region = recapMapRegion(spots: spots, aspectRatio: 1.2, minimumSpanDegrees: 2)
-        #expect(region.north <= 90.0001)
-        #expect(region.south >= -90.0001)
         for spot in spots {
             let point = region.unitPoint(longitude: spot.coordinate.longitude, latitude: spot.coordinate.latitude)
-            #expect((0...1).contains(point.x))
-            #expect((0...1).contains(point.y))
+            #expect((0.1...0.9).contains(point.x))
+            #expect((0.1...0.9).contains(point.y))
         }
     }
 
