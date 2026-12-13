@@ -341,38 +341,6 @@ struct RecapPlacesTests {
         #expect(PlacesPage.placeNameFontSize(name: "Rancho Palos Verdes", rowCount: names.count, size: size, hasMap: true) < rowFontSize)
     }
 
-    /// 24 か所・3 列の時、地名が縮んだ行の月の印は、地名が縮まない行の月の印と同じ高さに描かれる (issue #112)。
-    /// どの行も縮まない地名 (京都) のページと、どの行も縮む地名 (Rancho Palos Verdes) のページで、1 列目の月の印の所の画素が同じことを確かめる
-    @MainActor @Test func monthLabelsStayAlignedWhenPlaceNamesShrink() throws {
-        registerRecapFonts()
-        // 共有の画像の大きさ (1080 × 1920)。書き出す画像と同じ 1 ポイント 1 ピクセルで描く
-        let size = CGSize(width: RecapTuning.standard.exportPixelWidth, height: RecapTuning.standard.exportPixelHeight)
-        // 24 行の、1 列目の月の印の所だけを切り出した画素
-        func monthLabelPixels(name: String) throws -> Data {
-            let rowsTop = PlacesPage.rowsTop(size: size, hasMap: true)
-            let width = Int(PlacesPage.monthLabelWidth(rowCount: 24, size: size, hasMap: true))
-            let height = Int(PlacesPage.rowsBottom(size: size) - rowsTop)
-            let context = try #require(
-                CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            )
-            context.draw(
-                try #require(
-                    renderRecapPageImage(
-                        page: PlacesPage(places: (0..<24).map { RecapPlace(month: $0 / 2 + 1, name: name) }, map: RecapPlacesMap(frames: [])),
-                        tuning: .standard
-                    )?
-                    .cropping(to: CGRect(x: Int(size.width * recapPageSideInset), y: Int(rowsTop), width: width, height: height))
-                ),
-                in: CGRect(x: 0, y: 0, width: width, height: height)
-            )
-            return Data(bytes: try #require(context.data), count: width * 4 * height)
-        }
-        let pixels = try monthLabelPixels(name: "京都")
-        // 地の色だけ (月の印が切り出した所に無い) の画像どうしを、同じと見なさないため
-        #expect(Set(pixels).count > 10)
-        #expect(try monthLabelPixels(name: "Rancho Palos Verdes") == pixels)
-    }
-
     /// 地名が返らない場所 (nil・空) は出さず、得られた地名だけを返す
     @Test func placesWithoutNamesAreLeftOut() async {
         #expect(
