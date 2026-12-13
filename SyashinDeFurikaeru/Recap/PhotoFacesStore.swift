@@ -85,14 +85,17 @@ actor PhotoFacesStore {
 
     /// assetLocalIdentifier の写真の顔を、覚えていればそれを返し、覚えていなければ load で調べて覚える。
     /// load が投げた時は覚えずにそのエラーを投げる (次に頼まれた時に調べ直すため)。load はこの actor の外で動かし、違う写真の load どうしは同時に動く。
-    /// prepare を呼ぶ前は覚えず、毎回 load で調べる
+    /// prepare を呼ぶ前は覚えず、毎回 load で調べる。load の間に prepare か delete が呼ばれ、写真の最後に変えた日時か調べ方の版が変わった時も覚えない
+    /// (変わる前の写真・前の調べ方の結果を、変わった後の結果として保存しないため)
     func faces(assetLocalIdentifier: String, load: @Sendable (String) async throws -> [DetectedFace]) async throws -> [DetectedFace] {
         if let known = saved?.entries[assetLocalIdentifier] {
             return known.faces
         }
+        let versionAtLoad = saved?.version
+        let modificationDateAtLoad = modificationDates[assetLocalIdentifier]
         let faces = try await loadFacesOutsideActor(assetLocalIdentifier: assetLocalIdentifier, load: load)
-        guard saved != nil else { return faces }
-        saved?.entries[assetLocalIdentifier] = SavedPhotoFacesEntry(modificationDate: modificationDates[assetLocalIdentifier] ?? nil, faces: faces)
+        guard saved != nil, saved?.version == versionAtLoad, modificationDates[assetLocalIdentifier] == modificationDateAtLoad else { return faces }
+        saved?.entries[assetLocalIdentifier] = SavedPhotoFacesEntry(modificationDate: modificationDateAtLoad ?? nil, faces: faces)
         hasUnsavedChanges = true
         return faces
     }

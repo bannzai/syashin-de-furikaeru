@@ -11,7 +11,7 @@ struct PhotoFacesStoreTests {
     private let fileURL = FileManager.default.temporaryDirectory.appending(path: "PhotoFacesStoreTests-\(UUID().uuidString)/PhotoFaces/faces.plist", directoryHint: .notDirectory)
 
     /// 識別子 identifier の写真。最後に変えた日時は 2026 年 1 月 1 日 0 時 (UTC) から modifiedSeconds 秒後で、nil の時は写真ライブラリが日時を持っていない写真
-    private func photo(identifier: String, modifiedSeconds: Double? = 0) -> LibraryPhoto {
+    private nonisolated func photo(identifier: String, modifiedSeconds: Double? = 0) -> LibraryPhoto {
         LibraryPhoto(
             localIdentifier: identifier,
             // 1_767_225_600: 2026-01-01T00:00:00Z の UNIX 時刻
@@ -199,6 +199,38 @@ struct PhotoFacesStoreTests {
             return []
         }
         #expect(recorder.recorded == ["a"])
+    }
+
+    /// 調べている間に写真が変わった・調べ方の版が変わった・消えた時は、調べ始めた時の結果を覚えず、次に調べ直す。
+    /// 変わっていない時は、調べている間に prepare が呼ばれても覚える
+    @Test(
+        arguments: [
+            // 写真 "a" を変えた (日時が 1 秒進んだ)
+            (["a"], 1.0, 512, ["a"]),
+            // 先に見る画像の長辺を変えた
+            (["a"], 0.0, 0, ["a"]),
+            // 写真 "a" が消えた
+            ([], 0.0, 512, ["a"]),
+            // 何も変わっていない
+            (["a"], 0.0, 512, []),
+        ] as [([String], Double, Int, [String])])
+    func resultIsNotRememberedWhenPhotoChangesDuringLoad(
+        identifiers: [String], modifiedSeconds: Double, faceGateLongEdgePixels: Int, reloaded: [String]
+    ) async throws {
+        let store = PhotoFacesStore(fileURL: nil)
+        await store.prepare(photos: [photo(identifier: "a")], version: version)
+        _ = try await store.faces(assetLocalIdentifier: "a") { [self] identifier in
+            await store.prepare(
+                photos: identifiers.map { photo(identifier: $0, modifiedSeconds: modifiedSeconds) },
+                version: currentPhotoFacesVersion(faceGateLongEdgePixels: faceGateLongEdgePixels))
+            return [face(assetLocalIdentifier: identifier)]
+        }
+        let recorder = CallRecorder()
+        _ = try await store.faces(assetLocalIdentifier: "a") {
+            recorder.record(assetLocalIdentifier: $0)
+            return []
+        }
+        #expect(recorder.recorded == reloaded)
     }
 
     /// prepare を呼ぶ前は覚えず、保存もしない (今の写真に合わせていない結果を残さないため)
