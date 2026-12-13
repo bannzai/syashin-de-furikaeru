@@ -46,9 +46,14 @@ struct BeforePeoplePageMeasurementTests {
                         }
                         return try await loadPhotoImage(localIdentifier: $0, longEdgePixels: $1)
                     })
-                totals.withLock {
+                let detectCount = totals.withLock {
                     $0.detectSeconds += durationSeconds(duration: clock.now - detectStartedAt)
                     $0.detectCount += 1
+                    return $0.detectCount
+                }
+                if detectCount.isMultiple(of: 100) {
+                    // 途中で打ち切られた時に、遅いのか止まっているのかをログから見分けるため、100 枚ごとに書く
+                    FileHandle.standardError.write(Data("people-page-progress \(label) \(detectCount) \(durationSeconds(duration: clock.now - startedAt))\n".utf8))
                 }
                 return faces
             },

@@ -6,18 +6,18 @@ import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// 人のページが出るまでと、全部の写真の顔を調べ終えるまでを、simulator の写真ライブラリ (顔のある公開の写真とテスト用の写真で今年の写真 20,000 枚) で測るテスト。
+/// 人のページが出るまでと、全部の写真の顔を調べ終えるまでを、simulator の写真ライブラリ (顔のある公開の写真とテスト用の写真) で測るテスト。
 /// 測る workflow (.github/workflows/people-page-measurement.yml) が環境変数 PEOPLE_PAGE_MEASUREMENT を 1 にした時だけ動く (ふだんの単体テストでは写真ライブラリに 2 万枚を足さないため)。
 /// 測った数字と、人のページの絵 (顔の丸は切り抜きを使わずに色で塗る) を一時フォルダの people-page-measurement に書き、workflow が artifact に上げる。写真と顔の数値は書かない
 @MainActor
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["PEOPLE_PAGE_MEASUREMENT"] == "1"))
 struct PeoplePageMeasurementTests {
-    /// 顔のある公開の写真を写真ライブラリに足し、残りを今年の写真が 20,000 枚になるまでテスト用の写真 (顔の無い 512 × 384 の写真) で埋める。
-    /// 20,000: owner の iPhone の今年の写真の枚数 (issue #75)。
+    /// 顔のある公開の写真を写真ライブラリに足し、残りを今年の写真が PEOPLE_PAGE_MEASUREMENT_PHOTO_COUNT 枚になるまでテスト用の写真 (顔の無い 512 × 384 の写真) で埋める。
     /// 顔のある写真は、環境変数 PEOPLE_PAGE_MEASUREMENT_FACE_PHOTOS のディレクトリ (workflow が runner に取った写真) の JPEG を、PEOPLE_PAGE_MEASUREMENT_FACE_COPIES 回ずつ足す。
     /// 冪等でない: もう一度流すと、顔のある写真を重ねて足す (workflow が毎回新しい simulator で 1 回だけ流すため)
     @Test func addsMeasurementPhotos() async throws {
         let environment = ProcessInfo.processInfo.environment
+        let targetPhotoCount = try #require(environment["PEOPLE_PAGE_MEASUREMENT_PHOTO_COUNT"].flatMap(Int.init))
         let year = recapCalendar.component(.year, from: .now)
         try await addFacePhotos(
             directory: URL(filePath: try #require(environment["PEOPLE_PAGE_MEASUREMENT_FACE_PHOTOS"]), directoryHint: .isDirectory),
@@ -26,7 +26,7 @@ struct PeoplePageMeasurementTests {
         let photoCount = await PhotoKitLibrary().photos(year: year, calendar: recapCalendar).count
         try await addTestPhotos(
             set: .many,
-            targetCount: testPhotoCount(set: .many) + max(20_000 - photoCount, 0),
+            targetCount: testPhotoCount(set: .many) + max(targetPhotoCount - photoCount, 0),
             year: year,
             now: .now,
             calendar: recapCalendar,
@@ -34,7 +34,7 @@ struct PeoplePageMeasurementTests {
             batchSize: 200,
             onProgress: { _ in }
         )
-        #expect(await PhotoKitLibrary().photos(year: year, calendar: recapCalendar).count >= 20_000)
+        #expect(await PhotoKitLibrary().photos(year: year, calendar: recapCalendar).count >= targetPhotoCount)
     }
 
     /// directory の JPEG を copyCount 回ずつ、撮った日時を year 年の 1 月 1 日から今日の 0 時までに等しい間隔で散らして写真ライブラリに足す。
@@ -123,7 +123,13 @@ struct PeoplePageMeasurementTests {
             timingRecorder: recorder
         )
         var firstPeople: (seconds: Double, people: [RecapPerson], scannedPhotoCount: Int)?
+        var nextPrintedPhotoCount = 100
         while !scan.isFinished {
+            if let progress = scan.progress, progress.scannedPhotoCount >= nextPrintedPhotoCount {
+                // 途中で打ち切られた時に、遅いのか止まっているのかをログから見分けるため、100 枚ごとに書く
+                FileHandle.standardError.write(Data("people-page-progress \(fileName) \(progress.scannedPhotoCount) \((clock.now - startedAt).seconds)\n".utf8))
+                nextPrintedPhotoCount = (progress.scannedPhotoCount / 100 + 1) * 100
+            }
             if firstPeople == nil, let people = scan.people {
                 firstPeople = ((clock.now - startedAt).seconds, people, scan.progress?.scannedPhotoCount ?? 0)
             }
