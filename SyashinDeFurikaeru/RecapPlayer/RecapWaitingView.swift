@@ -165,7 +165,7 @@ nonisolated func recapWaitingFillTop(progress: Double, x: Double, elapsedSeconds
         + (clamped > 0 && clamped < 1 ? 0.012 * sin(x * 6 * .pi + (reducesMotion ? 0 : elapsedSeconds * 3)) : 0)
 }
 
-/// 見出しの大きさの倍率。評価の間 (finishedElapsedSeconds が nil) は経過の秒数 elapsedSeconds でゆっくり脈打ち、終わった後は終わってからの秒数 finishedElapsedSeconds で 0 から少し大きくなって 1 に戻る (弾んで現れる)。
+/// 見出しの大きさの倍率。finishedElapsedSeconds が nil の間 (評価中と、評価を最後まで終えずに振り返りを開く間) は経過の秒数 elapsedSeconds でゆっくり脈打ち、評価を最後まで終えた後は終えてからの秒数 finishedElapsedSeconds で 0 から少し大きくなって 1 に戻る (弾んで現れる)。
 /// 動きを控える設定 (reducesMotion) の時は 1 のまま
 nonisolated func recapWaitingHeadlineScale(elapsedSeconds: Double, finishedElapsedSeconds: Double?, reducesMotion: Bool) -> Double {
     guard !reducesMotion else { return 1 }
@@ -210,7 +210,7 @@ nonisolated func recapWaitingMessageIndex(elapsedSeconds: Double, messageSeconds
 struct RecapWaitingContent: View {
     /// 待ち始めてからの秒数
     let elapsedSeconds: Double
-    /// 評価が終わってからの秒数。評価の間は nil
+    /// 評価を最後まで終えてからの秒数。評価中と、最後まで終えずに振り返りを開く間は nil
     let finishedElapsedSeconds: Double?
     /// 流れる写真の速さと、動きを控える時に写真を切り替える秒数 (RecapTuning.waitingFlipSeconds)
     let flipSeconds: Double
@@ -286,7 +286,7 @@ struct RecapWaitingContent: View {
         .rotationEffect(.degrees(card.rotationDegrees))
     }
 
-    /// 大きな見出し (評価の間は「読み込み中！お楽しみに！」、終わった後は「できた！」) と、その下の入れ替わる文
+    /// 大きな見出し (finishedElapsedSeconds が nil の間は「読み込み中！お楽しみに！」、評価を最後まで終えた後は「できた！」) と、その下の入れ替わる文
     private var headline: some View {
         // 8: 見出しと文を 1 つのまとまりに見せる間隔の見当
         VStack(spacing: 8) {
