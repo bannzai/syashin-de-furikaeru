@@ -4,7 +4,7 @@ import SwiftUI
 /// 写真の束と流れる写真に塗る色。写真の色のうち、地の黄緑と同じ色を除く (地に溶けて見えなくなるため)
 nonisolated let recapWaitingPalette = RecapColor.photoPlaceholders.filter { $0 != .lime }
 
-/// 評価が終わってから振り返りを開くまでに、待つ間の画面の「できた！」の締めの動きを見せる秒数。
+/// 評価を最後まで終えてから振り返りを開くまでに、待つ間の画面の「できた！」の締めの動きを見せる秒数。
 /// 0.9: 見出しが弾んで現れ (その半分の 0.45 秒)、止まった「できた！」を読める見当
 nonisolated let recapWaitingFinishSeconds = 0.9
 
@@ -165,7 +165,7 @@ nonisolated func recapWaitingFillTop(progress: Double, x: Double, elapsedSeconds
         + (clamped > 0 && clamped < 1 ? 0.012 * sin(x * 6 * .pi + (reducesMotion ? 0 : elapsedSeconds * 3)) : 0)
 }
 
-/// 見出しの大きさの倍率。評価の間 (finishedElapsedSeconds が nil) は経過の秒数 elapsedSeconds でゆっくり脈打ち、終わった後は終わってからの秒数 finishedElapsedSeconds で 0 から少し大きくなって 1 に戻る (弾んで現れる)。
+/// 見出しの大きさの倍率。finishedElapsedSeconds が nil の間 (評価中と、評価を最後まで終えずに振り返りを開く間) は経過の秒数 elapsedSeconds でゆっくり脈打ち、評価を最後まで終えた後は終えてからの秒数 finishedElapsedSeconds で 0 から少し大きくなって 1 に戻る (弾んで現れる)。
 /// 動きを控える設定 (reducesMotion) の時は 1 のまま
 nonisolated func recapWaitingHeadlineScale(elapsedSeconds: Double, finishedElapsedSeconds: Double?, reducesMotion: Bool) -> Double {
     guard !reducesMotion else { return 1 }
@@ -210,7 +210,7 @@ nonisolated func recapWaitingMessageIndex(elapsedSeconds: Double, messageSeconds
 struct RecapWaitingContent: View {
     /// 待ち始めてからの秒数
     let elapsedSeconds: Double
-    /// 評価が終わってからの秒数。評価の間は nil
+    /// 評価を最後まで終えてからの秒数。評価中と、最後まで終えずに振り返りを開く間は nil
     let finishedElapsedSeconds: Double?
     /// 流れる写真の速さと、動きを控える時に写真を切り替える秒数 (RecapTuning.waitingFlipSeconds)
     let flipSeconds: Double
@@ -286,7 +286,7 @@ struct RecapWaitingContent: View {
         .rotationEffect(.degrees(card.rotationDegrees))
     }
 
-    /// 大きな見出し (評価の間は「読み込み中！お楽しみに！」、終わった後は「できた！」) と、その下の入れ替わる文
+    /// 大きな見出し (finishedElapsedSeconds が nil の間は「読み込み中！お楽しみに！」、評価を最後まで終えた後は「できた！」) と、その下の入れ替わる文
     private var headline: some View {
         // 8: 見出しと文を 1 つのまとまりに見せる間隔の見当
         VStack(spacing: 8) {
@@ -322,7 +322,25 @@ struct RecapWaitingContent: View {
     }
 }
 
-/// AI が写真を選ぶのを待つ間の画面。待ち始めてからの秒数と、評価が終わってからの秒数を時計で数えて RecapWaitingContent に渡し、下に「やめる」を出す。
+/// 待つ間の画面がどの段にいるか
+nonisolated enum RecapWaitingPhase: Equatable, Sendable {
+    /// 評価している。「やめる」を出す
+    case evaluating
+    /// 評価を最後まで終え、振り返りを開く準備をしている。「できた！」の締めの動きを出す
+    case finished
+    /// 評価を最後まで終えずに (PCC を使えなかった時・保存してある評価を読めなかった時)、振り返りを開く準備をしている。「やめる」も「できた！」も出さない
+    case opening
+}
+
+/// 評価を終えた後の待つ間の画面の段を、評価の終わり方 evaluationResult (保存してある評価を読めずに評価しなかった時は nil) と、「やめる」が押されたか isStopped から返す。
+/// やめた時 (isStopped が true か、評価が取り消されて終わった時) は nil で、振り返りを開かずに最初の画面へ戻る。
+/// 候補を渡し終え PCC を使えた時だけ finished (「できた！」の締めを見せてから開く)。それ以外は opening (締めを見せずに、理由のページや保存してある評価で開く)
+nonisolated func recapWaitingPhaseAfterEvaluation(evaluationResult: RecapEvaluationResult?, isStopped: Bool) -> RecapWaitingPhase? {
+    guard !isStopped, evaluationResult?.end != .cancelled else { return nil }
+    return evaluationResult?.end == .finished && evaluationResult?.unavailableReason == nil ? .finished : .opening
+}
+
+/// AI が写真を選ぶのを待つ間の画面。待ち始めてからの秒数と、評価を最後まで終えてからの秒数を時計で数えて RecapWaitingContent に渡し、評価の間は下に「やめる」を出す。
 /// 端末の「視差効果を減らす」の設定が入っている時は、写真を流さず真ん中の 1 枚を切り替え、満ちる面の縁を波打たせない (進み具合の面は出す)
 struct RecapWaitingView: View {
     /// 評価の進み具合 (0〜1)
@@ -333,13 +351,13 @@ struct RecapWaitingView: View {
     let flipSeconds: Double
     /// 文を 1 つ出しておく秒数 (RecapTuning.waitingMessageSeconds)
     let messageSeconds: Double
-    /// 評価が終わったか (やめた時を含む)。終わった時は「やめる」を出さず、「できた！」の締めの動きを出す
-    let isFinished: Bool
+    /// 今の段。評価の間だけ「やめる」を出し、評価を最後まで終えた時だけ「できた！」の締めの動きを出す
+    let phase: RecapWaitingPhase
     /// 「やめる」を押した時の処理
     let onStop: () -> Void
     /// 待ち始めた時刻
     @State private var startDate = Date.now
-    /// 評価が終わった時刻。終わっていない時は nil
+    /// 評価を最後まで終えた時刻。終えていない時は nil
     @State private var finishedDate: Date?
     /// 端末の「視差効果を減らす」の設定
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -354,12 +372,12 @@ struct RecapWaitingView: View {
                     finishedElapsedSeconds: finishedDate.map { context.date.timeIntervalSince($0) },
                     flipSeconds: flipSeconds,
                     messageSeconds: messageSeconds,
-                    progress: isFinished ? 1 : progress,
+                    progress: phase == .finished ? 1 : progress,
                     images: images,
                     reducesMotion: reducesMotion
                 )
             }
-            if !isFinished {
+            if phase == .evaluating {
                 Button(role: .cancel, action: onStop) {
                     // ja: やめる
                     Text("Stop")
@@ -378,8 +396,8 @@ struct RecapWaitingView: View {
                 .padding(.bottom, 16)
             }
         }
-        .onChange(of: isFinished, initial: true) { _, isFinished in
-            finishedDate = isFinished ? (finishedDate ?? .now) : nil
+        .onChange(of: phase, initial: true) { _, phase in
+            finishedDate = phase == .finished ? (finishedDate ?? .now) : nil
         }
     }
 }

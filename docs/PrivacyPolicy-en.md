@@ -61,7 +61,7 @@ The Service does not require account registration, and the Provider does not col
 
 ## Provision to third parties, including third parties in foreign countries
 
-For evaluation, the Service sends reduced-size images of the candidate photos and the instruction text to PCC operated by Apple Inc. (United States). To show place names, it also sends coordinates rounded to a precision of about 1 km to the map service of Apple Inc. (United States). These are sent only when the user starts a recap in the app, and before the user starts, the app shows on screen that photos will be sent to PCC and that rounded coordinates will be sent to Apple Inc.'s map service.
+For evaluation, the Service sends reduced-size images of the candidate photos and the instruction text to PCC operated by Apple Inc. (United States). To show place names, it also sends coordinates rounded to a precision of about 1 km to the map service of Apple Inc. (United States). These are sent only when the user starts a recap in the app, and before the user starts, the app shows on screen that photos and information obtained from them are sent only to Apple Inc., with a link in the same place to this policy, which describes what is sent and where.
 
 Apart from the above, the Provider will not provide personal information included in User Information to third parties (including those located outside Japan) without the user's prior consent, except in the following cases:
 

@@ -110,7 +110,8 @@ struct OpenedRecap {
 }
 
 /// 振り返りを始める画面の中身。「振り返りを見る」で、評価が保存されていない年は候補を PCC で評価してから、保存されている年はすぐに振り返りを開く。
-/// 評価の間は、評価を始めてから振り返りが開くまで待つ間の画面 (RecapWaitingView。枚数の数字は出さない) と「やめる」を出し、やめた時はそこまでの評価で振り返りを開く。評価していない候補が残る時は「残りの写真からも選ぶ」を出す。
+/// 評価の間は、評価を始めてから振り返りが開くまで待つ間の画面 (RecapWaitingView。枚数の数字は出さない) と「やめる」を出し、やめた時は振り返りを開かずにすぐ最初の画面へ戻る (そこまでの評価は「振り返りを見る」で開ける)。
+/// 評価していない候補が残る時は、まだ見ていない写真があることを添えて「残りも選んでから見る」を出す。
 /// 待つ間は isShowingWaiting を true にする (呼び出し側はほかの表示を隠し、待つ間の画面に場所を空ける)。
 /// 最初の画面 (RootView) は sources に RecapSources.live を、開発者メニューは見本を渡す
 struct RecapHomeView: View {
@@ -130,6 +131,10 @@ struct RecapHomeView: View {
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
+    /// 待つ間の画面の段。評価を始める時に evaluating にし、評価を終えた時に終わり方から決める
+    @State private var waitingPhase = RecapWaitingPhase.evaluating
+    /// 「やめる」が押されたか。押されたら、評価の取り消しが終わるのを待たずに待つ間の画面を閉じ、振り返りを開かない。振り返りを開く処理を終えた時に戻す
+    @State private var isStoppingEvaluation = false
     /// 評価を始めた時に待つ間の画面のために先に読んだ小さい写真と、評価で PCC に渡すために読んだ写真のうち、新しく読んだ recapWaitingImageLimit 枚。待つ間の画面に流す。評価を始めるたびに空にする
     @State private var waitingImages: [CGImage] = []
     /// 振り返りを開く間に進めている、行った場所の地名を求める処理。画面が消えたら取り消す
@@ -142,9 +147,9 @@ struct RecapHomeView: View {
     @State private var reloadApplier = LatestReloadApplier()
     /// この画面が出ているか。評価の後に、画面を離れていた時は振り返りを開かないために見る
     @State private var isOnScreen = false
-    /// 評価していない候補が残っているか。「残りの写真からも選ぶ」を出すかを決める
+    /// 評価していない候補が残っているか。「残りも選んでから見る」を出すかを決める
     @State private var hasRemainingCandidates = false
-    /// 「残りの写真からも選ぶ」を出すかを決め直した回数。重なった決め直しのうち最後のものを見分けるために使う
+    /// 「残りも選んでから見る」を出すかを決め直した回数。重なった決め直しのうち最後のものを見分けるために使う
     @State private var remainingCandidatesRefreshCount = 0
     /// 開いている振り返り。開いていない時は nil
     @State private var openedRecap: OpenedRecap?
@@ -155,53 +160,32 @@ struct RecapHomeView: View {
     /// 評価を保存できず評価を止めた時の、保存先が投げたエラーの説明。止めたことを知らせていない時は nil
     @State private var evaluationSaveErrorDescription: String?
 
-    /// 評価の間は待つ間の画面と「やめる」を、それ以外は「振り返りを見る」と「残りの写真からも選ぶ」を出す
+    /// 評価の間は待つ間の画面と「やめる」を、それ以外は「振り返りを見る」と「残りも選んでから見る」を出す
     var body: some View {
         Group {
-            if let evaluationProgress {
+            if let evaluationProgress, !isStoppingEvaluation {
                 RecapWaitingView(
                     progress: recapWaitingProgress(evaluatedCount: evaluationProgress.evaluatedCount, candidateCount: evaluationProgress.candidateCount),
                     images: waitingImages,
                     flipSeconds: tuning.waitingFlipSeconds,
                     messageSeconds: tuning.waitingMessageSeconds,
-                    isFinished: evaluationTask == nil,
-                    onStop: { evaluationTask?.cancel() }
+                    phase: waitingPhase,
+                    onStop: {
+                        isStoppingEvaluation = true
+                        evaluationTask?.cancel()
+                    }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onAppear { timingRecorder?.markWaitingShown() }
             } else {
-                // 12: 「振り返りを見る」と「残りの写真からも選ぶ」を 1 つのまとまりに見せる間隔の見当
-                VStack(spacing: 12) {
-                    Button {
-                        Task { await openRecap(continuesEvaluation: false) }
-                    } label: {
-                        Group {
-                            if isLoadingRecap {
-                                ProgressView()
-                                    .tint(RecapColor.white.color)
-                            } else {
-                                // ja: 振り返りを見る
-                                Text("Start recap")
-                            }
-                        }
-                        .modifier(RecapCapsuleButtonLabel(style: .filled))
-                    }
-                    .disabled(isLoadingRecap)
-                    .accessibilityIdentifier("open_recap")
-                    // 最初の画面の束が積み終わる頃に弾んで現れ、少し脈打つ (recapHomeLaunchButtonMotionSeconds より後は 1 倍で止まるため、それより後は描き直さない)
-                    .modifier(RecapHomeLaunchButtonMotion())
-                    if hasRemainingCandidates {
-                        Button {
-                            Task { await openRecap(continuesEvaluation: true) }
-                        } label: {
-                            // ja: 残りの写真からも選ぶ
-                            Text("Pick from more photos")
-                                .modifier(RecapCapsuleButtonLabel(style: .outlined))
-                        }
-                        .disabled(!isContinueEvaluationEnabled(isLoadingRecap: isLoadingRecap, isRequestingYearComment: yearCommentRequester.isRequesting))
-                        .accessibilityIdentifier("recap_continue_evaluation")
-                    }
-                }
+                RecapHomeButtons(
+                    isLoadingRecap: isLoadingRecap,
+                    showsContinue: hasRemainingCandidates,
+                    isContinueEnabled: isContinueEvaluationEnabled(isLoadingRecap: isLoadingRecap, isRequestingYearComment: yearCommentRequester.isRequesting),
+                    animatesStartButton: true,
+                    onStart: { Task { await openRecap(continuesEvaluation: false) } },
+                    onContinue: { Task { await openRecap(continuesEvaluation: true) } }
+                )
             }
         }
         // 振り返りを開く間は決め直さず、開き始めた時に途中の決め直しを取り消す (写真の中身を見る処理が、開く処理と写真の読み出し・Vision を取り合わないため)。
@@ -211,14 +195,14 @@ struct RecapHomeView: View {
             guard !isLoadingRecap else { return }
             await refreshRemainingCandidates()
         }
-        .onChange(of: evaluationProgress == nil) { _, isNotEvaluating in
-            isShowingWaiting = !isNotEvaluating
+        .onChange(of: evaluationProgress != nil && !isStoppingEvaluation) { _, showsWaiting in
+            isShowingWaiting = showsWaiting
         }
         .onAppear {
             isOnScreen = true
         }
         // 画面が消えたら (開発者メニューへ進んだ時・見本で作り直した時を含む)、進めている評価を取り消す。画面を離れている間は進み具合と「やめる」が見えず止められないため。
-        // 戻った時は、評価を 1 枚以上保存していれば「残りの写真からも選ぶ」、1 枚も保存していなければ「振り返りを見る」で評価し直せる
+        // 戻った時は、評価を 1 枚以上保存していれば「残りも選んでから見る」、1 枚も保存していなければ「振り返りを見る」で評価し直せる
         .onDisappear {
             isOnScreen = false
             evaluationTask?.cancel()
@@ -271,7 +255,7 @@ struct RecapHomeView: View {
 
     /// 写真へのアクセスの許可を求め、許可されたら振り返りを開く。許可されない時は理由を知らせる。
     /// continuesEvaluation が false で評価が保存されている年は、評価せずに開く。そうでない時は、PCC を使えれば評価していない候補を評価してから開き、使えなければ理由を添えて開く。
-    /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせる。
+    /// 評価を保存できずに止めた時は開かず、この画面に留まって保存できなかったことをアラートで知らせる。「やめる」で止めた時も開かずに、この画面に留まる。
     /// 行った場所と一緒に写った人は、写真を読み出したらすぐ (評価を待たずに) 求め始め、開かずに終わる時は取り消す。
     /// 一緒に写った人は待たずに開き、開いた後に調べ終えたら開いている振り返りの人のページに入れる (顔を調べる時間が開くまでの時間の大半を占めたため。issue #75 の実測)。
     /// 評価で PCC に渡すために読んだ画像は imageMemory に覚え、同じ大きさで描くページの写真に使い回す
@@ -280,6 +264,7 @@ struct RecapHomeView: View {
         // 待つ間の画面は、評価が終わってから振り返りを開くまで (写真・地名・顔を読む間) も出し続ける (最初の画面に一瞬戻らないようにするため)
         defer {
             isLoadingRecap = false
+            isStoppingEvaluation = false
             evaluationProgress = nil
             // 待つ間の画面に流した写真は、振り返りを開いた後は使わないため手放す (PCC に渡す大きさの画像を最大 recapWaitingImageLimit 枚持ち続けないため)
             waitingImages = []
@@ -357,26 +342,32 @@ struct RecapHomeView: View {
         }
         // 写真の許可と読み出しを待つ間に画面を離れた時は評価を始めない (始めた評価は、画面の外では進み具合も「やめる」も見えず止められないため)
         guard isOnScreen else { return }
+        let evaluationResult: RecapEvaluationResult?
         do throws(RecapEvaluationSaveError) {
-            try await open(
-                photos: photos,
-                unavailableReason: await evaluate(photos: photos, imageMemory: imageMemory)?.unavailableReason,
-                places: places,
-                people: people,
-                imageMemory: imageMemory,
-                evaluationFinishedDate: .now
-            )
+            evaluationResult = try await evaluate(photos: photos, imageMemory: imageMemory)
         } catch {
             evaluationSaveErrorDescription = error.underlying.localizedDescription
+            return
         }
+        guard let phase = recapWaitingPhaseAfterEvaluation(evaluationResult: evaluationResult, isStopped: isStoppingEvaluation) else { return }
+        waitingPhase = phase
+        await open(
+            photos: photos,
+            unavailableReason: evaluationResult?.unavailableReason,
+            places: places,
+            people: people,
+            imageMemory: imageMemory,
+            evaluationFinishedDate: phase == .finished ? .now : nil
+        )
     }
 
-    /// photos から loadRecapCandidates で候補を選び (写真の中身を端末の中で見る)、そのうち評価していないものを PCC で評価し、終わり方を返す。候補を選び始めた時から進み具合 (evaluationProgress) を出す (消すのは振り返りを開き終えた openRecap)。
-    /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後もページを作って開くため)。保存してある評価を読めない時は nil を返す。
+    /// photos から loadRecapCandidates で候補を選び (写真の中身を端末の中で見る)、そのうち評価していないものを PCC で評価し、終わり方を返す。候補を選び始めた時から進み具合 (evaluationProgress) を出す (消すのは振り返りを開き終えた時かやめて戻った時の openRecap)。
+    /// 評価を「やめる」で取り消せるよう、評価は別のタスクで進め、このタスクは取り消さない (やめた後も、取り消しの終わり方を受け取り、評価を保存できずに止めた時のアラートを出すため)。保存してある評価を読めない時は nil を返す。
     /// 評価を保存できずに止めた時は、evaluateRecap が投げた RecapEvaluationSaveError を投げる。PCC に渡すために読んだ画像は imageMemory に覚える。
     /// 評価と並べて、待つ間の画面のためだけに小さい写真を数枚読んで流し (loadRecapWaitingPreviewImages)、評価が終わった時と、評価を「やめる」で取り消した時に読むのをやめる
     private func evaluate(photos: [LibraryPhoto], imageMemory: PhotoMemory<CGImage>) async throws(RecapEvaluationSaveError) -> RecapEvaluationResult? {
         evaluationProgress = (0, 0)
+        waitingPhase = .evaluating
         waitingImages = []
         // 候補の画像は、写真の中身を見る段の後に PCC の応答を待ちながら 1 枚ずつ届くため、それまでの間も違う写真を流せるよう先に読む
         let previewTask = Task { [sources, tuning] in
@@ -443,7 +434,7 @@ struct RecapHomeView: View {
     /// 開いた後に、1 年のひとことが今の 12 選のものでなければ書かせる (開くのを待たせない)。
     /// 読んでいる間 (評価の間を含む) に画面を離れた時は開かない (画面に出ていない所から全画面の振り返りを出さないため)
     /// ページに描く写真は、評価で同じ大きさに読んだ画像が imageMemory にあればそれを使い、無ければ読む
-    /// 評価してから開く時は、評価が終わった時刻 evaluationFinishedDate から recapWaitingFinishSeconds 経つまで開かない (待つ間の画面の「できた！」の締めの動きを見せてから振り返りへつなぐため)。PCC を使えずに終わった時 (unavailableReason がある時) は待たない
+    /// 評価を最後まで終えてから開く時は、終えた時刻 evaluationFinishedDate から recapWaitingFinishSeconds 経つまで開かない (待つ間の画面の「できた！」の締めの動きを見せてから振り返りへつなぐため)。締めを見せない時 (evaluationFinishedDate が nil) は待たない
     private func open(
         photos: [LibraryPhoto],
         unavailableReason: RecapUnavailableReason?,
@@ -467,8 +458,7 @@ struct RecapHomeView: View {
             }
         )
         let openedPlaces = await places.value
-        // PCC を使えずに終わった時は「できた！」を見せる間を置かず、理由のページをすぐ開く
-        if let evaluationFinishedDate, unavailableReason == nil {
+        if let evaluationFinishedDate {
             try? await Task.sleep(for: .seconds(max(recapWaitingFinishSeconds - Date.now.timeIntervalSince(evaluationFinishedDate), 0)))
         }
         // 確かめるのは書く直前 (上の await の間に画面を離れることがあるため)。画面を離れて地名と顔を取り消した回は、戻っていても場所と人のページが欠けるため開かない
@@ -550,7 +540,7 @@ struct RecapHomeView: View {
     }
 
     /// 写真へのアクセスが既にある時だけ写真を読み、評価していない候補が残っているかを決め直す。許可を求めるダイアログは出さない。
-    /// 評価が 1 枚も無い年は、候補を選ばずに (写真の中身を見ずに) 「残りの写真からも選ぶ」を出さないと決める。
+    /// 評価が 1 枚も無い年は、候補を選ばずに (写真の中身を見ずに) 「残りも選んでから見る」を出さないと決める。
     /// 決め直しが重なった時は、最後に始めた決め直しの結果だけを反映する (評価が変わる前に読んだ評価で遅れて終わった回が、新しい結果を上書きしないため)。
     /// 取り消された回も反映しない (取り消しで中身を見ていない写真がある候補で決めないため)
     private func refreshRemainingCandidates() async {
@@ -578,6 +568,75 @@ struct RecapHomeView: View {
     /// year の保存してある評価を返す。読めないファイルは消して作り直す (loadYearEvaluationsResettingUnreadable)
     private func loadOrResetYearEvaluations() async -> YearEvaluations {
         await loadYearEvaluationsResettingUnreadable(store: sources.store, year: year)
+    }
+}
+
+/// 最初の画面のボタンの並び。上に「振り返りを見る」(今ある評価で開く) を、評価していない候補が残る時はその下に「残りも選んでから見る」と、まだ見ていない写真があるという補足を置く。
+/// 2 つのボタンの違い (今ある分で見るか、残りも選んでから見るか) を、ボタンの文言と補足で読めるようにする。画像の書き出しも同じ並びを描く
+struct RecapHomeButtons: View {
+    /// 振り返りを開く途中か。途中は「振り返りを見る」の代わりに回る印を出し、押せなくする
+    let isLoadingRecap: Bool
+    /// 「残りも選んでから見る」と補足を出すか
+    let showsContinue: Bool
+    /// 「残りも選んでから見る」を押せるか
+    let isContinueEnabled: Bool
+    /// 「振り返りを見る」に最初の画面の現れる動き (RecapHomeLaunchButtonMotion) を付けるか。画像の書き出しは付けない (動きの決まった時点の絵を描くため)
+    let animatesStartButton: Bool
+    /// 「振り返りを見る」を押した時の処理
+    let onStart: () -> Void
+    /// 「残りも選んでから見る」を押した時の処理
+    let onContinue: () -> Void
+
+    /// 2 つのボタンと補足を縦に並べる
+    var body: some View {
+        // 12: 「振り返りを見る」と「残りも選んでから見る」を 1 つのまとまりに見せる間隔の見当
+        VStack(spacing: 12) {
+            Group {
+                if animatesStartButton {
+                    // 最初の画面の束が積み終わる頃に弾んで現れ、少し脈打つ (recapHomeLaunchButtonMotionSeconds より後は 1 倍で止まるため、それより後は描き直さない)
+                    startButton.modifier(RecapHomeLaunchButtonMotion())
+                } else {
+                    startButton
+                }
+            }
+            if showsContinue {
+                // 6: ボタンと補足を 1 つの組に見せる間隔の見当
+                VStack(spacing: 6) {
+                    Button(action: onContinue) {
+                        // ja: 残りも選んでから見る
+                        Text("Pick from the rest first")
+                            .modifier(RecapCapsuleButtonLabel(style: .outlined))
+                    }
+                    .disabled(!isContinueEnabled)
+                    .accessibilityIdentifier("recap_continue_evaluation")
+                    // ja: まだ見ていない写真があります
+                    Text("Some photos haven't been looked at yet")
+                        // 13: 写真の扱いの札の文と同じ大きさで、ボタンより目立たない補足の大きさ
+                        .font(RecapFont.zenKakuGothicNewMedium.font(size: 13, relativeTo: .footnote))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("recap_continue_evaluation_note")
+                }
+            }
+        }
+    }
+
+    /// 「振り返りを見る」。開く途中は回る印を出す
+    private var startButton: some View {
+        Button(action: onStart) {
+            Group {
+                if isLoadingRecap {
+                    ProgressView()
+                        .tint(RecapColor.white.color)
+                } else {
+                    // ja: 振り返りを見る
+                    Text("Start recap")
+                }
+            }
+            .modifier(RecapCapsuleButtonLabel(style: .filled))
+        }
+        .disabled(isLoadingRecap)
+        .accessibilityIdentifier("open_recap")
     }
 }
 

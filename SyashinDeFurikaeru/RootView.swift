@@ -283,31 +283,28 @@ struct RecapHomeLaunchingHero: View {
 /// 最初の画面の写真の束の四角の 1 辺 (ポイント)。72: モックのページ 1 の右下の四角 (92) より小さく、名前の段の高さに収まる大きさの見当
 private let recapHomeHeroCardSide: CGFloat = 72
 
-/// 写真の扱いの札。写真と写真から得た情報が Apple より外に出ないことを、4 つの項目 (審査する写真は PCC へ・丸めた位置は Apple の地図のサービスへ・顔の見分けは端末の中だけ・開発者のサーバーは無い) と、プライバシーポリシーへのリンクで伝える。
-/// 伝える中身は docs/PrivacyPolicy-ja.md と .claude/rules/keep-photo-data-within-apple.md に合わせる
+/// 写真の扱いの札。写真と写真から得た情報を Apple にだけ送り、Apple 以外へ渡さないことを、安心を伝える見出しと 1 つの短い文で伝え、くわしい送り先 (何を・どこへ) はプライバシーポリシーへのリンクで読めるようにする。
+/// 伝える中身は docs/PrivacyPolicy-ja.md (「外国にある第三者への提供」が約束する表示) と .claude/rules/keep-photo-data-within-apple.md に合わせる
 struct RecapPhotoHandlingCard: View {
-    /// 見出し・4 つの項目・リンクを、黒い角の丸い台 (モックの 1 年のまとめのカード) に並べる
+    /// 見出し・説明の文・リンクを、黒い角の丸い台 (モックの 1 年のまとめのカード) に並べる
     var body: some View {
-        // 10: 見出し・項目・リンクを 1 枚の札に見せる間隔の見当
+        // 10: 見出し・文・リンクを 1 枚の札に見せる間隔の見当
         VStack(alignment: .leading, spacing: 10) {
-            // ja: 写真は Apple の外に出ません
-            Text("Your photos stay with Apple")
-                // 16: モックの 1 年のまとめのカードの見出しより一段小さく、札の項目より目立つ大きさ
+            // ja: 安心して振り返れます
+            Text("Look back with peace of mind")
+                // 16: モックの 1 年のまとめのカードの見出しより一段小さく、札の文より目立つ大きさ
                 .font(RecapFont.zenKakuGothicNewBlack.font(size: 16, relativeTo: .headline))
                 .foregroundStyle(RecapColor.lime.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            // ja: 審査する写真は Apple の「%@」へ
-            item(systemImage: "sparkles", color: .pink, text: Text("Photos to be judged go to Apple's '\(String(localized: "Private Cloud Compute"))'"))
-            // ja: 地名のための約 1 km に丸めた位置は Apple の地図のサービスへ
-            item(systemImage: "map.fill", color: .blue, text: Text("Locations rounded to about 1 km go to Apple's map service for place names"))
-            // ja: 顔の見分けはこの iPhone の中だけ
-            item(systemImage: "faceid", color: .lavender, text: Text("Faces are told apart only on this iPhone"))
-            // ja: 開発者のサーバーはありません
-            item(systemImage: "xmark.icloud.fill", color: .orange, text: Text("There's no developer server"))
+            // ja: 写真と写真から得られた情報は Apple にだけ送ります。Apple 以外へ渡すことはありません
+            Text("Your photos and anything learned from them are sent only to Apple. Nothing is ever passed to anyone else")
+                // 13: モックの 1 年のひとことの本文より一段小さく、小さい画面でも札が高くなりすぎない大きさ
+                .font(RecapFont.zenKakuGothicNewMedium.font(size: 13, relativeTo: .footnote))
+                .fixedSize(horizontal: false, vertical: true)
             // ja: プライバシーポリシー
             Link("Privacy Policy", destination: privacyPolicyURL)
-                // 13: 項目の文と同じ大きさで、太字と下線でリンクと見分ける
+                // 13: 文と同じ大きさで、太字と下線でリンクと見分ける
                 .font(RecapFont.zenKakuGothicNewBlack.font(size: 13, relativeTo: .footnote))
                 .underline()
                 .foregroundStyle(RecapColor.lime.color)
@@ -321,26 +318,6 @@ struct RecapPhotoHandlingCard: View {
         .background(RoundedRectangle(cornerRadius: 22).fill(RecapColor.ink.color))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home_photo_handling")
-    }
-
-    /// 札の 1 項目。color の小さな角の丸い四角に systemImage の印を白 (薄い紫の地の時は読みやすい黒) で入れ、右に text を置く
-    private func item(systemImage: String, color: RecapColor, text: Text) -> some View {
-        // 10: 印と文を 1 つの項目に見せる間隔の見当
-        HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                // 12: 13 ポイントの文の横に置く印の大きさ
-                .font(.system(size: 12, weight: .black))
-                .foregroundStyle(color == .lavender ? RecapColor.ink.color : RecapColor.white.color)
-                // 24: 文の 1 行の高さに収まる印の台の大きさ
-                .frame(width: 24, height: 24)
-                // 7: 24 ポイントの台が角の丸い四角に見える丸み (モックの四角の割合 0.24 から近い値)
-                .background(RoundedRectangle(cornerRadius: 7).fill(color.color))
-                .accessibilityHidden(true)
-            text
-                // 13: モックの 1 年のひとことの本文より一段小さく、4 つの項目が小さい画面で札に収まる大きさ
-                .font(RecapFont.zenKakuGothicNewMedium.font(size: 13, relativeTo: .footnote))
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 }
 
