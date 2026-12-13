@@ -370,7 +370,7 @@ struct RecapVideoTests {
     @Test func pagesStandStillAfterMotionFinishes() async throws {
         registerRecapFonts()
         let pages = recapVideoPages(recapPages: try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 }))
-        #expect(pages.allSatisfy(\.isStillAfterMotion))
+        #expect(pages.allSatisfy { $0.isStillAfterMotion })
         let tuning = RecapTuning.standard
         for pageIndex in pages.indices {
             let images = try [recapMotionFinishedSeconds(tuning: tuning), tuning.pageDurationSeconds - 0.01].map { elapsedSeconds in
