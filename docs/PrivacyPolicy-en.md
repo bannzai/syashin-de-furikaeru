@@ -62,7 +62,7 @@ The Service does not require account registration, and the Provider does not col
 
 ## Provision to third parties, including third parties in foreign countries
 
-For evaluation, the Service sends reduced-size images of the candidate photos and the instruction text to PCC operated by Apple Inc. (United States). To show place names, it also sends coordinates rounded to a precision of about 1 km to the map service of Apple Inc. (United States). These are sent only when the user starts a recap in the app, and before the user starts, the app shows on screen that photos will be sent to PCC and that rounded coordinates will be sent to Apple Inc.'s map service.
+For evaluation, the Service sends reduced-size images of the candidate photos and the instruction text to PCC operated by Apple Inc. (United States). To show place names, it also sends coordinates rounded to a precision of about 1 km to the map service of Apple Inc. (United States). These are sent only when the user starts a recap in the app, and before the user starts, the app shows on screen that photos and information obtained from them are sent only to Apple Inc., with a link in the same place to this policy, which describes what is sent and where.
 
 Apart from the above, the Provider will not provide personal information included in User Information to third parties (including those located outside Japan) without the user's prior consent, except in the following cases:
 
@@ -90,4 +90,4 @@ For opinions, questions, complaints and other inquiries about the handling of Us
 The Provider will change this Policy as needed. However, if a change to this Policy requires the user's consent under laws and regulations, the changed Policy applies only to users who have consented to the change in the manner specified by the Provider. When changing this Policy, the Provider will make the effective date and content of the changed Policy known, or notify users, by showing them in the app or by other appropriate means.
 
 Established: December 6, 2026
-Last revised: December 13, 2026
+Last revised: December 14, 2026

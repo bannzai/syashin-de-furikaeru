@@ -27,7 +27,7 @@ private func homeEvaluation(index: Int, score: Int) -> PhotoEvaluation {
 
 /// 最初の画面の判定 (hasRemainingRecapCandidates・opensRecapWithoutEvaluation・libraryYearHighlights) のテスト
 struct RecapHomeDecisionTests {
-    /// 評価が 1 枚以上あり、評価していない候補が残る時だけ「残りの写真からも選ぶ」を出す
+    /// 評価が 1 枚以上あり、評価していない候補が残る時だけ「残りも選んでから見る」を出す
     @Test func remainingCandidatesNeedSomeEvaluationsAndSomeUnevaluated() {
         let candidates = homePhotos.map(\.localIdentifier)
         #expect(hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)])))
@@ -35,14 +35,14 @@ struct RecapHomeDecisionTests {
         #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: [])))
     }
 
-    /// 「振り返りを見る」は評価が保存してあれば評価せずに開き、「残りの写真からも選ぶ」と評価が 0 枚の年は評価してから開く
+    /// 「振り返りを見る」は評価が保存してあれば評価せずに開き、「残りも選んでから見る」と評価が 0 枚の年は評価してから開く
     @Test func opensWithoutEvaluationOnlyWhenStartingWithSavedEvaluations() {
         #expect(opensRecapWithoutEvaluation(continuesEvaluation: false, savedEvaluationCount: 1))
         #expect(!opensRecapWithoutEvaluation(continuesEvaluation: false, savedEvaluationCount: 0))
         #expect(!opensRecapWithoutEvaluation(continuesEvaluation: true, savedEvaluationCount: 1))
     }
 
-    /// 「残りの写真からも選ぶ」は、振り返りを開く途中でもひとことを書かせている間でもない時だけ押せる
+    /// 「残りも選んでから見る」は、振り返りを開く途中でもひとことを書かせている間でもない時だけ押せる
     @Test func continueEvaluationIsEnabledOnlyWhenIdle() {
         #expect(isContinueEvaluationEnabled(isLoadingRecap: false, isRequestingYearComment: false))
         #expect(!isContinueEvaluationEnabled(isLoadingRecap: true, isRequestingYearComment: false))
