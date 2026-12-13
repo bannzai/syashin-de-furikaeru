@@ -77,7 +77,7 @@ struct BeforePeoplePageMeasurementTests {
                 "detectCount": measured.detectCount,
             ] as [String: Any], options: [.prettyPrinted, .sortedKeys]
         ).write(to: directory.appending(path: "result-\(label).json"), options: .atomic)
-        #expect(measured.detectCount == photos.count)
+        #expect(measured.detectCount == facePhotoAssetLocalIdentifiers(photos: photos, year: year, calendar: recapCalendar, limit: tuning.facePhotoLimit).count)
     }
 }
 
