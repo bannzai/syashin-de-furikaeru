@@ -71,6 +71,7 @@ struct SettingsView: View {
                     isConfirmingFaceDeletion = true
                 }
                 .accessibilityIdentifier("settings_delete_saved_face_data")
+                // ja: 保存した顔の情報を削除しますか
                 .confirmationDialog("Delete saved face data?", isPresented: $isConfirmingFaceDeletion, titleVisibility: .visible) {
                     // ja: 削除
                     Button("Delete", role: .destructive) {
@@ -80,8 +81,9 @@ struct SettingsView: View {
                     // ja: キャンセル
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    // ja: 次にアプリを開いた時に、写真の顔をもう一度調べます
-                    Text("Faces in your photos will be checked again the next time you open the app")
+                    // 戻った時に最初の画面が調べ直すのは、設定を開いた時に調べ終えていなかった時だけ (調べ終えた写真と調整する値では調べ直さないため)
+                    // ja: 顔を調べている途中だった時は戻った時に、調べ終えていた時は次にアプリを開いた時に、写真の顔をもう一度調べます
+                    Text("Faces in your photos will be checked again when you go back if they were still being checked, or the next time you open the app if they were done")
                 }
             } footer: {
                 // ja: 一緒に写った人を見つけるために、この iPhone の中にだけ保存した顔の情報 (写真ごとの顔の位置と、顔を見分けるための数値) を消します。顔の情報は iPhone の外へ送らず、iCloud のバックアップにも入れていません

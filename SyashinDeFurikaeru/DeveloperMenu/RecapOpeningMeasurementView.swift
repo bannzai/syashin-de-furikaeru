@@ -50,7 +50,9 @@ struct RecapOpeningMeasurementView: View {
                     Section {
                         // 1: 測っている間も、終わった時刻と段の秒数が 1 秒ごとに見えるようにする間隔
                         TimelineView(.periodic(from: .now, by: 1)) { _ in
-                            timingRows(snapshot: recorder.snapshot, peopleProgress: recorder.peopleProgress, peoplePhotoCounts: recorder.peoplePhotoCounts)
+                            timingRows(
+                                snapshot: recorder.snapshot, faceScanIntervals: recorder.faceScanIntervals, peopleProgress: recorder.peopleProgress,
+                                peoplePhotoCounts: recorder.peoplePhotoCounts)
                         }
                     } header: {
                         // ja: 測った秒数
@@ -77,10 +79,11 @@ struct RecapOpeningMeasurementView: View {
     }
 
     /// snapshot の、押してから最初のページが出るまでの秒数・待つ間の画面が出るまでの秒数・待つ間の画面に写真を足した時刻と段ごとの秒数の行と、
-    /// peopleProgress (顔を調べる処理の最後の進み具合) の、調べた枚数・調べ始めてからの秒数・1 枚あたりの秒数の行と、peoplePhotoCounts (最後に束ねた人ごとの写真の枚数) の行
+    /// peopleProgress (顔を調べる処理の最後の進み具合) の、調べた枚数・調べ始めてからの秒数・1 枚あたりの秒数の行と、peoplePhotoCounts (最後に束ねた人ごとの写真の枚数) の行と、
+    /// faceScanIntervals (顔を調べる処理の段。押す前に始めた分を含み、記録先を作ってからの秒数) の段ごとの秒数の行
     private func timingRows(
-        snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval], waitingPhotoSeconds: [Double]), peopleProgress: RecapPeopleProgress?,
-        peoplePhotoCounts: [Int]?
+        snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval], waitingPhotoSeconds: [Double]), faceScanIntervals: [RecapStageInterval],
+        peopleProgress: RecapPeopleProgress?, peoplePhotoCounts: [Int]?
     ) -> some View {
         // 8: 段ごとの行を、Form の行の中で詰まりすぎず 1 画面に収まるように離す間隔
         VStack(alignment: .leading, spacing: 8) {
@@ -122,14 +125,25 @@ struct RecapOpeningMeasurementView: View {
                     .font(.footnote.monospacedDigit())
                     .accessibilityIdentifier("debug_recap_opening_measurement_people_photo_counts")
             }
-            ForEach(recapStageTimings(intervals: snapshot.intervals), id: \.stage) { timing in
-                // ja: %1$@: 実時間 %2$@ 秒・合計 %3$@ 秒・%4$lld 回 (%5$@〜%6$@ 秒)
-                Text(
-                    "\(stageName(stage: timing.stage)): wall \(secondsText(seconds: timing.wallSeconds)) s, total \(secondsText(seconds: timing.totalSeconds)) s, \(timing.count) times (\(secondsText(seconds: timing.firstStartSeconds))-\(secondsText(seconds: timing.lastEndSeconds)) s)"
-                )
-                .font(.footnote.monospacedDigit())
-                .accessibilityIdentifier("debug_recap_opening_measurement_stage_\(timing.stage.rawValue)")
+            stageTimingRows(intervals: snapshot.intervals)
+            if !faceScanIntervals.isEmpty {
+                // ja: 顔を調べる段 (この画面が出てからの秒数)
+                Text("Face scan stages (seconds since this screen appeared)")
+                    .font(.footnote)
+                stageTimingRows(intervals: faceScanIntervals)
             }
+        }
+    }
+
+    /// intervals を段ごとに集計した、実時間・合計・回数・最初に始めてから最後に終えるまでの秒数の行
+    private func stageTimingRows(intervals: [RecapStageInterval]) -> some View {
+        ForEach(recapStageTimings(intervals: intervals), id: \.stage) { timing in
+            // ja: %1$@: 実時間 %2$@ 秒・合計 %3$@ 秒・%4$lld 回 (%5$@〜%6$@ 秒)
+            Text(
+                "\(stageName(stage: timing.stage)): wall \(secondsText(seconds: timing.wallSeconds)) s, total \(secondsText(seconds: timing.totalSeconds)) s, \(timing.count) times (\(secondsText(seconds: timing.firstStartSeconds))-\(secondsText(seconds: timing.lastEndSeconds)) s)"
+            )
+            .font(.footnote.monospacedDigit())
+            .accessibilityIdentifier("debug_recap_opening_measurement_stage_\(timing.stage.rawValue)")
         }
     }
 

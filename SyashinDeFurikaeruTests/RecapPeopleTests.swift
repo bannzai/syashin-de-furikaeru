@@ -625,6 +625,35 @@ struct RecapPeopleTests {
         #expect(cropped.withLock { $0 } == ["p1"])
     }
 
+    /// 途中で束ねた時に切り抜きを読めなかった顔は、最後に束ねる時に読み直し、読めた切り抜きを最後の結果に付ける。読めた切り抜きは読み直さない。
+    /// 20 枚は 16 枚で途中の結果を束ねるため、切り抜きを読むのは 16 枚の時 (読めない) と最後 (読める) の 2 回になる
+    @Test func loadRecapPeopleRetriesFaceImageThatFailedToLoad() async {
+        let loadCount = Mutex(0)
+        let updates = Mutex<[Bool]>([])
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = 1
+        let people = await loadRecapPeople(
+            photos: (1...20).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: tuning,
+            detectFaces: { identifier in [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))] },
+            loadFaceImage: { face in
+                loadCount.withLock { count in
+                    count += 1
+                    return count
+                } == 1 ? nil : sampleRecapFaceImage(face: face)
+            },
+            onPeople: { people in updates.withLock { $0.append(people.first?.faceImage != nil) } }
+        )
+        #expect(people.map(\.photoCount) == [20])
+        #expect(people.first?.faceImage != nil)
+        #expect(updates.withLock { $0 }.first == false)
+        #expect(updates.withLock { $0 }.last == true)
+        // テストを動かす端末が遅く 1 秒ごとの束ね直しが挟まった時は、読めた後の束ね直しで読み直さないことも見る
+        #expect(loadCount.withLock { $0 } == 2)
+    }
+
     /// 顔の切り抜きは、faceCropRect の正方形の大きさの画像になる
     @Test func croppedFaceImageHasCropRectSize() throws {
         let image = try #require(croppedFaceImage(image: try blankImage(side: 1000), face: face(assetLocalIdentifier: "p1", feature: feature(degrees: 0))))

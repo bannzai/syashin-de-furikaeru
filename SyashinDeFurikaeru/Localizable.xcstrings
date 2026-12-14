@@ -779,12 +779,22 @@
         }
       }
     },
-    "Faces in your photos will be checked again the next time you open the app" : {
+    "Face scan stages (seconds since this screen appeared)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次にアプリを開いた時に、写真の顔をもう一度調べます"
+            "value" : "顔を調べる段 (この画面が出てからの秒数)"
+          }
+        }
+      }
+    },
+    "Faces in your photos will be checked again when you go back if they were still being checked, or the next time you open the app if they were done" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を調べている途中だった時は戻った時に、調べ終えていた時は次にアプリを開いた時に、写真の顔をもう一度調べます"
           }
         }
       }

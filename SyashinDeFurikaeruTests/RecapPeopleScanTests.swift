@@ -295,11 +295,14 @@ struct RecapPeopleScanTests {
         let returnedIdentifiers = Mutex<[UIBackgroundTaskIdentifier]>([])
         /// 最後に頼んだ時に渡された、時間が尽きた時に呼ぶ処理
         let expiration = Mutex<(@MainActor @Sendable () -> Void)?>(nil)
+        /// 端末が低電力モードか (テストの途中で切り替える)
+        let isLowPowerMode = Mutex(false)
 
         /// lowPowerMode (低電力モードか) の端末で、この見本でもらい・返す RecapPeopleScan
         @MainActor func scan(lowPowerMode: Bool) -> RecapPeopleScan {
-            RecapPeopleScan(
-                isLowPowerModeEnabled: { lowPowerMode },
+            isLowPowerMode.withLock { $0 = lowPowerMode }
+            return RecapPeopleScan(
+                isLowPowerModeEnabled: { [self] in isLowPowerMode.withLock { $0 } },
                 requestBackgroundTime: { [self] expiration in
                     self.expiration.withLock { $0 = expiration }
                     return UIBackgroundTaskIdentifier(
@@ -360,6 +363,24 @@ struct RecapPeopleScanTests {
         let scan = recorder.scan(lowPowerMode: false)
         startThreePhotos(scan: scan, released: released)
         recorder.expiration.withLock { $0 }?()
+        #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
+        released.withLock { $0 = true }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
+    }
+
+    /// 調べ始めた後に低電力モードにされた時は、裏で調べ続ける時間をその時に返し、調べている処理は取り消さずに調べ終える (同じ時間を 2 回返さない)。
+    /// 低電力モードでない間に呼んでも返さない
+    @Test func backgroundTimeIsReturnedWhenLowPowerModeIsTurnedOn() async {
+        let recorder = BackgroundTimeRecorder()
+        let released = Mutex(false)
+        let scan = recorder.scan(lowPowerMode: false)
+        startThreePhotos(scan: scan, released: released)
+        scan.returnBackgroundTimeInLowPowerMode()
+        #expect(recorder.returnedIdentifiers.withLock { $0 }.isEmpty)
+        recorder.isLowPowerMode.withLock { $0 = true }
+        scan.returnBackgroundTimeInLowPowerMode()
+        scan.returnBackgroundTimeInLowPowerMode()
         #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
         released.withLock { $0 = true }
         #expect(await waitUntil { scan.isFinished })

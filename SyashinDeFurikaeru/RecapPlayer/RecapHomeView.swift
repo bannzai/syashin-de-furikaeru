@@ -1,3 +1,4 @@
+import Combine
 import CoreGraphics
 import Photos
 import SwiftUI
@@ -208,6 +209,11 @@ struct RecapHomeView: View {
         }
         // 画面が消えたら (開発者メニューへ進んだ時・見本で作り直した時を含む)、進めている評価を取り消す。画面を離れている間は進み具合と「やめる」が見えず止められないため。
         // 戻った時は、評価を 1 枚以上保存していれば「残りも選んでから見る」、1 枚も保存していなければ「振り返りを見る」で評価し直せる
+        // 顔を調べ始めた後に低電力モードにされたら、裏で調べ続ける時間を返す (DIRECTION.md の 2026-12-14 の行「低電力モードの時は続けない」)。
+        // 低電力モードの切り替えの知らせは、切り替えたスレッドで届くため、画面の状態を読む前に main に移す
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
+            peopleScan.returnBackgroundTimeInLowPowerMode()
+        }
         .onDisappear {
             isOnScreen = false
             evaluationTask?.cancel()

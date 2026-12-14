@@ -31,15 +31,24 @@ nonisolated enum RecapStage: String, CaseIterable, Sendable {
     case savedEvaluations
     /// 開き終えた後に、評価していない候補が残っているかを決め直す (「残りも選んでから見る」を出すか。最初のページが出た後も裏で続く)
     case remainingCandidates
+
+    /// 顔を調べる処理の段か (people と、写真 1 枚ごとの faceImage・faceLandmarks・faceFeatures)。
+    /// 顔を調べる処理は「振り返りを見る」を押す前 (最初の画面が出た時) から進むため、押した時刻からではなく記録先を作った時刻から記録する
+    var isFaceScan: Bool {
+        switch self {
+        case .people, .faceImage, .faceLandmarks, .faceFeatures: true
+        case .photoAccess, .photoList, .candidateSelection, .contentScan, .candidateImages, .pccResponse, .pagePhotos, .places, .savedEvaluations, .remainingCandidates: false
+        }
+    }
 }
 
-/// 段の処理 1 回の始めと終わり。どちらも「振り返りを見る」を押してからの秒数
+/// 段の処理 1 回の始めと終わり。どちらも記録の起点からの秒数 (顔を調べる処理の段 (RecapStage.isFaceScan) は記録先を作った時刻、ほかの段は「振り返りを見る」を押した時刻が起点)
 nonisolated struct RecapStageInterval: Equatable, Sendable {
     /// 処理の段
     let stage: RecapStage
-    /// 始めた時刻 (押してからの秒数)
+    /// 始めた時刻 (起点からの秒数)
     let startSeconds: Double
-    /// 終えた時刻 (押してからの秒数)
+    /// 終えた時刻 (起点からの秒数)
     let endSeconds: Double
 }
 
@@ -53,9 +62,9 @@ nonisolated struct RecapStageTiming: Equatable, Sendable {
     let totalSeconds: Double
     /// 段の処理を行った回数
     let count: Int
-    /// 押してから段の処理を最初に始めるまでの秒数
+    /// 起点 (RecapStageInterval の起点) から段の処理を最初に始めるまでの秒数
     let firstStartSeconds: Double
-    /// 押してから段の処理を最後に終えるまでの秒数
+    /// 起点から段の処理を最後に終えるまでの秒数
     let lastEndSeconds: Double
 }
 
@@ -101,6 +110,17 @@ nonisolated final class RecapTimingRecorder: Sendable {
     >(
         (nil, nil, nil, [], [])
     )
+
+    /// 記録先を作った時刻 (顔を調べる処理の段の起点)
+    private let createdAt = ContinuousClock.now
+
+    /// 顔を調べる処理の段 (RecapStage.isFaceScan) の処理。createdAt からの秒数で、start では消さない (押す前に始めた分も残すため)
+    private let faceScanIntervalsState = Mutex<[RecapStageInterval]>([])
+
+    /// 顔を調べる処理の段の処理 (記録先を作ってからの秒数、終えた順)
+    var faceScanIntervals: [RecapStageInterval] {
+        faceScanIntervalsState.withLock { $0 }
+    }
 
     /// 顔を調べる処理の最後の進み具合。顔を調べる処理は「振り返りを見る」を押す前 (この画面が出た時) から進むため、start では消さない
     private let peopleProgressState = Mutex<RecapPeopleProgress?>(nil)
@@ -157,25 +177,32 @@ nonisolated final class RecapTimingRecorder: Sendable {
         }
     }
 
-    /// operation を実行し、始めと終わりの時刻を stage の処理 1 回として記録して、operation の結果を返す。押した時刻が無い時は記録しない。
-    /// operation の途中で start を呼び直した時 (前の回の処理が次の回を始めた後に終わった時) も記録しない (前の回の処理を次の回の記録に混ぜないため)。
-    /// operation がエラーを投げた時も、終わりの時刻を記録してから投げ直す
+    /// operation を実行し、始めと終わりの時刻を stage の処理 1 回として記録して、operation の結果を返す。
+    /// 顔を調べる処理の段 (RecapStage.isFaceScan) は、押した時刻によらず faceScanIntervals に記録先を作ってからの秒数で記録する。
+    /// ほかの段は押してからの秒数で snapshot に記録し、押した時刻が無い時と、operation の途中で start を呼び直した時 (前の回の処理が次の回を始めた後に終わった時) は記録しない
+    /// (前の回の処理を次の回の記録に混ぜないため)。operation がエラーを投げた時も、終わりの時刻を記録してから投げ直す
     func measure<Value>(stage: RecapStage, operation: () async throws -> Value) async rethrows -> Value {
         let startedAtWhenBegan = state.withLock { $0.startedAt }
         let start = clock.now
         defer {
             let end = clock.now
-            state.withLock { state in
-                guard let startedAt = state.startedAt, startedAt == startedAtWhenBegan else { return }
-                state.intervals.append(
-                    RecapStageInterval(stage: stage, startSeconds: (start - startedAt) / .seconds(1), endSeconds: (end - startedAt) / .seconds(1))
-                )
+            if stage.isFaceScan {
+                faceScanIntervalsState.withLock {
+                    $0.append(RecapStageInterval(stage: stage, startSeconds: (start - createdAt) / .seconds(1), endSeconds: (end - createdAt) / .seconds(1)))
+                }
+            } else {
+                state.withLock { state in
+                    guard let startedAt = state.startedAt, startedAt == startedAtWhenBegan else { return }
+                    state.intervals.append(
+                        RecapStageInterval(stage: stage, startSeconds: (start - startedAt) / .seconds(1), endSeconds: (end - startedAt) / .seconds(1))
+                    )
+                }
             }
         }
         return try await operation()
     }
 
-    /// 押してから最初のページが出るまでの秒数 (まだ開いていない時は nil)、押してから待つ間の画面が出るまでの秒数 (出ていない時は nil)、記録した段の処理と、
+    /// 押してから最初のページが出るまでの秒数 (まだ開いていない時は nil)、押してから待つ間の画面が出るまでの秒数 (出ていない時は nil)、記録した段 (顔を調べる処理の段を除く) の処理と、
     /// 待つ間の画面に写真を足した時刻 (押してからの秒数、足した順)
     var snapshot: (openSeconds: Double?, waitingSeconds: Double?, intervals: [RecapStageInterval], waitingPhotoSeconds: [Double]) {
         state.withLock { state in

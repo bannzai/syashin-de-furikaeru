@@ -50,7 +50,7 @@ import UIKit
     /// 調べ始める前に photoFacesStore を photos と調整する値の版に合わせて整え、調べている間は photoFacesSaveIntervalPhotoCount 枚ごとと調べ終えた時に保存する
     /// (detectFaces が photoFacesStore に覚えた写真は読み直さない。アプリを開き直した時も保存した写真は読み直さない)。
     /// 調べている間は、アプリが裏に回っても OS が許す間 (UIApplication.beginBackgroundTask。数十秒の見込みで、長さは OS が決める) 調べ続ける。
-    /// 低電力モードの時は裏で続けない (電池を使う処理を利用者が控えたいと選んでいるため)。OS がくれた時間が尽きた時は、取り消さずに OS に止められるままにし、アプリが前に出た時に続きから進む
+    /// 低電力モードの時は裏で続けない (電池を使う処理を利用者が控えたいと選んでいるため。調べ始めた後に低電力モードにされた時は returnBackgroundTimeInLowPowerMode で返す)。OS がくれた時間が尽きた時は、取り消さずに OS に止められるままにし、アプリが前に出た時に続きから進む
     /// timingRecorder がある時は、全部を調べ終えるまでを人の段 (RecapStage.people) として記録し、進み具合も記録する (開発者メニューの「開くまでの時間を測る」)
     func start(
         photos: [LibraryPhoto],
@@ -113,6 +113,13 @@ import UIKit
         task?.cancel()
         task = nil
         scanningInput = nil
+        endBackgroundTask()
+    }
+
+    /// 低電力モードになっていれば、裏で調べ続けるために OS からもらっている時間を返す (調べ始めた後に低電力モードにされた時も裏で続けないため)。
+    /// 調べている処理は取り消さず、前に出ている間は調べ続ける。低電力モードでない時と、もらっている時間が無い時は何もしない (何度呼んでもよい)
+    func returnBackgroundTimeInLowPowerMode() {
+        guard isLowPowerModeEnabled() else { return }
         endBackgroundTask()
     }
 

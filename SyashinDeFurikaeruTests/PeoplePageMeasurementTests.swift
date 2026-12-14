@@ -103,7 +103,6 @@ struct PeoplePageMeasurementTests {
         photos: [LibraryPhoto], year: Int, tuning: RecapTuning, store: PhotoFacesStore, directory: URL, fileName: String, expectedImageLoadCount: Int?
     ) async throws -> PeopleScanMeasurement {
         let recorder = RecapTimingRecorder()
-        recorder.start()
         let scan = RecapPeopleScan()
         let clock = ContinuousClock()
         let startedAt = clock.now
@@ -137,13 +136,14 @@ struct PeoplePageMeasurementTests {
         }
         let finishedSeconds = (clock.now - startedAt).seconds
         let finalPeople = scan.people ?? []
-        firstPeople = firstPeople ?? (finishedSeconds, finalPeople, photos.count)
+        // 調べ終えた時に人がいるのに途中で見落とした時だけ、調べ終えた時刻を 1 人目が出た時刻にする (誰もいない回は nil のままにし、下の #expect で落とす)
+        firstPeople = firstPeople ?? (finalPeople.isEmpty ? nil : (finishedSeconds, finalPeople, photos.count))
         for (stage, people) in [("first-people", firstPeople?.people ?? []), ("final", finalPeople)] {
             _ = try writeRecapPageImage(
                 page: PeoplePage(people: people.map { RecapPerson(photoCount: $0.photoCount, faceImage: nil) }),
                 tuning: .standard, directory: directory, fileName: "people-page-\(fileName)-\(stage).png")
         }
-        let stageTimings = recapStageTimings(intervals: recorder.snapshot.intervals)
+        let stageTimings = recapStageTimings(intervals: recorder.faceScanIntervals)
         if let expectedImageLoadCount {
             #expect(stageTimings.first { $0.stage == .faceImage }?.count ?? 0 == expectedImageLoadCount)
         }

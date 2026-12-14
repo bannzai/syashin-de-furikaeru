@@ -743,8 +743,10 @@ func measure(arguments: [String]) async throws {
 
         // 保存する置き場の読み書き: 1 つ目の種の写真ライブラリで、全部の写真の結果を保存して、新しい置き場で読み直す
         if seed == 0 {
-            for facePlacement in ["measured", "twoFacesEveryPhoto"] {
-                let storeFileURL = FileManager.default.temporaryDirectory.appendingPathComponent("face-measurement-store-\(facePlacement)/faces.plist")
+            // 顔が 1 つも見つからなかった時は、全部の写真に 2 つずつ置く顔が無いため、測った顔の置き方だけを測る
+            for facePlacement in ["measured", "twoFacesEveryPhoto"] where facePlacement == "measured" || !faces.isEmpty {
+                // 前の回が途中で止まって残した保存を読まないよう (読むと保存を書かずに終わり、保存の秒数が測れない)、回ごとに新しいディレクトリにする
+                let storeFileURL = FileManager.default.temporaryDirectory.appendingPathComponent("face-measurement-store-\(facePlacement)-\(UUID().uuidString)/faces.plist")
                 let store = PhotoFacesStore(fileURL: storeFileURL)
                 await store.prepare(photos: libraryPhotos, version: currentPhotoFacesVersion)
                 var storedFaceCount = 0

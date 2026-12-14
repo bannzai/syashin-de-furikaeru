@@ -102,6 +102,9 @@ def main() -> int:
     recording.wait(timeout=120)
     # 顔を調べ続けるアプリに CPU を取られずに、コマを取り出すため
     subprocess.run(["xcrun", "simctl", "terminate", udid, BUNDLE_IDENTIFIER], check=True)
+    # 前の回が書いたコマのうち、今回の回が書かない番号のものが残って混ざらないよう、コマを書く前に消す (ほかの測った結果のファイルは残す)
+    for stale in output.glob("people-page-turn-*.png"):
+        stale.unlink()
     frames = [
         {"image": frame["image"], "secondsSinceLaunch": round(frame["seconds"] - (launched_at - recording_started_at), 1)}
         for frame in map(json.loads, subprocess.run([people_page_frames, video_path, str(output)], check=True, stdout=subprocess.PIPE, text=True).stdout.splitlines())

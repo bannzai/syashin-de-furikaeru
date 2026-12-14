@@ -190,7 +190,7 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
 /// (直前の束ね直しにかかった時間の recapPeopleRegroupIntervalMultiplier 倍の方が長ければその時間) たつたびに、そこまでに見つけた顔で束ねた人を onPeople に渡す。
 /// 最後に全部の顔で束ねた人を onPeople に渡して返す。1 枚を調べ終えるたびに、進み具合を onProgress に渡す。
 /// 束ねる時の顔の並びは、調べた順によらず撮った順にする (全部を調べ終えた時の結果を、撮った順に調べていた時と同じにするため。束ね方の同点の扱いが顔の並びで決まる)。
-/// 切り抜きは同じ顔の分を使い回す。顔の数値と切り抜きは返り値と onPeople にだけ渡し、端末の外へ送らない (顔の数値を端末に保存するのは detectFaces の受け持ち)。
+/// 切り抜きは読めた同じ顔の分を使い回し、読めなかった顔は次に束ねる時に読み直す。顔の数値と切り抜きは返り値と onPeople にだけ渡し、端末の外へ送らない (顔の数値を端末に保存するのは detectFaces の受け持ち)。
 /// detectFaces が投げた写真は、顔が無かった写真と同じく顔を足さずに調べ終えたと数え、その枚数を進み具合の failedPhotoCount に入れる。
 /// 途中で取り消された時は、まだ調べ始めていない写真を調べず、そこまでに見つけた顔で束ねる。
 /// @concurrent: 顔の検出・束ね・切り抜きは重い同期の処理で、呼んだ側 (MainActor) で動くと画面の操作が止まるため、呼んだ側の外で動かす
@@ -209,7 +209,8 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
     let startInstant = clock.now
     var facesByIndex: [Int: [DetectedFace]] = [:]
     var failedPhotoCount = 0
-    var faceImages: [FaceImageKey: CGImage?] = [:]
+    // 読めた切り抜きだけを覚える (写真の読み出しの一時的な失敗で、最後まで丸を色で塗ったままにしないため)
+    var faceImages: [FaceImageKey: CGImage] = [:]
     /// そこまでに見つけた顔を撮った順に並べて束ね、人ごとの切り抜きを付けて返す
     func groupedPeople() async -> [RecapPerson] {
         var people: [RecapPerson] = []
@@ -220,9 +221,9 @@ nonisolated let recapPeopleRegroupIntervalMultiplier = 20
         {
             let key = FaceImageKey(face: group.largestFace)
             if faceImages[key] == nil {
-                faceImages[key] = .some(await loadFaceImage(group.largestFace))
+                faceImages[key] = await loadFaceImage(group.largestFace)
             }
-            people.append(RecapPerson(photoCount: group.photoCount, faceImage: faceImages[key]!))
+            people.append(RecapPerson(photoCount: group.photoCount, faceImage: faceImages[key]))
         }
         return people
     }
