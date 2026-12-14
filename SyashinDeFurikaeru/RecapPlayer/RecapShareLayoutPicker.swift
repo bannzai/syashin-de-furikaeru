@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 最後のページ (ShareSummaryPage) で、まとめの画像の形 (RecapShareLayout) を横に送って選ぶ一覧。入れ物 (RecapPlayerView) がページの絵の上に重ねる。
 /// 形の画像を見せる場所 (ShareSummaryPage.previewFrame) に選んでいる形の画像を大きく見せ、その下に形の名前と、何番目の形かの点を出す。
-/// 一覧の上の指の操作は一覧が受けるため、横に送る操作とタップでページを送る操作がぶつからない
+/// 一覧の上の指の操作は一覧が受けるため、横に送る操作とタップでページを送る操作がぶつからない。一覧がまだ薄い間 (recapPageContentTouchMinimumOpacity より薄い間) は、入れ物が一覧に指の操作を渡さない
 struct RecapShareLayoutPicker: View {
     /// 画像にする最後のページ
     let page: ShareSummaryPage
