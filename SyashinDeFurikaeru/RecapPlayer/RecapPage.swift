@@ -2,7 +2,7 @@ import CoreGraphics
 import SwiftUI
 
 /// 振り返りの 1 ページ。振り返りの入れ物 (RecapPlayerView) はこの形のページの並びを受け取って順に見せるため、ページを足す時に入れ物を変えなくてよい。
-/// ページの絵は、ページが出てからの秒数 (elapsedSeconds) と調整する値だけで決まる。同じ秒数を渡せば同じ絵になる (後で動画のコマとして書き出すため)
+/// ページの絵は、ページが出てからの秒数 (elapsedSeconds) と調整する値だけで決まる。同じ秒数を渡せば同じ絵になる (動画のコマとしても書き出すため)
 nonisolated protocol RecapPage: Sendable {
     /// ページの背景色。切り替わりの間は前のページの背景色から変わっていく
     var backgroundColor: RecapColor { get }
@@ -18,8 +18,10 @@ nonisolated protocol RecapPage: Sendable {
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement]
     /// ページが出てから elapsedSeconds 秒たった時の、動く要素の上に重ねるこのページだけの要素。size は画面 (書き出す時は画像) の大きさ
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView
-    /// このページを出している間に、入れ物がページの下に出すボタンの操作。ボタンを出さないページは nil
-    var action: RecapPageAction? { get }
+    /// このページを出している間に、入れ物がページの下に左から並べるボタンの操作。ボタンを出さないページは空
+    var actions: [RecapPageAction] { get }
+    /// 動きが終わる秒数 (recapMotionFinishedSeconds) の後は、次のページに替わるまで同じ絵のままか。動画の書き出しは、同じ絵のままのページのコマを描き直さない
+    var isStillAfterMotion: Bool { get }
 }
 
 nonisolated extension RecapPage {
@@ -34,8 +36,13 @@ nonisolated extension RecapPage {
     }
 
     /// ボタンを出さない
-    var action: RecapPageAction? {
-        nil
+    var actions: [RecapPageAction] {
+        []
+    }
+
+    /// 同じ絵のまま
+    var isStillAfterMotion: Bool {
+        true
     }
 }
 
@@ -45,6 +52,8 @@ nonisolated enum RecapPageAction: Hashable, Sendable {
     case swapYearHighlight
     /// 最後のページで選んだ形 (RecapShareLayout) のまとめの画像を共有する
     case shareSummaryImage
+    /// 最後のページより前のページが移り変わる動画を共有する
+    case shareVideo
 }
 
 /// 振り返りで使う色 (sRGB の赤・緑・青をそれぞれ 0〜1 で表す)。切り替わりの途中の色を計算するために、SwiftUI の Color ではなく成分で持つ

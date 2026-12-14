@@ -112,6 +112,11 @@ nonisolated struct PeoplePage: RecapPage {
         "People"
     }
 
+    /// 顔を調べている間は、3 つの点が順に濃くなり続ける
+    var isStillAfterMotion: Bool {
+        people != nil
+    }
+
     /// 動く要素は無い (前のページの四角は消えていく)
     func heroElements(elapsedSeconds: Double, tuning: RecapTuning) -> [RecapHeroElement] {
         []

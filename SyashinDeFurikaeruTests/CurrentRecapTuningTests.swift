@@ -45,7 +45,9 @@ struct CurrentRecapTuningTests {
         minimumFaceSidePixels: 32,
         sameFaceSimilarity: 0.5,
         exportPixelWidth: 540,
-        exportPixelHeight: 960
+        exportPixelHeight: 960,
+        videoFramesPerSecond: 10,
+        videoMusicFadeOutSeconds: 0.5
     )
 
     @Test func changedTuningDiffersFromStandardInEveryValue() {
@@ -85,6 +87,8 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.sameFaceSimilarity != RecapTuning.standard.sameFaceSimilarity)
         #expect(changedTuning.exportPixelWidth != RecapTuning.standard.exportPixelWidth)
         #expect(changedTuning.exportPixelHeight != RecapTuning.standard.exportPixelHeight)
+        #expect(changedTuning.videoFramesPerSecond != RecapTuning.standard.videoFramesPerSecond)
+        #expect(changedTuning.videoMusicFadeOutSeconds != RecapTuning.standard.videoMusicFadeOutSeconds)
     }
 
     @Test func returnsStandardWhenNothingIsSaved() {

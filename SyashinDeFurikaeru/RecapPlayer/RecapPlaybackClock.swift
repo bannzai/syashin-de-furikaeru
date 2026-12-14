@@ -20,6 +20,8 @@ nonisolated enum RecapPlaybackPauseReason: Hashable, Sendable {
     case touching
     /// 共有シートを開いている
     case sharing
+    /// 振り返りの動画を書き出している
+    case exportingVideo
     /// 12 選の写真を入れ替えるシートを開いている
     case swappingYearHighlights
     /// アプリが前に出ていない (別のアプリ・ホーム画面・コントロールセンター)
