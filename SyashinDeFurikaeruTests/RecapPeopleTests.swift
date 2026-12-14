@@ -447,6 +447,26 @@ struct RecapPeopleTests {
         }
     }
 
+    /// 目鼻の点が壊れた顔がある時は、その顔を飛ばさずに投げる (顔のある写真を、顔の無い写真として保存しないため)。壊れていない顔だけの時は、その顔を返す
+    @Test func detectedFacesThrowsWithBrokenLandmarks() async throws {
+        let image = try blankImage(side: sfaceInputSide)
+        let pixels = try #require(rgbaPixels(image: image))
+        /// 目鼻の点が landmarks の、画像いっぱいの顔
+        func visionFace(landmarks: [CGPoint]) -> VisionFace {
+            VisionFace(boundingBox: CGRect(x: 0, y: 0, width: 1, height: 1), landmarks: landmarks)
+        }
+        #expect(
+            try await detectedFaces(
+                visionFaces: [visionFace(landmarks: sfaceAlignedLandmarks)], image: image, pixels: pixels, assetLocalIdentifier: "a", model: SFaceModel()
+            ).count == 1)
+        await #expect(throws: FaceDetectionError.brokenLandmarks) {
+            try await detectedFaces(
+                visionFaces: [visionFace(landmarks: sfaceAlignedLandmarks), visionFace(landmarks: sfaceAlignedLandmarks.map { _ in CGPoint(x: Double.nan, y: .nan) })],
+                image: image, pixels: pixels, assetLocalIdentifier: "a", model: SFaceModel()
+            )
+        }
+    }
+
     /// 写真を読めなかった時は投げ、その結果を覚えずに次は読み直す (一時的に読めなかった写真の人を、アプリを動かしている間ずっと落とさないため)
     @Test func libraryPhotoFacesRetriesWhenImageIsUnreadable() async throws {
         let store = await preparedPhotoFacesStore()

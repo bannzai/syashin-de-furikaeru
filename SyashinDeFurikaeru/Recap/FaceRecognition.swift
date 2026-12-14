@@ -235,10 +235,12 @@ enum FaceDetectionError: Error {
     case unreadablePixels
     /// 顔のモデルを読めない・顔の数値を計算できなかった
     case unavailableFeature
+    /// Vision が顔を見つけたが、目鼻の点が壊れていて向きを揃えられなかった
+    case brokenLandmarks
 }
 
 /// image (写真ライブラリの識別子 assetLocalIdentifier の写真) の顔を Vision で見つけ、顔ごとに SFace の数値を出して返す。
-/// 調べ損ねた時 (Vision の失敗・画素を読めない・顔のモデルを使えない) は投げ、顔が無かった時の空と分ける (調べ損ねた結果を覚えて、次に開いた時に調べ直さなくなるのを防ぐため)。
+/// 調べ損ねた時 (Vision の失敗・画素を読めない・顔のモデルを使えない・目鼻の点が壊れている) は投げ、顔が無かった時の空と分ける (調べ損ねた結果を覚えて、次に開いた時に調べ直さなくなるのを防ぐため)。
 /// 写真と顔の数値は端末の中だけで扱い、端末の外へ送らない。timingRecorder がある時は、顔と目鼻を見つける段 (faceLandmarks) と顔の数値を求める段 (faceFeatures) の時間を記録する
 nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model: SFaceModel, timingRecorder: RecapTimingRecorder? = nil) async throws -> [DetectedFace] {
     guard await model.canLoad() else { throw FaceDetectionError.unavailableFeature }
@@ -250,13 +252,15 @@ nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model
 }
 
 /// visionFaces (image の中に Vision が見つけた顔) ごとに、pixels (image の画素) から model で SFace の数値を出し、DetectedFace にして返す。
-/// 目鼻の点が揃わず向きを揃えられない顔は飛ばす。顔の数値を計算できなかった時は FaceDetectionError.unavailableFeature を投げる
+/// 目鼻の点が壊れていて向きを揃えられない顔がある時は FaceDetectionError.brokenLandmarks を投げる。Vision は、顔を見つけ続けたまま途中から壊れた点だけを返すことがあり
+/// (GitHub Actions の simulator の計測で、1,000 枚で見つけた 101 個のうち 13 個目から後の全部。issue #110)、飛ばすと、顔のある写真を顔の無い写真として端末に保存して調べ直さなくなるため。
+/// 顔の数値を計算できなかった時は FaceDetectionError.unavailableFeature を投げる
 nonisolated func detectedFaces(
     visionFaces: [VisionFace], image: CGImage, pixels: RGBAPixels, assetLocalIdentifier: String, model: SFaceModel
 ) async throws -> [DetectedFace] {
     var faces: [DetectedFace] = []
     for face in visionFaces {
-        guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks) else { continue }
+        guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks) else { throw FaceDetectionError.brokenLandmarks }
         guard let feature = await model.feature(input: input) else { throw FaceDetectionError.unavailableFeature }
         faces.append(
             DetectedFace(
