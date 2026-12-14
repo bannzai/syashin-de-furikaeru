@@ -12,12 +12,6 @@ on:
   push:
     branches: ["people-page-measurement/**"]
   workflow_dispatch:
-    inputs:
-      before_ref:
-        description: 直す前として測る commit
-        required: false
-        # issue #110 の変更が入る前の main の最後の commit。直す前の測るテストは、この時の関数の形で書いている
-        default: a90eff3bb552a2c19b745971407c8ac43722c80a
 
 permissions:
   contents: read
@@ -58,8 +52,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # push で起動した時は inputs が無いため、同じ commit を書く
-          ref: ${{ inputs.before_ref || 'a90eff3bb552a2c19b745971407c8ac43722c80a' }}
+          # issue #110 の変更が入る前の main の最後の commit。直す前の測るテストは、この時の関数の形で書いている。
+          # 起動する人が commit を選べる入力にすると、その commit のコードが後の step で写真の cache を書き換えられるため、決まった commit にする (CodeQL の actions/cache-poisoning)
+          ref: a90eff3bb552a2c19b745971407c8ac43722c80a
           path: before
       - name: 測る写真を前回の取得から戻す
         id: restore-images
