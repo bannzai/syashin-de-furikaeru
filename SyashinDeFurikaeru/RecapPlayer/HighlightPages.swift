@@ -565,7 +565,6 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
 /// 縁の内側には四方に同じ太さの白いふちを挟み、形の画像はふちの内側に置く。黒い地の形 (grid・numbers) では黒い縁と影が札に溶け、橙の地の形ではページから面として分かれなかったため (Carbon の見た目の再レビューの指摘)。共有する画像には縁・ふち・影を入れない
 @MainActor func recapSharePreviewCard(layout: RecapShareLayout, page: ShareSummaryPage, screenSize: CGSize) -> some View {
     let cornerRadius = recapScaled(mockPoints: recapSharePreviewCornerRadius, size: screenSize)
-    let borderWidth = recapScaled(mockPoints: recapSharePreviewBorderWidth, size: screenSize)
     let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
     let shadowOffset = CGSize(
         width: recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize),
@@ -580,7 +579,7 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
     .frame(width: cardSize.width, height: cardSize.height)
     .background(RecapColor.white.color)
     .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-    .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(RecapColor.ink.color, lineWidth: borderWidth))
+    .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(RecapColor.ink.color, lineWidth: recapScaled(mockPoints: recapSharePreviewBorderWidth, size: screenSize)))
     .background(RoundedRectangle(cornerRadius: cornerRadius).fill(RecapColor.ink.color).offset(shadowOffset))
     .offset(x: -shadowOffset.width / 2, y: -shadowOffset.height / 2)
 }
