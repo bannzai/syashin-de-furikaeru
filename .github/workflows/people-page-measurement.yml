@@ -135,10 +135,10 @@ jobs:
           WDA_REF: v15.1.3
         # 写真の多いアプリが動き出した後は WebDriverAgent の返事が遅いため、アプリを動かす前に起動する
         run: |
-          swiftc -O scripts/people-page-measurement/read-screen-texts.swift -o tmp/read-screen-texts
+          swiftc -O scripts/people-page-measurement/people-page-frames.swift -o tmp/people-page-frames
           ./simtunnel/runner/start-wda.sh "$SIMULATOR_UDID"
           python3 scripts/people-page-measurement/open-recap.py "$SIMULATOR_UDID" http://127.0.0.1:8100 \
-            "tmp/DerivedData-after/Build/Products/${{ matrix.configuration }}-iphonesimulator/SyashinDeFurikaeru.app" tmp/read-screen-texts tmp/people-page-frames people-page-measurement-results
+            "tmp/DerivedData-after/Build/Products/${{ matrix.configuration }}-iphonesimulator/SyashinDeFurikaeru.app" tmp/people-page-frames tmp/open-recap.mp4 people-page-measurement-results
       - name: このブランチのアプリで、同時に調べる数ごとに測る
         # 直す前のアプリのテストが途中で落ちても、このブランチの数字は単独で読めるため測る
         if: ${{ !cancelled() && steps.add-photos.outcome == 'success' }}
