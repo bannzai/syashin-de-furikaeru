@@ -11,6 +11,16 @@ nonisolated enum RecapVideoError: Error, Equatable {
     case musicTrackMissing
     /// 動画のファイルを書き終えられず、AVFoundation も理由を返さなかった
     case writeFailed
+    /// 映像と音のどちらの入力も、RecapTuning.videoStallLimitSeconds の間 1 つも受け取らなかった。input は、止まった時に足そうとしていた入力
+    case inputStalled(input: RecapVideoInput)
+}
+
+/// 動画の writer の入力の種類
+nonisolated enum RecapVideoInput: Equatable {
+    /// 映像のコマの入力
+    case video
+    /// 音の入力
+    case audio
 }
 
 /// 振り返りの動画の書き出しの終わり方
@@ -47,6 +57,33 @@ private nonisolated let recapVideoAudioSampleRate = 44_100
 
 /// 動画の音の左右のチャンネルの数。2: 同梱の曲がステレオのため (afinfo で確かめた)
 private nonisolated let recapVideoAudioChannelCount = 2
+
+/// 1 つの書き出しで、映像と音のどちらかの入力が最後に受け取った時刻。映像と音の流れが同じ記録を見て、両方とも止まったかを判定する
+@MainActor final class RecapVideoAppendProgress {
+    /// 最後にどちらかの入力が受け取った時刻。作った時は作った時刻
+    private(set) var lastAppendedAt = ContinuousClock.now
+
+    /// 入力が受け取ったことを記録する
+    func recordAppend() {
+        lastAppendedAt = .now
+    }
+}
+
+/// input に足す append を、受け取られる (true を返す) まで retryInterval ごと (止まったとみなすまでの残りが短い時は残りだけ待って) に試す。
+/// progress の時刻から stallLimit の間、映像と音のどちらの入力も受け取らなければ RecapVideoError.inputStalled を投げる。append が投げたエラー (writer の失敗) と取り消しはそのまま投げる。
+/// AVFoundation の待つ append (PixelBufferReceiver.append(_:with:)・SampleBufferReceiver.append(_:)) は「受け取れる状態になるまで待つ」と説明されているが、
+/// 映像の入力が受け取れる状態 (isReadyForMoreMediaData が true) のまま 60 秒以上待ちから戻らないことがあった (issue #123。Devin の simulator で 20 回中 5〜7 回) ため使わない
+@MainActor func appendRecapVideoSample(input: RecapVideoInput, progress: RecapVideoAppendProgress, retryInterval: Duration, stallLimit: Duration, append: () throws -> Bool) async throws {
+    while try !append() {
+        let stalledDuration = ContinuousClock.now - progress.lastAppendedAt
+        if stalledDuration >= stallLimit {
+            throw RecapVideoError.inputStalled(input: input)
+        }
+        // retryInterval が止まったとみなすまでの残りより長い時 (開発者メニューで変えた時) も、stallLimit を過ぎてから眠り続けないようにする
+        try await Task.sleep(for: min(retryInterval, stallLimit - stalledDuration))
+    }
+    progress.recordAppend()
+}
 
 /// 振り返りのページの並び recapPages のうち、動画に入れるページ。最後のページ (共有のボタンのページ) だけを除く。
 /// 顔を調べている途中の人のページも、振り返りに出ているとおりに入れる
@@ -109,14 +146,15 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
     }
     try writer.start()
     writer.startSession(atSourceTime: .zero)
+    let progress = RecapVideoAppendProgress()
 
     let musicTask = music.map { music in
         Task {
-            try await appendRecapVideoMusic(writer: writer, reader: music.reader, provider: music.provider, receiver: music.receiver)
+            try await appendRecapVideoMusic(writer: writer, reader: music.reader, provider: music.provider, receiver: music.receiver, tuning: tuning, progress: progress)
         }
     }
     do {
-        try await appendRecapVideoFrames(writer: writer, receiver: videoReceiver, attributes: pixelBufferAttributes, pages: pages, tuning: tuning, onProgress: onProgress)
+        try await appendRecapVideoFrames(writer: writer, receiver: videoReceiver, attributes: pixelBufferAttributes, pages: pages, tuning: tuning, progress: progress, onProgress: onProgress)
     } catch {
         // 呼び出し元は書きかけの動画を取り消す (cancelWriting)。足している途中に取り消せない (AVAssetWriter.h) ため、音を足し終えるのを待ってから投げる
         musicTask?.cancel()
@@ -129,7 +167,7 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
 
 /// writer の映像の入力 receiver に、pages を移り変わらせた全部のコマを時刻の順に足す。
 /// 終わる時は途中で失敗・取り消しになった時も receiver を閉じる。閉じないと、writer が続きのコマを待って音を受け取らなくなる
-@MainActor private func appendRecapVideoFrames(writer: AVAssetWriter, receiver: AVAssetWriterInput.PixelBufferReceiver, attributes: CVPixelBufferCreationAttributes, pages: [any RecapPage], tuning: RecapTuning, onProgress: (Double) -> Void) async throws {
+@MainActor private func appendRecapVideoFrames(writer: AVAssetWriter, receiver: AVAssetWriterInput.PixelBufferReceiver, attributes: CVPixelBufferCreationAttributes, pages: [any RecapPage], tuning: RecapTuning, progress: RecapVideoAppendProgress, onProgress: (Double) -> Void) async throws {
     defer {
         if writer.status == .writing {
             receiver.finish()
@@ -147,10 +185,10 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
         let frameTime = CMTime(value: CMTimeValue(frameIndex), timescale: CMTimeScale(framesPerSecond))
         let position = clock.position(now: startDate.addingTimeInterval(Double(frameIndex) / Double(framesPerSecond)), pageDurationSeconds: tuning.pageDurationSeconds)
         if let stillFrame, stillFrame.pageIndex == position.pageIndex {
-            try await receiver.append(stillFrame.pixelBuffer, with: frameTime)
+            try await appendRecapVideoSample(input: .video, progress: progress, retryInterval: .milliseconds(tuning.videoAppendRetryMilliseconds), stallLimit: .seconds(tuning.videoStallLimitSeconds)) { try receiver.appendImmediately(stillFrame.pixelBuffer, with: frameTime) }
         } else {
             let pixelBuffer = try renderRecapVideoFrame(pages: pages, position: position, tuning: tuning, attributes: attributes)
-            try await receiver.append(pixelBuffer, with: frameTime)
+            try await appendRecapVideoSample(input: .video, progress: progress, retryInterval: .milliseconds(tuning.videoAppendRetryMilliseconds), stallLimit: .seconds(tuning.videoStallLimitSeconds)) { try receiver.appendImmediately(pixelBuffer, with: frameTime) }
             if pages[position.pageIndex].isStillAfterMotion, position.elapsedSeconds >= recapMotionFinishedSeconds(tuning: tuning) {
                 stillFrame = (position.pageIndex, pixelBuffer)
             }
@@ -167,7 +205,9 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
     writer: AVAssetWriter,
     reader: AVAssetReader,
     provider: AVAssetReaderOutput.Provider<CMReadySampleBuffer<CMSampleBuffer.DynamicContent>>,
-    receiver: AVAssetWriterInput.SampleBufferReceiver
+    receiver: AVAssetWriterInput.SampleBufferReceiver,
+    tuning: RecapTuning,
+    progress: RecapVideoAppendProgress
 ) async throws {
     defer {
         if writer.status == .writing {
@@ -178,11 +218,14 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
     while let sampleBuffer = try await provider.next() {
         try Task.checkCancellation()
         // 書き手が失敗した (例: コマを書けない大きさで、映像の入力が先に失敗した) 後に音を足すと、MediaToolbox の中で落ちる
-        // (assetWriter_finishBuildingAudioTrackWithSourceFormatDescription で EXC_BAD_ACCESS。issue #125 で Devin が取ったスタック)
-        guard writer.status == .writing else {
-            throw writer.error ?? RecapVideoError.writeFailed
+        // (assetWriter_finishBuildingAudioTrackWithSourceFormatDescription で EXC_BAD_ACCESS。issue #125 で Devin が取ったスタック)。
+        // 受け取れるまで試し直す間にも書き手が失敗しうるため、試すたびに確かめる
+        try await appendRecapVideoSample(input: .audio, progress: progress, retryInterval: .milliseconds(tuning.videoAppendRetryMilliseconds), stallLimit: .seconds(tuning.videoStallLimitSeconds)) {
+            guard writer.status == .writing else {
+                throw writer.error ?? RecapVideoError.writeFailed
+            }
+            return try receiver.appendImmediately(sampleBuffer)
         }
-        try await receiver.append(sampleBuffer)
     }
 }
 

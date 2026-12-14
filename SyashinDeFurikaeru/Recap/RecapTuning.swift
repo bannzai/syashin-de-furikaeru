@@ -80,6 +80,10 @@ nonisolated struct RecapTuning: Codable, Equatable, Sendable {
     var videoFramesPerSecond: Int
     /// 振り返りの動画の終わりで、曲の大きさを 0 まで下げるのにかける秒数。0 なら下げずに終わる
     var videoMusicFadeOutSeconds: Double
+    /// 動画の書き出しで、映像と音の入力が受け取れるかを試し直す間隔 (ミリ秒)
+    var videoAppendRetryMilliseconds: Double
+    /// 動画の書き出しで、映像と音のどちらの入力も受け取らないまま、止まったとみなすまでの秒数
+    var videoStallLimitSeconds: Double
 }
 
 /// 月ごとの写真のページ (ページ 2) の、月ごとの枚数の見せ方
@@ -186,6 +190,10 @@ extension RecapTuning {
         // 30: ページのいちばん長い動き (countUpSeconds) が 36 コマになり、なめらかに見える見当。60 にすると描くコマが 2 倍になり、書き出しを待つ時間が延びる
         videoFramesPerSecond: 30,
         // 2: 曲が途中で急に切れて聞こえない見当で、最後の 1 ページ (pageDurationSeconds) の中に収まる長さ。実機で聴いて決め直す
-        videoMusicFadeOutSeconds: 2
+        videoMusicFadeOutSeconds: 2,
+        // 1: 5 ミリ秒では 150 秒の動画の書き出しが約 1 秒から約 4.3 秒に延び、1 ミリ秒では約 1.8〜2.0 秒だった (issue #123。Devin の simulator)。短いほど待ちが減り、試す回数が増える
+        videoAppendRetryMilliseconds: 1,
+        // 10: 1 コマを描いて足すのにかかる時間 (simulator で 150 秒の動画の 4,500 コマを約 1〜2 秒で書いた。issue #123) より十分長く、止まった時に利用者を待たせる時間として長すぎない
+        videoStallLimitSeconds: 10
     )
 }

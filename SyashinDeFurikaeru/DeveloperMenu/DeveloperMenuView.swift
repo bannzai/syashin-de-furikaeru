@@ -113,6 +113,10 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Video frames per second", value: $tuning.videoFramesPerSecond, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_video_frames_per_second", minimum: 1)
                 // ja: 動画の終わりで音を小さくする秒数
                 numberField(titleKey: "Video music fade out (s)", value: $tuning.videoMusicFadeOutSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_video_music_fade_out_seconds", minimum: 0)
+                // ja: 動画の書き出しで入力を試し直す間隔 (ミリ秒)
+                numberField(titleKey: "Video append retry (ms)", value: $tuning.videoAppendRetryMilliseconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_video_append_retry_milliseconds", minimum: 0)
+                // ja: 動画の書き出しが止まったとみなす秒数
+                numberField(titleKey: "Video stall limit (s)", value: $tuning.videoStallLimitSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_video_stall_limit_seconds", minimum: 1)
                 // ja: 既定に戻す
                 Button("Reset to defaults", role: .destructive) {
                     removeSavedRecapTuning(userDefaults: .standard)

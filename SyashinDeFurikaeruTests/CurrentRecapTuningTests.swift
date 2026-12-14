@@ -47,7 +47,9 @@ struct CurrentRecapTuningTests {
         exportPixelWidth: 540,
         exportPixelHeight: 960,
         videoFramesPerSecond: 10,
-        videoMusicFadeOutSeconds: 0.5
+        videoMusicFadeOutSeconds: 0.5,
+        videoAppendRetryMilliseconds: 5,
+        videoStallLimitSeconds: 30
     )
 
     @Test func changedTuningDiffersFromStandardInEveryValue() {
@@ -89,6 +91,8 @@ struct CurrentRecapTuningTests {
         #expect(changedTuning.exportPixelHeight != RecapTuning.standard.exportPixelHeight)
         #expect(changedTuning.videoFramesPerSecond != RecapTuning.standard.videoFramesPerSecond)
         #expect(changedTuning.videoMusicFadeOutSeconds != RecapTuning.standard.videoMusicFadeOutSeconds)
+        #expect(changedTuning.videoAppendRetryMilliseconds != RecapTuning.standard.videoAppendRetryMilliseconds)
+        #expect(changedTuning.videoStallLimitSeconds != RecapTuning.standard.videoStallLimitSeconds)
     }
 
     @Test func returnsStandardWhenNothingIsSaved() {

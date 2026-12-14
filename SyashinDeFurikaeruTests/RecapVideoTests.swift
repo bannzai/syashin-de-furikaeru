@@ -403,4 +403,61 @@ struct RecapVideoTests {
             #expect(images[0] == images[1], "ページ \(pageIndex + 1)")
         }
     }
+
+    /// 入力がずっと受け取らない時は、stallLimit を過ぎたところで止まったことと止まった入力を投げ、待ち続けない (issue #123)
+    @Test func neverAcceptingInputThrowsStalledAfterLimit() async {
+        let start = ContinuousClock.now
+        await #expect(throws: RecapVideoError.inputStalled(input: .video)) {
+            try await appendRecapVideoSample(input: .video, progress: RecapVideoAppendProgress(), retryInterval: .milliseconds(1), stallLimit: .milliseconds(200)) { false }
+        }
+        let elapsed = ContinuousClock.now - start
+        #expect(elapsed >= .milliseconds(200))
+        #expect(elapsed < .seconds(5))
+    }
+
+    /// 試し直す間隔が stallLimit より長くても、stallLimit を過ぎたところで止まったことを投げ、間隔の分だけ待ち続けない
+    @Test func retryIntervalLongerThanStallLimitStillThrowsAfterLimit() async {
+        let start = ContinuousClock.now
+        await #expect(throws: RecapVideoError.inputStalled(input: .audio)) {
+            try await appendRecapVideoSample(input: .audio, progress: RecapVideoAppendProgress(), retryInterval: .seconds(60), stallLimit: .milliseconds(200)) { false }
+        }
+        #expect(ContinuousClock.now - start < .seconds(5))
+    }
+
+    /// 入力が受け取るまで試し直し、受け取った時刻を記録する
+    @Test func retriesUntilInputAccepts() async throws {
+        let progress = RecapVideoAppendProgress()
+        let createdAt = progress.lastAppendedAt
+        var attemptCount = 0
+        try await appendRecapVideoSample(input: .audio, progress: progress, retryInterval: .milliseconds(1), stallLimit: .seconds(10)) {
+            attemptCount += 1
+            return attemptCount == 3
+        }
+        #expect(attemptCount == 3)
+        #expect(progress.lastAppendedAt > createdAt)
+    }
+
+    /// 片方の入力が stallLimit より長く待っても、その間にもう片方の入力が受け取り続けていれば、止まったとみなさない (音の入力は、映像が追いつくまで受け取らない)
+    @Test func waitingInputIsNotStalledWhileOtherInputAccepts() async throws {
+        let progress = RecapVideoAppendProgress()
+        let otherInput = Task {
+            while !Task.isCancelled {
+                progress.recordAppend()
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        defer { otherInput.cancel() }
+        let start = ContinuousClock.now
+        // 1 秒: 並行して動く書き出しのテストが MainActor を占める時間 (1 コマを描く間。1 ミリ秒未満) より十分長くし、記録の間隔 20 ミリ秒で誤って止まったとみなさないようにする
+        try await appendRecapVideoSample(input: .audio, progress: progress, retryInterval: .milliseconds(1), stallLimit: .seconds(1)) {
+            ContinuousClock.now - start >= .milliseconds(2_500)
+        }
+    }
+
+    /// 入力に足す処理が投げたエラー (writer の失敗) は、止まったことに替えずにそのまま投げる
+    @Test func appendErrorIsThrownAsIs() async {
+        await #expect(throws: RecapVideoError.writeFailed) {
+            try await appendRecapVideoSample(input: .video, progress: RecapVideoAppendProgress(), retryInterval: .milliseconds(1), stallLimit: .seconds(10)) { throw RecapVideoError.writeFailed }
+        }
+    }
 }
