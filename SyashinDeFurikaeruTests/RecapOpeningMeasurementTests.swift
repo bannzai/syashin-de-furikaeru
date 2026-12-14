@@ -116,12 +116,12 @@ struct RecapOpeningMeasurementTests {
         #expect(faceLoads.withLock { $0 } == 1)
     }
 
-    /// memories と otherMemories が、中身を見た結果と見つけた顔のどちらも同じ置き場を指しているか
     /// 置き場の組に覚えさせる写真 p0
     private nonisolated var measuredPhoto: LibraryPhoto {
         LibraryPhoto(localIdentifier: "p0", creationDate: Date(timeIntervalSince1970: 0), isFavorite: false, isScreenshot: false)
     }
 
+    /// memories と otherMemories が、中身を見た結果と見つけた顔のどちらも同じ置き場を指しているか
     private nonisolated func isSameMemories(memories: RecapOpeningMeasurementMemories, otherMemories: RecapOpeningMeasurementMemories) -> Bool {
         memories.photoContentAnalyses === otherMemories.photoContentAnalyses && memories.faces === otherMemories.faces
     }

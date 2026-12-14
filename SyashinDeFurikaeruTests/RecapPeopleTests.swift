@@ -573,6 +573,36 @@ struct RecapPeopleTests {
         #expect(progresses.withLock { $0.allSatisfy { $0.totalPhotoCount == 40 } })
     }
 
+    /// 調べた枚数が倍にならなくても、前の束ね直しから recapPeopleRegroupMinimumIntervalSeconds 秒たてば、そこまでに見つけた顔で束ねた人を渡す。
+    /// 10 枚は最初に束ね直す 16 枚に届かないため、最後より前の結果は時間で束ね直したものだけになる。5 枚目を調べるのに 1 秒より長くかかる
+    @Test func loadRecapPeoplePassesPartialPeopleAfterRegroupInterval() async {
+        let detectedCount = Mutex(0)
+        let updates = Mutex<[[Int]]>([])
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = 1
+        let people = await loadRecapPeople(
+            photos: (1...10).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: tuning,
+            detectFaces: { identifier in
+                if detectedCount.withLock({ count in
+                    count += 1
+                    return count
+                }) == 5 {
+                    try? await Task.sleep(for: .seconds(recapPeopleRegroupMinimumIntervalSeconds + 0.1))
+                }
+                return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
+            },
+            loadFaceImage: { _ in nil },
+            onPeople: { people in updates.withLock { $0.append(people.map(\.photoCount)) } }
+        )
+        #expect(people == [RecapPerson(photoCount: 10, faceImage: nil)])
+        // テストを動かす端末が遅く、5 枚目より前にも 1 秒たった時は、その枚数の結果も増える
+        #expect(updates.withLock { $0 }.dropLast().contains([5]))
+        #expect(updates.withLock { $0 }.last == [10])
+    }
+
     /// 調べる順によらず、顔を撮った順に並べて束ねる (いちばん大きい顔が同じ大きさで並んだ時に、撮った順で先の写真の顔を切り抜く)。
     /// 撮った順で 1 番目の写真 p0 には顔が無く、調べる順は p0 → p2 → p1 → p3 になる
     @Test func loadRecapPeopleGroupsFacesInTakenOrder() async {
