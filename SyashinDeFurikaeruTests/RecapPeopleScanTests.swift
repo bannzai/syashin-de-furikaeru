@@ -248,6 +248,49 @@ struct RecapPeopleScanTests {
         #expect(scan.people?.first?.faceImage != nil)
     }
 
+    /// 調べ終えて誰もいなかった回に調べ損ねた写真があった時は、同じ写真で start を呼び直すと、調べ終えた空の結果を残さず people を nil に戻す
+    /// (調べ直している間に人のページが「顔が見つからなかった」を出し続けず、「顔を探しています」と途中の結果を出すため。前に調べ終えた人を残す側は startKeepsFinishedPeopleWhileRetrying)
+    @Test func startDoesNotKeepEmptyFinishedPeopleWhileRetrying() async {
+        let failsP0 = Mutex(true)
+        let blocksP0 = Mutex(false)
+        let store = PhotoFacesStore(fileURL: nil)
+        let scan = RecapPeopleScan()
+        let start = {
+            scan.start(
+                photos: self.photos(count: 3), year: 2026, tuning: self.sequentialTuning,
+                detectFaces: { identifier in
+                    try await store.faces(assetLocalIdentifier: identifier) { identifier in
+                        guard identifier == "p0" else { return [] }
+                        while blocksP0.withLock({ $0 }) {
+                            try? await Task.sleep(for: .milliseconds(10))
+                        }
+                        if failsP0.withLock({ $0 }) {
+                            throw CocoaError(.fileReadUnknown)
+                        }
+                        return [self.samePersonFace(assetLocalIdentifier: identifier)]
+                    }
+                },
+                photoFacesStore: store,
+                loadFaceImage: { _ in nil },
+                timingRecorder: nil
+            )
+        }
+        start()
+        #expect(await waitUntil { scan.isFinished })
+        #expect(scan.people == [])
+        #expect(scan.progress?.failedPhotoCount == 1)
+
+        failsP0.withLock { $0 = false }
+        blocksP0.withLock { $0 = true }
+        start()
+        #expect(!scan.isFinished)
+        #expect(scan.people == nil)
+
+        blocksP0.withLock { $0 = false }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(scan.progress?.failedPhotoCount == 0)
+    }
+
     /// 調整する値が変わったら、前の結果を消して調べ直す (開発者メニューで値を変えた時に、前の値の人を残さないため)
     @Test func startWithChangedTuningRescans() async {
         let scan = RecapPeopleScan()

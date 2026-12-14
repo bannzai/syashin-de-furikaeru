@@ -21,7 +21,7 @@ import UIKit
     @ObservationIgnored private var scanningInput: (photos: [LibraryPhoto], year: Int, tuning: RecapTuning)?
     /// people に入っている、調べ終えた結果を求めた写真と年と調整する値。調べ終えた結果が無い時は nil
     @ObservationIgnored private var finishedInput: (photos: [LibraryPhoto], year: Int, tuning: RecapTuning)?
-    /// 進めている処理が、finishedInput と同じ写真と年と調整する値の調べ直しか。true の間は途中の結果を people に入れない (前に調べ終えた全部の結果を、途中の少ない人数で置き換えないため)
+    /// 進めている処理が、finishedInput と同じ写真と年と調整する値の調べ直しで、前に調べ終えた結果に 1 人以上いるか。true の間は途中の結果を people に入れない (前に調べ終えた全部の結果を、途中の少ない人数で置き換えないため)
     @ObservationIgnored private var keepsPeopleUntilFinished = false
     /// start で調べ直した回数。取り消した前の処理が遅れて書く結果を見分けて捨てるために使う
     @ObservationIgnored private var generation = 0
@@ -50,7 +50,8 @@ import UIKit
 
     /// photos (year 年の写真の一覧) の顔を loadRecapPeople で調べ始める。同じ写真と年と調整する値で調べている (か調べ損ねた写真も切り抜きの無い人も無しに調べ終えた) 時は何もしない (冪等)。
     /// 違う時は、進めている処理を取り消し、結果を消してから調べ直す。
-    /// 調べ終えた回に調べ損ねた写真 (detectFaces が投げた写真) か切り抜きを読めなかった人 (loadFaceImage が nil を返した人) があった時は、調べ終えた結果を残したまま調べ直し、調べ終えた時に置き換える
+    /// 調べ終えた回に調べ損ねた写真 (detectFaces が投げた写真) か切り抜きを読めなかった人 (loadFaceImage が nil を返した人) があった時は、調べ終えた結果を残したまま調べ直し、調べ終えた時に置き換える。
+    /// 調べ終えて誰もいなかった時は結果を残さず、初めて調べる時と同じく途中の結果を入れる (調べ直している間に「顔が見つからなかった」を出し続けないため)
     /// (写真の読み出しの一時的な失敗で、アプリを開き直すまでその写真の人が欠けたままや丸を色で塗ったままにしないため。調べ終えた写真は photoFacesStore が覚えていて読み直さず、切り抜きは読み直す。
     /// 切り抜きを読めない状態が続く間 (通信できない間の iCloud にだけある写真等) は、start を呼ぶたびに調べ直すが、人のページは前の結果のまま変わらない)。
     /// 調べ始める前に photoFacesStore を photos と調整する値の版に合わせて整え、調べている間は photoFacesSaveIntervalPhotoCount 枚ごとと調べ終えた時に保存する
@@ -75,8 +76,9 @@ import UIKit
         task?.cancel()
         generation += 1
         scanningInput = (photos, year, tuning)
-        // 調べ終えた結果が無い時は、残す結果が無いため false (途中の結果を入れる)
-        keepsPeopleUntilFinished = finishedInput.map { $0.photos == photos && $0.year == year && $0.tuning == tuning } ?? false
+        // 調べ終えた結果が無い時と、調べ終えて誰もいなかった時は、残す人がいないため false (途中の結果を入れ、人のページは誰か見つかるまで「顔を探しています」を出す)
+        keepsPeopleUntilFinished =
+            people?.isEmpty == false && finishedInput.map { $0.photos == photos && $0.year == year && $0.tuning == tuning } ?? false
         if !keepsPeopleUntilFinished {
             people = nil
             finishedInput = nil
