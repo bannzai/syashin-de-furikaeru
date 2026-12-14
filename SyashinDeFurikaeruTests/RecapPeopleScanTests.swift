@@ -213,4 +213,45 @@ struct RecapPeopleScanTests {
         }
         #expect(recorder.recorded.sorted() == ["p0", "p1", "p2"])
     }
+
+    /// 調べている間も photoFacesSaveIntervalPhotoCount 枚を調べるごとに保存する (アプリが途中で終わっても、次に開いた時に調べ直す枚数を減らすため)。
+    /// その枚数を調べ終えた後の 1 枚を調べ始めた所で、調べ終える前にファイルができているかを見る
+    @Test func facesAreSavedWhileScanning() async {
+        let fileURL = FileManager.default.temporaryDirectory.appending(path: "RecapPeopleScanTests-\(UUID().uuidString)/faces.plist", directoryHint: .notDirectory)
+        let store = PhotoFacesStore(fileURL: fileURL)
+        let detectedCount = Mutex(0)
+        let savedBeforeFinishing = Mutex<Bool?>(nil)
+        let scan = RecapPeopleScan()
+        scan.start(
+            photos: (0...photoFacesSaveIntervalPhotoCount).map { index in
+                LibraryPhoto(
+                    localIdentifier: "p\(index)",
+                    creationDate: recapCalendar.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 12, minute: index))!,
+                    isFavorite: false,
+                    isScreenshot: false
+                )
+            },
+            year: 2026, tuning: sequentialTuning,
+            detectFaces: { identifier in
+                (try? await store.faces(assetLocalIdentifier: identifier) { identifier in
+                    if detectedCount.withLock({ count in
+                        count += 1
+                        return count
+                    }) == photoFacesSaveIntervalPhotoCount + 1 {
+                        let deadline = ContinuousClock.now + .seconds(5)
+                        while !FileManager.default.fileExists(atPath: fileURL.path()), ContinuousClock.now < deadline {
+                            try? await Task.sleep(for: .milliseconds(10))
+                        }
+                        savedBeforeFinishing.withLock { $0 = FileManager.default.fileExists(atPath: fileURL.path()) }
+                    }
+                    return []
+                }) ?? []
+            },
+            photoFacesStore: store,
+            loadFaceImage: { _ in nil },
+            timingRecorder: nil
+        )
+        #expect(await waitUntil { scan.isFinished })
+        #expect(savedBeforeFinishing.withLock { $0 } == true)
+    }
 }
