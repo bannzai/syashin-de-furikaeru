@@ -80,12 +80,12 @@ struct PeoplePageMeasurementTests {
         let year = recapCalendar.component(.year, from: .now)
         let photos = await PhotoKitLibrary().photos(year: year, calendar: recapCalendar)
         var runs: [PeopleScanMeasurement] = []
-        for (index, run) in ["first", "relaunch"].enumerated() {
+        for run in ["first", "relaunch"] {
             runs.append(
                 try await measurePeopleScan(
                     photos: photos, year: year, tuning: tuning, store: PhotoFacesStore(fileURL: storeURL), directory: directory, fileName: "\(label)-\(run)",
-                    // 開き直した回は、最初の回が保存した結果を読む。読めているかは、調べた写真が 1 枚も読み直されないことで見る
-                    expectsNoImageLoads: index == 1
+                    // 開き直した回は、最初の回が保存した結果を読む。読めているかは、読み直した写真が、最初の回に調べられなかった写真だけであることで見る
+                    expectedImageLoadCount: runs.last?.failedPhotoCount
                 ))
         }
         try JSONEncoder().encode(
@@ -98,9 +98,9 @@ struct PeoplePageMeasurementTests {
 
     /// store を使う RecapPeopleScan で photos の顔を調べ、1 人目が出るまでと調べ終えるまでの秒数・写真 1 枚ごとの段の秒数・人のページの絵を返す。
     /// 人のページの絵は、1 人目が出た時と調べ終えた時の人を、顔の切り抜きを使わずに (丸を色で塗って) directory に fileName の名前で書く。
-    /// expectsNoImageLoads の時は、写真を 1 枚も読まなかったことを確かめる
+    /// expectedImageLoadCount がある時は、読んだ写真がその枚数だったことを確かめる
     private func measurePeopleScan(
-        photos: [LibraryPhoto], year: Int, tuning: RecapTuning, store: PhotoFacesStore, directory: URL, fileName: String, expectsNoImageLoads: Bool
+        photos: [LibraryPhoto], year: Int, tuning: RecapTuning, store: PhotoFacesStore, directory: URL, fileName: String, expectedImageLoadCount: Int?
     ) async throws -> PeopleScanMeasurement {
         let recorder = RecapTimingRecorder()
         recorder.start()
@@ -144,8 +144,8 @@ struct PeoplePageMeasurementTests {
                 tuning: .standard, directory: directory, fileName: "people-page-\(fileName)-\(stage).png")
         }
         let stageTimings = recapStageTimings(intervals: recorder.snapshot.intervals)
-        if expectsNoImageLoads {
-            #expect(!stageTimings.contains { $0.stage == .faceImage })
+        if let expectedImageLoadCount {
+            #expect(stageTimings.first { $0.stage == .faceImage }?.count ?? 0 == expectedImageLoadCount)
         }
         return PeopleScanMeasurement(
             firstPeopleSeconds: firstPeople?.seconds,
