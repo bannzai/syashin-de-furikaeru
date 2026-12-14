@@ -50,6 +50,12 @@ jobs:
               -testLanguage "$language" \
               CODE_SIGNING_ALLOWED=NO
           done
+          # RecapScreenshotTests は画面が 402 × 874 ポイントでない simulator では流れない。CI の simulator を変えて撮れなくなった時にここで落とす
+          # 7: RecapScreenshotTests が言語ごとに撮る画面の数
+          for language in ja en; do
+            count=$(find "$HOME/Library/Developer/CoreSimulator/Devices/$SIMULATOR_UDID" -path "*recap-screenshots/$language/*.png" | wc -l | tr -d ' ')
+            [ "$count" -eq 7 ] || { echo "::error::recap-screenshots/$language の PNG が $count 枚 (7 枚のはず)"; exit 1; }
+          done
       - name: 振り返りのページの画像を集める
         # RecapPageSnapshotTests が simulator の一時フォルダに書き出した見本の振り返りのページの画像を、見た目の確認のために artifact に上げる
         if: always()

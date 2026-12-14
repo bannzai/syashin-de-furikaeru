@@ -28,8 +28,16 @@ private func recapScreenshotStartDate(pageIndex: Int, now: Date, tuning: RecapTu
 struct RecapScreenshotTests {
     /// 3,482 枚の見本の振り返りの 7 つのページ (撮った枚数・月ごと・行った場所・一緒に写った人・月のハイライト・殿堂入り・最後の共有のページ) を、
     /// 動きが終わった時の振り返りの画面にして、window の大きさの 3 倍のピクセルの不透明な PNG に書き出す。
-    /// CI の simulator (iPhone 17、402 × 874 ポイント) では 1206 × 2622 ピクセルで、App Store の「iPhone with Dynamic Island (medium display)」の大きさ
-    @Test func writesRecapScreenshots() async throws {
+    /// CI の simulator (iPhone 17、402 × 874 ポイント) では 1206 × 2622 ピクセルで、App Store の「iPhone with Dynamic Island (medium display)」の大きさ。
+    /// 画面が 402 × 874 ポイントでない simulator (make test で選んだほかの機種) では流さない。CI は撮った PNG が言語ごとに 7 枚あることを確かめ、流れなかった時に落ちる
+    @Test(
+        .enabled("App Store の決まりの大きさ (1206 × 2622) で撮れる、画面が 402 × 874 ポイントの simulator だけで撮る") {
+            await MainActor.run {
+                UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.size }.first == CGSize(width: 402, height: 874)
+            }
+        }
+    )
+    func writesRecapScreenshots() async throws {
         registerRecapFonts()
         // 3,482: 見本の振り返りの大きさの 1 つ (RecapPageSnapshotTests) で、12 か月すべてに写真があり、全部の種類のページが出る
         let isJapanese = Bundle.main.preferredLocalizations.first == "ja"
