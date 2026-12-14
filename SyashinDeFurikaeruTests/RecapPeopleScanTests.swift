@@ -316,12 +316,13 @@ struct RecapPeopleScanTests {
         }
     }
 
-    /// scan に、顔の無い 3 枚の写真を調べ始めさせる。detectFaces は released が true になるまで返さない
-    private func startThreePhotos(scan: RecapPeopleScan, released: Mutex<Bool>) {
+    /// scan に、顔の無い 3 枚の写真を調べ始めさせる。detectFaces は isReleased が true を返すまで返さない
+    /// (Mutex は複製できず、引数で受けて逃げるクロージャに入れられないため、読み方を関数で受ける)
+    private func startThreePhotos(scan: RecapPeopleScan, isReleased: @escaping @Sendable () -> Bool) {
         scan.start(
             photos: photos(count: 3), year: 2026, tuning: sequentialTuning,
             detectFaces: { _ in
-                while !released.withLock({ $0 }), !Task.isCancelled {
+                while !isReleased(), !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(10))
                 }
                 return []
@@ -337,7 +338,7 @@ struct RecapPeopleScanTests {
         let recorder = BackgroundTimeRecorder()
         let released = Mutex(false)
         let scan = recorder.scan(lowPowerMode: false)
-        startThreePhotos(scan: scan, released: released)
+        startThreePhotos(scan: scan, isReleased: { released.withLock { $0 } })
         #expect(recorder.requestedCount.withLock { $0 } == 1)
         #expect(recorder.returnedIdentifiers.withLock { $0 }.isEmpty)
         released.withLock { $0 = true }
@@ -349,7 +350,7 @@ struct RecapPeopleScanTests {
     @Test func backgroundTimeIsNotRequestedInLowPowerMode() async {
         let recorder = BackgroundTimeRecorder()
         let scan = recorder.scan(lowPowerMode: true)
-        startThreePhotos(scan: scan, released: Mutex(true))
+        startThreePhotos(scan: scan, isReleased: { true })
         #expect(await waitUntil { scan.isFinished })
         #expect(recorder.requestedCount.withLock { $0 } == 0)
         #expect(recorder.returnedIdentifiers.withLock { $0 }.isEmpty)
@@ -361,7 +362,7 @@ struct RecapPeopleScanTests {
         let recorder = BackgroundTimeRecorder()
         let released = Mutex(false)
         let scan = recorder.scan(lowPowerMode: false)
-        startThreePhotos(scan: scan, released: released)
+        startThreePhotos(scan: scan, isReleased: { released.withLock { $0 } })
         recorder.expiration.withLock { $0 }?()
         #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
         released.withLock { $0 = true }
@@ -375,7 +376,7 @@ struct RecapPeopleScanTests {
         let recorder = BackgroundTimeRecorder()
         let released = Mutex(false)
         let scan = recorder.scan(lowPowerMode: false)
-        startThreePhotos(scan: scan, released: released)
+        startThreePhotos(scan: scan, isReleased: { released.withLock { $0 } })
         scan.returnBackgroundTimeInLowPowerMode()
         #expect(recorder.returnedIdentifiers.withLock { $0 }.isEmpty)
         recorder.isLowPowerMode.withLock { $0 = true }
