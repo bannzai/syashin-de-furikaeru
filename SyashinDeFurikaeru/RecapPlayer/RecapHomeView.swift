@@ -299,7 +299,7 @@ struct RecapHomeView: View {
             return
         }
         // 写真へのアクセスを許可された直後のために、ここでも顔を調べ始める (この画面が出た時から同じ写真で調べていれば続ける。
-        // 調べ終えた回に調べ損ねた写真か切り抜きの無い人があれば、人のページを前の結果のままにして調べ直す。RecapPeopleScan.start)
+        // 調べ終えた回に調べ損ねた写真か切り抜きの無い人があれば調べ直す。前の結果に 1 人以上いれば、人のページは前の結果のまま。RecapPeopleScan.start)
         if isOnScreen {
             startPeopleScan(photos: photos)
         }

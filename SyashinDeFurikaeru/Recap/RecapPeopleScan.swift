@@ -9,7 +9,7 @@ import UIKit
 /// @Observable のクラスにするのは、調べている処理が書く途中の結果を、開いている振り返りの人のページが読んで描き直すため (SwiftUI の画面の状態として持つ)
 @MainActor @Observable final class RecapPeopleScan {
     /// 人のページに並べる人 (写真の多い順)。調べている間に 1 人も決まっていない時 (調べ始める前を含む) は nil で、決まった人がいれば途中の結果を入れる。
-    /// 調べ終えた時は、誰もいなくても空の配列。同じ写真と年と調整する値で調べ直している間は、前に調べ終えた結果のまま
+    /// 調べ終えた時は、誰もいなくても空の配列。同じ写真と年と調整する値で調べ直している間は、前に調べ終えた結果に 1 人以上いれば前の結果のまま (誰もいなかった時は nil に戻して途中の結果を入れる)
     private(set) var people: [RecapPerson]?
     /// 今の写真と調整する値で、全部の写真を調べ終えたか
     private(set) var isFinished = false
@@ -50,10 +50,10 @@ import UIKit
 
     /// photos (year 年の写真の一覧) の顔を loadRecapPeople で調べ始める。同じ写真と年と調整する値で調べている (か調べ損ねた写真も切り抜きの無い人も無しに調べ終えた) 時は何もしない (冪等)。
     /// 違う時は、進めている処理を取り消し、結果を消してから調べ直す。
-    /// 調べ終えた回に調べ損ねた写真 (detectFaces が投げた写真) か切り抜きを読めなかった人 (loadFaceImage が nil を返した人) があった時は、調べ終えた結果を残したまま調べ直し、調べ終えた時に置き換える。
-    /// 調べ終えて誰もいなかった時は結果を残さず、初めて調べる時と同じく途中の結果を入れる (調べ直している間に「顔が見つからなかった」を出し続けないため)
+    /// 調べ終えた回に調べ損ねた写真 (detectFaces が投げた写真) か切り抜きを読めなかった人 (loadFaceImage が nil を返した人) があった時は、調べ終えた結果を残したまま調べ直し、調べ終えた時に置き換える
     /// (写真の読み出しの一時的な失敗で、アプリを開き直すまでその写真の人が欠けたままや丸を色で塗ったままにしないため。調べ終えた写真は photoFacesStore が覚えていて読み直さず、切り抜きは読み直す。
     /// 切り抜きを読めない状態が続く間 (通信できない間の iCloud にだけある写真等) は、start を呼ぶたびに調べ直すが、人のページは前の結果のまま変わらない)。
+    /// 調べ終えて誰もいなかった時は結果を残さず、初めて調べる時と同じく途中の結果を入れる (調べ直している間に「顔が見つからなかった」を出し続けないため)。
     /// 調べ始める前に photoFacesStore を photos と調整する値の版に合わせて整え、調べている間は photoFacesSaveIntervalPhotoCount 枚ごとと調べ終えた時に保存する
     /// (detectFaces が photoFacesStore に覚えた写真は読み直さない。アプリを開き直した時も保存した写真は読み直さない)。
     /// 調べている間は、アプリが裏に回っても OS が許す間 (UIApplication.beginBackgroundTask。数十秒の見込みで、長さは OS が決める) 調べ続ける。
@@ -163,7 +163,7 @@ import UIKit
     }
 
     /// generation の回の途中の結果 people を入れる。1 人も決まっていない途中の結果は入れない (人のページは、まだ 1 人も決まっていない間だけ探していることを書くため)。
-    /// 取り消した前の回の値と、同じ写真で調べ直している回 (keepsPeopleUntilFinished) の値は捨てる
+    /// 取り消した前の回の値と、前に調べ終えた人を残して同じ写真で調べ直している回 (keepsPeopleUntilFinished) の値は捨てる
     private func receive(people: [RecapPerson], generation: Int) {
         guard generation == self.generation, !keepsPeopleUntilFinished, !people.isEmpty else { return }
         self.people = people
