@@ -215,7 +215,15 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
     }
     while let sampleBuffer = try await provider.next() {
         try Task.checkCancellation()
-        try await appendRecapVideoSample(input: .audio, progress: progress, retryInterval: .milliseconds(tuning.videoAppendRetryMilliseconds), stallLimit: .seconds(tuning.videoStallLimitSeconds)) { try receiver.appendImmediately(sampleBuffer) }
+        // 書き手が失敗した (例: コマを書けない大きさで、映像の入力が先に失敗した) 後に音を足すと、MediaToolbox の中で落ちる
+        // (assetWriter_finishBuildingAudioTrackWithSourceFormatDescription で EXC_BAD_ACCESS。issue #125 で Devin が取ったスタック)。
+        // 受け取れるまで試し直す間にも書き手が失敗しうるため、試すたびに確かめる
+        try await appendRecapVideoSample(input: .audio, progress: progress, retryInterval: .milliseconds(tuning.videoAppendRetryMilliseconds), stallLimit: .seconds(tuning.videoStallLimitSeconds)) {
+            guard writer.status == .writing else {
+                throw writer.error ?? RecapVideoError.writeFailed
+            }
+            return try receiver.appendImmediately(sampleBuffer)
+        }
     }
 }
 
