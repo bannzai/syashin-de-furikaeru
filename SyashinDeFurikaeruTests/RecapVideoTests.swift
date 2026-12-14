@@ -415,6 +415,15 @@ struct RecapVideoTests {
         #expect(elapsed < .seconds(5))
     }
 
+    /// 試し直す間隔が stallLimit より長くても、stallLimit を過ぎたところで止まったことを投げ、間隔の分だけ待ち続けない
+    @Test func retryIntervalLongerThanStallLimitStillThrowsAfterLimit() async {
+        let start = ContinuousClock.now
+        await #expect(throws: RecapVideoError.inputStalled(input: .audio)) {
+            try await appendRecapVideoSample(input: .audio, progress: RecapVideoAppendProgress(), retryInterval: .seconds(60), stallLimit: .milliseconds(200)) { false }
+        }
+        #expect(ContinuousClock.now - start < .seconds(5))
+    }
+
     /// 入力が受け取るまで試し直し、受け取った時刻を記録する
     @Test func retriesUntilInputAccepts() async throws {
         let progress = RecapVideoAppendProgress()

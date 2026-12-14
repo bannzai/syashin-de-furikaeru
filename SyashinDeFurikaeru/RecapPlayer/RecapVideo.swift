@@ -69,16 +69,18 @@ private nonisolated let recapVideoAudioChannelCount = 2
     }
 }
 
-/// input に足す append を、受け取られる (true を返す) まで retryInterval ごとに試す。
+/// input に足す append を、受け取られる (true を返す) まで retryInterval ごと (止まったとみなすまでの残りが短い時は残りだけ待って) に試す。
 /// progress の時刻から stallLimit の間、映像と音のどちらの入力も受け取らなければ RecapVideoError.inputStalled を投げる。append が投げたエラー (writer の失敗) と取り消しはそのまま投げる。
 /// AVFoundation の待つ append (PixelBufferReceiver.append(_:with:)・SampleBufferReceiver.append(_:)) は「受け取れる状態になるまで待つ」と説明されているが、
 /// 映像の入力が受け取れる状態 (isReadyForMoreMediaData が true) のまま 60 秒以上待ちから戻らないことがあった (issue #123。Devin の simulator で 20 回中 5〜7 回) ため使わない
 @MainActor func appendRecapVideoSample(input: RecapVideoInput, progress: RecapVideoAppendProgress, retryInterval: Duration, stallLimit: Duration, append: () throws -> Bool) async throws {
     while try !append() {
-        if ContinuousClock.now - progress.lastAppendedAt >= stallLimit {
+        let stalledDuration = ContinuousClock.now - progress.lastAppendedAt
+        if stalledDuration >= stallLimit {
             throw RecapVideoError.inputStalled(input: input)
         }
-        try await Task.sleep(for: retryInterval)
+        // retryInterval が止まったとみなすまでの残りより長い時 (開発者メニューで変えた時) も、stallLimit を過ぎてから眠り続けないようにする
+        try await Task.sleep(for: min(retryInterval, stallLimit - stalledDuration))
     }
     progress.recordAppend()
 }
