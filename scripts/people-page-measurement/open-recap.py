@@ -10,6 +10,9 @@ WebDriverAgent は、ボタンの場所を調べることと、その場所を�
 冪等: 実行するたびにアプリを入れ直し、保存した顔の結果が無い (初めて開いた) 状態から始める
 """
 
+# 型の書き方 (dict | None) を、macOS に入っている Python 3.9 でも読めるようにするため
+from __future__ import annotations
+
 import json
 import pathlib
 import signal

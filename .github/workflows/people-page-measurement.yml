@@ -38,19 +38,20 @@ jobs:
         include:
           # face_copies 1: 3,000 枚の 27% に人の顔がある写真ライブラリになる。page-turn の割合 (25%) に近づける
           # step_minutes 45: 3 つの測る step が全部上限まで使っても、写真を足す時間とビルドを合わせて 180 分に収まる上限
-          - { name: speed-Release, purpose: speed, configuration: Release, photo_count: "3000", face_copies: "1", concurrencies: "2 4", step_minutes: 45 }
+          - { name: speed-Release, purpose: speed, configuration: Release, photo_count: "3000", face_photos: "*.jpg", face_copies: "1", concurrencies: "2 4", step_minutes: 45 }
           # concurrencies: このブランチのアプリで測る、同時に調べる写真の数。4 は RecapTuning.standard の既定。
           # 前と後は 2 枚で比べる (この runner では、直す前のアプリは既定の 4 枚で途中から 1 枚も進まなくなり、最後まで測れなかったため。run 49123949768)
+          # face_photos: 顔のある写真のファイル名 (<人の番号>-<写真の番号>.jpg) の絞り込み。simulator の Vision は、1 回の起動で 26 個の顔までしか使える目鼻の点を返さないため
+          # (呼び方を 8 通りに変えても同じ。issue #110)、page-turn は 4 人の写真だけにし、26 個の中に同じ人が 3 枚以上 (人のページに出る最少の枚数) 入るようにする
           # photo_count 20000: owner の iPhone の今年の写真の枚数 (issue #75)
-          # face_copies 6: 817 枚の 6 回分で、20,000 枚の 4 分の 1 ほどに人の顔がある写真ライブラリにする見当 (owner の写真のうち顔のある割合は測っていない)。
-          # 1 回分だけ (4%) では、いちばん多い人でも 20,000 枚のうち 19 枚にしか写っておらず、家族や友人を撮りためた写真ライブラリより人が少なすぎる
-          - { name: page-turn, purpose: page-turn, configuration: Release, photo_count: "20000", face_copies: "6", concurrencies: "4", step_minutes: 100 }
+          # face_copies 40: 4 人の写真 約 120 枚の 40 回分で、20,000 枚の 4 分の 1 ほどに人の顔がある写真ライブラリにする見当 (owner の写真のうち顔のある割合は測っていない)
+          - { name: page-turn, purpose: page-turn, configuration: Release, photo_count: "20000", face_photos: "00[0-3]-*.jpg", face_copies: "40", concurrencies: "4", step_minutes: 100 }
     env:
       # Release でもテストから関数を呼べるようにし (ENABLE_TESTABILITY)、テスト用の写真を足す処理 (#if DEBUG) を入れる。最適化は Release のまま。
       # ONLY_ACTIVE_ARCH: simulator で動かす arm64 だけをビルドし、使わない x86_64 のビルドの時間を省く
       BUILD_SETTINGS: CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG
       TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT: "1"
-      TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_FACE_PHOTOS: ${{ github.workspace }}/tmp/face-measurement/images
+      TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_FACE_PHOTOS: ${{ github.workspace }}/tmp/face-measurement/library-images
       TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_FACE_COPIES: ${{ matrix.face_copies }}
       TEST_RUNNER_PEOPLE_PAGE_MEASUREMENT_PHOTO_COUNT: ${{ matrix.photo_count }}
     steps:
@@ -98,6 +99,8 @@ jobs:
       - name: 顔のある公開の写真と、決めた枚数になるまでのテスト用の写真を simulator に入れる
         id: add-photos
         run: |
+          mkdir -p tmp/face-measurement/library-images
+          cp tmp/face-measurement/images/${{ matrix.face_photos }} tmp/face-measurement/library-images/
           xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -configuration "${{ matrix.configuration }}" \
             -derivedDataPath tmp/DerivedData-after -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -only-testing:SyashinDeFurikaeruTests/PeoplePageMeasurementTests/addsMeasurementPhotos\(\) $BUILD_SETTINGS

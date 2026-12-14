@@ -21,9 +21,9 @@ struct PeoplePageFrame: Encodable {
 /// 人のページの地の緑 (RecapColor.green) の赤・緑・青 (0〜255)
 let pageGreen = [0x3E, 0xE6, 0x51]
 
-/// 赤・緑・青が color の画素を、人のページの地とみなすか。60: 録画の圧縮と色の変換でずれる分を見込んだ、1 つの色の差の上限の見当 (ほかのページの地の色とは 100 以上違う)
+/// 赤・緑・青が color の画素を、人のページの地とみなすか。80: simulator の録画から読んだ地の緑 (赤 0・緑 233・青 48) との差の最大 62 に余裕を足した、1 つの色の差の上限 (ほかのページの地の色とは 100 以上違う)
 func isPageGreen(color: [Int]) -> Bool {
-    zip(color, pageGreen).allSatisfy { abs($0 - $1) <= 60 }
+    zip(color, pageGreen).allSatisfy { abs($0 - $1) <= 80 }
 }
 
 /// image が人のページの画面か。縮めた絵の画素の半分以上が地の緑の時に true
