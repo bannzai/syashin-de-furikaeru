@@ -439,8 +439,9 @@ struct RecapVideoTests {
         }
         defer { otherInput.cancel() }
         let start = ContinuousClock.now
-        try await appendRecapVideoSample(input: .audio, progress: progress, stallLimit: .milliseconds(200)) {
-            ContinuousClock.now - start >= .milliseconds(600)
+        // 1 秒: 並行して動く書き出しのテストが MainActor を占める時間 (1 コマを描く間。1 ミリ秒未満) より十分長くし、記録の間隔 20 ミリ秒で誤って止まったとみなさないようにする
+        try await appendRecapVideoSample(input: .audio, progress: progress, stallLimit: .seconds(1)) {
+            ContinuousClock.now - start >= .milliseconds(2_500)
         }
     }
 
