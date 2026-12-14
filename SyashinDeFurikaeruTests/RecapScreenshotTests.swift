@@ -15,6 +15,12 @@ private final class SilentRecapMusicPlayer: RecapMusicPlaying {
     func stop() {}
 }
 
+/// 振り返りの画面に渡す見せ始めた時刻。now に、tuning で見せる pageIndex のページの動きがちょうど終わった時点になるよう、
+/// pageIndex ページ分と、そのページの動きが終わるまでの秒数だけ now より前の時刻を返す
+private func recapScreenshotStartDate(pageIndex: Int, now: Date, tuning: RecapTuning) -> Date {
+    now.addingTimeInterval(-(Double(pageIndex) * tuning.pageDurationSeconds + recapMotionFinishedSeconds(tuning: tuning)))
+}
+
 /// App Store のスクリーンショット (fastlane/screenshots/<言語>/) と紹介ページの画面の絵 (docs/assets/screens/<言語>/) の元にする、振り返りの画面を撮るテスト。
 /// 見本の振り返り (同梱した CC0 の見本の写真) を本物の振り返りの画面 (RecapPlayerView) に出し、simulator の window をそのまま撮る。owner の写真・実在の人の顔は使わない (issue #91・#114)。
 /// 書き出し先は一時フォルダの recap-screenshots/<アプリの画面の言語>。CI (ci-test.yml) が日本語と英語でこのテストを流して artifact に上げる
@@ -59,11 +65,27 @@ struct RecapScreenshotTests {
         // ページの並び (RecapPageSnapshotTests の数え方): 0 撮った枚数・1 月ごと・2 行った場所・3 一緒に写った人・4〜15 月ごとのハイライト・16 12 選・17 まとめ・18 共有
         #expect(pages.count == 19)
         // 11: 8 月のハイライト (見本でいちばん写真の多い月)。紹介ページの絵の頃から同じページを撮っている
+        var pngDataList: [Data] = []
         for screen in [("01-photo-count", 0), ("02-monthly", 1), ("03-places", 2), ("04-people", 3), ("05-highlight", 11), ("06-hall-of-fame", 16), ("07-share", 18)] as [(name: String, pageIndex: Int)] {
             let image = try await recapPlayerScreenshot(pages: pages, pageIndex: screen.pageIndex)
             #expect(image.size.width * image.scale == 1206 && image.size.height * image.scale == 2622, "CI の simulator を iPhone 17 から変えた時は、App Store の決まりの大きさに合うかを確かめ直す")
-            try #require(image.pngData()).write(to: directory.appending(path: "\(screen.name).png"), options: .atomic)
+            let pngData = try #require(image.pngData())
+            pngDataList.append(pngData)
+            try pngData.write(to: directory.appending(path: "\(screen.name).png"), options: .atomic)
         }
+        // 7 枚がどれも別の画面であること。見せ始めた時刻が振り返りの画面に届かないと、7 枚とも最初のページになる
+        #expect(Set(pngDataList).count == 7)
+    }
+
+    /// 撮るページの番号ごとに、recapScreenshotStartDate から見せ始めた時計が、撮る時刻にそのページの動きが終わった時点を指すこと
+    @Test(arguments: [0, 1, 11, 18])
+    func screenshotStartDateShowsPageAfterMotion(pageIndex: Int) {
+        let tuning = RecapTuning.standard
+        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        let position = RecapPlaybackClock(pageCount: 19, startDate: recapScreenshotStartDate(pageIndex: pageIndex, now: now, tuning: tuning))
+            .position(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
+        #expect(position.pageIndex == pageIndex)
+        #expect(abs(position.elapsedSeconds - recapMotionFinishedSeconds(tuning: tuning)) < 0.000_1)
     }
 
     /// pages の pageIndex のページを、動きが終わった時点で止めた振り返りの画面にして window に出し、window を撮った画像を返す。
@@ -75,7 +97,7 @@ struct RecapScreenshotTests {
             window.rootViewController = nil
             window.isHidden = true
         }
-        // pageIndex ページ分と、そのページの動きが終わるまでの秒数だけ前に見せ始めたものとし、すぐ時計を止める (指を置いている間と同じ止め方で、ページを進めない)
+        // 見せ始めた時刻を前にずらし、すぐ時計を止める (指を置いている間と同じ止め方で、ページを進めない)
         window.rootViewController = UIHostingController(
             rootView: RecapPlayerView(
                 pages: pages,
@@ -83,7 +105,7 @@ struct RecapScreenshotTests {
                 tuning: tuning,
                 musicPlayer: SilentRecapMusicPlayer(),
                 initialPauseReasons: [.touching],
-                startDate: .now.addingTimeInterval(-(Double(pageIndex) * tuning.pageDurationSeconds + recapMotionFinishedSeconds(tuning: tuning))),
+                startDate: recapScreenshotStartDate(pageIndex: pageIndex, now: .now, tuning: tuning),
                 onClose: {},
                 onSelectYearHighlights: { _ in },
                 loadSwapChoiceImage: { _ in nil }
