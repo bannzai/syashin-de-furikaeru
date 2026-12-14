@@ -166,8 +166,8 @@ func recapBigNumberWidth(text: String, fontSize: CGFloat) -> CGFloat {
     recapTextWidth(text: text, font: .unboundedBlack, size: fontSize, kerning: fontSize * recapBigNumberKerningRatio)
 }
 
-/// character を font の書体の字の形にし、縦と横を別々に伸ばして frame いっぱいの大きさにした輪郭。書体を引けない時と、書体に字が無い時は空
-nonisolated func recapGlyphPath(character: Character, font: RecapFont, frame: CGRect) -> Path {
+/// character を font の書体の字の形にし、縦と横を別々に伸ばして frame いっぱいの大きさにした輪郭。thickening ポイントずつ線を外と内へ太らせ、0 や 6 の穴を狭くする (太らせた後も frame いっぱいの大きさのまま)。書体を引けない時と、書体に字が無い時は空
+nonisolated func recapGlyphPath(character: Character, font: RecapFont, frame: CGRect, thickening: CGFloat) -> Path {
     let characters = Array(String(character).utf16)
     var glyphs = [CGGlyph](repeating: 0, count: characters.count)
     // 1000: 輪郭の端数の丸めが目立たない大きさ。この後で frame の大きさに直すため、返す輪郭の大きさは変わらない
@@ -178,13 +178,17 @@ nonisolated func recapGlyphPath(character: Character, font: RecapFont, frame: CG
     let bounds = glyphPath.boundingBoxOfPath
     // 空白のように輪郭の無い字では、伸ばす倍率を決められない
     guard !bounds.isEmpty else { return Path() }
+    let innerFrame = frame.insetBy(dx: thickening, dy: thickening)
     // 書体の輪郭は上が正、SwiftUI の絵は下が正の向きのため、縦を裏返す
-    return Path(glyphPath)
+    let path = Path(glyphPath)
         .applying(
-            CGAffineTransform(translationX: frame.minX, y: frame.maxY)
-                .scaledBy(x: frame.width / bounds.width, y: -frame.height / bounds.height)
+            CGAffineTransform(translationX: innerFrame.minX, y: innerFrame.maxY)
+                .scaledBy(x: innerFrame.width / bounds.width, y: -innerFrame.height / bounds.height)
                 .translatedBy(x: -bounds.minX, y: -bounds.minY)
         )
+    guard thickening > 0 else { return path }
+    // 角を丸くつなぐ: とがらせると、2 や 7 の鋭い角が frame の外へ出る
+    return path.union(path.strokedPath(StrokeStyle(lineWidth: thickening * 2, lineJoin: .round)))
 }
 
 /// モックの画面の幅 (ポイント)。モックの文字の大きさ・余白は幅 390 の画面での値のため、画面の幅をこの値で割った倍率を掛けて使う

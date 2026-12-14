@@ -231,12 +231,42 @@ struct RecapShareLayoutTests {
         registerRecapFonts()
         let frame = CGRect(x: 30, y: 40, width: 100, height: 200)
         for digit in 0...9 {
-            let bounds = recapGlyphPath(character: Character(String(digit)), font: .unboundedBlack, frame: frame).cgPath.boundingBoxOfPath
+            let bounds = recapGlyphPath(character: Character(String(digit)), font: .unboundedBlack, frame: frame, thickening: 0).cgPath.boundingBoxOfPath
             #expect(abs(bounds.minX - frame.minX) < 0.01 && abs(bounds.minY - frame.minY) < 0.01 && abs(bounds.maxX - frame.maxX) < 0.01 && abs(bounds.maxY - frame.maxY) < 0.01, "\(digit)")
         }
-        let seven = recapGlyphPath(character: "7", font: .unboundedBlack, frame: frame)
+        let seven = recapGlyphPath(character: "7", font: .unboundedBlack, frame: frame, thickening: 0)
         #expect(seven.contains(CGPoint(x: 35, y: 50)))
         #expect(!seven.contains(CGPoint(x: 35, y: 230)))
+    }
+
+    /// 線を太らせた数字の輪郭は、枠いっぱいの大きさのまま 0 の穴だけが狭くなり、まん中の穴は残る
+    @Test func thickenedGlyphKeepsFrameAndNarrowsHole() {
+        registerRecapFonts()
+        let frame = CGRect(x: 30, y: 40, width: 100, height: 120)
+        for digit in 0...9 {
+            let bounds = recapGlyphPath(character: Character(String(digit)), font: .unboundedBlack, frame: frame, thickening: 5).cgPath.boundingBoxOfPath
+            // 0.5: 曲線を太らせる計算の近似の誤差を許す差
+            #expect(abs(bounds.minX - frame.minX) < 0.5 && abs(bounds.minY - frame.minY) < 0.5 && abs(bounds.maxX - frame.maxX) < 0.5 && abs(bounds.maxY - frame.maxY) < 0.5, "\(digit)")
+        }
+        /// 0 のまん中の高さで、左の端から右の端までの輪郭の外の点の数 (穴の幅)
+        func holeWidth(thickening: CGFloat) -> Int {
+            (32..<128).filter { x in
+                !recapGlyphPath(character: "0", font: .unboundedBlack, frame: frame, thickening: thickening).contains(CGPoint(x: CGFloat(x), y: frame.midY))
+            }.count
+        }
+        #expect(holeWidth(thickening: 5) > 10)
+        #expect(holeWidth(thickening: 5) < holeWidth(thickening: 0) - 8)
+    }
+
+    /// 標準の値では、着いた時の札は前のページからの切り替わりの半分を過ぎるまで小さいまま待ち、1 倍をいちばん大きく超えるのは札が濃く見える頃 (切り替わりが終わる前後) になる
+    @Test func arrivalBounceIsVisibleAfterTransition() {
+        let transitionSeconds = RecapTuning.standard.pageTransitionSeconds
+        let motionSeconds = recapMotionFinishedSeconds(tuning: .standard)
+        #expect(abs(recapShareArrivalScale(elapsedSeconds: transitionSeconds / 2, motionSeconds: motionSeconds, reducesMotion: false) - 0.7) < 0.000_1)
+        let peakSeconds = stride(from: 0.0, to: motionSeconds, by: 0.01).max {
+            recapShareArrivalScale(elapsedSeconds: $0, motionSeconds: motionSeconds, reducesMotion: false) < recapShareArrivalScale(elapsedSeconds: $1, motionSeconds: motionSeconds, reducesMotion: false)
+        }!
+        #expect(peakSeconds > transitionSeconds * 0.9 && peakSeconds < transitionSeconds * 1.3)
     }
 
     /// 着いた時の札は、1 倍より小さく現れ、途中で 1 倍を超え、動きが終わる秒数からはちょうど 1 倍で止まる

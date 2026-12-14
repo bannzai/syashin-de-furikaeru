@@ -586,12 +586,13 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
     .offset(x: -shadowOffset.width / 2, y: -shadowOffset.height / 2)
 }
 
-/// 最後のページに着いてから elapsedSeconds 秒たった時の、札の大きさの倍率。0.7 倍で現れ、ばねのように 1 倍を少し超えてから、motionSeconds 秒でちょうど 1 倍に止まる。
+/// 最後のページに着いてから elapsedSeconds 秒たった時の、札の大きさの倍率。0.7 倍で現れ、ページの切り替わりで札がほぼ濃くなるまでそのまま待ち、ばねのように 1 倍を少し超えてから、motionSeconds 秒でちょうど 1 倍に止まる。
 /// motionSeconds が 0 以下の時と、視差効果を減らす設定 (reducesMotion) の時は 1 倍のまま
 nonisolated func recapShareArrivalScale(elapsedSeconds: Double, motionSeconds: Double, reducesMotion: Bool) -> Double {
     guard !reducesMotion, motionSeconds > 0, elapsedSeconds < motionSeconds else { return 1 }
-    let progress = max(elapsedSeconds / motionSeconds, 0)
-    // 0.3: ページの切り替わりで薄く現れる間に、小さい札が大きくなったと分かる差。4・3π: 1 倍を 1 度だけはっきり (約 6%) 超え、次の揺れは 1% 未満で収まる、弱まる速さと揺れの速さ
+    // 1 / 3: 標準の値 (動き 1.2 秒・切り替わり 0.6 秒) で、切り替わりの 3 分の 2 が済んだ 0.4 秒から膨らみ始める割合。待たずに膨らむと、札が薄い間に 1 倍を超え、弾みが見えなかった
+    let progress = max((elapsedSeconds / motionSeconds - 1 / 3) / (1 - 1 / 3), 0)
+    // 0.3: 小さい札が大きくなったと分かる差。4・3π: 1 倍を 1 度だけはっきり (約 6%) 超え、次の揺れは 1% 未満で収まる、弱まる速さと揺れの速さ
     return 1 - 0.3 * (1 - progress) * exp(-4 * progress) * cos(3 * .pi * progress)
 }
 

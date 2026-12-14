@@ -9,7 +9,7 @@ nonisolated enum RecapShareLayout: String, CaseIterable, Identifiable, Sendable 
     case spotlight
     /// 12 枚の格子 (縦長 4:5)
     case grid
-    /// フィルムの帯に 5 枚 (縦長 9:16)
+    /// フィルムの帯に 4 枚 (縦長 9:16)
     case film
     /// 撮った月の順に、月の名前の札を載せた写真を 2 列に並べる (縦長 9:16)
     case months
@@ -234,7 +234,7 @@ extension View {
     }
 }
 
-/// film の形 (1080 × 1920)。黄の地に、上に年とアプリの名前、その下に画像の下の端まで続く黒いフィルムの帯 (両脇に送り穴) と 1〜5 枚目の駒。
+/// film の形 (1080 × 1920)。黄の地に、上に年とアプリの名前、その下に画像の下の端まで続く黒いフィルムの帯 (両脇に送り穴) と 1〜4 枚目の駒。
 /// 地は最後のページの橙と分かれる色にする (橙の地では札がページに溶け、寂しく見えたため。Carbon の見た目のレビューの指摘。poster・months の地も同じ)
 @MainActor private func filmShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
     ZStack(alignment: .topLeading) {
@@ -254,9 +254,9 @@ extension View {
                     .recapSharePlaced(frame: recapShareFrame(x: x, y: 225 + CGFloat(row) * 82, width: 32, height: 44, size: size))
             }
         }
-        // 5: 帯に入る駒の数。312・22: 230 から帯の下の端の手前まで 5 枚を並べた駒の高さと駒の間
-        ForEach(0..<5, id: \.self) { index in
-            recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 155, y: 230 + CGFloat(index) * (312 + 22), width: 770, height: 312, size: size), cornerRadiusPixels: 10, size: size)
+        // 4: 帯に入る駒の数。5 枚では駒が幅の 4 割の高さしか無く、写真の上下 (猫の耳・器の縁) が切れた。395・22: 230 から帯の下の端の手前まで 4 枚を並べた駒の高さと駒の間
+        ForEach(0..<4, id: \.self) { index in
+            recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 155, y: 230 + CGFloat(index) * (395 + 22), width: 770, height: 395, size: size), cornerRadiusPixels: 10, size: size)
         }
     }
 }
@@ -318,17 +318,19 @@ nonisolated func monthsShareTileFrames(count: Int) -> [CGRect] {
     return ZStack(alignment: .topLeading) {
         RecapColor.lime.color
         ForEach(Array(lines.enumerated()), id: \.offset) { row, line in
-            // 1016・24: 左右の余白 32 を除いた幅と、文字の間。607: 上の余白 32 とアプリの名前の行 (80) を除いた高さに、24 の間で 2 段
+            // 1016・24: 左右の余白 32 を除いた幅と、文字の間。586: 上の余白 32 と、アプリの名前の行 (名前の上下に余白が見える高さ 122) を除いた高さに、24 の間で 2 段
             let glyphWidth = (1016 - 24 * CGFloat(max(line.count - 1, 0))) / CGFloat(max(line.count, 1))
             ForEach(Array(line.enumerated()), id: \.offset) { column, character in
-                let frame = recapShareFrame(x: 32 + CGFloat(column) * (glyphWidth + 24), y: 32 + CGFloat(row) * (607 + 24), width: glyphWidth, height: 607, size: size)
+                let frame = recapShareFrame(x: 32 + CGFloat(column) * (glyphWidth + 24), y: 32 + CGFloat(row) * (586 + 24), width: glyphWidth, height: 586, size: size)
                 recapSharePhoto(page: page, index: row * lines[0].count + column, frame: frame, cornerRadiusPixels: 0, size: size)
                     .frame(width: size.width, height: size.height, alignment: .topLeading)
-                    .clipShape(recapGlyphPath(character: character, font: .unboundedBlack, frame: frame))
+                    // 24: 0 と 6 の穴が写真のまん中 (顔) を大きく抜かず、6 の穴がつぶれない太さの見当
+                    .clipShape(recapGlyphPath(character: character, font: .unboundedBlack, frame: frame, thickening: recapShareScaled(designPixels: 24, size: size)))
             }
         }
+        // 45: すぐ上の 2 の底の左の端 (字の枠の左の端より 13 内側) にそろえる
         recapShareAppMark(color: .ink, designPixels: 40, size: size)
-            .recapSharePlaced(frame: recapShareFrame(x: 32, y: 1270, width: 1016, height: 72, size: size), alignment: .leading)
+            .recapSharePlaced(frame: recapShareFrame(x: 45, y: 1250, width: 1003, height: 72, size: size), alignment: .leading)
     }
 }
 
