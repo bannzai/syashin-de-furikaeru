@@ -408,7 +408,7 @@ struct RecapVideoTests {
     @Test func neverAcceptingInputThrowsStalledAfterLimit() async {
         let start = ContinuousClock.now
         await #expect(throws: RecapVideoError.inputStalled(input: .video)) {
-            try await appendRecapVideoSample(input: .video, progress: RecapVideoAppendProgress(), stallLimit: .milliseconds(200)) { false }
+            try await appendRecapVideoSample(input: .video, progress: RecapVideoAppendProgress(), retryInterval: .milliseconds(1), stallLimit: .milliseconds(200)) { false }
         }
         let elapsed = ContinuousClock.now - start
         #expect(elapsed >= .milliseconds(200))
@@ -420,7 +420,7 @@ struct RecapVideoTests {
         let progress = RecapVideoAppendProgress()
         let createdAt = progress.lastAppendedAt
         var attemptCount = 0
-        try await appendRecapVideoSample(input: .audio, progress: progress) {
+        try await appendRecapVideoSample(input: .audio, progress: progress, retryInterval: .milliseconds(1), stallLimit: .seconds(10)) {
             attemptCount += 1
             return attemptCount == 3
         }
@@ -440,7 +440,7 @@ struct RecapVideoTests {
         defer { otherInput.cancel() }
         let start = ContinuousClock.now
         // 1 秒: 並行して動く書き出しのテストが MainActor を占める時間 (1 コマを描く間。1 ミリ秒未満) より十分長くし、記録の間隔 20 ミリ秒で誤って止まったとみなさないようにする
-        try await appendRecapVideoSample(input: .audio, progress: progress, stallLimit: .seconds(1)) {
+        try await appendRecapVideoSample(input: .audio, progress: progress, retryInterval: .milliseconds(1), stallLimit: .seconds(1)) {
             ContinuousClock.now - start >= .milliseconds(2_500)
         }
     }
@@ -448,7 +448,7 @@ struct RecapVideoTests {
     /// 入力に足す処理が投げたエラー (writer の失敗) は、止まったことに替えずにそのまま投げる
     @Test func appendErrorIsThrownAsIs() async {
         await #expect(throws: RecapVideoError.writeFailed) {
-            try await appendRecapVideoSample(input: .video, progress: RecapVideoAppendProgress()) { throw RecapVideoError.writeFailed }
+            try await appendRecapVideoSample(input: .video, progress: RecapVideoAppendProgress(), retryInterval: .milliseconds(1), stallLimit: .seconds(10)) { throw RecapVideoError.writeFailed }
         }
     }
 }
