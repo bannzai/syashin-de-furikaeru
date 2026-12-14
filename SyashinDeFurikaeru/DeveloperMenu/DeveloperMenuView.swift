@@ -107,6 +107,12 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Same face similarity (-1 to 1)", value: $tuning.sameFaceSimilarity, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_same_face_similarity", minimum: -1)
                 // ja: 書き出す幅 (px)
                 numberField(titleKey: "Export width (px)", value: $tuning.exportPixelWidth, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_export_pixel_width", minimum: 1)
+                // ja: 動画の縦 (px)
+                numberField(titleKey: "Video height (px)", value: $tuning.exportPixelHeight, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_export_pixel_height", minimum: 2)
+                // ja: 動画の 1 秒あたりのコマ数
+                numberField(titleKey: "Video frames per second", value: $tuning.videoFramesPerSecond, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_video_frames_per_second", minimum: 1)
+                // ja: 動画の終わりで音を小さくする秒数
+                numberField(titleKey: "Video music fade out (s)", value: $tuning.videoMusicFadeOutSeconds, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_video_music_fade_out_seconds", minimum: 0)
                 // ja: 既定に戻す
                 Button("Reset to defaults", role: .destructive) {
                     removeSavedRecapTuning(userDefaults: .standard)

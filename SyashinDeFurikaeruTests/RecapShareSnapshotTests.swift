@@ -121,12 +121,17 @@ struct RecapShareSnapshotTests {
         .frame(width: size.width, height: size.height)
     }
 
-    /// 入れ物が出す「まとめの画像を共有」のボタンの見た目 (黒い丸い札)
+    /// 入れ物が出す「画像を共有」と「動画を共有」のボタンの見た目 (横に並べた黒い丸い札)
     private func shareButtonLook(scale: CGFloat) -> some View {
-        Label("Share your recap image", systemImage: "square.and.arrow.up")
-            .font(RecapFont.zenKakuGothicNewBlack.font(size: 16 * scale))
-            .foregroundStyle(RecapColor.white.color)
-            .frame(width: 330 * scale, height: 52 * scale)
-            .background(RecapColor.ink.color, in: Capsule())
+        HStack(spacing: 10 * scale) {
+            Label("Share image", systemImage: "photo")
+                .frame(width: 174 * scale, height: 52 * scale)
+                .background(RecapColor.ink.color, in: Capsule())
+            Label("Share video", systemImage: "video")
+                .frame(width: 174 * scale, height: 52 * scale)
+                .background(RecapColor.ink.color, in: Capsule())
+        }
+        .font(RecapFont.zenKakuGothicNewBlack.font(size: 16 * scale))
+        .foregroundStyle(RecapColor.white.color)
     }
 }

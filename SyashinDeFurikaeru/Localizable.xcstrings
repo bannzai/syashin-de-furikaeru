@@ -129,6 +129,16 @@
         }
       }
     },
+    "Couldn't make the video" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画を作れませんでした"
+          }
+        }
+      }
+    },
     "Highlights" : {
       "localizations" : {
         "ja" : {
@@ -145,6 +155,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ハイライトを出せません"
+          }
+        }
+      }
+    },
+    "Keep this screen open until it's done and try again. If it keeps happening, check that your iPhone has free storage." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作り終わるまでこの画面を開いたまま、もう一度試してください。続く時は iPhone の空き容量を確かめてください。"
+          }
+        }
+      }
+    },
+    "Making your video" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画を作っています"
           }
         }
       }
@@ -175,6 +205,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ベストショットを選んでいます"
+          }
+        }
+      }
+    },
+    "Share image" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像を共有"
+          }
+        }
+      }
+    },
+    "Share video" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画を共有"
+          }
+        }
+      }
+    },
+    "Video frames per second" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画の 1 秒あたりのコマ数"
+          }
+        }
+      }
+    },
+    "Video height (px)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画の縦 (px)"
+          }
+        }
+      }
+    },
+    "Video music fade out (s)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画の終わりで音を小さくする秒数"
           }
         }
       }
@@ -1445,16 +1525,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共有"
-          }
-        }
-      }
-    },
-    "Share your recap image" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まとめの画像を共有"
           }
         }
       }
