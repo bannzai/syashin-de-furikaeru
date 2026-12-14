@@ -239,6 +239,7 @@ extension View {
 @MainActor private func filmShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
     ZStack(alignment: .topLeading) {
         RecapColor.yellow.color
+        // 130・560: 帯の上の 1 行に年とアプリの名前を左右に並べて、どちらも縮まない高さと幅の見当。36: 最後のページの札 (画像の約 3.7 分の 1) でも名前を読める大きさ
         recapShareYear(year: page.year, color: .ink, maximumPixels: 130, widthPixels: 560, size: size)
             .recapSharePlaced(frame: recapShareFrame(x: 75, y: 44, width: 560, height: 130, size: size), alignment: .leading)
         recapShareAppMark(color: .ink, designPixels: 36, size: size)
@@ -246,7 +247,7 @@ extension View {
         // 930: 画像の幅の 86%。帯の左右に地の色が見えて、フィルムの形だと分かる太さ。1714: 206 から画像の下の端まで
         RecapColor.ink.color
             .recapSharePlaced(frame: recapShareFrame(x: 75, y: 206, width: 930, height: 1714, size: size))
-        // 送り穴: 帯の左右の端から 24 の所に、82 ごとに 32 × 44 の穴。21: 帯の高さ 1714 に入る数
+        // 送り穴: 帯の左右の端から 24 の所に、82 ごとに 32 × 44 の穴。32: 帯の端と駒の間 (80) に、左右 24 の黒を残して入る幅。44・82: 縦長の穴と穴の間がほぼ同じ長さになり、フィルムの送り穴に見える高さと間隔。21: 帯の高さ 1714 に入る数。7: 角を丸めても四角い穴に見える丸み
         ForEach(0..<21, id: \.self) { row in
             ForEach([99, 949] as [CGFloat], id: \.self) { x in
                 RoundedRectangle(cornerRadius: recapShareScaled(designPixels: 7, size: size))
@@ -254,7 +255,7 @@ extension View {
                     .recapSharePlaced(frame: recapShareFrame(x: x, y: 225 + CGFloat(row) * 82, width: 32, height: 44, size: size))
             }
         }
-        // 4: 帯に入る駒の数。5 枚では駒が幅の 4 割の高さしか無く、写真の上下 (猫の耳・器の縁) が切れた。395・22: 230 から帯の下の端の手前まで 4 枚を並べた駒の高さと駒の間
+        // 4: 帯に入る駒の数。5 枚では駒が幅の 4 割の高さしか無く、写真の上下 (猫の耳・器の縁) が切れた。395・22: 230 から帯の下の端の手前まで 4 枚を並べた駒の高さと駒の間。10: 四角い駒に見えるよう、ほかの形の写真 (18〜24) より小さくした丸み
         ForEach(0..<4, id: \.self) { index in
             recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 155, y: 230 + CGFloat(index) * (395 + 22), width: 770, height: 395, size: size), cornerRadiusPixels: 10, size: size)
         }
@@ -284,10 +285,12 @@ nonisolated func monthsShareTileFrames(count: Int) -> [CGRect] {
     let ordered = Array(page.highlights.enumerated().sorted { $0.element.capturedAt < $1.element.capturedAt }.prefix(12))
     return ZStack(alignment: .topLeading) {
         RecapColor.lavender.color
+        // 130・600・36: フィルムの形の上の行と同じ高さと名前の大きさで、左右の余白が狭い分だけ年の幅を広げる
         recapShareYear(year: page.year, color: .ink, maximumPixels: 130, widthPixels: 600, size: size)
             .recapSharePlaced(frame: recapShareFrame(x: 48, y: 44, width: 600, height: 130, size: size), alignment: .leading)
         recapShareAppMark(color: .ink, designPixels: 36, size: size)
             .recapSharePlaced(frame: recapShareFrame(x: 682, y: 44, width: 350, height: 130, size: size), alignment: .trailing)
+        // 24: 大きさの違う写真を敷き詰める mosaic の形と同じ丸み
         ForEach(Array(zip(ordered, monthsShareTileFrames(count: ordered.count)).enumerated()), id: \.offset) { _, tile in
             recapSharePhoto(page: page, index: tile.0.offset, frame: recapShareFrame(x: tile.1.minX, y: tile.1.minY, width: tile.1.width, height: tile.1.height, size: size), cornerRadiusPixels: 24, size: size)
             Text(verbatim: recapCalendar.shortMonthSymbols[recapCalendar.component(.month, from: tile.0.element.capturedAt) - 1])
@@ -398,6 +401,7 @@ nonisolated func recapCenterCroppedImage(image: CGImage, aspectRatio: CGFloat) -
         ForEach(1..<4, id: \.self) { index in
             recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 48 + CGFloat(index - 1) * (317 + 16), y: 1540, width: 317, height: 240, size: size), cornerRadiusPixels: 18, size: size)
         }
+        // 36: ほかの縦長の形 (film・months) のアプリの名前と同じ大きさ
         recapShareAppMark(color: .white, designPixels: 36, size: size)
             .recapSharePlaced(frame: recapShareFrame(x: 48, y: 1808, width: 984, height: 70, size: size), alignment: .leading)
     }
@@ -464,6 +468,7 @@ nonisolated func recapSharePlaceCountText(placeCount: Int) -> String {
     let maximumCount = max(page.monthlyCounts.max() ?? 0, 1)
     return ZStack(alignment: .topLeading) {
         RecapColor.ink.color
+        // この形の文字と写真は、外側の板があった時の大きさの約 1.1 倍にする。板を無くして中身の幅が 904 から 984 に広がった分で、92 (見出し) は 84 から、33 (札と棒の名前) は 30 から、79 (札の値) は 72 から広げた大きさ
         // ja: わたしの %@
         Text("My \(String(page.year))")
             .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 92, size: size)))
@@ -501,7 +506,7 @@ nonisolated func recapSharePlaceCountText(placeCount: Int) -> String {
                 .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 33, size: size)))
                 .foregroundStyle(RecapColor.ink.color)
                 .recapSharePlaced(frame: recapShareFrame(x: 28, y: 20, width: 928, height: 54, size: size), alignment: .leading)
-            // 12: 月の数。66: 棒の幅。最初と最後の棒を台の内側の幅 928 の両端にそろえ、12 本を等しい間隔で並べる
+            // 336・94: 「月ごと」の行 (下の端 74) との間に 20 を空け、台 (460) の下に 30 の余白を残す、いちばん長い棒の高さと上の端。12: 月の数。66: 棒の幅。最初と最後の棒を台の内側の幅 928 の両端にそろえ、12 本を等しい間隔で並べる
             ForEach(Array(page.monthlyCounts.prefix(12).enumerated()), id: \.offset) { month, count in
                 let barHeight = 336 * CGFloat(count) / CGFloat(maximumCount)
                 RoundedRectangle(cornerRadius: recapShareScaled(designPixels: 8, size: size))
@@ -520,13 +525,13 @@ nonisolated func recapSharePlaceCountText(placeCount: Int) -> String {
     // 8: 札の名前と値の間
     VStack(alignment: .leading, spacing: recapShareScaled(designPixels: 8, size: size)) {
         title
-            // 33: 札の名前の大きさ
+            // 33: numbersShareLayout の見出しのコメントに書いた約 1.1 倍の大きさ
             .font(RecapFont.zenKakuGothicNewBlack.font(size: recapShareScaled(designPixels: 33, size: size)))
             .lineLimit(1)
             // 0.5: 長い言語でも札の 1 行に収まるまで縮められる見当
             .minimumScaleFactor(0.5)
         value
-            // 79: 札の値として目立つ大きさ
+            // 79: 名前と同じ約 1.1 倍の大きさ
             .font(valueFont.font(size: recapShareScaled(designPixels: 79, size: size)))
             .lineLimit(1)
             // 0.3: 長い月の名前・6 桁の枚数でも 1 行に収まるまで縮められる見当

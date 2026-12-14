@@ -166,7 +166,7 @@ func recapBigNumberWidth(text: String, fontSize: CGFloat) -> CGFloat {
     recapTextWidth(text: text, font: .unboundedBlack, size: fontSize, kerning: fontSize * recapBigNumberKerningRatio)
 }
 
-/// character を font の書体の字の形にし、縦と横を別々に伸ばして frame いっぱいの大きさにした輪郭。線を横に thickening ポイントずつ、縦にその 6 分の 1 ずつ外と内へ太らせ、0 や 6 の穴の幅を狭くする (太らせた後も frame いっぱいの大きさのまま)。書体を引けない時と、書体に字が無い時は空
+/// character を font の書体の字の形にし、縦と横を別々に伸ばして frame いっぱいの大きさにした輪郭。線を横に thickening ポイントずつ、縦にその 6 分の 1 ずつ外と内へ太らせ、0 や 6 の穴の幅を狭くする (太らせた後も frame いっぱいの大きさのまま)。書体を引けない時・書体に字が無い時・空白のように輪郭の無い字の時は空
 nonisolated func recapGlyphPath(character: Character, font: RecapFont, frame: CGRect, thickening: CGFloat) -> Path {
     let characters = Array(String(character).utf16)
     var glyphs = [CGGlyph](repeating: 0, count: characters.count)
