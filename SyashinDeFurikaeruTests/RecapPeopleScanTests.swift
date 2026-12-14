@@ -138,6 +138,7 @@ struct RecapPeopleScanTests {
     @Test func startRetriesOnlyFailedPhotosAfterFinishing() async {
         let recorder = CallRecorder()
         let failsP1 = Mutex(true)
+        var isFinishedRightAfterEachStart: [Bool] = []
         let store = PhotoFacesStore(fileURL: nil)
         let scan = RecapPeopleScan()
         for _ in 0..<3 {
@@ -153,15 +154,18 @@ struct RecapPeopleScanTests {
                     }
                 },
                 photoFacesStore: store,
-                loadFaceImage: { _ in nil },
+                loadFaceImage: { sampleRecapFaceImage(face: $0) },
                 timingRecorder: nil
             )
+            isFinishedRightAfterEachStart.append(scan.isFinished)
             #expect(await waitUntil { scan.isFinished })
             failsP1.withLock { $0 = false }
         }
         #expect(recorder.recorded.sorted() == ["p0", "p1", "p1", "p2"])
         #expect(scan.progress?.failedPhotoCount == 0)
-        #expect(scan.people == [RecapPerson(photoCount: 3, faceImage: nil)])
+        #expect(scan.people?.map(\.photoCount) == [3])
+        // 1 回目と 2 回目 (調べ損ねた写真がある) の start は調べ始め、3 回目の start は調べ終えたまま何もしない
+        #expect(isFinishedRightAfterEachStart == [false, false, true])
     }
 
     /// 調べ終えた回に切り抜きを読めなかった人がいた時は、同じ写真で start を呼び直すと、顔は調べ直さずに切り抜きを読み直す
@@ -199,6 +203,49 @@ struct RecapPeopleScanTests {
         // 2 回目の start は切り抜きを読み直し、3 回目の start は読まない (1 秒ごとの束ね直しが挟まった回は、その回の中で読む数が増える)
         #expect(loadCountsAfterEachStart[1] > loadCountsAfterEachStart[0])
         #expect(loadCountsAfterEachStart[2] == loadCountsAfterEachStart[1])
+    }
+
+    /// 同じ写真で調べ直している間 (切り抜きを読み直している間) は、人のページに前に調べ終えた結果を出したままにし、調べ終えた時に置き換える
+    /// (開くたびに人のページが「探している」表示から並び直さないため)
+    @Test func startKeepsFinishedPeopleWhileRetrying() async {
+        let failsFaceImage = Mutex(true)
+        let blocksFaceImage = Mutex(false)
+        let loadCount = Mutex(0)
+        let store = PhotoFacesStore(fileURL: nil)
+        let scan = RecapPeopleScan()
+        let start = {
+            scan.start(
+                photos: self.photos(count: 3), year: 2026, tuning: self.sequentialTuning,
+                detectFaces: { identifier in
+                    try await store.faces(assetLocalIdentifier: identifier) { identifier in [self.samePersonFace(assetLocalIdentifier: identifier)] }
+                },
+                photoFacesStore: store,
+                loadFaceImage: { face in
+                    loadCount.withLock { $0 += 1 }
+                    while blocksFaceImage.withLock({ $0 }) {
+                        try? await Task.sleep(for: .milliseconds(10))
+                    }
+                    return failsFaceImage.withLock { $0 } ? nil : sampleRecapFaceImage(face: face)
+                },
+                timingRecorder: nil
+            )
+        }
+        start()
+        #expect(await waitUntil { scan.isFinished })
+        #expect(scan.people == [RecapPerson(photoCount: 3, faceImage: nil)])
+
+        failsFaceImage.withLock { $0 = false }
+        blocksFaceImage.withLock { $0 = true }
+        loadCount.withLock { $0 = 0 }
+        start()
+        #expect(await waitUntil { loadCount.withLock { $0 } > 0 })
+        #expect(!scan.isFinished)
+        #expect(scan.people == [RecapPerson(photoCount: 3, faceImage: nil)])
+
+        blocksFaceImage.withLock { $0 = false }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(scan.people?.map(\.photoCount) == [3])
+        #expect(scan.people?.first?.faceImage != nil)
     }
 
     /// 調整する値が変わったら、前の結果を消して調べ直す (開発者メニューで値を変えた時に、前の値の人を残さないため)

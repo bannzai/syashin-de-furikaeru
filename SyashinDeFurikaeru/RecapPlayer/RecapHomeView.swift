@@ -290,7 +290,8 @@ struct RecapHomeView: View {
             isShowingPhotoAccessDenied = true
             return
         }
-        // 写真へのアクセスを許可された直後のために、ここでも顔を調べ始める (この画面が出た時から同じ写真で調べていれば何もしない)
+        // 写真へのアクセスを許可された直後のために、ここでも顔を調べ始める (この画面が出た時から同じ写真で調べていれば続ける。
+        // 調べ終えた回に調べ損ねた写真か切り抜きの無い人があれば、人のページを前の結果のままにして調べ直す。RecapPeopleScan.start)
         if isOnScreen {
             startPeopleScan(photos: photos)
         }
@@ -474,7 +475,7 @@ struct RecapHomeView: View {
         openedRecap = nil
     }
 
-    /// photos (振り返る年の写真) の顔を、今の調整する値で peopleScan に調べさせる (同じ写真と値で調べていれば続ける)
+    /// photos (振り返る年の写真) の顔を、今の調整する値で peopleScan に調べさせる (同じ写真と値で調べていれば続け、調べ終えていれば調べ損ねた写真か切り抜きの無い人がある時だけ調べ直す)
     private func startPeopleScan(photos: [LibraryPhoto]) {
         peopleScan.start(
             photos: photos, year: year, tuning: tuning, detectFaces: sources.detectFaces, photoFacesStore: sources.photoFacesStore, loadFaceImage: sources.loadFaceImage,
