@@ -177,6 +177,11 @@ nonisolated func recapVideoPixelLength(length: Int) -> Int {
     }
     while let sampleBuffer = try await provider.next() {
         try Task.checkCancellation()
+        // 書き手が失敗した (例: コマを書けない大きさで、映像の入力が先に失敗した) 後に音を足すと、MediaToolbox の中で落ちる
+        // (assetWriter_finishBuildingAudioTrackWithSourceFormatDescription で EXC_BAD_ACCESS。issue #125 で Devin が取ったスタック)
+        guard writer.status == .writing else {
+            throw writer.error ?? RecapVideoError.writeFailed
+        }
         try await receiver.append(sampleBuffer)
     }
 }
