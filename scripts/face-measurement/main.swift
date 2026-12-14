@@ -2,6 +2,7 @@ import Accelerate
 import CoreGraphics
 import Foundation
 import ImageIO
+import Synchronization
 import Vision
 
 // 一緒に写った人のページの顔の束ね方を、人ごとの正解が分かる写真の組で測るコマンド。
@@ -161,6 +162,58 @@ nonisolated struct LibraryMetrics: Encodable {
     let mixedClusters: Double
 }
 
+/// 写真ライブラリの顔を調べる写真を、決まった順に先頭から一部だけ調べた時に、人のページに出る人を測った結果 (乱数の種を変えて繰り返した平均)
+nonisolated struct ScanOrderMetrics: Encodable {
+    /// 調べる順。evenly はアプリの順 (撮った順を evenlySpreadOrder で並べ替えた順)、taken は撮った順 (facePhotoAssetLocalIdentifiers が返す順)
+    let order: String
+    /// 写真ライブラリの今年の写真の枚数
+    let libraryPhotoCount: Int
+    /// 調べた写真の割合 (顔を調べる写真のうち)
+    let scannedFraction: Double
+    /// 調べた写真の枚数
+    let scannedPhotos: Int
+    /// 調べた写真のうち、測る写真の組の写真の枚数の平均
+    let scannedDatasetPhotos: Double
+    /// 出るべき人 (写真の組の全部を調べた時に正解の付いた写真が 3 枚以上ある人) のうち出た人の割合の平均
+    let foundRatio: Double
+    /// 人のページに出る人の数の平均
+    let shownPeople: Double
+    /// 正解の人が 2 人以上入った束の数の平均
+    let mixedClusters: Double
+}
+
+/// アプリの loadRecapPeople を、見本の写真ライブラリと測った顔で動かした結果
+nonisolated struct LoadRecapPeopleMetrics: Encodable {
+    /// 写真ライブラリの今年の写真の枚数
+    let libraryPhotoCount: Int
+    /// 乱数の種
+    let seed: Int
+    /// 途中の結果 (onPeople) を受け取った回数 (最後の結果を含む)
+    let peopleUpdates: Int
+    /// 人が 1 人以上いる途中の結果を最初に受け取った時に、調べ終えていた写真の枚数 (人が出なかった時は nil)
+    let firstPersonScannedPhotos: Int?
+    /// 最後の結果が、全部の顔を撮った順に並べて groupFaces で束ねた人 (枚数) と同じだったか
+    let finalMatchesGroupFaces: Bool
+    /// 最後の結果の人の枚数
+    let finalPhotoCounts: [Int]
+}
+
+/// 写真ごとの顔を調べた結果を保存する置き場 (PhotoFacesStore) を、写真ライブラリの大きさで読み書きした結果
+nonisolated struct PhotoFacesStoreMetrics: Encodable {
+    /// 写真ごとの顔の付け方。measured は写真の組の写真に測った顔を付け、ほかの写真は顔なし。twoFacesEveryPhoto は全部の写真に顔を 2 つずつ付ける (顔の多い写真ライブラリの見当)
+    let faces: String
+    /// 保存した写真の枚数
+    let photoCount: Int
+    /// 保存した顔の数
+    let faceCount: Int
+    /// 全部の写真の結果を 1 回で保存した秒数
+    let saveSeconds: Double
+    /// 保存したファイルを、次にアプリを開いた時と同じく新しい置き場で読んで整えた秒数
+    let prepareSeconds: Double
+    /// 保存したファイルのバイト数
+    let fileBytes: Int
+}
+
 /// 束ねる計算の時間を、顔の数を変えて測った結果
 nonisolated struct ScaleMetrics: Encodable {
     /// 束ね方の名前
@@ -205,6 +258,12 @@ nonisolated struct MeasurementSummary: Encodable {
     let similarity: [SimilarityMetrics]
     /// 顔の見落とし
     let detection: DetectionMetrics
+    /// 調べる順と調べた割合ごとの結果
+    let scanOrder: [ScanOrderMetrics]
+    /// アプリの loadRecapPeople を動かした結果
+    let loadRecapPeople: [LoadRecapPeopleMetrics]
+    /// 顔を調べた結果を保存する置き場の読み書き
+    let photoFacesStore: [PhotoFacesStoreMetrics]
 }
 
 /// 乱数の種から同じ並びを返す乱数 (SplitMix64)。測るたびに同じ結果にするため
@@ -419,7 +478,7 @@ func measure(arguments: [String]) async throws {
             let identifier = String(format: "%03d-%03d.jpg", personIndex, fileIndex)
             let (image, loadSeconds) = await timed { loadImage(url: imageDirectory.appendingPathComponent(identifier), longEdgePixels: longEdgePixels) }
             guard let image, let pixels = rgbaPixels(image: image) else { continue }
-            let (visionFaces, detectSeconds) = await timed { (try? detectVisionFaces(image: image)) ?? [] }
+            let (visionFaces, detectSeconds) = await timed { (try? await detectVisionFaces(image: image)) ?? [] }
             let (detected, featureSeconds) = await timed {
                 (try? await detectedFaces(visionFaces: visionFaces, image: image, pixels: pixels, assetLocalIdentifier: identifier, model: model)) ?? []
             }
@@ -628,6 +687,101 @@ func measure(arguments: [String]) async throws {
         }
     }
 
+    // 調べる順: 20,000 枚の写真ライブラリで、アプリの順 (1 年に均等に散らばる順) と撮った順に、先頭から一部だけ調べた時に出る人を比べる
+    // 20,000: owner の今年の写真の枚数 (issue #75)
+    let scanOrderLibraryPhotoCount = 20_000
+    // 0.01〜1: 調べ始めてすぐ (数百枚) から全部までを、人が出始める所が見える細かさで刻む
+    let scannedFractions = [0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0]
+    var scanOrderResults: [String: [Double: [(scannedDataset: Int, found: Double, shown: Int, mixed: Int)]]] = [:]
+    var loadRecapPeopleMetrics: [LoadRecapPeopleMetrics] = []
+    var photoFacesStoreMetrics: [PhotoFacesStoreMetrics] = []
+    // 5: 乱数の種を変えて繰り返す回数。写真の組の写真を 1 年に散らす置き方による揺れをならす見当 (上の写真ライブラリの計測と同じ)
+    for seed in 0..<5 {
+        var generator = SeededGenerator(state: UInt64(seed))
+        let libraryPhotos = (0..<scanOrderLibraryPhotoCount).map { index in
+            LibraryPhoto(
+                localIdentifier: index < photos.count ? String(index) : "filler-\(index)",
+                creationDate: yearStart.addingTimeInterval(Double.random(in: 0..<(365 * 86_400), using: &generator)),
+                isFavorite: false, isScreenshot: false)
+        }
+        let identifiers = facePhotoAssetLocalIdentifiers(photos: libraryPhotos, year: year, calendar: calendar, limit: tuning.facePhotoLimit)
+        for (order, orderedIdentifiers) in [("evenly", evenlySpreadOrder(items: identifiers)), ("taken", identifiers)] {
+            for fraction in scannedFractions {
+                let scanned = orderedIdentifiers.prefix(Int((Double(orderedIdentifiers.count) * fraction).rounded(.up))).compactMap(Int.init)
+                let members = scanned.flatMap { facesByPhoto[$0] ?? [] }.filter { faces[$0].face.sidePixels >= tuning.minimumFaceSidePixels }
+                let metrics = evaluate(
+                    method: "", split: "",
+                    clusters: members.isEmpty ? [] : singleLinkage(members: members, threshold: Float(tuning.sameFaceSimilarity), similarities: similarities, faceCount: faces.count),
+                    faces: faces, expectedIdentities: expectedInLibrary, frequentIdentities: frequentIdentities, minimumPhotoCount: tuning.minimumPersonPhotoCount,
+                    peopleCount: tuning.peopleCount)
+                scanOrderResults[order, default: [:]][fraction, default: []].append((scanned.count, metrics.foundRatio, min(metrics.shownClusters, tuning.peopleCount), metrics.mixedClusters))
+            }
+        }
+
+        // アプリの loadRecapPeople を、写真ごとの顔を測った顔に差し替えて動かし、途中の結果と最後の結果を見る
+        let peopleUpdates = Mutex<[(scanned: Int, peopleCount: Int)]>([])
+        let scannedCount = Mutex(0)
+        let finalPeople = await loadRecapPeople(
+            photos: libraryPhotos, year: year, calendar: calendar, tuning: tuning,
+            detectFaces: { [faces] identifier in Int(identifier).map { (facesByPhoto[$0] ?? []).map { faces[$0].face } } ?? [] },
+            loadFaceImage: { _ in nil },
+            onProgress: { progress in scannedCount.withLock { $0 = progress.scannedPhotoCount } },
+            onPeople: { people in
+                peopleUpdates.withLock { $0.append((scannedCount.withLock { $0 }, people.count)) }
+            })
+        loadRecapPeopleMetrics.append(
+            LoadRecapPeopleMetrics(
+                libraryPhotoCount: scanOrderLibraryPhotoCount, seed: seed,
+                peopleUpdates: peopleUpdates.withLock { $0.count },
+                firstPersonScannedPhotos: peopleUpdates.withLock { $0.first { $0.peopleCount > 0 }?.scanned },
+                finalMatchesGroupFaces: finalPeople.map(\.photoCount)
+                    == groupFaces(
+                        faces: identifiers.compactMap(Int.init).flatMap { facesByPhoto[$0] ?? [] }.map { faces[$0].face }, minimumFaceSidePixels: tuning.minimumFaceSidePixels,
+                        sameFaceSimilarity: tuning.sameFaceSimilarity, minimumPhotoCount: tuning.minimumPersonPhotoCount, peopleCount: tuning.peopleCount
+                    ).map(\.photoCount),
+                finalPhotoCounts: finalPeople.map(\.photoCount)))
+
+        // 保存する置き場の読み書き: 1 つ目の種の写真ライブラリで、全部の写真の結果を保存して、新しい置き場で読み直す
+        if seed == 0 {
+            // 顔が 1 つも見つからなかった時は、全部の写真に 2 つずつ置く顔が無いため、測った顔の置き方だけを測る
+            for facePlacement in ["measured", "twoFacesEveryPhoto"] where facePlacement == "measured" || !faces.isEmpty {
+                // 前の回が途中で止まって残した保存を読まないよう (読むと保存を書かずに終わり、保存の秒数が測れない)、回ごとに新しいディレクトリにする
+                let storeFileURL = FileManager.default.temporaryDirectory.appendingPathComponent("face-measurement-store-\(facePlacement)-\(UUID().uuidString)/faces.plist")
+                let store = PhotoFacesStore(fileURL: storeFileURL)
+                await store.prepare(photos: libraryPhotos, version: currentPhotoFacesVersion)
+                var storedFaceCount = 0
+                for (photoIndex, photo) in libraryPhotos.enumerated() {
+                    let photoFaces =
+                        facePlacement == "measured"
+                        ? Int(photo.localIdentifier).map { (facesByPhoto[$0] ?? []).map { faces[$0].face } } ?? []
+                        : (0..<2).map { faces[(photoIndex * 2 + $0) % faces.count].face }
+                    storedFaceCount += photoFaces.count
+                    _ = try await store.faces(assetLocalIdentifier: photo.localIdentifier) { _ in photoFaces }
+                }
+                let (_, saveSeconds) = await timed { try? await store.save() }
+                let (_, prepareSeconds) = await timed { await PhotoFacesStore(fileURL: storeFileURL).prepare(photos: libraryPhotos, version: currentPhotoFacesVersion) }
+                photoFacesStoreMetrics.append(
+                    PhotoFacesStoreMetrics(
+                        faces: facePlacement, photoCount: libraryPhotos.count, faceCount: storedFaceCount, saveSeconds: saveSeconds, prepareSeconds: prepareSeconds,
+                        fileBytes: try storeFileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0))
+                // 測った顔の数値を runner に残さない (顔の数値は測る間だけ扱う)
+                try FileManager.default.removeItem(at: storeFileURL.deletingLastPathComponent())
+            }
+        }
+    }
+    let scanOrderMetrics = ["evenly", "taken"].flatMap { order in
+        scannedFractions.map { fraction in
+            let results = scanOrderResults[order]![fraction]!
+            return ScanOrderMetrics(
+                order: order, libraryPhotoCount: scanOrderLibraryPhotoCount, scannedFraction: fraction,
+                scannedPhotos: Int((Double(min(tuning.facePhotoLimit, scanOrderLibraryPhotoCount)) * fraction).rounded(.up)),
+                scannedDatasetPhotos: Double(results.map(\.scannedDataset).reduce(0, +)) / Double(results.count),
+                foundRatio: results.map(\.found).reduce(0, +) / Double(results.count),
+                shownPeople: Double(results.map(\.shown).reduce(0, +)) / Double(results.count),
+                mixedClusters: Double(results.map(\.mixed).reduce(0, +)) / Double(results.count))
+        }
+    }
+
     // 束ねる計算の時間: 見つけた顔に小さな揺れを足して顔の数を増やし、アプリの groupFaces の時間を測る
     var scaleMetrics: [ScaleMetrics] = []
     var scaleGenerator = SeededGenerator(state: 92)
@@ -669,7 +823,10 @@ func measure(arguments: [String]) async throws {
             photosWithoutAppFaces: photos.indices.filter { facesByPhoto[$0] == nil }.count,
             photosWithoutAppFacesButRectangles1024: photos.indices.filter { facesByPhoto[$0] == nil && photos[$0].rectangles1024 > 0 }.count,
             appFacesSmallerThan64: faces.filter { $0.face.sidePixels < 64 }.count
-        )
+        ),
+        scanOrder: scanOrderMetrics,
+        loadRecapPeople: loadRecapPeopleMetrics,
+        photoFacesStore: photoFacesStoreMetrics
     )
     try FileManager.default.createDirectory(at: resultDirectory, withIntermediateDirectories: true)
     let encoder = JSONEncoder()
@@ -715,6 +872,26 @@ func measure(arguments: [String]) async throws {
             String(
                 format: "| %@ | %d | %d | %.1f | %.2f | %.1f / %d | %.1f |", row.method, row.libraryPhotoCount, row.facePhotoLimit, row.scannedDatasetPhotos, row.foundRatio, row.pageFrequentFound,
                 frequentIdentities.count, row.mixedClusters))
+    }
+    lines += [
+        "", "調べる順 (写真ライブラリ \(scanOrderLibraryPhotoCount) 枚)", "",
+        "| 順 | 調べた割合 | 調べた枚数 | 調べた写真の組の写真 | 出た人の割合 | ページに出る人 | 混ざった束 |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for row in scanOrderMetrics {
+        lines.append(
+            String(
+                format: "| %@ | %.2f | %d | %.1f | %.2f | %.1f | %.1f |", row.order, row.scannedFraction, row.scannedPhotos, row.scannedDatasetPhotos, row.foundRatio, row.shownPeople,
+                row.mixedClusters))
+    }
+    lines += ["", "| loadRecapPeople の種 | 途中の結果の回数 | 人が最初に出た時に調べた枚数 | 最後が groupFaces と同じ | 最後の人の枚数 |", "| ---: | ---: | ---: | --- | --- |"]
+    for row in loadRecapPeopleMetrics {
+        lines.append(
+            "| \(row.seed) | \(row.peopleUpdates) | \(row.firstPersonScannedPhotos.map(String.init) ?? "-") | \(row.finalMatchesGroupFaces) | \(row.finalPhotoCounts.map(String.init).joined(separator: ", ")) |"
+        )
+    }
+    lines += ["", "| 保存する顔 | 写真 | 顔 | 保存の秒 | 読み直しの秒 | ファイルのバイト数 |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for row in photoFacesStoreMetrics {
+        lines.append(String(format: "| %@ | %d | %d | %.3f | %.3f | %d |", row.faces, row.photoCount, row.faceCount, row.saveSeconds, row.prepareSeconds, row.fileBytes))
     }
     lines += ["", "| 束ね方 | 顔の数 | 秒 |", "| --- | ---: | ---: |"]
     for row in scaleMetrics {

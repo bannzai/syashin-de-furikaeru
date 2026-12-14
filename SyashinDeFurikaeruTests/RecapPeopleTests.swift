@@ -251,6 +251,45 @@ struct RecapPeopleTests {
         #expect(cropped.withLock { $0.map(\.assetLocalIdentifier) } == ["p4"])
     }
 
+    /// detectFaces が投げた写真は、顔を足さずに調べ終えたと数え、その枚数を進み具合の failedPhotoCount に入れる。投げなかった写真の顔だけで束ねる
+    @Test func loadRecapPeopleCountsFailedPhotos() async {
+        let progresses = Mutex<[RecapPeopleProgress]>([])
+        var tuning = RecapTuning.standard
+        tuning.minimumPersonPhotoCount = 1
+        #expect(
+            await loadRecapPeople(
+                photos: (1...4).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+                year: 2026,
+                calendar: tokyoCalendar,
+                tuning: tuning,
+                detectFaces: { identifier in
+                    guard identifier == "p1" || identifier == "p3" else { throw CocoaError(.fileReadUnknown) }
+                    return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
+                },
+                loadFaceImage: { _ in nil },
+                onProgress: { progress in progresses.withLock { $0.append(progress) } }
+            ) == [RecapPerson(photoCount: 2, faceImage: nil)])
+        #expect(progresses.withLock { $0.last.map { [$0.scannedPhotoCount, $0.failedPhotoCount] } } == [4, 2])
+        // 調べ損ねた枚数は調べ終えた枚数を超えず、減らない
+        #expect(progresses.withLock { $0.allSatisfy { $0.failedPhotoCount <= $0.scannedPhotoCount } })
+        #expect(progresses.withLock { zip($0, $0.dropFirst()).allSatisfy { $0.failedPhotoCount <= $1.failedPhotoCount } })
+    }
+
+    /// どの写真も投げなかった時は failedPhotoCount が 0 のまま (投げた写真だけを数える)
+    @Test func loadRecapPeopleCountsNoFailedPhotosWhenAllSucceed() async {
+        let progresses = Mutex<[RecapPeopleProgress]>([])
+        _ = await loadRecapPeople(
+            photos: (1...4).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: .standard,
+            detectFaces: { _ in [] },
+            loadFaceImage: { _ in nil },
+            onProgress: { progress in progresses.withLock { $0.append(progress) } }
+        )
+        #expect(progresses.withLock { $0.map(\.failedPhotoCount) } == [0, 0, 0, 0])
+    }
+
     /// 拡大縮小・回転・平行移動で写した点から、その変換をそのまま求める
     @Test func similarityTransformRecoversKnownTransform() throws {
         let known = CGAffineTransform(rotationAngle: .pi / 6).scaledBy(x: 2, y: 2).concatenating(CGAffineTransform(translationX: 5, y: -3))
@@ -331,6 +370,18 @@ struct RecapPeopleTests {
             visionFace(boundingBox: .zero, leftPupil: [.zero], rightPupil: [.zero], nose: [.zero], outerLips: [], imageHeight: 100) == nil)
     }
 
+    /// 壊れた目鼻の点 (桁の外れた値・数でない値) の時は、落ちずに nil を返す (simulator の計測で、Vision の返した点からアプリが落ちた。issue #110)。
+    /// 桁が大きくても Int32 に収まる時は、画像の外として 0 で埋めた入力を返す
+    @Test(arguments: [
+        (scale: 1e30, isNil: true),
+        (scale: .infinity, isNil: true),
+        (scale: .nan, isNil: true),
+        (scale: 1e5, isNil: false),
+    ])
+    func sfaceInputIsNilWithBrokenLandmarks(scale: Double, isNil: Bool) {
+        #expect((sfaceInput(pixels: horizontalGradientPixels(), landmarks: sfaceAlignedLandmarks.map { CGPoint(x: $0.x * scale, y: $0.y * scale) }) == nil) == isNil)
+    }
+
     /// 目鼻の点が 5 つ揃っていない時は、向きを揃えられないため入力を作らない
     @Test func sfaceInputIsNilWithoutFiveLandmarks() {
         #expect(sfaceInput(pixels: horizontalGradientPixels(), landmarks: Array(sfaceAlignedLandmarks.prefix(4))) == nil)
@@ -348,8 +399,23 @@ struct RecapPeopleTests {
     /// 顔の写っていない画像 (一色の画像) からは顔を見つけない
     @Test func noFacesInBlankImage() async throws {
         let image = try blankImage(side: 200)
-        #expect(try detectVisionFaces(image: image).isEmpty)
+        #expect(try await detectVisionFaces(image: image).isEmpty)
         #expect(try await detectFaces(image: image, assetLocalIdentifier: "blank", model: SFaceModel()).isEmpty)
+    }
+
+    /// CPU のコアの数より多い写真を同時に調べても、止まらずに全部を調べ終える
+    /// (Vision が Swift Concurrency のスレッドを全部塞ぐと、1 枚も進まなくなる。simulator の計測で起きた。issue #110)
+    @Test(.timeLimit(.minutes(1))) func visionFinishesWithMoreConcurrentCallsThanCores() async throws {
+        let image = try blankImage(side: 200)
+        try await withThrowingTaskGroup(of: Bool.self) { group in
+            // 4: コアの数より多い呼び出しが同時に待つ状態を、コアの数が少ない runner でも確実に作る倍率 (コアの数ちょうどでは、空いたコアにすぐ入り待ちが生まれないことがある)
+            for _ in 0..<ProcessInfo.processInfo.activeProcessorCount * 4 {
+                group.addTask { try await !detectVisionFaces(image: image).isEmpty }
+            }
+            for try await hasFace in group {
+                #expect(!hasFace)
+            }
+        }
     }
 
     /// 顔の大きさは、画像の上での顔の枠の長い辺のピクセル数 (縦長の画像で枠の縦が長い時は縦、横長の画像で枠の横が長い時は横)
@@ -368,6 +434,13 @@ struct RecapPeopleTests {
         }
     }
 
+    /// 写真 "a" (2026 年 1 月 1 日に撮った写真) に合わせて整えた、ファイルに保存しない顔の置き場 (整えた後は調べた結果を覚える)
+    private func preparedPhotoFacesStore() async -> PhotoFacesStore {
+        let store = PhotoFacesStore(fileURL: nil)
+        await store.prepare(photos: [photo(identifier: "a", month: 1, day: 1)], version: currentPhotoFacesVersion)
+        return store
+    }
+
     /// 顔のモデルを使えない時は、顔が無かった時の空を返さずに投げる (調べ損ねた結果を覚えないため)
     @Test func detectFacesThrowsWhenModelIsUnavailable() async throws {
         await #expect(throws: FaceDetectionError.unavailableFeature) {
@@ -375,46 +448,210 @@ struct RecapPeopleTests {
         }
     }
 
-    /// 写真を読めなかった時は顔が無い扱いにし、その結果を覚えずに次は読み直す (一時的に読めなかった写真の人を、アプリを動かしている間ずっと落とさないため)
+    /// 目鼻の点が壊れた顔がある時は、その顔を飛ばさずに投げる (顔のある写真を、顔の無い写真として保存しないため)。壊れていない顔だけの時は、その顔を返す
+    @Test func detectedFacesThrowsWithBrokenLandmarks() async throws {
+        let image = try blankImage(side: sfaceInputSide)
+        let pixels = try #require(rgbaPixels(image: image))
+        /// 目鼻の点が landmarks の、画像いっぱいの顔
+        func visionFace(landmarks: [CGPoint]) -> VisionFace {
+            VisionFace(boundingBox: CGRect(x: 0, y: 0, width: 1, height: 1), landmarks: landmarks)
+        }
+        #expect(
+            try await detectedFaces(
+                visionFaces: [visionFace(landmarks: sfaceAlignedLandmarks)], image: image, pixels: pixels, assetLocalIdentifier: "a", model: SFaceModel()
+            ).count == 1)
+        await #expect(throws: FaceDetectionError.brokenLandmarks) {
+            try await detectedFaces(
+                visionFaces: [visionFace(landmarks: sfaceAlignedLandmarks), visionFace(landmarks: sfaceAlignedLandmarks.map { _ in CGPoint(x: Double.nan, y: .nan) })],
+                image: image, pixels: pixels, assetLocalIdentifier: "a", model: SFaceModel()
+            )
+        }
+    }
+
+    /// 写真を読めなかった時は投げ、その結果を覚えずに次は読み直す (一時的に読めなかった写真の人を、アプリを動かしている間ずっと落とさないため)
     @Test func libraryPhotoFacesRetriesWhenImageIsUnreadable() async throws {
-        let memory = PhotoMemory<[DetectedFace]>()
+        let store = await preparedPhotoFacesStore()
         let recorder = CallRecorder()
         for _ in 0..<2 {
-            #expect(
-                await libraryPhotoFaces(assetLocalIdentifier: "a", model: SFaceModel(), memory: memory) { assetLocalIdentifier, _ in
-                    recorder.record(assetLocalIdentifier: assetLocalIdentifier)
-                    throw CocoaError(.fileReadUnknown)
-                }.isEmpty)
+            await #expect(throws: CocoaError.self) {
+                try await libraryPhotoFaces(
+                    assetLocalIdentifier: "a", model: SFaceModel(), store: store,
+                    loadImage: { assetLocalIdentifier, _ in
+                        recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                )
+            }
         }
         #expect(recorder.recorded == ["a", "a"])
     }
 
-    /// 顔のモデルを使えない時は顔が無い扱いにし、その結果を覚えずに次は調べ直す
+    /// 顔のモデルを使えない時は投げ、その結果を覚えずに次は調べ直す
     @Test func libraryPhotoFacesRetriesWhenModelIsUnavailable() async throws {
-        let memory = PhotoMemory<[DetectedFace]>()
+        let store = await preparedPhotoFacesStore()
         let recorder = CallRecorder()
         for _ in 0..<2 {
-            #expect(
-                await libraryPhotoFaces(assetLocalIdentifier: "a", model: SFaceModel(modelURL: nil), memory: memory) { assetLocalIdentifier, _ in
-                    recorder.record(assetLocalIdentifier: assetLocalIdentifier)
-                    return try blankImage(side: 200)
-                }.isEmpty)
+            await #expect(throws: FaceDetectionError.unavailableFeature) {
+                try await libraryPhotoFaces(
+                    assetLocalIdentifier: "a", model: SFaceModel(modelURL: nil), store: store,
+                    loadImage: { assetLocalIdentifier, _ in
+                        recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                        return try blankImage(side: 200)
+                    }
+                )
+            }
         }
         #expect(recorder.recorded == ["a", "a"])
     }
 
     /// 顔を調べ終えた写真は、顔が無かった結果も覚えて 2 回目は読まない
     @Test func libraryPhotoFacesRemembersDetectedResult() async throws {
-        let memory = PhotoMemory<[DetectedFace]>()
+        let store = await preparedPhotoFacesStore()
         let recorder = CallRecorder()
         for _ in 0..<2 {
             #expect(
-                await libraryPhotoFaces(assetLocalIdentifier: "a", model: SFaceModel(), memory: memory) { assetLocalIdentifier, _ in
-                    recorder.record(assetLocalIdentifier: assetLocalIdentifier)
-                    return try blankImage(side: 200)
-                }.isEmpty)
+                try await libraryPhotoFaces(
+                    assetLocalIdentifier: "a", model: SFaceModel(), store: store,
+                    loadImage: { assetLocalIdentifier, _ in
+                        recorder.record(assetLocalIdentifier: assetLocalIdentifier)
+                        return try blankImage(side: 200)
+                    }
+                ).isEmpty)
         }
         #expect(recorder.recorded == ["a"])
+    }
+
+    /// 番号を 2 進数で上下の桁を逆にした順に並べ、元の要素を 1 つずつ持つ。10 個は 0, 8, 4, 2, 6, 1, 9, 5, 3, 7 の順 (4 桁で 10 以上になる番号は飛ばす)
+    @Test func evenlySpreadOrderReversesBits() {
+        #expect(evenlySpreadOrder(items: Array(0..<10)) == [0, 8, 4, 2, 6, 1, 9, 5, 3, 7])
+    }
+
+    /// どの数でも元の要素を 1 つずつ持つ (空・1 個・2 の累乗でない数・2 の累乗 + 1 を含む)
+    @Test(arguments: [0, 1, 2, 3, 17, 1000, 20_000])
+    func evenlySpreadOrderKeepsItems(count: Int) {
+        #expect(evenlySpreadOrder(items: Array(0..<count)).sorted() == Array(0..<count))
+    }
+
+    /// 8 の倍数の数では、先頭の 1/8 を取ると、全体を 8 つに分けたどの区間からも拾っている (調べ始めてすぐの途中の結果が 1 年の一部に偏らない)
+    @Test(arguments: [64, 1000, 20_000])
+    func evenlySpreadOrderSpreadsPrefix(count: Int) {
+        #expect(Set(evenlySpreadOrder(items: Array(0..<count)).prefix(count / 8).map { $0 * 8 / count }) == Set(0..<8))
+    }
+
+    /// 全部を調べ終える前にも、調べた枚数が 16 になった時から途中の結果を渡し、最後に全部の顔で束ねた結果を渡して返す。
+    /// 調べる順は 1 年に均等に散らばる順 (撮った順の 0 番目の次は真ん中の 32 番目) で、進み具合は 1 枚ごとに渡す
+    @Test func loadRecapPeoplePassesPartialPeopleWhileScanning() async {
+        let detected = Mutex<[String]>([])
+        let updates = Mutex<[[Int]]>([])
+        let progresses = Mutex<[RecapPeopleProgress]>([])
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = 1
+        let photos = (1...31).map { photo(identifier: String(format: "p%02d", $0 - 1), month: 1, day: $0) } + (1...9).map { photo(identifier: String(format: "p%02d", $0 + 30), month: 2, day: $0) }
+        let people = await loadRecapPeople(
+            photos: photos,
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: tuning,
+            detectFaces: { identifier in
+                detected.withLock { $0.append(identifier) }
+                return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
+            },
+            loadFaceImage: { _ in nil },
+            onProgress: { progress in progresses.withLock { $0.append(progress) } },
+            onPeople: { people in updates.withLock { $0.append(people.map(\.photoCount)) } }
+        )
+        #expect(people == [RecapPerson(photoCount: 40, faceImage: nil)])
+        #expect(Array(detected.withLock { $0 }.prefix(3)) == ["p00", "p32", "p16"])
+        let photoCounts = updates.withLock { $0 }
+        // 16 枚・32 枚で途中の結果を渡す。テストを動かす端末が遅く 1 秒ごとの束ね直しが挟まった時は、最少の枚数 (3 枚) に満たない間の空の結果と、
+        // 16 枚・32 枚以外の枚数の結果が増えるが、人は 1 人のままで枚数は減らない
+        #expect(photoCounts.contains([16]))
+        #expect(photoCounts.contains([32]))
+        #expect(photoCounts.last == [40])
+        #expect(photoCounts.filter { !$0.isEmpty }.allSatisfy { $0.count == 1 })
+        #expect(photoCounts.flatMap { $0 } == photoCounts.flatMap { $0 }.sorted())
+        #expect(progresses.withLock { $0.map(\.scannedPhotoCount) } == Array(1...40))
+        #expect(progresses.withLock { $0.allSatisfy { $0.totalPhotoCount == 40 } })
+    }
+
+    /// 調べた枚数が倍にならなくても、前の束ね直しから recapPeopleRegroupMinimumIntervalSeconds 秒たてば、そこまでに見つけた顔で束ねた人を渡す。
+    /// 10 枚は最初に束ね直す 16 枚に届かないため、最後より前の結果は時間で束ね直したものだけになる。5 枚目を調べるのに 1 秒より長くかかる
+    @Test func loadRecapPeoplePassesPartialPeopleAfterRegroupInterval() async {
+        let detectedCount = Mutex(0)
+        let updates = Mutex<[[Int]]>([])
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = 1
+        let people = await loadRecapPeople(
+            photos: (1...10).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: tuning,
+            detectFaces: { identifier in
+                if detectedCount.withLock({ count in
+                    count += 1
+                    return count
+                }) == 5 {
+                    try? await Task.sleep(for: .seconds(recapPeopleRegroupMinimumIntervalSeconds + 0.1))
+                }
+                return [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))]
+            },
+            loadFaceImage: { _ in nil },
+            onPeople: { people in updates.withLock { $0.append(people.map(\.photoCount)) } }
+        )
+        #expect(people == [RecapPerson(photoCount: 10, faceImage: nil)])
+        // テストを動かす端末が遅く、5 枚目より前にも 1 秒たった時は、その枚数の結果も増える
+        #expect(updates.withLock { $0 }.dropLast().contains([5]))
+        #expect(updates.withLock { $0 }.last == [10])
+    }
+
+    /// 調べる順によらず、顔を撮った順に並べて束ねる (いちばん大きい顔が同じ大きさで並んだ時に、撮った順で先の写真の顔を切り抜く)。
+    /// 撮った順で 1 番目の写真 p0 には顔が無く、調べる順は p0 → p2 → p1 → p3 になる
+    @Test func loadRecapPeopleGroupsFacesInTakenOrder() async {
+        let cropped = Mutex<[String]>([])
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = 1
+        #expect(
+            await loadRecapPeople(
+                photos: (0...3).map { photo(identifier: "p\($0)", month: 1, day: $0 + 1) },
+                year: 2026,
+                calendar: tokyoCalendar,
+                tuning: tuning,
+                detectFaces: { identifier in identifier == "p0" ? [] : [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))] },
+                loadFaceImage: { face in
+                    cropped.withLock { $0.append(face.assetLocalIdentifier) }
+                    return nil
+                }
+            ) == [RecapPerson(photoCount: 3, faceImage: nil)])
+        #expect(cropped.withLock { $0 } == ["p1"])
+    }
+
+    /// 途中で束ねた時に切り抜きを読めなかった顔は、最後に束ねる時に読み直し、読めた切り抜きを最後の結果に付ける。読めた切り抜きは読み直さない。
+    /// 20 枚は 16 枚で途中の結果を束ねるため、切り抜きを読むのは 16 枚の時 (読めない) と最後 (読める) の 2 回になる
+    @Test func loadRecapPeopleRetriesFaceImageThatFailedToLoad() async {
+        let loadCount = Mutex(0)
+        let updates = Mutex<[Bool]>([])
+        var tuning = RecapTuning.standard
+        tuning.concurrentScanCount = 1
+        let people = await loadRecapPeople(
+            photos: (1...20).map { photo(identifier: "p\($0)", month: 1, day: $0) },
+            year: 2026,
+            calendar: tokyoCalendar,
+            tuning: tuning,
+            detectFaces: { identifier in [face(assetLocalIdentifier: identifier, feature: feature(degrees: 0))] },
+            loadFaceImage: { face in
+                loadCount.withLock { count in
+                    count += 1
+                    return count
+                } == 1 ? nil : sampleRecapFaceImage(face: face)
+            },
+            onPeople: { people in updates.withLock { $0.append(people.first?.faceImage != nil) } }
+        )
+        #expect(people.map(\.photoCount) == [20])
+        #expect(people.first?.faceImage != nil)
+        #expect(updates.withLock { $0 }.first == false)
+        #expect(updates.withLock { $0 }.last == true)
+        // テストを動かす端末が遅く 1 秒ごとの束ね直しが挟まった時は、読めた後の束ね直しで読み直さないことも見る
+        #expect(loadCount.withLock { $0 } == 2)
     }
 
     /// 顔の切り抜きは、faceCropRect の正方形の大きさの画像になる

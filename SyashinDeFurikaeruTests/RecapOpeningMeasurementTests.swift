@@ -64,7 +64,7 @@ struct RecapOpeningMeasurementTests {
     /// PCC を呼ばない時は、PCC を「使える」と判定し、評価と 1 年のひとことに見本を返す。保存先は測るための保存先で、本物の評価の保存先ではない
     @Test(arguments: [true, false])
     func skippingPCCReturnsSampleEvaluations(usesPhotoLibrary: Bool) async throws {
-        let sources = recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true, generation: generation)
+        let sources = recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true, generation: generation, timingRecorder: RecapTimingRecorder())
         let image = try #require(
             CGContext(
                 data: nil,
@@ -95,7 +95,8 @@ struct RecapOpeningMeasurementTests {
         _ = try await memories.photoContentAnalyses.value(assetLocalIdentifier: "p0", longEdgePixels: 512) { _, _ in
             PhotoContentAnalysis(overallScore: 1, isUtility: false, featurePrint: [1])
         }
-        _ = try await memories.faces.value(assetLocalIdentifier: "p0", longEdgePixels: 1024) { _, _ in [] }
+        await memories.faces.prepare(photos: [measuredPhoto], version: currentPhotoFacesVersion)
+        _ = try await memories.faces.faces(assetLocalIdentifier: "p0") { _ in [] }
         #expect(isSameMemories(memories: recapOpeningMeasurementMemories(generation: generation), otherMemories: memories))
         let renewed = recapOpeningMeasurementMemories(generation: generation + 1)
         #expect(renewed.photoContentAnalyses !== memories.photoContentAnalyses)
@@ -107,11 +108,17 @@ struct RecapOpeningMeasurementTests {
         }
         #expect(analysisLoads.withLock { $0 } == 1)
         let faceLoads = Mutex(0)
-        _ = try await renewed.faces.value(assetLocalIdentifier: "p0", longEdgePixels: 1024) { _, _ in
+        await renewed.faces.prepare(photos: [measuredPhoto], version: currentPhotoFacesVersion)
+        _ = try await renewed.faces.faces(assetLocalIdentifier: "p0") { _ in
             faceLoads.withLock { $0 += 1 }
             return []
         }
         #expect(faceLoads.withLock { $0 } == 1)
+    }
+
+    /// 置き場の組に覚えさせる写真 p0
+    private nonisolated var measuredPhoto: LibraryPhoto {
+        LibraryPhoto(localIdentifier: "p0", creationDate: Date(timeIntervalSince1970: 0), isFavorite: false, isScreenshot: false)
     }
 
     /// memories と otherMemories が、中身を見た結果と見つけた顔のどちらも同じ置き場を指しているか

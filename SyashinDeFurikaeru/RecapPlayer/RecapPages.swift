@@ -17,7 +17,7 @@ nonisolated func loadRecapPhotos(library: some PhotoLibrary, year: Int, calendar
 /// unavailableReason (PCC を使えなかった理由) がある時は、評価があってもページ 5〜8 の代わりに理由を伝えるページを 1 つ出す (issue #28 の「やること」6)。
 /// 評価が 1 枚も無く理由も無い時 (候補にできる写真が無い年) は、ページ 1〜4 だけを返す。ページ 3・4 は PCC を使わないため、理由がある時も出す。
 /// 1 年のひとことは、今の 12 選について書いたもの (isYearCommentCurrent) の時だけページ 7 に出す。photoImages は写真ライブラリの識別子ごとの、ページに描く写真。
-/// places は地名を付けた行った場所 (loadRecapPlaces)、placesMap はその場所を塗った地図 (loadRecapPlacesMap。陸地の形を読めない時は nil で、行った場所のページを地図なしで出す)。people は写真の多い順の一緒に写った人 (loadRecapPeople) で、顔を調べている間は nil (人のページは探していることを書く)。
+/// places は地名を付けた行った場所 (loadRecapPlaces)、placesMap はその場所を塗った地図 (loadRecapPlacesMap。陸地の形を読めない時は nil で、行った場所のページを地図なしで出す)。people は写真の多い順の一緒に写った人 (loadRecapPeople) で、顔を調べている間は途中の結果、まだ 1 人も決まっていない間は nil (人のページは探していることを書く)。
 /// keepsPeoplePage は、people が空でも人のページを出すか (顔を調べ終える前に開いた振り返りは、開いた後にページの数を変えないため true にする。RecapPlayerView)
 nonisolated func recapPages(
     year: Int,

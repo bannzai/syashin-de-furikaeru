@@ -7,6 +7,10 @@ import Synchronization
 /// 0.5: 見本の候補 (60 枚) を評価し終えるまで 30 秒ほどかかり、リモートの simulator の操作でも評価の途中で「やめる」を押せる長さ
 nonisolated let sampleRecapEvaluationSeconds = 0.5
 
+/// 開発者メニューの見本で「顔をゆっくり調べる」を選んだ時に、1 枚の顔を返すまで待つ秒数。
+/// 1.0: 同時に 4 枚 (RecapTuning.standard) 調べて 1 秒に 4 枚ほど進み、既定の枚数の見本 (約 1,500 枚) を調べ終えるまで 6 分ほどかかるため、人のページが出ている間に枚数と人が変わる様子を見られる長さ
+nonisolated let sampleRecapSlowFaceCheckSeconds = 1.0
+
 /// 開発者メニューの見本の 1 年のひとこと
 nonisolated let sampleRecapYearComment = "寄り道と夜更かしで出来た 1 年。予定どおりの写真は 1 枚もないのに全部ちゃんと楽しそう。"
 
@@ -16,14 +20,16 @@ nonisolated let sampleRecapYearComment = "寄り道と夜更かしで出来た 1
 /// 写真には placeSet の位置を付け、地名は Apple の地図のサービスの代わりに placeSet の見本の地名を返す (通信しない)。
 /// rejectsSaving が true の時は、評価を書き込めない保存先 (sampleRecapUnwritableStore()) を使う (評価を保存できなかった時の流れを確かめるため)。
 /// 写真の中身は、Vision で見る代わりに見本の写真の番号から決めた結果 (sampleRecapPhotoContentAnalysis) を返す。
-/// 顔は、写真の中身を読む代わりに peopleSet の見本の顔 (sampleRecapFaces) を返し、切り抜きの代わりに描いた見本の顔 (sampleRecapFaceImage) を返す。既定はモックの 6 人
+/// 顔は、写真の中身を読む代わりに peopleSet の見本の顔 (sampleRecapFaces) を返し、切り抜きの代わりに描いた見本の顔 (sampleRecapFaceImage) を返す。既定はモックの 6 人。
+/// faceCheckSeconds は、1 枚の顔を返すまで待つ秒数 (調べている途中の人のページを確かめるため。既定は待たない)
 nonisolated func sampleRecapSources(
     photoCount: Int,
     placeSet: SampleRecapPlaceSet,
     peopleSet: SampleRecapPeopleSet = .mock,
     unavailableReason: RecapUnavailableReason?,
     generation: Int,
-    rejectsSaving: Bool
+    rejectsSaving: Bool,
+    faceCheckSeconds: Double = 0
 ) -> RecapSources {
     let counter = SampleEvaluationCounter()
     return RecapSources(
@@ -56,7 +62,12 @@ nonisolated func sampleRecapSources(
         placeName: { sampleRecapPlaceName(coordinate: $0, placeSet: placeSet) },
         // 陸地の形はアプリに同梱したものを使う (読むのは端末の中だけで、通信しないため。見本でも本物と同じ地図を確かめられる)
         loadLandRings: { bundledLandRings() },
-        detectFaces: { sampleRecapFaces(assetLocalIdentifier: $0, peopleSet: peopleSet) },
+        detectFaces: { assetLocalIdentifier in
+            try await Task.sleep(for: .seconds(faceCheckSeconds))
+            return sampleRecapFaces(assetLocalIdentifier: assetLocalIdentifier, peopleSet: peopleSet)
+        },
+        // 見本の顔は写真を読まずに返すため、覚える置き場はファイルに保存しない (最初の画面が保存した顔と混ぜないため)
+        photoFacesStore: PhotoFacesStore(fileURL: nil),
         loadFaceImage: { sampleRecapFaceImage(face: $0) }
     )
 }

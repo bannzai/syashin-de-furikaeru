@@ -30,6 +30,7 @@ xcrun swiftc -O -swift-version 6 \
   "$recap/RecapTuning.swift" \
   "$recap/RecapPlaces.swift" \
   "$recap/RecapTiming.swift" \
+  "$recap/PhotoFacesStore.swift" \
   "$repository_root/scripts/face-measurement/Stubs.swift" \
   "$repository_root/scripts/face-measurement/main.swift"
 

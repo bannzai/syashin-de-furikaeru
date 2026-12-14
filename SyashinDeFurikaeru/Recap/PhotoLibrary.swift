@@ -44,7 +44,10 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
                 creationDate: creationDate,
                 isFavorite: asset.isFavorite,
                 isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot),
-                location: asset.location.map { PhotoCoordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
+                location: asset.location.map { PhotoCoordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) },
+                // Apple の説明は「The date and time of the last modification to the asset」(https://developer.apple.com/documentation/photos/phasset/modificationdate)。
+                // どの操作 (編集・お気に入りの印等) で変わるかは確かめていない。変わった写真の顔は調べ直すだけで、束ねた結果は変わらない
+                modificationDate: asset.modificationDate
             )
         }
     }

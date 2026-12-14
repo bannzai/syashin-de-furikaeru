@@ -139,6 +139,46 @@
         }
       }
     },
+    "Face features" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔の数値を求める"
+          }
+        }
+      }
+    },
+    "Face image" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を調べる写真を読む"
+          }
+        }
+      }
+    },
+    "Face landmarks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔と目鼻を見つける"
+          }
+        }
+      }
+    },
+    "Face scan: %lld / %lld photos, %@ s, %@ s per photo" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を調べた写真: %1$lld / %2$lld 枚・%3$@ 秒・1 枚あたり %4$@ 秒"
+          }
+        }
+      }
+    },
     "Highlights" : {
       "localizations" : {
         "ja" : {
@@ -449,6 +489,16 @@
         }
       }
     },
+    "Check faces slowly" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔をゆっくり調べる"
+          }
+        }
+      }
+    },
     "Check your connection and try again" : {
       "localizations" : {
         "ja" : {
@@ -529,6 +579,16 @@
         }
       }
     },
+    "Couldn't check: %lld photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "調べられなかった写真: %lld 枚"
+          }
+        }
+      }
+    },
     "Couldn't connect to '%@'" : {
       "localizations" : {
         "ja" : {
@@ -545,6 +605,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "評価を削除できませんでした"
+          }
+        }
+      }
+    },
+    "Couldn't delete face data" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔の情報を削除できませんでした"
           }
         }
       }
@@ -619,12 +689,52 @@
         }
       }
     },
+    "Delete saved face data" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した顔の情報を削除"
+          }
+        }
+      }
+    },
+    "Delete saved face data?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した顔の情報を削除しますか"
+          }
+        }
+      }
+    },
+    "Deleted saved face data" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した顔の情報を削除しました"
+          }
+        }
+      }
+    },
     "Deletes the awards and comments, your swapped top 12, and the year comment for %@ saved on this iPhone" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "この iPhone に保存した %@ 年の評価 (賞の名前と講評・入れ替えた 12 選・1 年のひとこと) を消します"
+          }
+        }
+      }
+    },
+    "Deletes the face data saved only on this iPhone to find the people in your photos (where faces are in each photo and the numbers used to tell faces apart). Face data is never sent off your iPhone and is not included in iCloud backups" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に写った人を見つけるために、この iPhone の中にだけ保存した顔の情報 (写真ごとの顔の位置と、顔を見分けるための数値) を消します。顔の情報は iPhone の外へ送らず、iCloud のバックアップにも入れていません"
           }
         }
       }
@@ -685,6 +795,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "書き出す幅 (px)"
+          }
+        }
+      }
+    },
+    "Face scan stages (seconds since this screen appeared)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を調べる段 (この画面が出てからの秒数)"
+          }
+        }
+      }
+    },
+    "Faces in your photos will be checked again when you go back or the next time you open the app" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻った時か次にアプリを開いた時に、写真の顔をもう一度調べます"
           }
         }
       }
@@ -1075,6 +1205,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "人"
+          }
+        }
+      }
+    },
+    "People grouped: %lld (%@ photos)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "束ねた人: %1$lld 人 (写真 %2$@ 枚)"
           }
         }
       }

@@ -28,23 +28,40 @@ nonisolated struct VisionFace: Equatable, Sendable {
 /// image (向きを反映した写真) の顔を Vision の VNDetectFaceLandmarksRequest で見つけ、顔ごとの枠と 5 点を返す。
 /// 目鼻の位置が取れなかった顔は返さない (向きを揃えられず、数値が実測と違うものになるため)。Vision が失敗した時は Vision のエラーを投げる。
 /// 5 点は Vision の瞳・鼻・唇の外側の点から作る。この作り方は、OpenCV の顔の検出の 5 点に最も近かった組み合わせ (issue #47 の実測)
-nonisolated func detectVisionFaces(image: CGImage) throws -> [VisionFace] {
-    let request = VNDetectFaceLandmarksRequest()
-    try VNImageRequestHandler(cgImage: image).perform([request])
-    let size = CGSize(width: image.width, height: image.height)
-    return (request.results ?? []).compactMap { face in
-        guard let landmarks = face.landmarks,
-            let leftPupil = landmarks.leftPupil, let rightPupil = landmarks.rightPupil,
-            let nose = landmarks.nose, let outerLips = landmarks.outerLips
-        else { return nil }
-        return visionFace(
-            boundingBox: face.boundingBox,
-            leftPupil: leftPupil.pointsInImage(imageSize: size),
-            rightPupil: rightPupil.pointsInImage(imageSize: size),
-            nose: nose.pointsInImage(imageSize: size),
-            outerLips: outerLips.pointsInImage(imageSize: size),
-            imageHeight: size.height
-        )
+nonisolated func detectVisionFaces(image: CGImage) async throws -> [VisionFace] {
+    try await onVisionQueue {
+        let request = VNDetectFaceLandmarksRequest()
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        let size = CGSize(width: image.width, height: image.height)
+        return (request.results ?? []).compactMap { face in
+            guard let landmarks = face.landmarks,
+                let leftPupil = landmarks.leftPupil, let rightPupil = landmarks.rightPupil,
+                let nose = landmarks.nose, let outerLips = landmarks.outerLips
+            else { return nil }
+            return visionFace(
+                boundingBox: face.boundingBox,
+                leftPupil: leftPupil.pointsInImage(imageSize: size),
+                rightPupil: rightPupil.pointsInImage(imageSize: size),
+                nose: nose.pointsInImage(imageSize: size),
+                outerLips: outerLips.pointsInImage(imageSize: size),
+                imageHeight: size.height
+            )
+        }
+    }
+}
+
+/// Vision の同期の処理 (VNImageRequestHandler.perform) を動かすキュー
+nonisolated private let visionQueue = DispatchQueue(label: "com.bannzai.syashin-de-furikaeru.vision", attributes: .concurrent)
+
+/// operation を visionQueue で動かし、終わるまで呼んだ側のスレッドを塞がずに待って結果を返す。
+/// VNImageRequestHandler.perform は、Vision の中のキューに積んだ処理が終わるまで呼んだスレッドを塞ぐ。Swift Concurrency のスレッドの数はコアの数ほどで増えないため、
+/// 同時に呼ぶ数がそれに届くと中の処理にスレッドが回らず、全部が止まったままになる (https://forums.swift.org/t/cooperative-pool-deadlock-when-calling-into-an-opaque-subsystem/70685 )。
+/// 同時に積む数は、呼ぶ側が絞る (tuning.concurrentScanCount)
+nonisolated private func onVisionQueue<Value: Sendable>(operation: @escaping @Sendable () throws -> Value) async throws -> Value {
+    try await withCheckedThrowingContinuation { continuation in
+        visionQueue.async {
+            continuation.resume(with: Result { try operation() })
+        }
     }
 }
 
@@ -132,11 +149,18 @@ nonisolated func rgbaPixels(image: CGImage) -> RGBAPixels? {
 
 /// pixels の顔を、landmarks (VisionFace.landmarks の 5 点) が sfaceAlignedLandmarks に重なるように 112 × 112 へ写し、SFace の入力 (赤・緑・青の順の 3 枚の面。値は 0〜255) にして返す。
 /// 写した先の画素は、元の画像の 4 つの画素から位置で重みを付けて混ぜる。元の画像の外に当たる画素は 0。
-/// OpenCV の warpAffine (線形の補間・外は 0) と同じ作り方にする (実測した数値と同じになるようにするため)。5 点で変換を求められない時は nil
+/// OpenCV の warpAffine (線形の補間・外は 0) と同じ作り方にする (実測した数値と同じになるようにするため)。5 点で変換を求められない時と、5 点が壊れていて 112 × 112 の隅が画像から Int32 で表せないほど離れた所に写る時は nil
 nonisolated func sfaceInput(pixels: RGBAPixels, landmarks: [CGPoint]) -> [Float]? {
     guard let transform = similarityTransform(source: landmarks, destination: sfaceAlignedLandmarks) else { return nil }
     let inverse = transform.inverted()
     let side = sfaceInputSide
+    // 写る先は隅で最も遠くなるため、隅だけを見る。Vision が返す目鼻の点が壊れていることがあり (simulator の計測で、写る先が Int の範囲を外れてアプリが落ちた。issue #110)、整数にする前に外す
+    guard
+        [(0, 0), (side, 0), (0, side), (side, side)].allSatisfy({ x, y in
+            let corner = CGPoint(x: x, y: y).applying(inverse)
+            return Int32(exactly: corner.x.rounded(.down)) != nil && Int32(exactly: corner.y.rounded(.down)) != nil
+        })
+    else { return nil }
     var input = [Float](repeating: 0, count: 3 * side * side)
     for y in 0..<side {
         for x in 0..<side {
@@ -211,26 +235,32 @@ enum FaceDetectionError: Error {
     case unreadablePixels
     /// 顔のモデルを読めない・顔の数値を計算できなかった
     case unavailableFeature
+    /// Vision が顔を見つけたが、目鼻の点が壊れていて向きを揃えられなかった
+    case brokenLandmarks
 }
 
 /// image (写真ライブラリの識別子 assetLocalIdentifier の写真) の顔を Vision で見つけ、顔ごとに SFace の数値を出して返す。
-/// 調べ損ねた時 (Vision の失敗・画素を読めない・顔のモデルを使えない) は投げ、顔が無かった時の空と分ける (調べ損ねた結果を覚えて、次に開いた時に調べ直さなくなるのを防ぐため)。
-/// 写真と顔の数値は端末の中だけで扱い、端末の外へ送らない
-nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model: SFaceModel) async throws -> [DetectedFace] {
+/// 調べ損ねた時 (Vision の失敗・画素を読めない・顔のモデルを使えない・目鼻の点が壊れている) は投げ、顔が無かった時の空と分ける (調べ損ねた結果を覚えて、次に開いた時に調べ直さなくなるのを防ぐため)。
+/// 写真と顔の数値は端末の中だけで扱い、端末の外へ送らない。timingRecorder がある時は、顔と目鼻を見つける段 (faceLandmarks) と顔の数値を求める段 (faceFeatures) の時間を記録する
+nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model: SFaceModel, timingRecorder: RecapTimingRecorder? = nil) async throws -> [DetectedFace] {
     guard await model.canLoad() else { throw FaceDetectionError.unavailableFeature }
-    guard let pixels = rgbaPixels(image: image) else { throw FaceDetectionError.unreadablePixels }
-    return try await detectedFaces(
-        visionFaces: try detectVisionFaces(image: image), image: image, pixels: pixels, assetLocalIdentifier: assetLocalIdentifier, model: model)
+    let visionFaces = try await measured(recorder: timingRecorder, stage: .faceLandmarks) { try await detectVisionFaces(image: image) }
+    return try await measured(recorder: timingRecorder, stage: .faceFeatures) {
+        guard let pixels = rgbaPixels(image: image) else { throw FaceDetectionError.unreadablePixels }
+        return try await detectedFaces(visionFaces: visionFaces, image: image, pixels: pixels, assetLocalIdentifier: assetLocalIdentifier, model: model)
+    }
 }
 
 /// visionFaces (image の中に Vision が見つけた顔) ごとに、pixels (image の画素) から model で SFace の数値を出し、DetectedFace にして返す。
-/// 目鼻の点が揃わず向きを揃えられない顔は飛ばす。顔の数値を計算できなかった時は FaceDetectionError.unavailableFeature を投げる
+/// 目鼻の点が壊れていて向きを揃えられない顔がある時は FaceDetectionError.brokenLandmarks を投げる。Vision は、顔を見つけ続けたまま途中から壊れた点だけを返すことがあり
+/// (iOS 27 の simulator の計測で、1 回の起動で 27 個目から後の顔の全部。issue #110)、飛ばすと、顔のある写真を顔の無い写真として端末に保存して調べ直さなくなるため。
+/// 顔の数値を計算できなかった時は FaceDetectionError.unavailableFeature を投げる
 nonisolated func detectedFaces(
     visionFaces: [VisionFace], image: CGImage, pixels: RGBAPixels, assetLocalIdentifier: String, model: SFaceModel
 ) async throws -> [DetectedFace] {
     var faces: [DetectedFace] = []
     for face in visionFaces {
-        guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks) else { continue }
+        guard let input = sfaceInput(pixels: pixels, landmarks: face.landmarks) else { throw FaceDetectionError.brokenLandmarks }
         guard let feature = await model.feature(input: input) else { throw FaceDetectionError.unavailableFeature }
         faces.append(
             DetectedFace(
@@ -266,3 +296,8 @@ nonisolated func faceCropRect(boundingBox: CGRect, imageWidth: Int, imageHeight:
 nonisolated func croppedFaceImage(image: CGImage, face: DetectedFace) -> CGImage? {
     image.cropping(to: faceCropRect(boundingBox: face.boundingBox, imageWidth: image.width, imageHeight: image.height))
 }
+
+/// 顔を調べる時に読む写真の長辺のピクセル数。
+/// 1024: 顔のモデルが受け取る顔は 112 ピクセル四方で、長辺の 1/10 ほどの大きさで写った顔 (数人で撮った写真の顔) でも 100 ピクセルほどになる大きさ。
+/// 人のページの丸 (いちばん大きくて画面の幅の 34%) に入れる切り抜きにも同じ大きさで読む。iPhone で 1 枚を読んで調べる時間は実測していない
+nonisolated let facePhotoLongEdgePixels = 1024
