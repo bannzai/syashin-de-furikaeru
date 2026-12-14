@@ -389,6 +389,16 @@
         }
       }
     },
+    "Check faces slowly" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔をゆっくり調べる"
+          }
+        }
+      }
+    },
     "Check your connection and try again" : {
       "localizations" : {
         "ja" : {

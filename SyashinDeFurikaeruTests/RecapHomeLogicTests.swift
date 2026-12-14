@@ -355,6 +355,18 @@ struct SampleRecapYearCommentTests {
     }
 }
 
+/// 開発者メニューの見本 (sampleRecapSources) の顔を調べる速さのテスト
+struct SampleRecapFaceCheckTests {
+    /// 待つ秒数を渡した見本は、その秒数だけ待ってから、待たない見本と同じ顔を返す
+    @Test func returnsSameFacesAfterWaiting() async throws {
+        let startedAt = ContinuousClock.now
+        #expect(
+            try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: nil, generation: 0, rejectsSaving: false, faceCheckSeconds: 0.2)
+                .detectFaces("sample-1-0") == sampleRecapFaces(assetLocalIdentifier: "sample-1-0", peopleSet: .mock))
+        #expect(ContinuousClock.now - startedAt >= .seconds(0.2))
+    }
+}
+
 /// 開発者メニューの見本の保存先 (resetSampleRecapStores・sampleRecapUnwritableStore) のテスト。どれも同じ一時ディレクトリを使うため、順に実行する
 @Suite(.serialized)
 struct ResetSampleRecapStoresTests {
