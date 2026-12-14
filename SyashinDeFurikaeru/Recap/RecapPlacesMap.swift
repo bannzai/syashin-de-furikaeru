@@ -53,10 +53,10 @@ nonisolated func landRings(fileData: Data) -> [LandRing]? {
 /// アプリに同梱した陸地の形 (SyashinDeFurikaeru/Maps/natural-earth-land-10m.bin) を読んで返す。読めない時は nil。
 /// 端末の外と通信しない。読んだ形は呼んだ側が振り返りを開いている間だけ持ち、端末に保存しない
 nonisolated func bundledLandRings() -> [LandRing]? {
-    guard let url = Bundle.main.url(forResource: "natural-earth-land-10m", withExtension: "bin"), let data = try? Data(contentsOf: url) else {
+    guard let url = Bundle.main.url(forResource: "natural-earth-land-10m", withExtension: "bin"), let fileData = try? Data(contentsOf: url) else {
         return nil
     }
-    return landRings(fileData: data)
+    return landRings(fileData: fileData)
 }
 
 /// 行った場所のページの地図に塗る 1 つの場所。同じ丸めた座標の場所は、月をまたいで 1 つにまとめる
@@ -98,15 +98,15 @@ nonisolated struct RecapMapRegion: Equatable, Sendable {
     /// 経度 longitude・緯度 latitude の点の、枠の幅と高さを 1 とした位置 (左上が 0)。経度は範囲の中心から ±180 度の間に直してから置く
     func unitPoint(longitude: Double, latitude: Double) -> CGPoint {
         CGPoint(
-            x: (normalizedLongitude(longitude: longitude, around: (west + east) / 2) - west) / (east - west),
+            x: (normalizedLongitude(longitude: longitude, centerLongitude: (west + east) / 2) - west) / (east - west),
             y: (north - latitude) / (north - south)
         )
     }
 }
 
-/// longitude を center から ±180 度の間の値に直した経度 (日付変更線をまたぐ場所を、center の側の続きの値で比べるため)
-nonisolated func normalizedLongitude(longitude: Double, around center: Double) -> Double {
-    longitude - 360 * ((longitude - center) / 360).rounded()
+/// longitude を centerLongitude から ±180 度の間の値に直した経度 (日付変更線をまたぐ場所を、centerLongitude の側の続きの値で比べるため)
+nonisolated func normalizedLongitude(longitude: Double, centerLongitude: Double) -> Double {
+    longitude - 360 * ((longitude - centerLongitude) / 360).rounded()
 }
 
 /// 地図の枠の中に塗る 1 つの場所
@@ -156,7 +156,7 @@ nonisolated func recapMapRegionGroups(spots: [RecapMapSpot], maximumSpanDegrees:
     var groups: [[RecapMapSpot]] = []
     for spot in spots.enumerated().sorted(by: { ($1.element.photoCount, $0.offset) < ($0.element.photoCount, $1.offset) }).map(\.element) {
         if let index = groups.firstIndex(where: { group in
-            let longitudes = (group + [spot]).map { normalizedLongitude(longitude: $0.coordinate.longitude, around: group[0].coordinate.longitude) }
+            let longitudes = (group + [spot]).map { normalizedLongitude(longitude: $0.coordinate.longitude, centerLongitude: group[0].coordinate.longitude) }
             let latitudes = (group + [spot]).map(\.coordinate.latitude)
             return longitudes.max()! - longitudes.min()! <= maximumSpanDegrees && latitudes.max()! - latitudes.min()! <= maximumSpanDegrees
         }) {
@@ -214,12 +214,12 @@ nonisolated func recapMapRegion(spots: [RecapMapSpot], aspectRatio: Double, mini
 /// longitudes を、全部が入るいちばん短い弧の西の端から東へ続く値 (西の端以上、西の端 + 360 未満) に直して返す。
 /// 弧は、並べた経度の隣どうし (日付変更線を回る隙間も含む) のいちばん広い隙間の反対側。同じ広さの隙間が複数ある時は、西経 180 度から東へ数えて先の隙間で切る
 nonisolated func shortestArcLongitudes(longitudes: [Double]) -> [Double] {
-    let sorted = longitudes.map { normalizedLongitude(longitude: $0, around: 0) }.sorted()
+    let sorted = longitudes.map { normalizedLongitude(longitude: $0, centerLongitude: 0) }.sorted()
     guard let first = sorted.first else { return [] }
     let gaps = zip(sorted, sorted.dropFirst() + [first + 360]).map { $1 - $0 }
     let west = sorted[(gaps.indices.max { gaps[$0] < gaps[$1] }! + 1) % sorted.count]
     return longitudes.map { longitude in
-        let value = normalizedLongitude(longitude: longitude, around: 0)
+        let value = normalizedLongitude(longitude: longitude, centerLongitude: 0)
         return value < west ? value + 360 : value
     }
 }

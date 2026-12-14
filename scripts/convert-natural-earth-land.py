@@ -42,12 +42,12 @@ def rings(geojson: dict) -> list:
 
 def encoded(ring_list: list) -> bytes:
     """ring_list を出力の形のバイト列にする"""
-    data = bytearray()
+    encoded_rings = bytearray()
     for points in ring_list:
-        data += struct.pack("<I", len(points))
+        encoded_rings += struct.pack("<I", len(points))
         for longitude, latitude in points:
-            data += struct.pack("<hh", longitude, latitude)
-    return bytes(data)
+            encoded_rings += struct.pack("<hh", longitude, latitude)
+    return bytes(encoded_rings)
 
 
 def main(geojson_path: str, output_path: str, expected_sha256: str) -> None:
