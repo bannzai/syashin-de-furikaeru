@@ -306,7 +306,9 @@ nonisolated func monthsShareTileFrames(count: Int) -> [CGRect] {
         }
         // 12 選が 0 枚の時も、ほかの形が写真の代わりの色の枠を出すのと同じに、写真を並べる場所を代わりの色で埋め、年の文字だけの画像にしない
         if ordered.isEmpty {
-            recapSharePhoto(page: page, index: 0, frame: recapShareFrame(x: 48, y: 200, width: 984, height: 1672, size: size), cornerRadiusPixels: 24, size: size)
+            ForEach(monthsShareTileFrames(count: 1), id: \.minY) { tileFrame in
+                recapSharePhoto(page: page, index: 0, frame: recapShareFrame(x: tileFrame.minX, y: tileFrame.minY, width: tileFrame.width, height: tileFrame.height, size: size), cornerRadiusPixels: 24, size: size)
+            }
         }
     }
 }

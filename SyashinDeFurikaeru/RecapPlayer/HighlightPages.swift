@@ -562,8 +562,8 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
 
 /// 最後のページで、layout の形の画像を 1 枚の札として見せる絵。札と影を合わせた塊を、置いた場所の真ん中に置く (呼ぶ側が形を見せる場所の大きさの frame を付ける)。
 /// ページの絵 (ShareSummaryPage) と、入れ物が重ねる形の一覧 (RecapShareLayoutPicker) が同じ見た目で描く。
-/// 黒い縁と、ぼかさない黒い影を付ける。橙の地の形 (film・poster) の縁がページの橙に溶けて細く見え、札がぽつんと浮いて見えたため (Carbon の見た目のレビューの指摘)。
-/// 縁の内側には四方に同じ太さの白いふちを挟み、形の画像はふちの内側に置く。黒い地の形 (grid・numbers) では黒い縁と影が札に溶け、橙の地の形ではページから面として分かれなかったため (Carbon の見た目の再レビューの指摘)。共有する画像には縁・ふち・影を入れない
+/// 黒い縁と、ぼかさない黒い影を付ける。縁と影が無いと、札がページの橙にぽつんと浮いて見えたため (Carbon の見た目のレビューの指摘)。
+/// 縁の内側には四方に同じ太さの白いふちを挟み、形の画像はふちの内側に置く。黒い地の形 (grid・poster・numbers) では、ふちが無いと黒い縁と影が札に溶けるため (Carbon の見た目の再レビューの指摘)。共有する画像には縁・ふち・影を入れない
 @MainActor func recapSharePreviewCard(layout: RecapShareLayout, page: ShareSummaryPage, screenSize: CGSize) -> some View {
     let cornerRadius = recapScaled(mockPoints: recapSharePreviewCornerRadius, size: screenSize)
     let borderWidth = recapScaled(mockPoints: recapSharePreviewBorderWidth, size: screenSize)

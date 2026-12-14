@@ -6,8 +6,13 @@ import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// count 枚の 12 選を持つ最後のページ。写真は 1 辺 40 ピクセルの単色の画像で、count が 0 の時は 12 選が無い
-private func sharePage(highlightCount count: Int, monthlyCounts: [Int] = sampleRecapMonthlyPhotoCounts) -> ShareSummaryPage {
+/// count 枚の 12 選を持つ最後のページ。count が 0 の時は 12 選が無い。photoImage は 0 から数えた番号の写真の画像を返す
+private func sharePage(
+    highlightCount count: Int,
+    monthlyCounts: [Int] = sampleRecapMonthlyPhotoCounts,
+    // どの写真が描かれたかを見ないテストでは、全部が同じ緑の画像で足りるため
+    photoImage: (Int) -> CGImage = { _ in solidImage(width: 40, height: 40) }
+) -> ShareSummaryPage {
     let highlights = (0..<count).map { index in
         PhotoEvaluation(
             assetLocalIdentifier: "photo-\(index)",
@@ -24,12 +29,17 @@ private func sharePage(highlightCount count: Int, monthlyCounts: [Int] = sampleR
         monthlyCounts: monthlyCounts,
         placeCount: 6,
         highlights: highlights,
-        photoImages: Dictionary(uniqueKeysWithValues: highlights.map { ($0.assetLocalIdentifier, solidImage(width: 40, height: 40)) })
+        photoImages: Dictionary(uniqueKeysWithValues: highlights.enumerated().map { ($0.element.assetLocalIdentifier, photoImage($0.offset)) })
     )
 }
 
-/// width × height ピクセルの、緑一色 (0x3EE651) の画像
-private func solidImage(width: Int, height: Int) -> CGImage {
+/// width × height ピクセルの、color 一色の画像
+private func solidImage(
+    width: Int,
+    height: Int,
+    // 0x3EE651: 共有の形の地と文字のどの色とも違う緑
+    color: CGColor = CGColor(srgbRed: 0x3E / 255, green: 0xE6 / 255, blue: 0x51 / 255, alpha: 1)
+) -> CGImage {
     let context = CGContext(
         data: nil,
         width: width,
@@ -39,9 +49,22 @@ private func solidImage(width: Int, height: Int) -> CGImage {
         space: CGColorSpace(name: CGColorSpace.sRGB)!,
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
     )!
-    context.setFillColor(CGColor(srgbRed: 0x3E / 255, green: 0xE6 / 255, blue: 0x51 / 255, alpha: 1))
+    context.setFillColor(color)
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     return context.makeImage()!
+}
+
+/// 番号 index (0〜11) ごとに違う一色の、1 辺 40 ピクセルの画像。書き出した画像の画素から、どの写真が描かれたかを numberedImageIndex で読み取るのに使う
+private func numberedImage(index: Int) -> CGImage {
+    // 20: 隣の番号と、色の空間の変換のずれでは取り違えない差。0・200: 地と文字の色と、その色との境目の混ざった色に無い組み合わせ
+    solidImage(width: 40, height: 40, color: CGColor(srgbRed: CGFloat(index * 20) / 255, green: 0, blue: 200 / 255, alpha: 1))
+}
+
+/// pixel が numberedImage の色なら、その番号。違う色の時と pixel が nil の時は nil
+private func numberedImageIndex(pixel: (red: UInt8, green: UInt8, blue: UInt8)?) -> Int? {
+    // 2: 色の空間の変換で 1 段ずれても同じ色と見なす幅
+    guard let pixel, pixel.green <= 2, abs(Int(pixel.blue) - 200) <= 2 else { return nil }
+    return (0..<12).first { abs(Int(pixel.red) - $0 * 20) <= 2 }
 }
 
 /// 最後のページの、まとめの画像の形 (RecapShareLayout) と書き出しのテスト
@@ -201,6 +224,40 @@ struct RecapShareLayoutTests {
         }
     }
 
+    /// フィルムの帯には、上から 1〜4 枚目の写真が 1 枚ずつ並ぶ (5 枚では写真の上下が切れたため)
+    @Test func filmShowsFirstFourPhotosInOrder() throws {
+        registerRecapFonts()
+        var tuning = RecapTuning.standard
+        tuning.exportPixelWidth = 270
+        let image = try #require(renderRecapShareImage(layout: .film, page: sharePage(highlightCount: 12, photoImage: numberedImage), tuning: tuning))
+        var photoIndexes: [Int] = []
+        for y in 0..<image.height {
+            guard let photoIndex = numberedImageIndex(pixel: rgbPixel(image: image, x: image.width / 2, y: y)), photoIndexes.last != photoIndex else { continue }
+            photoIndexes.append(photoIndex)
+        }
+        #expect(photoIndexes == [0, 1, 2, 3])
+    }
+
+    /// でっかい年は、左上・右上・左下・右下の数字に 1〜4 枚目の写真が 1 枚ずつ入る
+    @Test func bigYearShowsOnePhotoPerDigit() throws {
+        registerRecapFonts()
+        var tuning = RecapTuning.standard
+        tuning.exportPixelWidth = 270
+        let image = try #require(renderRecapShareImage(layout: .bigYear, page: sharePage(highlightCount: 12, photoImage: numberedImage), tuning: tuning))
+        // 135・157: 横 1080 の画像で、左右の数字の間のまん中 (540) と、上下の段の間のまん中 (630) を 4 分の 1 にした位置
+        for (photoIndex, area) in [(0..<135, 0..<157), (135..<270, 0..<157), (0..<135, 158..<310), (135..<270, 158..<310)].enumerated() {
+            // 5: 数字の線 (太さ 20 ピクセル以上) を必ず通る間隔
+            #expect(
+                Set(
+                    stride(from: area.0.lowerBound, to: area.0.upperBound, by: 5).flatMap { x in
+                        stride(from: area.1.lowerBound, to: area.1.upperBound, by: 5).compactMap { y in numberedImageIndex(pixel: rgbPixel(image: image, x: x, y: y)) }
+                    }
+                ) == [photoIndex],
+                "\(photoIndex)"
+            )
+        }
+    }
+
     /// 月めくりの写真の枠は、何枚でも 1080 × 1920 の画像の余白 48 の内側に収まり、重ならず、上から順に並び、いちばん下の段まで幅いっぱいに埋まる
     @Test(arguments: 1...12)
     func monthsTilesFillWithoutOverlap(count: Int) throws {
@@ -237,6 +294,13 @@ struct RecapShareLayoutTests {
         let seven = recapGlyphPath(character: "7", font: .unboundedBlack, frame: frame, thickening: 0)
         #expect(seven.contains(CGPoint(x: 35, y: 50)))
         #expect(!seven.contains(CGPoint(x: 35, y: 230)))
+    }
+
+    /// 輪郭の無い字 (空白) と、書体に無い字 (絵文字) の輪郭は空になる
+    @Test(arguments: [" ", "😀"] as [Character])
+    func glyphPathIsEmptyWithoutOutline(character: Character) {
+        registerRecapFonts()
+        #expect(recapGlyphPath(character: character, font: .unboundedBlack, frame: CGRect(x: 30, y: 40, width: 100, height: 200), thickening: 5).isEmpty)
     }
 
     /// 線を太らせた数字の輪郭は、枠いっぱいの大きさのまま 0 の穴だけが狭くなり、まん中の穴は残る
@@ -309,6 +373,7 @@ struct RecapShareLayoutTests {
         #expect(half.rotationDegrees > 0 && full.rotationDegrees > half.rotationDegrees)
         #expect(recapShareSwipeAppearance(distance: -0.5, reducesMotion: false) == (half.scale, -half.rotationDegrees))
         #expect(recapShareSwipeAppearance(distance: 3, reducesMotion: false) == full)
+        #expect(recapShareSwipeAppearance(distance: -3, reducesMotion: false) == (full.scale, -full.rotationDegrees))
     }
 
     /// 視差効果を減らす設定では、横に送る間も札が縮まず、傾かない
