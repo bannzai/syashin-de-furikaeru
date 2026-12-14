@@ -30,8 +30,6 @@ nonisolated enum RecapPageImageError: Error, Equatable {
 
 /// content を、横 pixelWidth・縦 pixelHeight (どちらも 1 以上のピクセル) の画像に 1 ポイントを 1 ピクセルで描いて返す。描けない時は nil
 @MainActor func renderRecapImage(content: some View, pixelWidth: Int, pixelHeight: Int) -> CGImage? {
-    // ImageRenderer.cgImage は使わず、用意した CGContext に描く。cgImage は描き終わるのを待つ時間に上限があり、超えると黒い画像を返す
-    // (GitHub Actions の runner で「image provider ... timed out while waiting for phase 6」の行の後に黒い画像が返った。issue #35)
     guard
         let context = CGContext(
             data: nil,
@@ -43,20 +41,27 @@ nonisolated enum RecapPageImageError: Error, Equatable {
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )
     else { return nil }
+    drawRecapContent(content: content, context: context)
+    return context.makeImage()
+}
+
+/// content を context に、1 ポイントを 1 ピクセルで描く
+@MainActor func drawRecapContent(content: some View, context: CGContext) {
+    // ImageRenderer.cgImage は使わず、用意した CGContext に描く。cgImage は描き終わるのを待つ時間に上限があり、超えると黒い画像を返す
+    // (GitHub Actions の runner で「image provider ... timed out while waiting for phase 6」の行の後に黒い画像が返った。issue #35)
     // 1: 書き出す大きさをピクセルで指定するため、1 ポイントを 1 ピクセルで描く
     ImageRenderer(content: content).render(rasterizationScale: 1) { _, draw in
         draw(context)
     }
-    return context.makeImage()
 }
 
-/// 共有シートに渡すまとめの画像のファイル名の頭。起動した時に残りを消すために、ほかのファイルと見分ける
-nonisolated let sharedRecapPageImagePrefix = "photo-recap-page-"
+/// 共有シートに渡すファイル (まとめの画像と振り返りの動画) の名前の頭。起動した時に残りを消すために、ほかのファイルと見分ける
+nonisolated let sharedRecapFilePrefix = "photo-recap-"
 
-/// directory に残った、共有シートに渡したまとめの画像を消す。共有シートを開いたままアプリが終わると、閉じた時に消す処理が動かずに残るため、起動した時に消す。
-/// 共有に渡した画像のファイルは共有シートを閉じたら消す決まり (.claude/rules/keep-photo-data-within-apple.md)。消せないファイルは次の起動で消し直す
-nonisolated func removeLeftoverSharedRecapPageImages(directory: URL) {
-    for fileURL in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [] where fileURL.lastPathComponent.hasPrefix(sharedRecapPageImagePrefix) && fileURL.pathExtension == "png" {
+/// directory に残った、共有シートに渡したまとめの画像と振り返りの動画 (書きかけの動画を含む) を消す。共有シートを開いたまま・動画を書いている途中でアプリが終わると、消す処理が動かずに残るため、起動した時に消す。
+/// 共有に渡したファイルは共有シートを閉じたら消す決まり (.claude/rules/keep-photo-data-within-apple.md)。消せないファイルは次の起動で消し直す
+nonisolated func removeLeftoverSharedRecapFiles(directory: URL) {
+    for fileURL in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [] where fileURL.lastPathComponent.hasPrefix(sharedRecapFilePrefix) && ["png", "mp4"].contains(fileURL.pathExtension) {
         try? FileManager.default.removeItem(at: fileURL)
     }
 }
