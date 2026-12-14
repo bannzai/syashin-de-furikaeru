@@ -253,7 +253,7 @@ nonisolated func detectFaces(image: CGImage, assetLocalIdentifier: String, model
 
 /// visionFaces (image の中に Vision が見つけた顔) ごとに、pixels (image の画素) から model で SFace の数値を出し、DetectedFace にして返す。
 /// 目鼻の点が壊れていて向きを揃えられない顔がある時は FaceDetectionError.brokenLandmarks を投げる。Vision は、顔を見つけ続けたまま途中から壊れた点だけを返すことがあり
-/// (GitHub Actions の simulator の計測で、1,000 枚で見つけた 101 個のうち 13 個目から後の全部。issue #110)、飛ばすと、顔のある写真を顔の無い写真として端末に保存して調べ直さなくなるため。
+/// (iOS 27 の simulator の計測で、1 回の起動で 27 個目から後の顔の全部。issue #110)、飛ばすと、顔のある写真を顔の無い写真として端末に保存して調べ直さなくなるため。
 /// 顔の数値を計算できなかった時は FaceDetectionError.unavailableFeature を投げる
 nonisolated func detectedFaces(
     visionFaces: [VisionFace], image: CGImage, pixels: RGBAPixels, assetLocalIdentifier: String, model: SFaceModel
