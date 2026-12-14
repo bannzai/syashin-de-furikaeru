@@ -133,6 +133,37 @@ struct RecapPeopleScanTests {
         #expect(scan.people == [RecapPerson(photoCount: 3, faceImage: nil)])
     }
 
+    /// 調べ終えた回に調べ損ねた写真 (detectFaces が投げた写真) があった時は、同じ写真で start を呼び直すとその写真だけを調べ直す
+    /// (写真の読み出しの一時的な失敗で、その写真の人が欠けたままにしないため)。調べ損ねた写真が無くなった後の start は調べ直さない
+    @Test func startRetriesOnlyFailedPhotosAfterFinishing() async {
+        let recorder = CallRecorder()
+        let failsP1 = Mutex(true)
+        let store = PhotoFacesStore(fileURL: nil)
+        let scan = RecapPeopleScan()
+        for _ in 0..<3 {
+            scan.start(
+                photos: photos(count: 3), year: 2026, tuning: sequentialTuning,
+                detectFaces: { identifier in
+                    try await store.faces(assetLocalIdentifier: identifier) { identifier in
+                        recorder.record(assetLocalIdentifier: identifier)
+                        if identifier == "p1", failsP1.withLock({ $0 }) {
+                            throw CocoaError(.fileReadUnknown)
+                        }
+                        return [self.samePersonFace(assetLocalIdentifier: identifier)]
+                    }
+                },
+                photoFacesStore: store,
+                loadFaceImage: { _ in nil },
+                timingRecorder: nil
+            )
+            #expect(await waitUntil { scan.isFinished })
+            failsP1.withLock { $0 = false }
+        }
+        #expect(recorder.recorded.sorted() == ["p0", "p1", "p1", "p2"])
+        #expect(scan.progress?.failedPhotoCount == 0)
+        #expect(scan.people == [RecapPerson(photoCount: 3, faceImage: nil)])
+    }
+
     /// 調整する値が変わったら、前の結果を消して調べ直す (開発者メニューで値を変えた時に、前の値の人を残さないため)
     @Test func startWithChangedTuningRescans() async {
         let scan = RecapPeopleScan()

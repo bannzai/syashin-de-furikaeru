@@ -44,8 +44,9 @@ import UIKit
         self.returnBackgroundTime = returnBackgroundTime
     }
 
-    /// photos (year 年の写真の一覧) の顔を loadRecapPeople で調べ始める。同じ写真と年と調整する値で調べている (か調べ終えた) 時は何もしない (冪等)。
-    /// 違う時は進めている処理を取り消し、結果を消してから調べ直す。
+    /// photos (year 年の写真の一覧) の顔を loadRecapPeople で調べ始める。同じ写真と年と調整する値で調べている (か調べ損ねた写真なしに調べ終えた) 時は何もしない (冪等)。
+    /// 違う時と、調べ終えた回に調べ損ねた写真 (detectFaces が投げた写真) があった時は、進めている処理を取り消し、結果を消してから調べ直す
+    /// (写真の読み出しの一時的な失敗で、アプリを開き直すまでその写真の人が欠けたままにしないため。調べ終えた写真は photoFacesStore が覚えていて読み直さない)。
     /// 調べ始める前に photoFacesStore を photos と調整する値の版に合わせて整え、調べている間は photoFacesSaveIntervalPhotoCount 枚ごとと調べ終えた時に保存する
     /// (detectFaces が photoFacesStore に覚えた写真は読み直さない。アプリを開き直した時も保存した写真は読み直さない)。
     /// 調べている間は、アプリが裏に回っても OS が許す間 (UIApplication.beginBackgroundTask。数十秒の見込みで、長さは OS が決める) 調べ続ける。
@@ -60,7 +61,9 @@ import UIKit
         loadFaceImage: @escaping @Sendable (DetectedFace) async -> CGImage?,
         timingRecorder: RecapTimingRecorder?
     ) {
-        if let scanningInput, scanningInput.photos == photos, scanningInput.year == year, scanningInput.tuning == tuning {
+        if let scanningInput, scanningInput.photos == photos, scanningInput.year == year, scanningInput.tuning == tuning,
+            !isFinished || (progress?.failedPhotoCount ?? 0) == 0
+        {
             return
         }
         task?.cancel()

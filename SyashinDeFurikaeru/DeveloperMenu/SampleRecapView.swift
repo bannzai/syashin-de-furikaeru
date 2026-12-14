@@ -109,8 +109,9 @@ struct SampleRecapView: View {
                 isShowingWaiting: $isShowingWaiting
             )
             .padding()
-            // 保存先と顔の調べ方を切り替えたら作り直し、「残りも選んでから見る」の表示を切り替えた保存先で決め直させ、顔を選んだ速さで始めから調べさせる
-            .id("\(generation)-\(rejectsSaving)-\(checksFacesSlowly)")
+            // 保存先と顔の調べ方と見本の人を切り替えたら作り直し、「残りも選んでから見る」の表示を切り替えた保存先で決め直させ、顔を選んだ速さと選んだ人で始めから調べさせる
+            // (最初の画面は出た時から人を調べ始め、写真と年と調整する値が同じなら調べ直さないため)
+            .id("\(generation)-\(rejectsSaving)-\(checksFacesSlowly)-\(peopleSet.rawValue)")
             // 待つ間は、待つ間の画面が残りの高さを全部使う
             if !isShowingWaiting {
                 Spacer()
