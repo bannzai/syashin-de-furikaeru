@@ -723,7 +723,7 @@ func measure(arguments: [String]) async throws {
         let scannedCount = Mutex(0)
         let finalPeople = await loadRecapPeople(
             photos: libraryPhotos, year: year, calendar: calendar, tuning: tuning,
-            detectFaces: { [faces] identifier, _ in Int(identifier).map { (facesByPhoto[$0] ?? []).map { faces[$0].face } } ?? [] },
+            detectFaces: { [faces] identifier in Int(identifier).map { (facesByPhoto[$0] ?? []).map { faces[$0].face } } ?? [] },
             loadFaceImage: { _ in nil },
             onProgress: { progress in scannedCount.withLock { $0 = progress.scannedPhotoCount } },
             onPeople: { people in
