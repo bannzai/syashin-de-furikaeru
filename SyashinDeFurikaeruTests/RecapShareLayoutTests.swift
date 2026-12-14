@@ -6,8 +6,13 @@ import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// count 枚の 12 選を持つ最後のページ。写真は 1 辺 40 ピクセルの単色の画像で、count が 0 の時は 12 選が無い
-private func sharePage(highlightCount count: Int, monthlyCounts: [Int] = sampleRecapMonthlyPhotoCounts) -> ShareSummaryPage {
+/// count 枚の 12 選を持つ最後のページ。count が 0 の時は 12 選が無い。photoImage は 0 から数えた番号の写真の画像を返す
+private func sharePage(
+    highlightCount count: Int,
+    monthlyCounts: [Int] = sampleRecapMonthlyPhotoCounts,
+    // どの写真が描かれたかを見ないテストでは、全部が同じ緑の画像で足りるため
+    photoImage: (Int) -> CGImage = { _ in solidImage(width: 40, height: 40) }
+) -> ShareSummaryPage {
     let highlights = (0..<count).map { index in
         PhotoEvaluation(
             assetLocalIdentifier: "photo-\(index)",
@@ -24,12 +29,17 @@ private func sharePage(highlightCount count: Int, monthlyCounts: [Int] = sampleR
         monthlyCounts: monthlyCounts,
         placeCount: 6,
         highlights: highlights,
-        photoImages: Dictionary(uniqueKeysWithValues: highlights.map { ($0.assetLocalIdentifier, solidImage(width: 40, height: 40)) })
+        photoImages: Dictionary(uniqueKeysWithValues: highlights.enumerated().map { ($0.element.assetLocalIdentifier, photoImage($0.offset)) })
     )
 }
 
-/// width × height ピクセルの、緑一色 (0x3EE651) の画像
-private func solidImage(width: Int, height: Int) -> CGImage {
+/// width × height ピクセルの、color 一色の画像
+private func solidImage(
+    width: Int,
+    height: Int,
+    // 0x3EE651: 共有の形の地と文字のどの色とも違う緑
+    color: CGColor = CGColor(srgbRed: 0x3E / 255, green: 0xE6 / 255, blue: 0x51 / 255, alpha: 1)
+) -> CGImage {
     let context = CGContext(
         data: nil,
         width: width,
@@ -39,9 +49,22 @@ private func solidImage(width: Int, height: Int) -> CGImage {
         space: CGColorSpace(name: CGColorSpace.sRGB)!,
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
     )!
-    context.setFillColor(CGColor(srgbRed: 0x3E / 255, green: 0xE6 / 255, blue: 0x51 / 255, alpha: 1))
+    context.setFillColor(color)
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     return context.makeImage()!
+}
+
+/// 番号 index (0〜11) ごとに違う一色の、1 辺 40 ピクセルの画像。書き出した画像の画素から、どの写真が描かれたかを numberedImageIndex で読み取るのに使う
+private func numberedImage(index: Int) -> CGImage {
+    // 20: 隣の番号と、色の空間の変換のずれでは取り違えない差。0・200: 地と文字の色と、その色との境目の混ざった色に無い組み合わせ
+    solidImage(width: 40, height: 40, color: CGColor(srgbRed: CGFloat(index * 20) / 255, green: 0, blue: 200 / 255, alpha: 1))
+}
+
+/// pixel が numberedImage の色なら、その番号。違う色の時と pixel が nil の時は nil
+private func numberedImageIndex(pixel: (red: UInt8, green: UInt8, blue: UInt8)?) -> Int? {
+    // 2: 色の空間の変換で 1 段ずれても同じ色と見なす幅
+    guard let pixel, pixel.green <= 2, abs(Int(pixel.blue) - 200) <= 2 else { return nil }
+    return (0..<12).first { abs(Int(pixel.red) - $0 * 20) <= 2 }
 }
 
 /// 最後のページの、まとめの画像の形 (RecapShareLayout) と書き出しのテスト
@@ -185,6 +208,179 @@ struct RecapShareLayoutTests {
     @Test(arguments: RecapShareLayout.allCases)
     func layoutIsPortrait(layout: RecapShareLayout) {
         #expect(layout.aspectRatio.height / layout.aspectRatio.width >= 1.25)
+    }
+
+    /// 縦長 9:16 の形は、画像の四隅 (地の色) が最後のページの橙と違う色になる (橙の地では札がページに溶け、寂しく見えたため。Carbon の見た目のレビューの指摘)
+    @Test(arguments: RecapShareLayout.allCases.filter { $0.aspectRatio.height / $0.aspectRatio.width > 1.5 })
+    func tallLayoutBackgroundDiffersFromPage(layout: RecapShareLayout) throws {
+        registerRecapFonts()
+        var tuning = RecapTuning.standard
+        tuning.exportPixelWidth = 270
+        let image = try #require(renderRecapShareImage(layout: layout, page: sharePage(highlightCount: 12), tuning: tuning))
+        for (x, y) in [(2, 2), (image.width - 3, 2), (2, image.height - 3), (image.width - 3, image.height - 3)] {
+            let pixel = try #require(rgbPixel(image: image, x: x, y: y))
+            // 橙 (0xFF6A1F) と、赤・緑・青のどれかが 40 以上違う。40: 見て別の色と分かる差の見当
+            #expect(abs(Int(pixel.red) - 0xFF) >= 40 || abs(Int(pixel.green) - 0x6A) >= 40 || abs(Int(pixel.blue) - 0x1F) >= 40, "(\(x), \(y))")
+        }
+    }
+
+    /// フィルムの帯には、上から 1〜4 枚目の写真が 1 枚ずつ並ぶ (5 枚では写真の上下が切れたため)
+    @Test func filmShowsFirstFourPhotosInOrder() throws {
+        registerRecapFonts()
+        var tuning = RecapTuning.standard
+        tuning.exportPixelWidth = 270
+        let image = try #require(renderRecapShareImage(layout: .film, page: sharePage(highlightCount: 12, photoImage: numberedImage), tuning: tuning))
+        var photoIndexes: [Int] = []
+        for y in 0..<image.height {
+            guard let photoIndex = numberedImageIndex(pixel: rgbPixel(image: image, x: image.width / 2, y: y)), photoIndexes.last != photoIndex else { continue }
+            photoIndexes.append(photoIndex)
+        }
+        #expect(photoIndexes == [0, 1, 2, 3])
+    }
+
+    /// でっかい年は、左上・右上・左下・右下の数字に 1〜4 枚目の写真が 1 枚ずつ入る
+    @Test func bigYearShowsOnePhotoPerDigit() throws {
+        registerRecapFonts()
+        var tuning = RecapTuning.standard
+        tuning.exportPixelWidth = 270
+        let image = try #require(renderRecapShareImage(layout: .bigYear, page: sharePage(highlightCount: 12, photoImage: numberedImage), tuning: tuning))
+        // 135・157: 横 1080 の画像で、左右の数字の間のまん中 (540) と、上下の段の間のまん中 (630) を 4 分の 1 にした位置
+        for (photoIndex, area) in [(0..<135, 0..<157), (135..<270, 0..<157), (0..<135, 158..<310), (135..<270, 158..<310)].enumerated() {
+            // 5: 数字の線 (太さ 20 ピクセル以上) を必ず通る間隔
+            #expect(
+                Set(
+                    stride(from: area.0.lowerBound, to: area.0.upperBound, by: 5).flatMap { x in
+                        stride(from: area.1.lowerBound, to: area.1.upperBound, by: 5).compactMap { y in numberedImageIndex(pixel: rgbPixel(image: image, x: x, y: y)) }
+                    }
+                ) == [photoIndex],
+                "\(photoIndex)"
+            )
+        }
+    }
+
+    /// 月めくりの写真の枠は、何枚でも 1080 × 1920 の画像の余白 48 の内側に収まり、重ならず、上から順に並び、いちばん下の段まで幅いっぱいに埋まる
+    @Test(arguments: 1...12)
+    func monthsTilesFillWithoutOverlap(count: Int) throws {
+        let frames = monthsShareTileFrames(count: count)
+        #expect(frames.count == count)
+        for (index, frame) in frames.enumerated() {
+            #expect(frame.minX >= 48 - 0.001 && frame.maxX <= 1032 + 0.001 && frame.minY >= 200 - 0.001 && frame.maxY <= 1872 + 0.001)
+            #expect(frames[(index + 1)...].allSatisfy { !$0.insetBy(dx: 1, dy: 1).intersects(frame) && $0.minY >= frame.minY })
+        }
+        let last = try #require(frames.last)
+        #expect(abs(last.maxX - 1032) < 0.001 && abs(last.maxY - 1872) < 0.001)
+        #expect(abs(frames.filter { $0.minY == last.minY }.map(\.minX).min()! - 48) < 0.001)
+    }
+
+    /// 月めくりは 12 枚なら 2 列 6 段、3 枚以下なら 1 列、奇数枚なら最後の 1 枚が 2 列分の幅になる。0 枚以下は枠が無い
+    @Test func monthsTilesSwitchColumns() {
+        #expect(Set(monthsShareTileFrames(count: 12).map(\.minX)).count == 2)
+        #expect(Set(monthsShareTileFrames(count: 12).map(\.minY)).count == 6)
+        #expect(monthsShareTileFrames(count: 3).allSatisfy { $0.width == 984 })
+        #expect(monthsShareTileFrames(count: 4).allSatisfy { $0.width == 484 })
+        #expect(monthsShareTileFrames(count: 5).map(\.width) == [484, 484, 484, 484, 984])
+        #expect(monthsShareTileFrames(count: 0).isEmpty)
+        #expect(monthsShareTileFrames(count: -1).isEmpty)
+    }
+
+    /// でっかい年の数字の輪郭は、どの数字も渡した枠いっぱいの大きさになり、上下が裏返らない (7 は上の辺が左の端まであり、下の左は空く)
+    @Test func glyphPathFillsFrame() {
+        registerRecapFonts()
+        let frame = CGRect(x: 30, y: 40, width: 100, height: 200)
+        for digit in 0...9 {
+            let bounds = recapGlyphPath(character: Character(String(digit)), font: .unboundedBlack, frame: frame, thickening: 0).cgPath.boundingBoxOfPath
+            #expect(abs(bounds.minX - frame.minX) < 0.01 && abs(bounds.minY - frame.minY) < 0.01 && abs(bounds.maxX - frame.maxX) < 0.01 && abs(bounds.maxY - frame.maxY) < 0.01, "\(digit)")
+        }
+        let seven = recapGlyphPath(character: "7", font: .unboundedBlack, frame: frame, thickening: 0)
+        #expect(seven.contains(CGPoint(x: 35, y: 50)))
+        #expect(!seven.contains(CGPoint(x: 35, y: 230)))
+    }
+
+    /// 輪郭の無い字 (空白) と、書体に無い字 (絵文字) の輪郭は空になる
+    @Test(arguments: [" ", "😀"] as [Character])
+    func glyphPathIsEmptyWithoutOutline(character: Character) {
+        registerRecapFonts()
+        #expect(recapGlyphPath(character: character, font: .unboundedBlack, frame: CGRect(x: 30, y: 40, width: 100, height: 200), thickening: 5).isEmpty)
+    }
+
+    /// 線を太らせた数字の輪郭は、枠いっぱいの大きさのまま 0 の穴だけが狭くなり、まん中の穴は残る
+    @Test func thickenedGlyphKeepsFrameAndNarrowsHole() {
+        registerRecapFonts()
+        let frame = CGRect(x: 30, y: 40, width: 100, height: 120)
+        for digit in 0...9 {
+            let bounds = recapGlyphPath(character: Character(String(digit)), font: .unboundedBlack, frame: frame, thickening: 5).cgPath.boundingBoxOfPath
+            // 0.5: 曲線を太らせる計算の近似の誤差を許す差
+            #expect(abs(bounds.minX - frame.minX) < 0.5 && abs(bounds.minY - frame.minY) < 0.5 && abs(bounds.maxX - frame.maxX) < 0.5 && abs(bounds.maxY - frame.maxY) < 0.5, "\(digit)")
+        }
+        /// 0 のまん中の高さで、左の端から右の端までの輪郭の外の点の数 (穴の幅)
+        func holeWidth(thickening: CGFloat) -> Int {
+            (32..<128).filter { x in
+                !recapGlyphPath(character: "0", font: .unboundedBlack, frame: frame, thickening: thickening).contains(CGPoint(x: CGFloat(x), y: frame.midY))
+            }.count
+        }
+        #expect(holeWidth(thickening: 5) > 10)
+        #expect(holeWidth(thickening: 5) < holeWidth(thickening: 0) - 8)
+    }
+
+    /// でっかい年の画像と同じ大きさ・太さで太らせた 6 は、右の切れ目が閉じず、8 に見えない
+    @Test func thickenedSixKeepsRightGap() {
+        registerRecapFonts()
+        let six = recapGlyphPath(character: "6", font: .unboundedBlack, frame: CGRect(x: 0, y: 0, width: 496, height: 586), thickening: 24)
+        for x in [300, 330, 360, 390, 420] {
+            // 100...290: 上の腕の中から、下の丸の中までの高さ。その間の輪郭の外の点が、切れ目の高さになる
+            #expect(six.contains(CGPoint(x: x, y: 100)) && six.contains(CGPoint(x: x, y: 290)), "\(x)")
+            // 15: 切れ目が読める高さの見当 (画像の幅 1080 に対して。縦も 24 太らせると 0 から 16 になり、8 に見えた)
+            #expect((100...290).filter { !six.contains(CGPoint(x: x, y: $0)) }.count > 15, "\(x)")
+        }
+    }
+
+    /// 標準の値では、着いた時の札は前のページからの切り替わりの半分を過ぎるまで小さいまま待ち、1 倍をいちばん大きく超えるのは札が濃く見える頃 (切り替わりが終わる前後) になる
+    @Test func arrivalBounceIsVisibleAfterTransition() {
+        let transitionSeconds = RecapTuning.standard.pageTransitionSeconds
+        let motionSeconds = recapMotionFinishedSeconds(tuning: .standard)
+        #expect(abs(recapShareArrivalScale(elapsedSeconds: transitionSeconds / 2, motionSeconds: motionSeconds, reducesMotion: false) - 0.7) < 0.000_1)
+        let peakSeconds = stride(from: 0.0, to: motionSeconds, by: 0.01).max {
+            recapShareArrivalScale(elapsedSeconds: $0, motionSeconds: motionSeconds, reducesMotion: false) < recapShareArrivalScale(elapsedSeconds: $1, motionSeconds: motionSeconds, reducesMotion: false)
+        }!
+        #expect(peakSeconds > transitionSeconds * 0.9 && peakSeconds < transitionSeconds * 1.3)
+    }
+
+    /// 着いた時の札は、1 倍より小さく現れ、途中で 1 倍を超え、動きが終わる秒数からはちょうど 1 倍で止まる
+    @Test func arrivalScaleBouncesAndStops() {
+        let scales = stride(from: 0.0, to: 1.2, by: 0.02).map { recapShareArrivalScale(elapsedSeconds: $0, motionSeconds: 1.2, reducesMotion: false) }
+        #expect(abs(scales[0] - 0.7) < 0.000_1)
+        #expect(scales.max()! > 1.03 && scales.max()! < 1.1)
+        #expect(scales.min()! >= 0.7 - 0.000_1)
+        #expect(abs(scales.last! - 1) < 0.01)
+        #expect(recapShareArrivalScale(elapsedSeconds: 1.2, motionSeconds: 1.2, reducesMotion: false) == 1)
+        #expect(recapShareArrivalScale(elapsedSeconds: 60, motionSeconds: 1.2, reducesMotion: false) == 1)
+    }
+
+    /// 視差効果を減らす設定と、動きの秒数が 0 以下の時は、着いた時も 1 倍のまま動かない
+    @Test func arrivalScaleStaysWithoutMotion() {
+        for elapsedSeconds in [0, 0.1, 0.4, 2] {
+            #expect(recapShareArrivalScale(elapsedSeconds: elapsedSeconds, motionSeconds: 1.2, reducesMotion: true) == 1)
+            #expect(recapShareArrivalScale(elapsedSeconds: elapsedSeconds, motionSeconds: 0, reducesMotion: false) == 1)
+        }
+    }
+
+    /// 横に送る間の札は、まん中ではちょうど 1 倍・傾き無しで、離れるほど縮み、離れた向きへ傾き、1 枚分より先は変わらない
+    @Test func swipeAppearanceShrinksAndTiltsAwayFromCenter() {
+        #expect(recapShareSwipeAppearance(distance: 0, reducesMotion: false) == (1, 0))
+        let half = recapShareSwipeAppearance(distance: 0.5, reducesMotion: false)
+        let full = recapShareSwipeAppearance(distance: 1, reducesMotion: false)
+        #expect(half.scale < 1 && full.scale < half.scale && full.scale > 0.5)
+        #expect(half.rotationDegrees > 0 && full.rotationDegrees > half.rotationDegrees)
+        #expect(recapShareSwipeAppearance(distance: -0.5, reducesMotion: false) == (half.scale, -half.rotationDegrees))
+        #expect(recapShareSwipeAppearance(distance: 3, reducesMotion: false) == full)
+        #expect(recapShareSwipeAppearance(distance: -3, reducesMotion: false) == (full.scale, -full.rotationDegrees))
+    }
+
+    /// 視差効果を減らす設定では、横に送る間も札が縮まず、傾かない
+    @Test func swipeAppearanceStaysWithReducedMotion() {
+        for distance in [-1, -0.5, 0, 0.5, 1] {
+            #expect(recapShareSwipeAppearance(distance: distance, reducesMotion: true) == (1, 0))
+        }
     }
 
     /// 形を見せる場所は画面の左右のまん中にある。ページの絵は札をこの場所に置き、入れ物が重ねる一覧は札を画面の幅のまん中に置くため、ずれるとページから一覧に替わる時に札が横に跳ねる

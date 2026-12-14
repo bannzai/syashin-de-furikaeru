@@ -166,6 +166,37 @@ func recapBigNumberWidth(text: String, fontSize: CGFloat) -> CGFloat {
     recapTextWidth(text: text, font: .unboundedBlack, size: fontSize, kerning: fontSize * recapBigNumberKerningRatio)
 }
 
+/// character を font の書体の字の形にし、縦と横を別々に伸ばして frame いっぱいの大きさにした輪郭。線を横に thickening ポイントずつ、縦にその 6 分の 1 ずつ外と内へ太らせ、0 や 6 の穴の幅を狭くする (太らせた後も frame いっぱいの大きさのまま)。書体を引けない時・書体に字が無い時・空白のように輪郭の無い字の時は空
+nonisolated func recapGlyphPath(character: Character, font: RecapFont, frame: CGRect, thickening: CGFloat) -> Path {
+    let characters = Array(String(character).utf16)
+    var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+    // 1000: 輪郭の端数の丸めが目立たない大きさ。この後で frame の大きさに直すため、返す輪郭の大きさは変わらない
+    guard let uiFont = UIFont(name: font.rawValue, size: 1000),
+        CTFontGetGlyphsForCharacters(uiFont as CTFont, characters, &glyphs, characters.count),
+        let glyphPath = CTFontCreatePathForGlyph(uiFont as CTFont, glyphs[0], nil)
+    else { return Path() }
+    let bounds = glyphPath.boundingBoxOfPath
+    // 空白のように輪郭の無い字では、伸ばす倍率を決められない
+    guard !bounds.isEmpty else { return Path() }
+    // 6: 縦も横と同じだけ太らせると、6 の右の切れ目がつぶれて 8 に見えた。6 分の 1 なら切れ目が残る (4 通りの太さを描いて見比べた)
+    let verticalRatio: CGFloat = 6
+    let innerFrame = frame.insetBy(dx: thickening, dy: thickening / verticalRatio)
+    // 書体の輪郭は上が正、SwiftUI の絵は下が正の向きのため、縦を裏返す
+    let path = Path(glyphPath)
+        .applying(
+            CGAffineTransform(translationX: innerFrame.minX, y: innerFrame.maxY)
+                .scaledBy(x: innerFrame.width / bounds.width, y: -innerFrame.height / bounds.height)
+                .translatedBy(x: -bounds.minX, y: -bounds.minY)
+        )
+    guard thickening > 0 else { return path }
+    // 角を丸くつなぐ: とがらせると、2 や 7 の鋭い角が frame の外へ出る
+    return path.union(
+        path.applying(CGAffineTransform(scaleX: 1, y: verticalRatio))
+            .strokedPath(StrokeStyle(lineWidth: thickening * 2, lineJoin: .round))
+            .applying(CGAffineTransform(scaleX: 1, y: 1 / verticalRatio))
+    )
+}
+
 /// モックの画面の幅 (ポイント)。モックの文字の大きさ・余白は幅 390 の画面での値のため、画面の幅をこの値で割った倍率を掛けて使う
 nonisolated let recapMockScreenWidth: CGFloat = 390
 

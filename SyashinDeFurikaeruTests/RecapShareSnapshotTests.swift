@@ -72,7 +72,7 @@ struct RecapShareSnapshotTests {
     private func proposalA(page: ShareSummaryPage, size: CGSize, scale: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             page.backgroundColor.color
-            page.content(size: size, elapsedSeconds: 0, tuning: .standard)
+            page.content(size: size, elapsedSeconds: recapMotionFinishedSeconds(tuning: .standard), tuning: .standard)
             VStack(spacing: 8 * scale) {
                 Text(ShareSummaryPage.firstLayout.name)
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: 18 * scale))
