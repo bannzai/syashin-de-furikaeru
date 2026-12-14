@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import Synchronization
 import Testing
+import UIKit
 
 @testable import SyashinDeFurikaeru
 
@@ -253,5 +254,84 @@ struct RecapPeopleScanTests {
         )
         #expect(await waitUntil { scan.isFinished })
         #expect(savedBeforeFinishing.withLock { $0 } == true)
+    }
+
+    /// 裏で調べ続ける時間のもらい方と返し方を記録する見本 (RecapPeopleScan の init に渡す)。もらった時間の識別子は 1 から順に振る
+    private final class BackgroundTimeRecorder: Sendable {
+        /// 時間を頼んだ回数
+        let requestedCount = Mutex(0)
+        /// 返した時間の識別子 (返した順)
+        let returnedIdentifiers = Mutex<[UIBackgroundTaskIdentifier]>([])
+        /// 最後に頼んだ時に渡された、時間が尽きた時に呼ぶ処理
+        let expiration = Mutex<(@MainActor @Sendable () -> Void)?>(nil)
+
+        /// lowPowerMode (低電力モードか) の端末で、この見本でもらい・返す RecapPeopleScan
+        @MainActor func scan(lowPowerMode: Bool) -> RecapPeopleScan {
+            RecapPeopleScan(
+                isLowPowerModeEnabled: { lowPowerMode },
+                requestBackgroundTime: { [self] expiration in
+                    self.expiration.withLock { $0 = expiration }
+                    return UIBackgroundTaskIdentifier(
+                        rawValue: requestedCount.withLock { count in
+                            count += 1
+                            return count
+                        })
+                },
+                returnBackgroundTime: { [self] identifier in returnedIdentifiers.withLock { $0.append(identifier) } }
+            )
+        }
+    }
+
+    /// scan に、顔の無い 3 枚の写真を調べ始めさせる。detectFaces は released が true になるまで返さない
+    private func startThreePhotos(scan: RecapPeopleScan, released: Mutex<Bool>) {
+        scan.start(
+            photos: photos(count: 3), year: 2026, tuning: sequentialTuning,
+            detectFaces: { _ in
+                while !released.withLock({ $0 }), !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+                return []
+            },
+            photoFacesStore: PhotoFacesStore(fileURL: nil),
+            loadFaceImage: { _ in nil },
+            timingRecorder: nil
+        )
+    }
+
+    /// 低電力モードでない時は、調べ始める時に裏で調べ続ける時間を OS に 1 回頼み、調べ終えた時にその時間を返す
+    @Test func backgroundTimeIsRequestedAndReturnedWhenNotLowPowerMode() async {
+        let recorder = BackgroundTimeRecorder()
+        let released = Mutex(false)
+        let scan = recorder.scan(lowPowerMode: false)
+        startThreePhotos(scan: scan, released: released)
+        #expect(recorder.requestedCount.withLock { $0 } == 1)
+        #expect(recorder.returnedIdentifiers.withLock { $0 }.isEmpty)
+        released.withLock { $0 = true }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
+    }
+
+    /// 低電力モードの時は、裏で調べ続ける時間を OS に頼まない (返すこともない)。前に出ている間は調べ終える
+    @Test func backgroundTimeIsNotRequestedInLowPowerMode() async {
+        let recorder = BackgroundTimeRecorder()
+        let scan = recorder.scan(lowPowerMode: true)
+        startThreePhotos(scan: scan, released: Mutex(true))
+        #expect(await waitUntil { scan.isFinished })
+        #expect(recorder.requestedCount.withLock { $0 } == 0)
+        #expect(recorder.returnedIdentifiers.withLock { $0 }.isEmpty)
+    }
+
+    /// OS がくれた時間が尽きた時はその時間を返し、調べている処理は取り消さない (前に戻った時に続きから進むため)。
+    /// その後に調べ終えても、同じ時間を 2 回返さない
+    @Test func expiredBackgroundTimeIsReturnedOnceWithoutCancelling() async {
+        let recorder = BackgroundTimeRecorder()
+        let released = Mutex(false)
+        let scan = recorder.scan(lowPowerMode: false)
+        startThreePhotos(scan: scan, released: released)
+        recorder.expiration.withLock { $0 }?()
+        #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
+        released.withLock { $0 = true }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
     }
 }

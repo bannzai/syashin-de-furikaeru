@@ -23,6 +23,26 @@ import UIKit
     @ObservationIgnored private var generation = 0
     /// アプリが裏に回った後も調べ続けるために OS からもらっている時間の識別子。もらっていない時は .invalid
     @ObservationIgnored private var backgroundTaskIdentifier = UIBackgroundTaskIdentifier.invalid
+    /// 低電力モードかを返す
+    @ObservationIgnored private let isLowPowerModeEnabled: () -> Bool
+    /// 裏で調べ続ける時間を OS に頼み、その識別子を返す。引数は、OS がくれた時間が尽きた時に呼ぶ処理
+    @ObservationIgnored private let requestBackgroundTime: (@escaping @MainActor @Sendable () -> Void) -> UIBackgroundTaskIdentifier
+    /// requestBackgroundTime でもらった時間を OS に返す
+    @ObservationIgnored private let returnBackgroundTime: (UIBackgroundTaskIdentifier) -> Void
+
+    /// 低電力モードの判定と、裏で調べ続ける時間のもらい方・返し方を受け取る。
+    /// 既定は端末の低電力モードの設定と UIApplication の beginBackgroundTask・endBackgroundTask (アプリが使う形)。テストは裏で続けるかの分岐を確かめるために差し替える
+    init(
+        isLowPowerModeEnabled: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled },
+        requestBackgroundTime: @escaping (@escaping @MainActor @Sendable () -> Void) -> UIBackgroundTaskIdentifier = { expiration in
+            UIApplication.shared.beginBackgroundTask(withName: "RecapPeopleScan") { MainActor.assumeIsolated { expiration() } }
+        },
+        returnBackgroundTime: @escaping (UIBackgroundTaskIdentifier) -> Void = { UIApplication.shared.endBackgroundTask($0) }
+    ) {
+        self.isLowPowerModeEnabled = isLowPowerModeEnabled
+        self.requestBackgroundTime = requestBackgroundTime
+        self.returnBackgroundTime = returnBackgroundTime
+    }
 
     /// photos (year 年の写真の一覧) の顔を loadRecapPeople で調べ始める。同じ写真と年と調整する値で調べている (か調べ終えた) 時は何もしない (冪等)。
     /// 違う時は進めている処理を取り消し、結果を消してから調べ直す。
@@ -50,10 +70,8 @@ import UIKit
         isFinished = false
         progress = nil
         endBackgroundTask()
-        if !ProcessInfo.processInfo.isLowPowerModeEnabled {
-            backgroundTaskIdentifier = UIApplication.shared.beginBackgroundTask(withName: "RecapPeopleScan") { [weak self] in
-                MainActor.assumeIsolated { self?.endBackgroundTask() }
-            }
+        if !isLowPowerModeEnabled() {
+            backgroundTaskIdentifier = requestBackgroundTime { [weak self] in self?.endBackgroundTask() }
         }
         task = Task { [weak self, generation = self.generation] in
             let found = await measured(recorder: timingRecorder, stage: .people) {
@@ -104,7 +122,7 @@ import UIKit
     /// 裏で調べ続けるために OS からもらっている時間があれば返す。何度呼んでもよい
     private func endBackgroundTask() {
         guard backgroundTaskIdentifier != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(backgroundTaskIdentifier)
+        returnBackgroundTime(backgroundTaskIdentifier)
         backgroundTaskIdentifier = .invalid
     }
 
