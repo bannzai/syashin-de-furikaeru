@@ -64,7 +64,8 @@ func writePeoplePageFrames(videoPath: String, outputPath: String) async throws {
     let times = Array(stride(from: 0, to: try await video.load(.duration).seconds, by: 0.5))
     var isPeoplePages: [Bool] = []
     for seconds in times {
-        isPeoplePages.append(isPeoplePage(image: try await frame(video: video, seconds: seconds)))
+        // false: 録画の終わりの、読めないコマは残さないため
+        isPeoplePages.append((try? await frame(video: video, seconds: seconds)).map(isPeoplePage(image:)) ?? false)
     }
     var writtenCount = 0
     for index in times.indices.dropFirst().dropLast() where isPeoplePages[(index - 1)...(index + 1)].allSatisfy({ $0 }) {
