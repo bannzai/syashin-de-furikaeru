@@ -229,6 +229,16 @@
         }
       }
     },
+    "Video append retry (ms)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画の書き出しで入力を試し直す間隔 (ミリ秒)"
+          }
+        }
+      }
+    },
     "Video frames per second" : {
       "localizations" : {
         "ja" : {
@@ -255,16 +265,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "動画の終わりで音を小さくする秒数"
-          }
-        }
-      }
-    },
-    "Video append retry (ms)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "動画の書き出しで入力を試し直す間隔 (ミリ秒)"
           }
         }
       }
