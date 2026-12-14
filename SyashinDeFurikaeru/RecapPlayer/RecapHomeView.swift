@@ -205,14 +205,22 @@ struct RecapHomeView: View {
         // 許可を求めるダイアログは出さない (許可がまだの時は、「振り返りを見る」で許可されて写真を読み出した直後に始める)
         .task {
             guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else { return }
+            // 写真を読み出している間に画面を離れた時 (SwiftUI がこの task を取り消した時) は始めない。読み出しは取り消しを見ずに返り、離れた時の onDisappear の stop の後に始めると、
+            // 開発者メニューの測る処理と端末の資源を取り合うため。isOnScreen で見ないのは、Apple の文書が task を「この view が出る前に行う」と書いていて、isOnScreen を書く onAppear より先に読みうるため (画面が出る時の調べ始めまで飛ばさないため)
+            guard !Task.isCancelled else { return }
             startPeopleScan(photos: photos)
         }
         // 画面が消えたら (開発者メニューへ進んだ時・見本で作り直した時を含む)、進めている評価を取り消す。画面を離れている間は進み具合と「やめる」が見えず止められないため。
         // 戻った時は、評価を 1 枚以上保存していれば「残りも選んでから見る」、1 枚も保存していなければ「振り返りを見る」で評価し直せる
-        // 顔を調べ始めた後に低電力モードにされたら、裏で調べ続ける時間を返す (DIRECTION.md の 2026-12-14 の行「低電力モードの時は続けない」)。
+        // 顔を調べている間に低電力モードを切り替えた時とアプリが前に出た時に、裏で調べ続ける時間を合わせる (DIRECTION.md の 2026-12-14 の行「OS が許す間だけ調べ続け、低電力モードの時は続けない」)。
+        // 前に出た時に頼み直すのは、OS がくれた時間が尽きた後に 2 回目に裏に回った時も OS が許す間は調べ続けるため。
         // 低電力モードの切り替えの知らせは、切り替えたスレッドで届くため、画面の状態を読む前に main に移す
-        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
-            peopleScan.returnBackgroundTimeInLowPowerMode()
+        .onReceive(
+            NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)
+                .merge(with: NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification))
+                .receive(on: DispatchQueue.main)
+        ) { _ in
+            peopleScan.refreshBackgroundTime()
         }
         .onDisappear {
             isOnScreen = false

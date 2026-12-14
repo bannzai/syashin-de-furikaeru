@@ -789,12 +789,12 @@
         }
       }
     },
-    "Faces in your photos will be checked again when you go back if they were still being checked, or the next time you open the app if they were done" : {
+    "Faces in your photos will be checked again when you go back or the next time you open the app" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "顔を調べている途中だった時は戻った時に、調べ終えていた時は次にアプリを開いた時に、写真の顔をもう一度調べます"
+            "value" : "戻った時か次にアプリを開いた時に、写真の顔をもう一度調べます"
           }
         }
       }

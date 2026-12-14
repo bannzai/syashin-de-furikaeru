@@ -56,7 +56,7 @@ import UIKit
     /// 調べ始める前に photoFacesStore を photos と調整する値の版に合わせて整え、調べている間は photoFacesSaveIntervalPhotoCount 枚ごとと調べ終えた時に保存する
     /// (detectFaces が photoFacesStore に覚えた写真は読み直さない。アプリを開き直した時も保存した写真は読み直さない)。
     /// 調べている間は、アプリが裏に回っても OS が許す間 (UIApplication.beginBackgroundTask。数十秒の見込みで、長さは OS が決める) 調べ続ける。
-    /// 低電力モードの時は裏で続けない (電池を使う処理を利用者が控えたいと選んでいるため。調べ始めた後に低電力モードにされた時は returnBackgroundTimeInLowPowerMode で返す)。OS がくれた時間が尽きた時は、取り消さずに OS に止められるままにし、アプリが前に出た時に続きから進む
+    /// 低電力モードの時は裏で続けない (電池を使う処理を利用者が控えたいと選んでいるため。調べ始めた後に低電力モードにされた時は refreshBackgroundTime で返す)。OS がくれた時間が尽きた時は、取り消さずに OS に止められるままにし、アプリが前に出た時に続きから進む (時間は refreshBackgroundTime で頼み直す)
     /// timingRecorder がある時は、全部を調べ終えるまでを人の段 (RecapStage.people) として記録し、進み具合も記録する (開発者メニューの「開くまでの時間を測る」)
     func start(
         photos: [LibraryPhoto],
@@ -127,11 +127,18 @@ import UIKit
         endBackgroundTask()
     }
 
-    /// 低電力モードになっていれば、裏で調べ続けるために OS からもらっている時間を返す (調べ始めた後に低電力モードにされた時も裏で続けないため)。
-    /// 調べている処理は取り消さず、前に出ている間は調べ続ける。低電力モードでない時と、もらっている時間が無い時は何もしない (何度呼んでもよい)
-    func returnBackgroundTimeInLowPowerMode() {
-        guard isLowPowerModeEnabled() else { return }
-        endBackgroundTask()
+    /// 裏で調べ続けるために OS からもらう時間を、今の低電力モードに合わせる。調べている処理は取り消さない (何度呼んでもよい)。
+    /// 低電力モードなら、もらっている時間を返す (調べ始めた後に低電力モードにされた時も裏で続けないため)。
+    /// 低電力モードでなく、調べ終えていない処理を進めていて時間をもらっていなければ、頼み直す
+    /// (OS がくれた時間が尽きた後に前に戻った時と、低電力モードを切った時に、次に裏に回った時も OS が許す間は調べ続けるため)。
+    /// 調べ終えた後と、stop で止めた後は頼まない
+    func refreshBackgroundTime() {
+        guard !isLowPowerModeEnabled() else {
+            endBackgroundTask()
+            return
+        }
+        guard task != nil, !isFinished, backgroundTaskIdentifier == .invalid else { return }
+        backgroundTaskIdentifier = requestBackgroundTime { [weak self] in self?.endBackgroundTask() }
     }
 
     /// 調べている処理を取り消す (この画面の状態を捨てた時に、調べ続けて端末の資源を使わないため)

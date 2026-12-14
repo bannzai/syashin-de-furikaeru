@@ -55,7 +55,7 @@ The Service does not require account registration, and the Provider does not col
 ## Retention and deletion
 
 - Evaluations are stored on the device until the user deletes them or chooses to start over. The user can delete Evaluations from the app's settings at any time. Evaluations are also deleted when the app is deleted from the device
-- Face information is stored on the device until the user deletes it. The user can delete face information from the app's settings at any time (after it is deleted, the app checks the faces again the next time it is opened). Face information is also deleted when the app is deleted from the device
+- Face information is stored on the device until the user deletes it. The user can delete face information from the app's settings at any time (after it is deleted, the app checks the faces again the next time it checks the photos, which can be when you go back from Settings to the first screen). Face information is also deleted when the app is deleted from the device
 - How long the images and text sent to PCC are kept is as described by Apple Inc. above. The Provider does not keep them
 - The Provider does not keep the rounded coordinates sent to Apple Inc.'s map service. As stated above, the Provider has not been able to confirm how long Apple Inc. keeps them
 - Contact details and content received in inquiries are deleted after the inquiry has been handled, once the period needed to keep a record of the response has passed

@@ -81,9 +81,10 @@ struct SettingsView: View {
                     // ja: キャンセル
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    // 戻った時に最初の画面が調べ直すのは、設定を開いた時に調べ終えていなかった時だけ (調べ終えた写真と調整する値では調べ直さないため)
-                    // ja: 顔を調べている途中だった時は戻った時に、調べ終えていた時は次にアプリを開いた時に、写真の顔をもう一度調べます
-                    Text("Faces in your photos will be checked again when you go back if they were still being checked, or the next time you open the app if they were done")
+                    // 戻った時に最初の画面が調べ直すのは、設定を開いた時に調べ終えていなかった時と、調べ終えた回に調べ損ねた写真か切り抜きの無い人があった時 (RecapPeopleScan.start)。
+                    // それ以外は次にアプリを開いた時に調べ直すため、どちらの時かを分けずに書く
+                    // ja: 戻った時か次にアプリを開いた時に、写真の顔をもう一度調べます
+                    Text("Faces in your photos will be checked again when you go back or the next time you open the app")
                 }
             } footer: {
                 // ja: 一緒に写った人を見つけるために、この iPhone の中にだけ保存した顔の情報 (写真ごとの顔の位置と、顔を見分けるための数値) を消します。顔の情報は iPhone の外へ送らず、iCloud のバックアップにも入れていません

@@ -461,14 +461,64 @@ struct RecapPeopleScanTests {
         let released = Mutex(false)
         let scan = recorder.scan(lowPowerMode: false)
         startThreePhotos(scan: scan, isReleased: { released.withLock { $0 } })
-        scan.returnBackgroundTimeInLowPowerMode()
+        scan.refreshBackgroundTime()
         #expect(recorder.returnedIdentifiers.withLock { $0 }.isEmpty)
+        #expect(recorder.requestedCount.withLock { $0 } == 1)
         recorder.isLowPowerMode.withLock { $0 = true }
-        scan.returnBackgroundTimeInLowPowerMode()
-        scan.returnBackgroundTimeInLowPowerMode()
+        scan.refreshBackgroundTime()
+        scan.refreshBackgroundTime()
         #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
+        #expect(recorder.requestedCount.withLock { $0 } == 1)
         released.withLock { $0 = true }
         #expect(await waitUntil { scan.isFinished })
         #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
+    }
+
+    /// OS がくれた時間が尽きた後に前に戻った時 (refreshBackgroundTime) は、調べ終えていなければ時間を頼み直す (2 回目に裏に回った時も OS が許す間は調べ続けるため)。
+    /// もらっている間に何度呼んでも頼み直さず、調べ終えた時に頼み直した時間を返す
+    @Test func backgroundTimeIsRequestedAgainAfterExpiration() async {
+        let recorder = BackgroundTimeRecorder()
+        let released = Mutex(false)
+        let scan = recorder.scan(lowPowerMode: false)
+        startThreePhotos(scan: scan, isReleased: { released.withLock { $0 } })
+        recorder.expiration.withLock { $0 }?()
+        scan.refreshBackgroundTime()
+        scan.refreshBackgroundTime()
+        #expect(recorder.requestedCount.withLock { $0 } == 2)
+        released.withLock { $0 = true }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1), UIBackgroundTaskIdentifier(rawValue: 2)])
+    }
+
+    /// 低電力モードで調べ始めた後に低電力モードを切った時は、裏で調べ続ける時間を頼む
+    @Test func backgroundTimeIsRequestedWhenLowPowerModeIsTurnedOff() async {
+        let recorder = BackgroundTimeRecorder()
+        let released = Mutex(false)
+        let scan = recorder.scan(lowPowerMode: true)
+        startThreePhotos(scan: scan, isReleased: { released.withLock { $0 } })
+        scan.refreshBackgroundTime()
+        #expect(recorder.requestedCount.withLock { $0 } == 0)
+        recorder.isLowPowerMode.withLock { $0 = false }
+        scan.refreshBackgroundTime()
+        #expect(recorder.requestedCount.withLock { $0 } == 1)
+        released.withLock { $0 = true }
+        #expect(await waitUntil { scan.isFinished })
+        #expect(recorder.returnedIdentifiers.withLock { $0 } == [UIBackgroundTaskIdentifier(rawValue: 1)])
+    }
+
+    /// 調べ終えた後と、stop で止めた後は、前に戻っても (refreshBackgroundTime) 裏で調べ続ける時間を頼まない (裏で進める処理が無いため)
+    @Test func backgroundTimeIsNotRequestedAfterFinishingOrStopping() async {
+        let recorder = BackgroundTimeRecorder()
+        let finishedScan = recorder.scan(lowPowerMode: false)
+        startThreePhotos(scan: finishedScan, isReleased: { true })
+        #expect(await waitUntil { finishedScan.isFinished })
+        finishedScan.refreshBackgroundTime()
+        #expect(recorder.requestedCount.withLock { $0 } == 1)
+
+        let stoppedScan = recorder.scan(lowPowerMode: false)
+        startThreePhotos(scan: stoppedScan, isReleased: { false })
+        stoppedScan.stop()
+        stoppedScan.refreshBackgroundTime()
+        #expect(recorder.requestedCount.withLock { $0 } == 2)
     }
 }
