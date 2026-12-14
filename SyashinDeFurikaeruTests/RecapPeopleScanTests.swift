@@ -164,6 +164,43 @@ struct RecapPeopleScanTests {
         #expect(scan.people == [RecapPerson(photoCount: 3, faceImage: nil)])
     }
 
+    /// 調べ終えた回に切り抜きを読めなかった人がいた時は、同じ写真で start を呼び直すと、顔は調べ直さずに切り抜きを読み直す
+    /// (写真の読み出しの一時的な失敗で、丸を色で塗ったままにしないため)。全員の切り抜きを読めた後の start は読み直さない
+    @Test func startRetriesMissingFaceImagesAfterFinishing() async {
+        let recorder = CallRecorder()
+        let failsFaceImage = Mutex(true)
+        let loadCount = Mutex(0)
+        var loadCountsAfterEachStart: [Int] = []
+        let store = PhotoFacesStore(fileURL: nil)
+        let scan = RecapPeopleScan()
+        for _ in 0..<3 {
+            scan.start(
+                photos: photos(count: 3), year: 2026, tuning: sequentialTuning,
+                detectFaces: { identifier in
+                    try await store.faces(assetLocalIdentifier: identifier) { identifier in
+                        recorder.record(assetLocalIdentifier: identifier)
+                        return [self.samePersonFace(assetLocalIdentifier: identifier)]
+                    }
+                },
+                photoFacesStore: store,
+                loadFaceImage: { face in
+                    loadCount.withLock { $0 += 1 }
+                    return failsFaceImage.withLock { $0 } ? nil : sampleRecapFaceImage(face: face)
+                },
+                timingRecorder: nil
+            )
+            #expect(await waitUntil { scan.isFinished })
+            loadCountsAfterEachStart.append(loadCount.withLock { $0 })
+            failsFaceImage.withLock { $0 = false }
+        }
+        #expect(recorder.recorded.sorted() == ["p0", "p1", "p2"])
+        #expect(scan.people?.map(\.photoCount) == [3])
+        #expect(scan.people?.first?.faceImage != nil)
+        // 2 回目の start は切り抜きを読み直し、3 回目の start は読まない (1 秒ごとの束ね直しが挟まった回は、その回の中で読む数が増える)
+        #expect(loadCountsAfterEachStart[1] > loadCountsAfterEachStart[0])
+        #expect(loadCountsAfterEachStart[2] == loadCountsAfterEachStart[1])
+    }
+
     /// 調整する値が変わったら、前の結果を消して調べ直す (開発者メニューで値を変えた時に、前の値の人を残さないため)
     @Test func startWithChangedTuningRescans() async {
         let scan = RecapPeopleScan()
