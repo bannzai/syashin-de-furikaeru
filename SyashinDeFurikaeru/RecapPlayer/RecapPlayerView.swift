@@ -5,7 +5,7 @@ import UIKit
 /// 0.3: iOS の標準の長押しの判定 (UILongPressGestureRecognizer の minimumPressDuration の既定 0.5 秒) より短くし、止めたつもりの操作がページを送らないようにした見当
 nonisolated let recapTapMaximumSeconds = 0.3
 
-/// ページだけの要素 (ページのボタン RecapPage.actions・12 選の写真の枠・最後のページの形の一覧 RecapShareLayoutPicker) が指の操作を受けるようになる濃さ。これより薄い間 (ページが切り替わって要素が現れる途中) は、その場所もほかの場所と同じにページを送る・戻す。
+/// ページだけの要素 (ページのボタン RecapPage.actions と 12 選の写真の枠) を押せるようになる濃さ。これより薄い間 (ページが切り替わって要素が現れる途中) は、その場所もほかの場所と同じにページを送る・戻す。
 /// 0.5: 切り替わりの進み具合 (recapTransitionProgress) が半分を過ぎた所で、要素が半分見えている。濃さが 0 より大きいだけでは、続けてタップしてページを飛ばした指が、ほぼ透明な要素を押してしまうため
 nonisolated let recapPageContentTouchMinimumOpacity = 0.5
 
@@ -109,7 +109,6 @@ struct RecapPlayerView: View {
                     }
                     .ignoresSafeArea()
                     .opacity(recapPageActionOpacity(pages: pages, position: position, tuning: tuning))
-                    .allowsHitTesting(recapPageActionOpacity(pages: pages, position: position, tuning: tuning) >= recapPageContentTouchMinimumOpacity)
                 }
                 if pages.indices.contains(position.pageIndex) {
                     let page = pages[position.pageIndex]
