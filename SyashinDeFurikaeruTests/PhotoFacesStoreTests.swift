@@ -1,4 +1,5 @@
 import CoreGraphics
+import CryptoKit
 import Foundation
 import Testing
 
@@ -92,9 +93,9 @@ struct PhotoFacesStoreTests {
 
     /// 版 (顔を調べる画像の長辺・モデル・保存の形) が違う結果は全部捨てて調べ直し、保存するとファイルも今の版になる
     @Test(arguments: [
-        PhotoFacesVersion(format: 1, faceModel: "face_recognition_sface_2021dec fp16", facePhotoLongEdgePixels: 2048),
+        PhotoFacesVersion(format: 1, faceModel: currentPhotoFacesVersion.faceModel, facePhotoLongEdgePixels: 2048),
         PhotoFacesVersion(format: 1, faceModel: "another model", facePhotoLongEdgePixels: facePhotoLongEdgePixels),
-        PhotoFacesVersion(format: 2, faceModel: "face_recognition_sface_2021dec fp16", facePhotoLongEdgePixels: facePhotoLongEdgePixels),
+        PhotoFacesVersion(format: 2, faceModel: currentPhotoFacesVersion.faceModel, facePhotoLongEdgePixels: facePhotoLongEdgePixels),
     ])
     func otherVersionIsDiscarded(otherVersion: PhotoFacesVersion) async throws {
         let photos = [photo(identifier: "a"), photo(identifier: "b")]
@@ -204,7 +205,7 @@ struct PhotoFacesStoreTests {
             // 写真 "a" を変えた (日時が 1 秒進んだ)
             (["a"], 1.0, currentPhotoFacesVersion, ["a"]),
             // 顔を調べる画像の長辺を変えた
-            (["a"], 0.0, PhotoFacesVersion(format: 1, faceModel: "face_recognition_sface_2021dec fp16", facePhotoLongEdgePixels: 2048), ["a"]),
+            (["a"], 0.0, PhotoFacesVersion(format: 1, faceModel: currentPhotoFacesVersion.faceModel, facePhotoLongEdgePixels: 2048), ["a"]),
             // 写真 "a" が消えた
             ([], 0.0, currentPhotoFacesVersion, ["a"]),
             // 何も変わっていない
@@ -259,6 +260,108 @@ struct PhotoFacesStoreTests {
         #expect(recorder.recorded == ["a"])
         #expect(!FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)))
         try await store.delete()
+    }
+
+    /// 調べている間に保存した顔の情報を消した時 (設定の「保存した顔の情報を削除」) は、調べ始めた時の結果を覚えず、保存してもファイルを書き戻さない。
+    /// 次に prepare した後は、その写真を調べ直す
+    @Test func resultIsNotRememberedWhenDeletedDuringLoad() async throws {
+        let store = PhotoFacesStore(fileURL: fileURL)
+        let photos = [photo(identifier: "a")]
+        await store.prepare(photos: photos, version: currentPhotoFacesVersion)
+        _ = try await store.faces(assetLocalIdentifier: "a") { [self] identifier in
+            try await store.delete()
+            return [face(assetLocalIdentifier: identifier)]
+        }
+        try await store.save()
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)))
+        await store.prepare(photos: photos, version: currentPhotoFacesVersion)
+        let recorder = CallRecorder()
+        _ = try await store.faces(assetLocalIdentifier: "a") {
+            recorder.record(assetLocalIdentifier: $0)
+            return []
+        }
+        #expect(recorder.recorded == ["a"])
+    }
+
+    /// 設定の削除の操作 (deleteSavedFaceDataReturningError) は、消せた時に理由を返さず (nil)、ファイルが無くなる
+    @Test func settingsDeletionReturnsNoErrorAndRemovesFile() async throws {
+        let store = PhotoFacesStore(fileURL: fileURL)
+        try await saveFacesOfAAndB(store: store, photos: [photo(identifier: "a"), photo(identifier: "b")])
+        #expect(await deleteSavedFaceDataReturningError(photoFacesStore: store) == nil)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)))
+    }
+
+    /// 設定の削除の操作は、ファイルを消せない時 (置き場が書き込めない) に理由の説明を返し、ファイルは残る (設定に留まりアラートで理由を出す分岐)
+    @Test func settingsDeletionReturnsErrorWhenFileCannotBeRemoved() async throws {
+        let store = PhotoFacesStore(fileURL: fileURL)
+        try await saveFacesOfAAndB(store: store, photos: [photo(identifier: "a"), photo(identifier: "b")])
+        let directory = fileURL.deletingLastPathComponent().path(percentEncoded: false)
+        // 0o555: 読めるが書けない置き場にし、中のファイルを消せなくする。0o755 は終わった後に一時ディレクトリを片付けられるよう戻す値
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory) }
+
+        let errorDescription = await deleteSavedFaceDataReturningError(photoFacesStore: store)
+
+        #expect(errorDescription != nil && errorDescription?.isEmpty == false)
+        #expect(FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)))
+    }
+
+    /// 保存の形の版 1 で書いたファイル (写真 "a" に顔 1 つ、写真 "b" に顔が無い) を、今の型で同じ値に読める。
+    /// 保存する値の形を変えるとこのテストが落ちる。その時は currentPhotoFacesVersion.format を上げ (前の形のファイルを読まずに捨てるため)、この見本を新しい形で書き直す
+    @Test func formatOneFileIsReadable() throws {
+        #expect(currentPhotoFacesVersion.format == 1)
+        // 顔の数値 [1, 0] を Float の 4 バイトずつ (リトルエンディアン) 並べたバイト列の base64 は AACAPwAAAAA=。枠は [[x, y], [幅, 高さ]]
+        let formatOneFile = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0">
+            <dict>
+              <key>version</key>
+              <dict>
+                <key>format</key><integer>1</integer>
+                <key>faceModel</key><string>\(currentPhotoFacesVersion.faceModel)</string>
+                <key>facePhotoLongEdgePixels</key><integer>\(currentPhotoFacesVersion.facePhotoLongEdgePixels)</integer>
+              </dict>
+              <key>entries</key>
+              <dict>
+                <key>a</key>
+                <dict>
+                  <key>modificationDate</key><date>2026-01-01T00:00:00Z</date>
+                  <key>faces</key>
+                  <array>
+                    <dict>
+                      <key>assetLocalIdentifier</key><string>a</string>
+                      <key>feature</key><data>AACAPwAAAAA=</data>
+                      <key>boundingBox</key><array><array><real>0.1</real><real>0.2</real></array><array><real>0.2</real><real>0.2</real></array></array>
+                      <key>sidePixels</key><real>204.8</real>
+                    </dict>
+                  </array>
+                </dict>
+                <key>b</key>
+                <dict>
+                  <key>faces</key><array/>
+                </dict>
+              </dict>
+            </dict>
+            </plist>
+            """
+        #expect(
+            try PropertyListDecoder().decode(SavedPhotoFaces.self, from: Data(formatOneFile.utf8))
+                == SavedPhotoFaces(
+                    version: currentPhotoFacesVersion,
+                    entries: [
+                        "a": SavedPhotoFacesEntry(modificationDate: photo(identifier: "a").modificationDate, faces: [face(assetLocalIdentifier: "a")]),
+                        "b": SavedPhotoFacesEntry(modificationDate: nil, faces: []),
+                    ]))
+    }
+
+    /// アプリに同梱した顔のモデルの重みが、currentPhotoFacesVersion.faceModel の名前のモデル (SFace の 2021dec を fp16 に変換したもの) の重みと同じ。
+    /// モデルを替えるとこのテストが落ちる。その時は faceModel を新しいモデルの名前に変え (前のモデルで調べた結果を捨てるため)、この名前と SHA-256 を書き直す
+    @Test func bundledFaceModelIsTheVersionedModel() throws {
+        #expect(currentPhotoFacesVersion.faceModel == "face_recognition_sface_2021dec fp16")
+        // SyashinDeFurikaeru/Models/SFace.mlpackage の Data/com.apple.CoreML/weights/weight.bin を shasum -a 256 で求めた値 (Xcode はコンパイルした SFace.mlmodelc の weights/weight.bin にそのまま入れる)
+        #expect(
+            SHA256.hash(data: try Data(contentsOf: try #require(Bundle.main.url(forResource: "SFace", withExtension: "mlmodelc")).appending(path: "weights/weight.bin"))).map { String(format: "%02x", $0) }.joined()
+                == "97b7c06ffa35068a66418e3d8df60ef511d480775cc2eb6f80cf219e56c6267a")
     }
 
     /// ファイルに保存しない置き場 (fileURL が nil) は、prepare の後は覚えて読み直さず、保存しても何も書かない

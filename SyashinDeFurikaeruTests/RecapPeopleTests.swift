@@ -408,6 +408,7 @@ struct RecapPeopleTests {
     @Test(.timeLimit(.minutes(1))) func visionFinishesWithMoreConcurrentCallsThanCores() async throws {
         let image = try blankImage(side: 200)
         try await withThrowingTaskGroup(of: Bool.self) { group in
+            // 4: コアの数より多い呼び出しが同時に待つ状態を、コアの数が少ない runner でも確実に作る倍率 (コアの数ちょうどでは、空いたコアにすぐ入り待ちが生まれないことがある)
             for _ in 0..<ProcessInfo.processInfo.activeProcessorCount * 4 {
                 group.addTask { try await !detectVisionFaces(image: image).isEmpty }
             }

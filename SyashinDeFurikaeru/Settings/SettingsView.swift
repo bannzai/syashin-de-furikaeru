@@ -133,11 +133,10 @@ struct SettingsView: View {
 
     /// 保存した顔の情報を消し、消し終えたことを知らせる。消せなかった時は理由を知らせる
     private func deleteSavedFaceData() async {
-        do {
-            try await photoFacesStore.delete()
+        if let errorDescription = await deleteSavedFaceDataReturningError(photoFacesStore: photoFacesStore) {
+            faceDeletionErrorDescription = errorDescription
+        } else {
             isShowingFaceDeletionResult = true
-        } catch {
-            faceDeletionErrorDescription = error.localizedDescription
         }
     }
 
@@ -148,6 +147,17 @@ struct SettingsView: View {
         } else {
             dismiss()
         }
+    }
+}
+
+/// photoFacesStore の保存した顔の情報 (覚えた結果とファイル) を消す。
+/// 消せた時 (消すファイルが無かった時を含む) は nil を、消せなかった時は利用者に見せる理由の説明を返す。設定の「保存した顔の情報を削除」が使う
+func deleteSavedFaceDataReturningError(photoFacesStore: PhotoFacesStore) async -> String? {
+    do {
+        try await photoFacesStore.delete()
+        return nil
+    } catch {
+        return error.localizedDescription
     }
 }
 

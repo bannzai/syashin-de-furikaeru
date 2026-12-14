@@ -2,7 +2,7 @@ import Foundation
 
 /// 顔の調べ方の版。保存した結果は、今の調べ方と版が違えば使わずに捨てる (モデルや読む画像の大きさを変えた後に、古い調べ方の顔を束ねないため)
 nonisolated struct PhotoFacesVersion: Codable, Equatable, Sendable {
-    /// 保存の形の版。SavedPhotoFaces・SavedPhotoFacesEntry・DetectedFace の保存する値を変えた時に上げる
+    /// 保存の形 (SavedPhotoFaces・SavedPhotoFacesEntry・DetectedFace の保存する値) の版
     let format: Int
     /// 顔の数値を求めたモデルの名前と版
     let faceModel: String
@@ -14,7 +14,7 @@ nonisolated struct PhotoFacesVersion: Codable, Equatable, Sendable {
 nonisolated let currentPhotoFacesVersion = PhotoFacesVersion(
     // 1: 最初の保存の形
     format: 1,
-    // アプリに同梱した SFace の配布元のファイル名と、変換した時の数値の精度 (assets/CREDITS.md)。モデルを替えた時に変える
+    // アプリに同梱した SFace の配布元のファイル名と、変換した時の数値の精度 (assets/CREDITS.md)
     faceModel: "face_recognition_sface_2021dec fp16",
     facePhotoLongEdgePixels: facePhotoLongEdgePixels
 )
