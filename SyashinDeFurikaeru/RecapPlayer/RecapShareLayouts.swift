@@ -324,7 +324,7 @@ nonisolated func monthsShareTileFrames(count: Int) -> [CGRect] {
                 let frame = recapShareFrame(x: 32 + CGFloat(column) * (glyphWidth + 24), y: 32 + CGFloat(row) * (586 + 24), width: glyphWidth, height: 586, size: size)
                 recapSharePhoto(page: page, index: row * lines[0].count + column, frame: frame, cornerRadiusPixels: 0, size: size)
                     .frame(width: size.width, height: size.height, alignment: .topLeading)
-                    // 24: 0 と 6 の穴が写真のまん中 (顔) を大きく抜かず、6 の穴がつぶれない太さの見当
+                    // 24: 0 と 6 の穴が写真のまん中 (顔) を大きく抜かず、6 の穴と右の切れ目がつぶれない太さの見当
                     .clipShape(recapGlyphPath(character: character, font: .unboundedBlack, frame: frame, thickening: recapShareScaled(designPixels: 24, size: size)))
             }
         }

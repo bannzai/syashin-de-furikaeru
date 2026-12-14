@@ -258,6 +258,18 @@ struct RecapShareLayoutTests {
         #expect(holeWidth(thickening: 5) < holeWidth(thickening: 0) - 8)
     }
 
+    /// でっかい年の画像と同じ大きさ・太さで太らせた 6 は、右の切れ目が閉じず、8 に見えない
+    @Test func thickenedSixKeepsRightGap() {
+        registerRecapFonts()
+        let six = recapGlyphPath(character: "6", font: .unboundedBlack, frame: CGRect(x: 0, y: 0, width: 496, height: 586), thickening: 24)
+        for x in [300, 330, 360, 390, 420] {
+            // 100...290: 上の腕の中から、下の丸の中までの高さ。その間の輪郭の外の点が、切れ目の高さになる
+            #expect(six.contains(CGPoint(x: x, y: 100)) && six.contains(CGPoint(x: x, y: 290)), "\(x)")
+            // 15: 切れ目が読める高さの見当 (画像の幅 1080 に対して。縦も 24 太らせると 0 から 16 になり、8 に見えた)
+            #expect((100...290).filter { !six.contains(CGPoint(x: x, y: $0)) }.count > 15, "\(x)")
+        }
+    }
+
     /// 標準の値では、着いた時の札は前のページからの切り替わりの半分を過ぎるまで小さいまま待ち、1 倍をいちばん大きく超えるのは札が濃く見える頃 (切り替わりが終わる前後) になる
     @Test func arrivalBounceIsVisibleAfterTransition() {
         let transitionSeconds = RecapTuning.standard.pageTransitionSeconds
