@@ -9,11 +9,12 @@ import Testing
 /// 写真の読み出しと顔の検出は見本の関数に差し替え、顔は数値と枠だけで作る (実在の人の写真をリポジトリに入れないため)
 @MainActor
 struct RecapPeopleScanTests {
-    /// 2026 年 1 月 day 日 12 時 (東京の時刻) に撮った写真。12 時: 日付が変わる境目から離れた時刻で、どの暦でも同じ日に数えるため
+    /// 2026 年 1 月 day 日 12 時に撮った写真。RecapPeopleScan が年を数える暦 (recapCalendar。端末の時間帯) で作る。
+    /// ほかの時間帯の時刻で作ると、テストを動かす端末の時間帯によって 1 月 1 日の写真が前の年に入り、調べる写真の数が変わるため
     private func photo(identifier: String, day: Int) -> LibraryPhoto {
         LibraryPhoto(
             localIdentifier: identifier,
-            creationDate: tokyoCalendar.date(from: DateComponents(year: 2026, month: 1, day: day, hour: 12))!,
+            creationDate: recapCalendar.date(from: DateComponents(year: 2026, month: 1, day: day, hour: 12))!,
             isFavorite: false,
             isScreenshot: false
         )
