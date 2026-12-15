@@ -90,7 +90,7 @@ struct RecapShareLayoutPicker: View {
             }
             .foregroundStyle(page.foregroundColor.color)
             .frame(width: area.width, alignment: .leading)
-            .offset(x: area.minX, y: ShareSummaryPage.layoutNameRowFrame(screenSize: screenSize).minY)
+            .offset(x: area.minX, y: ShareSummaryPage.layoutNameRowMinY(screenSize: screenSize))
         }
         .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
     }

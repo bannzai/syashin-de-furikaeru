@@ -2,7 +2,7 @@ import CoreGraphics
 import SwiftUI
 
 /// 最後のページ (ShareSummaryPage) で利用者が選んで共有する、まとめの画像の形。
-/// 写真が主役の 8 つの形 (spotlight〜mosaic) と、枚数・行った場所・月ごとの推移の数字を並べる説明的な形 (numbers) がある。
+/// 写真が主役の 8 つの形 (spotlight〜mosaic) と、枚数・月ごとの推移 (選んだ時は行った場所も) の数字を並べる説明的な形 (numbers) がある。
 /// どの形にも、1 年のひとことと PCC が書いた賞の名前・講評は入れない (owner の指定。https://github.com/bannzai/syashin-de-furikaeru/issues/88 )
 nonisolated enum RecapShareLayout: String, CaseIterable, Identifiable, Sendable {
     /// 1 枚を大きく、その下に 4 枚を小さく (4:5)。最後のページで最初に見せる形 (ShareSummaryPage.firstLayout) のため、点の並びの先頭に置く
@@ -21,7 +21,7 @@ nonisolated enum RecapShareLayout: String, CaseIterable, Identifiable, Sendable 
     case poster
     /// 大きさの違う枠を組み合わせたモザイク (縦長 4:5)
     case mosaic
-    /// 枚数・いちばん撮った月・行った場所・月ごとの推移の数字を、12 枚と一緒に並べる説明的な形 (縦長 9:16。1 年のまとめのページに近い形)
+    /// 枚数・いちばん撮った月・月ごとの推移 (共有するものに場所と人を入れる時は行った場所も) の数字を、12 枚と一緒に並べる説明的な形 (縦長 9:16。1 年のまとめのページに近い形)
     case numbers
 
     /// 形を見分ける名前 (rawValue)

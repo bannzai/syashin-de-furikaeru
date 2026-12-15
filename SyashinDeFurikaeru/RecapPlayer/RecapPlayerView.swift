@@ -11,7 +11,7 @@ nonisolated let recapPageContentTouchMinimumOpacity = 0.5
 
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
 /// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。12 選のページでは、写真の枠のタップでその枠を選び直すシートを開く。
-/// ページが求めるボタン (RecapPage.actions) を画面の下に出し、最後のページでは形を選んだまとめの画像か、書き出した振り返りの動画を共有シートに渡す。pages は 1 ページ以上を渡す。
+/// ページが求めるボタン (RecapPage.actions) を画面の下に出し (場所と人を入れるかの切り替えだけは、最後のページの形の名前の行の右に出す)、最後のページでは形を選んだまとめの画像か、書き出した振り返りの動画を共有シートに渡す。pages は 1 ページ以上を渡す。
 /// 設定の「音楽」が入の時は、画面が出ている間に曲を流し続け、アプリが前に出ていない間だけ曲を止める (指・長押し・シートでページの進み方を止めている間も流す)
 struct RecapPlayerView: View {
     /// 振り返りのページの並び
@@ -337,8 +337,7 @@ struct RecapPlayerView: View {
                 }
                 .tint(RecapColor.ink.color)
                 .fixedSize()
-                // 44: 押せる範囲を Apple の Human Interface Guidelines の最小 (44 ポイント) の高さにする
-                .frame(height: 44)
+                .frame(height: ShareSummaryPage.toggleRowHeight)
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
                 // ja: 行った場所と一緒に写った人も入れる

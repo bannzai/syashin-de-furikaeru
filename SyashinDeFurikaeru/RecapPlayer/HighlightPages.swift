@@ -474,25 +474,23 @@ nonisolated struct ShareSummaryPage: RecapPage {
     /// 形の画像と、その下の形の名前と点の行の間 (ポイント)。12: 名前が札の影に付いて見えない見当
     static let layoutNameRowSpacing: CGFloat = 12
 
-    /// 形の名前と点の行の高さ (ポイント)。41: 18 ポイントの名前の 1 行 (約 26)・名前と点の間 (8)・点 (7) の和
-    static let layoutNameRowHeight: CGFloat = 41
+    /// 場所と人を入れるかの切り替えの押せる範囲の高さ (ポイント)。44: Apple の Human Interface Guidelines の押せる範囲の最小
+    static let toggleRowHeight: CGFloat = 44
 
-    /// 形の名前と点の行の場所 (画面のポイント)。previewFrame の下に layoutNameRowSpacing を空け、previewFrame と同じ幅
-    static func layoutNameRowFrame(screenSize: CGSize) -> CGRect {
-        CGRect(
-            x: previewFrame.minX * screenSize.width,
-            y: previewFrame.maxY * screenSize.height + layoutNameRowSpacing,
-            width: previewFrame.width * screenSize.width,
-            height: layoutNameRowHeight
-        )
+    /// 形の名前と点の行の上の端 (画面のポイント)。previewFrame の下に layoutNameRowSpacing を空けた所
+    static func layoutNameRowMinY(screenSize: CGSize) -> CGFloat {
+        previewFrame.maxY * screenSize.height + layoutNameRowSpacing
     }
 
-    /// 場所と人を入れるかの切り替えを置く場所 (画面のポイント)。形の名前の行 (layoutNameRowFrame) と同じ行の右寄せで、行の真ん中にそろえる。
-    /// 高さ 44: 押せる範囲を Apple の Human Interface Guidelines の最小にするため。
+    /// 場所と人を入れるかの切り替えを置く場所 (画面のポイント)。形の名前の行と上の端をそろえた、previewFrame と同じ幅の行の右寄せ。
     /// 切り替えの行を名前の行とボタンの間に足すと、縦長の形の札が画面の幅の約 66% に縮み、owner の指摘「まだ真ん中が狭い」の下限 (70%) を割るため (issue #133)
     static func toggleRowFrame(screenSize: CGSize) -> CGRect {
-        let nameRow = layoutNameRowFrame(screenSize: screenSize)
-        return CGRect(x: nameRow.minX, y: nameRow.midY - 22, width: nameRow.width, height: 44)
+        CGRect(
+            x: previewFrame.minX * screenSize.width,
+            y: layoutNameRowMinY(screenSize: screenSize),
+            width: previewFrame.width * screenSize.width,
+            height: toggleRowHeight
+        )
     }
 
     /// 最後のページを開いた時に見せる形。spotlight: 主役の 1 枚を大きく見せる 4:5 の形で、開いた時の画面が寂しく見えないため (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
