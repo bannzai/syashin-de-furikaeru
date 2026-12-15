@@ -90,13 +90,14 @@ nonisolated func recapShareScaled(designPixels: CGFloat, size: CGSize) -> CGFloa
 }
 
 /// layout の形の、page の 12 選と数字を描いたまとめの画像の絵。size は描く大きさ (書き出す画像のピクセルか、最後のページに見せる大きさ) で、layout の比の大きさを渡す。
-/// 絵は渡した値 (page の年・枚数・月ごとの枚数・行った場所の数・12 選の写真) だけで決まる
-@MainActor func recapShareLayoutView(layout: RecapShareLayout, page: ShareSummaryPage, size: CGSize) -> AnyView {
-    AnyView(recapShareLayoutContent(layout: layout, page: page, size: size).frame(width: size.width, height: size.height, alignment: .topLeading).clipped())
+/// 絵は渡した値 (page の年・枚数・月ごとの枚数・行った場所の数・12 選の写真と、行った場所を入れるか includesPlacesAndPeople) だけで決まる。
+/// includesPlacesAndPeople が false の時は、行った場所の数を描かない (利用者が最後のページで入れると選んだ時だけ描く。owner の決定。issue #133)
+@MainActor func recapShareLayoutView(layout: RecapShareLayout, page: ShareSummaryPage, includesPlacesAndPeople: Bool, size: CGSize) -> AnyView {
+    AnyView(recapShareLayoutContent(layout: layout, page: page, includesPlacesAndPeople: includesPlacesAndPeople, size: size).frame(width: size.width, height: size.height, alignment: .topLeading).clipped())
 }
 
 /// layout の形の絵の中身 (大きさ size で描く。切り抜く前の絵)
-@MainActor @ViewBuilder private func recapShareLayoutContent(layout: RecapShareLayout, page: ShareSummaryPage, size: CGSize) -> some View {
+@MainActor @ViewBuilder private func recapShareLayoutContent(layout: RecapShareLayout, page: ShareSummaryPage, includesPlacesAndPeople: Bool, size: CGSize) -> some View {
     switch layout {
     case .grid:
         gridShareLayout(page: page, size: size)
@@ -115,23 +116,23 @@ nonisolated func recapShareScaled(designPixels: CGFloat, size: CGSize) -> CGFloa
     case .mosaic:
         mosaicShareLayout(page: page, size: size)
     case .numbers:
-        numbersShareLayout(page: page, size: size)
+        numbersShareLayout(page: page, includesPlacesAndPeople: includesPlacesAndPeople, size: size)
     }
 }
 
-/// layout の形の、page のまとめの画像を、recapShareImagePixelSize の大きさの画像にして返す。描けない時は nil
-@MainActor func renderRecapShareImage(layout: RecapShareLayout, page: ShareSummaryPage, tuning: RecapTuning) -> CGImage? {
+/// layout の形の、page のまとめの画像 (行った場所を入れるかは includesPlacesAndPeople) を、recapShareImagePixelSize の大きさの画像にして返す。描けない時は nil
+@MainActor func renderRecapShareImage(layout: RecapShareLayout, page: ShareSummaryPage, includesPlacesAndPeople: Bool, tuning: RecapTuning) -> CGImage? {
     let pixelSize = recapShareImagePixelSize(layout: layout, tuning: tuning)
     return renderRecapImage(
-        content: recapShareLayoutView(layout: layout, page: page, size: CGSize(width: pixelSize.width, height: pixelSize.height)),
+        content: recapShareLayoutView(layout: layout, page: page, includesPlacesAndPeople: includesPlacesAndPeople, size: CGSize(width: pixelSize.width, height: pixelSize.height)),
         pixelWidth: pixelSize.width,
         pixelHeight: pixelSize.height
     )
 }
 
-/// layout の形の、page のまとめの画像を PNG にして directory の fileName に書き、そのファイルの URL を返す。同じ名前のファイルがあれば上書きする
-@MainActor func writeRecapShareImage(layout: RecapShareLayout, page: ShareSummaryPage, tuning: RecapTuning, directory: URL, fileName: String) throws -> URL {
-    guard let image = renderRecapShareImage(layout: layout, page: page, tuning: tuning) else {
+/// layout の形の、page のまとめの画像 (行った場所を入れるかは includesPlacesAndPeople) を PNG にして directory の fileName に書き、そのファイルの URL を返す。同じ名前のファイルがあれば上書きする
+@MainActor func writeRecapShareImage(layout: RecapShareLayout, page: ShareSummaryPage, includesPlacesAndPeople: Bool, tuning: RecapTuning, directory: URL, fileName: String) throws -> URL {
+    guard let image = renderRecapShareImage(layout: layout, page: page, includesPlacesAndPeople: includesPlacesAndPeople, tuning: tuning) else {
         throw RecapPageImageError.renderFailed
     }
     return try writeRecapPNG(image: image, directory: directory, fileName: fileName)
@@ -461,9 +462,39 @@ nonisolated func recapSharePlaceCountText(placeCount: Int) -> String {
     placeCount > 0 ? placeCount.formatted() : "-"
 }
 
-/// numbers の形 (1080 × 1920)。1 年のまとめのページに近い説明的な形。黒い地に、見出し・12 選の 4 列 3 段・撮った写真の枚数・いちばん撮った月・行った場所の数・12 選の枚数の札と、
-/// 月ごとの枚数の棒を並べる
-@MainActor private func numbersShareLayout(page: ShareSummaryPage, size: CGSize) -> some View {
+/// numbers の形の、2 段に並べる札の種類
+nonisolated enum RecapShareNumbersTile: Hashable, Sendable {
+    /// 撮った写真の枚数
+    case photoCount
+    /// いちばん撮った月
+    case topMonth
+    /// 行った場所の数
+    case placeCount
+    /// 12 選の枚数
+    case highlightCount
+}
+
+/// numbers の形の札と、それぞれを置く場所 (1080 × 1920 の画像のピクセル)。上の段に撮った写真の枚数といちばん撮った月を並べる。
+/// includesPlacesAndPeople が true の時は下の段に行った場所の数と 12 選の枚数を並べ、false の時は行った場所の数の札を置かず、12 選の枚数の札を下の段の幅いっぱいに広げる
+/// (札の跡を空けたままにすると、何かを消した跡に見えるため)
+nonisolated func recapShareNumbersTileFrames(includesPlacesAndPeople: Bool) -> [(tile: RecapShareNumbersTile, frame: CGRect)] {
+    // 48・548: 左右の余白 48 と、984 の幅を 16 の隙間で 2 つに分けた札 (幅 484) の左の端。922・1146: 12 選の 3 段の下と、上の段の札 (高さ 208) の下に 16 を空けた上の端
+    let upperRow: [(tile: RecapShareNumbersTile, frame: CGRect)] = [
+        (.photoCount, CGRect(x: 48, y: 922, width: 484, height: 208)),
+        (.topMonth, CGRect(x: 548, y: 922, width: 484, height: 208)),
+    ]
+    guard includesPlacesAndPeople else {
+        return upperRow + [(.highlightCount, CGRect(x: 48, y: 1146, width: 984, height: 208))]
+    }
+    return upperRow + [
+        (.placeCount, CGRect(x: 48, y: 1146, width: 484, height: 208)),
+        (.highlightCount, CGRect(x: 548, y: 1146, width: 484, height: 208)),
+    ]
+}
+
+/// numbers の形 (1080 × 1920)。1 年のまとめのページに近い説明的な形。黒い地に、見出し・12 選の 4 列 3 段・撮った写真の枚数・いちばん撮った月・12 選の枚数の札
+/// (includesPlacesAndPeople が true の時は行った場所の数の札も。並べ方は recapShareNumbersTileFrames) と、月ごとの枚数の棒を並べる
+@MainActor private func numbersShareLayout(page: ShareSummaryPage, includesPlacesAndPeople: Bool, size: CGSize) -> some View {
     let topMonth = busiestMonth(monthlyCounts: page.monthlyCounts)
     let maximumCount = max(page.monthlyCounts.max() ?? 0, 1)
     return ZStack(alignment: .topLeading) {
@@ -481,22 +512,31 @@ nonisolated func recapSharePlaceCountText(placeCount: Int) -> String {
         ForEach(0..<12, id: \.self) { index in
             recapSharePhoto(page: page, index: index, frame: recapShareFrame(x: 48 + CGFloat(index % 4) * (235.5 + 14), y: 172 + CGFloat(index / 4) * (235.5 + 14), width: 235.5, height: 235.5, size: size), cornerRadiusPixels: 20, size: size)
         }
-        // ja: 撮った写真
-        numbersTile(title: Text("Photos taken"), value: Text(verbatim: page.photoCount.formatted()), valueFont: .unboundedBlack, color: .lavender, frame: recapShareFrame(x: 48, y: 922, width: 484, height: 208, size: size), size: size)
-        numbersTile(
-            // ja: いちばん撮った月
-            title: Text("Top month"),
-            // "-": どの月も 0 枚で、いちばん撮った月が無いことを、札の形を崩さずに示す記号 (1 年のまとめのページと同じ)
-            value: Text(verbatim: topMonth.map { recapCalendar.standaloneMonthSymbols[$0 - 1] } ?? "-"),
-            valueFont: .zenKakuGothicNewBlack,
-            color: .lime,
-            frame: recapShareFrame(x: 548, y: 922, width: 484, height: 208, size: size),
-            size: size
-        )
-        // ja: 場所
-        numbersTile(title: Text("Places"), value: Text(verbatim: recapSharePlaceCountText(placeCount: page.placeCount)), valueFont: .unboundedBlack, color: .yellow, frame: recapShareFrame(x: 48, y: 1146, width: 484, height: 208, size: size), size: size)
-        // ja: 12 選
-        numbersTile(title: Text("Top picks"), value: Text(verbatim: page.highlights.count.formatted()), valueFont: .unboundedBlack, color: .teal, frame: recapShareFrame(x: 548, y: 1146, width: 484, height: 208, size: size), size: size)
+        ForEach(recapShareNumbersTileFrames(includesPlacesAndPeople: includesPlacesAndPeople), id: \.tile) { entry in
+            let placedFrame = recapShareFrame(x: entry.frame.minX, y: entry.frame.minY, width: entry.frame.width, height: entry.frame.height, size: size)
+            switch entry.tile {
+            case .photoCount:
+                // ja: 撮った写真
+                numbersTile(title: Text("Photos taken"), value: Text(verbatim: page.photoCount.formatted()), valueFont: .unboundedBlack, color: .lavender, frame: placedFrame, size: size)
+            case .topMonth:
+                numbersTile(
+                    // ja: いちばん撮った月
+                    title: Text("Top month"),
+                    // "-": どの月も 0 枚で、いちばん撮った月が無いことを、札の形を崩さずに示す記号 (1 年のまとめのページと同じ)
+                    value: Text(verbatim: topMonth.map { recapCalendar.standaloneMonthSymbols[$0 - 1] } ?? "-"),
+                    valueFont: .zenKakuGothicNewBlack,
+                    color: .lime,
+                    frame: placedFrame,
+                    size: size
+                )
+            case .placeCount:
+                // ja: 場所
+                numbersTile(title: Text("Places"), value: Text(verbatim: recapSharePlaceCountText(placeCount: page.placeCount)), valueFont: .unboundedBlack, color: .yellow, frame: placedFrame, size: size)
+            case .highlightCount:
+                // ja: 12 選
+                numbersTile(title: Text("Top picks"), value: Text(verbatim: page.highlights.count.formatted()), valueFont: .unboundedBlack, color: .teal, frame: placedFrame, size: size)
+            }
+        }
         // 月ごとの枚数の棒。いちばん撮った月の棒を桃色にする (月ごとの枚数のページと同じ強調)
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: recapShareScaled(designPixels: 28, size: size))

@@ -183,7 +183,7 @@ struct RecapPagesTests {
         #expect(summary.photoCount == 3)
         #expect(summary.busiestMonth == 1)
         let share = try #require(result[6] as? ShareSummaryPage)
-        #expect(share.actions == [.shareSummaryImage, .shareVideo])
+        #expect(share.actions == [.toggleSharedPlacesAndPeople, .shareSummaryImage, .shareVideo])
         #expect(share.highlights == summary.highlights)
         #expect(share.photoCount == 3)
         #expect(share.monthlyCounts == [2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])

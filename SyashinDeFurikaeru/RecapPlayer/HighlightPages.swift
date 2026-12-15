@@ -446,7 +446,7 @@ nonisolated struct YearSummaryPage: RecapPage {
     }
 }
 
-/// 振り返りのページ 8。最後のページで、まとめの画像の形 (RecapShareLayout) を選んで共有する。形を横に送って選ぶ一覧と共有するボタンは、入れ物 (RecapPlayerView) がページの絵の上に重ねる。
+/// 振り返りのページ 8。最後のページで、まとめの画像の形 (RecapShareLayout) を選んで共有する。形を横に送って選ぶ一覧、共有するものに行った場所と一緒に写った人を入れるかの切り替え、共有するボタンは、入れ物 (RecapPlayerView) がページの絵の上に重ねる。
 /// ページの絵は、見出しと、形を見せる場所 (previewFrame) に置いた最初の形 (firstLayout) の画像。自動では先へ進まない (入れ物の時計が最後のページで止まるため)。
 /// 共有する画像には 1 年のひとことを入れない (owner の指定。https://github.com/bannzai/syashin-de-furikaeru/issues/88 )。見た目は documents/design/2026-12-12-share/ の案 A
 nonisolated struct ShareSummaryPage: RecapPage {
@@ -463,12 +463,12 @@ nonisolated struct ShareSummaryPage: RecapPage {
     /// 写真ライブラリの識別子ごとの、画面に描く写真。読めなかった写真は入れない (色の四角で描く)
     let photoImages: [String: CGImage]
 
-    /// 形の画像を見せる場所 (画面の幅と高さを 1 とした割合)。見出しの下から、形の名前の行と入れ物の共有のボタンの上まで。
+    /// 形の画像を見せる場所 (画面の幅と高さを 1 とした割合)。見出しの下から、形の名前の行と、入れ物の切り替えの行と共有のボタンの上まで。
     /// x 0.04・幅 0.92: 画面の幅をほぼ使い、札の縁と影が画面の端に付かない余白 (owner の指摘「まだ真ん中が狭い」)。
-    /// y 0.183: 見出しの 1 行 (0.12〜0.18) の下。高さ 0.622: 札の下の名前と点の行 (約 45 ポイント) と、点と共有のボタンの間 (iPhone 17 で約 15 ポイント、390×844 の端末で約 10 ポイント) を残した高さ。
-    /// 0.64 では点と共有のボタンの間が iPhone 17 で約 6 ポイント、390×844 の端末で約 1 ポイントに詰まった (Fable のレビューと Carbon の見た目の再レビューの指摘)。
-    /// 縦長 9:16 の形は高さで決まり、iPhone 17 で札の中の画像が画面の幅の約 73% になる (見出しと名前の行とボタンを残すと、これより高くできない)
-    static let previewFrame = CGRect(x: 0.04, y: 0.183, width: 0.92, height: 0.622)
+    /// y 0.183: 見出しの 1 行 (0.12〜0.18) の下。高さ 0.562: 切り替えの行 (高さ 44 ポイントと共有のボタンとの間 4 ポイント) を足す前の 0.622 から、
+    /// その 48 ポイントより少し多い 0.06 (iPhone 17 で約 52 ポイント、390×844 の端末で約 51 ポイント) を削った高さ。札の下の名前と点の行 (約 45 ポイント) と、点と切り替えの行の間 (足す前の点と共有のボタンの間の約 15・10 ポイントに、削った分の余りを足した約 19・13 ポイント) が残る。
+    /// 縦長 9:16 の形は高さで決まり、高さを削った分だけ札の中の画像が小さくなる
+    static let previewFrame = CGRect(x: 0.04, y: 0.183, width: 0.92, height: 0.562)
 
     /// 最後のページを開いた時に見せる形。spotlight: 主役の 1 枚を大きく見せる 4:5 の形で、開いた時の画面が寂しく見えないため (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
     static let firstLayout = RecapShareLayout.spotlight
@@ -489,9 +489,9 @@ nonisolated struct ShareSummaryPage: RecapPage {
         "Share"
     }
 
-    /// 選んだ形の画像を共有するボタンと、振り返りの動画を共有するボタンを出す
+    /// 共有するものに行った場所と一緒に写った人を入れるかの切り替えと、選んだ形の画像を共有するボタンと、振り返りの動画を共有するボタンを出す
     var actions: [RecapPageAction] {
-        [.shareSummaryImage, .shareVideo]
+        [.toggleSharedPlacesAndPeople, .shareSummaryImage, .shareVideo]
     }
 
     /// 動く要素は無い (形の画像は入れ物が重ねる一覧で入れ替わるため、ページの間で形を変えて動かす要素を置かない)
@@ -499,12 +499,12 @@ nonisolated struct ShareSummaryPage: RecapPage {
         []
     }
 
-    /// 上の見出しと、形を見せる場所に置いた最初の形 (firstLayout) の札
+    /// 上の見出しと、形を見せる場所に置いた最初の形 (firstLayout) の札。札は、共有するものに行った場所と一緒に写った人を入れない側 (切り替えの初めの側) で描く
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
         AnyView(
             ZStack(alignment: .topLeading) {
-                // ja: 好きな形で見せびらかす
-                Text("Pick a look and show it off")
+                // ja: 好きな形で 1 年をまとめる
+                Text("Sum up your year your way")
                     // 32: 見出しを 1 行のまま画面の幅いっぱいの太い塊にし、上の空きを締める大きさ (Carbon の見た目のレビューの指摘「見出しが小さく、上の空きを支えられていない」)
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 32, size: size)))
                     .foregroundStyle(foregroundColor.color)
@@ -514,7 +514,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
                     // 幅は左右の余白を除いた幅。0.12〜0.18: 上のページの名前の行の下の 1 行。0.11 では名前の行との間が約 3 ポイントに詰まった (Carbon の見た目の再レビューの指摘)
                     .frame(width: size.width * recapPageContentWidth, height: size.height * 0.06, alignment: .leading)
                     .offset(x: size.width * recapPageSideInset, y: size.height * 0.12)
-                recapSharePreviewCard(layout: Self.firstLayout, page: self, screenSize: size)
+                recapSharePreviewCard(layout: Self.firstLayout, page: self, includesPlacesAndPeople: false, screenSize: size)
                     .modifier(RecapShareArrivalMotion(elapsedSeconds: elapsedSeconds, motionSeconds: recapMotionFinishedSeconds(tuning: tuning)))
                     .frame(width: Self.previewFrame.width * size.width, height: Self.previewFrame.height * size.height)
                     .offset(x: Self.previewFrame.minX * size.width, y: Self.previewFrame.minY * size.height)
@@ -563,8 +563,9 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
 /// 最後のページで、layout の形の画像を 1 枚の札として見せる絵。札と影を合わせた塊を、置いた場所の真ん中に置く (呼ぶ側が形を見せる場所の大きさの frame を付ける)。
 /// ページの絵 (ShareSummaryPage) と、入れ物が重ねる形の一覧 (RecapShareLayoutPicker) が同じ見た目で描く。
 /// 黒い縁と、ぼかさない黒い影を付ける。縁と影が無いと、札がページの橙にぽつんと浮いて見えたため (Carbon の見た目のレビューの指摘)。
-/// 縁の内側には四方に同じ太さの白いふちを挟み、形の画像はふちの内側に置く。黒い地の形 (grid・poster・numbers) では、ふちが無いと黒い縁と影が札に溶けるため (Carbon の見た目の再レビューの指摘)。共有する画像には縁・ふち・影を入れない
-@MainActor func recapSharePreviewCard(layout: RecapShareLayout, page: ShareSummaryPage, screenSize: CGSize) -> some View {
+/// 縁の内側には四方に同じ太さの白いふちを挟み、形の画像はふちの内側に置く。黒い地の形 (grid・poster・numbers) では、ふちが無いと黒い縁と影が札に溶けるため (Carbon の見た目の再レビューの指摘)。共有する画像には縁・ふち・影を入れない。
+/// 形の画像は、共有する画像と同じく includesPlacesAndPeople で行った場所を入れるかを決めて描く (見せた絵と共有される絵を同じにするため)
+@MainActor func recapSharePreviewCard(layout: RecapShareLayout, page: ShareSummaryPage, includesPlacesAndPeople: Bool, screenSize: CGSize) -> some View {
     let cornerRadius = recapScaled(mockPoints: recapSharePreviewCornerRadius, size: screenSize)
     let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
     let shadowOffset = CGSize(
@@ -574,6 +575,7 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
     return recapShareLayoutView(
         layout: layout,
         page: page,
+        includesPlacesAndPeople: includesPlacesAndPeople,
         size: recapSharePreviewImageSize(layout: layout, screenSize: screenSize)
     )
     .clipShape(RoundedRectangle(cornerRadius: max(cornerRadius - recapSharePreviewContentInset(screenSize: screenSize), 0)))
