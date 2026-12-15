@@ -26,3 +26,9 @@ vendor/bundle/
 # fastlane が実行のたびに書き出す報告
 fastlane/report.xml
 fastlane/README.md
+
+# 審査の担当者へのメモ (notes.txt) だけをリポジトリに入れる。審査の連絡先 (first_name.txt 等) は個人情報のため入れない
+# (~/.gitignore が review_information を丸ごと外しているため、ディレクトリを戻してから notes.txt 以外を外す)
+!fastlane/metadata/review_information/
+fastlane/metadata/review_information/*
+!fastlane/metadata/review_information/notes.txt

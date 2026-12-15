@@ -31,3 +31,5 @@ jobs:
         run: bash scripts/test/test-check-landing-page-loaded-urls.sh
       - name: 人のページを測る workflow がソースを書き換える処理のテスト
         run: bash scripts/test/test-people-page-measurement.sh
+      - name: App Store Connect の項目をそろえる処理 (fastlane/lib/store_info.rb) のテスト
+        run: ruby fastlane/test/store_info_test.rb

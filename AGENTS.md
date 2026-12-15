@@ -21,6 +21,10 @@
 - ターゲット、Build Settings、Build Phases、Scheme、Swift Package の変更は Xcode の GUI で行う。自動化が必要な場合は、プロジェクト構成を `SyashinDeFurikaeru.xcodeproj/project.pbxproj`、Scheme を `SyashinDeFurikaeru.xcodeproj/xcshareddata/xcschemes/*.xcscheme` で直接編集する
 - 変更後は `git diff -- SyashinDeFurikaeru.xcodeproj` で意図した差分だけであることを確認し、下記の CI で検証する
 
+## App Store の審査に出す
+
+ストアの情報を上げる・審査用のビルドを作る・審査に出す手順は `documents/app-store-submission.md`。
+
 ## 検証方法
 
 ビルド・simulator・ブラウザの動作確認は外部のマシンで行い、開発マシンでは行わない (owner の方針。`documents/DIRECTION.md`「決めたこと」)。本リポジトリは public のため、外部のマシンは GitHub Actions の runner を使う (private のリポジトリなら Devin)。開発マシンでの実行は、下のどの経路でも確かめられない時の最後の手段にする。経路の判定は `/ios-simulator` skill Phase 1 と verify skill「実行場所の判定」に従う。
