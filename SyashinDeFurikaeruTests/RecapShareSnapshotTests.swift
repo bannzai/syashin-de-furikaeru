@@ -84,7 +84,7 @@ struct RecapShareSnapshotTests {
             }
             .foregroundStyle(page.foregroundColor.color)
             .frame(width: size.width)
-            .offset(y: ShareSummaryPage.previewFrame.maxY * size.height + 12 * scale)
+            .offset(y: ShareSummaryPage.previewFrame.maxY * size.height + ShareSummaryPage.layoutNameRowSpacing * scale)
             shareButtonLook(scale: scale)
                 .frame(width: size.width, height: size.height - 50 * scale, alignment: .bottom)
         }

@@ -90,8 +90,7 @@ struct RecapShareLayoutPicker: View {
             }
             .foregroundStyle(page.foregroundColor.color)
             .frame(width: area.width, alignment: .leading)
-            // 12: 形の画像と名前の間
-            .offset(x: area.minX, y: area.maxY + 12)
+            .offset(x: area.minX, y: ShareSummaryPage.layoutNameRowFrame(screenSize: screenSize).minY)
         }
         .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
     }

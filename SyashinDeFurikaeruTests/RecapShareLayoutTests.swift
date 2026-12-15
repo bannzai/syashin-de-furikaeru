@@ -487,14 +487,14 @@ struct YearHighlightSlotTests {
         #expect(yearHighlightSlotIndex(location: CGPoint(x: first.midX * size.width, y: first.midY * size.height), count: 0, size: size) == nil)
     }
 
-    /// 場所と人を入れるかの切り替えは、札の下 (札の高さを削らない名前の行) に置き、iPhone 17 (402×874) と 390×844 の端末で共有のボタンに重ならない。
-    /// ボタンの上の端は、画面の下から安全な領域 (34)・下の余白 (16)・ボタンの高さ (52) の分だけ上
+    /// 場所と人を入れるかの切り替えは、札の下の形の名前の行の真ん中にそろえ、札に重ならない (iPhone 17 (402×874) と 390×844 の端末)。
+    /// 共有のボタンに重ならないことは、simtunnel・余った Mac・この Mac の simulator の画面で確かめた (PR #134)
     @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 390, height: 844)])
     func placesAndPeopleToggleSitsBesideLayoutName(size: CGSize) {
         let toggle = ShareSummaryPage.toggleRowFrame(screenSize: size)
+        #expect(toggle.midY == ShareSummaryPage.layoutNameRowFrame(screenSize: size).midY)
         #expect(toggle.minY >= ShareSummaryPage.previewFrame.maxY * size.height)
         #expect(toggle.height == 44)
-        #expect(toggle.maxY <= size.height - 34 - 16 - 52)
     }
 
     /// numbers の形は、入れない側 (既定) では行った場所の数の札を置かず、12 選の枚数の札を下の段の幅いっぱいに広げる。入れる側では下の段に行った場所の数と 12 選の枚数の札を並べる

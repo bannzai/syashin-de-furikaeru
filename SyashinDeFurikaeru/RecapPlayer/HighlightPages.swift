@@ -471,17 +471,28 @@ nonisolated struct ShareSummaryPage: RecapPage {
     /// 場所と人を入れるかの切り替えは、この高さを削らないよう、名前の行の右に置く (toggleRowFrame)
     static let previewFrame = CGRect(x: 0.04, y: 0.183, width: 0.92, height: 0.622)
 
-    /// 場所と人を入れるかの切り替えを置く場所 (画面のポイント)。形の名前の行 (previewFrame の下に 12 ポイント空けた、名前と点の約 41 ポイントの行) と同じ行の右寄せ。
-    /// 高さ 44: 押せる範囲を Apple の Human Interface Guidelines の最小にし、名前の行の真ん中 (下に 12 + 約 20.5 ポイント) にそろえる。
+    /// 形の画像と、その下の形の名前と点の行の間 (ポイント)。12: 名前が札の影に付いて見えない見当
+    static let layoutNameRowSpacing: CGFloat = 12
+
+    /// 形の名前と点の行の高さ (ポイント)。41: 18 ポイントの名前の 1 行 (約 26)・名前と点の間 (8)・点 (7) の和
+    static let layoutNameRowHeight: CGFloat = 41
+
+    /// 形の名前と点の行の場所 (画面のポイント)。previewFrame の下に layoutNameRowSpacing を空け、previewFrame と同じ幅
+    static func layoutNameRowFrame(screenSize: CGSize) -> CGRect {
+        CGRect(
+            x: previewFrame.minX * screenSize.width,
+            y: previewFrame.maxY * screenSize.height + layoutNameRowSpacing,
+            width: previewFrame.width * screenSize.width,
+            height: layoutNameRowHeight
+        )
+    }
+
+    /// 場所と人を入れるかの切り替えを置く場所 (画面のポイント)。形の名前の行 (layoutNameRowFrame) と同じ行の右寄せで、行の真ん中にそろえる。
+    /// 高さ 44: 押せる範囲を Apple の Human Interface Guidelines の最小にするため。
     /// 切り替えの行を名前の行とボタンの間に足すと、縦長の形の札が画面の幅の約 66% に縮み、owner の指摘「まだ真ん中が狭い」の下限 (70%) を割るため (issue #133)
     static func toggleRowFrame(screenSize: CGSize) -> CGRect {
-        let area = CGRect(
-            x: previewFrame.minX * screenSize.width,
-            y: previewFrame.minY * screenSize.height,
-            width: previewFrame.width * screenSize.width,
-            height: previewFrame.height * screenSize.height
-        )
-        return CGRect(x: area.minX, y: area.maxY + 12 + 20.5 - 22, width: area.width, height: 44)
+        let nameRow = layoutNameRowFrame(screenSize: screenSize)
+        return CGRect(x: nameRow.minX, y: nameRow.midY - 22, width: nameRow.width, height: 44)
     }
 
     /// 最後のページを開いた時に見せる形。spotlight: 主役の 1 枚を大きく見せる 4:5 の形で、開いた時の画面が寂しく見えないため (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
