@@ -50,6 +50,34 @@ class FakeClient
 end
 
 # StoreInfo の各関数のテスト
+# spaceship の AppStoreVersion の代わり。審査の情報を作った時の attributes を記録する
+class FakeVersion
+  # create_app_store_review_detail に渡された attributes (呼ばれた順)
+  attr_reader :created_attributes
+
+  def initialize
+    @created_attributes = []
+  end
+
+  # 審査の情報を作る代わりに attributes を記録する
+  def create_app_store_review_detail(attributes:)
+    @created_attributes << attributes
+  end
+end
+
+# spaceship の AppStoreReviewDetail の代わり。メモと連絡先を持ち、書き直した時の attributes を記録する
+class FakeReviewDetail < OpenStruct
+  # update に渡された attributes (呼ばれた順)
+  def updated_attributes
+    self[:updated_attributes] ||= []
+  end
+
+  # 書き直す代わりに attributes を記録する
+  def update(attributes:)
+    updated_attributes << attributes
+  end
+end
+
 class StoreInfoTest < Minitest::Test
   def test_marketing_version_reads_the_single_version
     assert_equal '1.0.0', StoreInfo.marketing_version("MARKETING_VERSION = 1.0.0;\nMARKETING_VERSION = 1.0.0;\n")
@@ -147,26 +175,33 @@ class StoreInfoTest < Minitest::Test
     assert StoreInfo.apply_availability(client: client, app_id: 'app')
     path, body = client.posts.fetch(0)
     assert_equal 'v2/appAvailabilities', path
-    availability = body[:included].to_h { |item| [item.dig(:relationships, :territory, :data, :id), item.dig(:attributes, :available)] }
-    assert_equal({ 'JPN' => true, 'CHN' => false, 'USA' => true }, availability)
+    assert_equal({ 'JPN' => true, 'CHN' => false, 'USA' => true }, body[:included].to_h { |item| [item.dig(:relationships, :territory, :data, :id), item.dig(:attributes, :available)] })
     assert_equal body[:included].map { |item| item[:id] }, body.dig(:data, :relationships, :territoryAvailabilities, :data).map { |item| item[:id] }
   end
 
-  def test_review_notes_are_created_without_review_detail
-    assert_equal :create, StoreInfo.review_notes_action(review_detail: nil, notes: 'notes')
+  def test_review_notes_create_review_detail_when_missing
+    version = FakeVersion.new
+    assert_equal :create, StoreInfo.apply_review_notes(version: version, review_detail: nil, notes: 'notes')
+    assert_equal [{ notes: 'notes' }], version.created_attributes
   end
 
   def test_review_notes_are_unchanged_when_same_even_without_contact
-    assert_equal :unchanged, StoreInfo.review_notes_action(review_detail: review_detail(notes: "notes\n", contact_phone: nil), notes: 'notes')
+    detail = review_detail(notes: "notes\n", contact_phone: nil)
+    assert_equal :unchanged, StoreInfo.apply_review_notes(version: FakeVersion.new, review_detail: detail, notes: 'notes')
+    assert_empty detail.updated_attributes
   end
 
   def test_review_notes_are_updated_when_different_with_contact
-    assert_equal :update, StoreInfo.review_notes_action(review_detail: review_detail(notes: 'old'), notes: 'notes')
+    detail = review_detail(notes: 'old')
+    assert_equal :update, StoreInfo.apply_review_notes(version: FakeVersion.new, review_detail: detail, notes: 'notes')
+    assert_equal [{ notes: 'notes' }], detail.updated_attributes
   end
 
   def test_review_notes_are_blocked_when_any_contact_is_empty
     %i[contact_first_name contact_last_name contact_phone contact_email].each do |key|
-      assert_equal :blocked_by_contact, StoreInfo.review_notes_action(review_detail: review_detail(notes: 'old', key => ' '), notes: 'notes'), key
+      detail = review_detail(notes: 'old', key => ' ')
+      assert_equal :blocked_by_contact, StoreInfo.apply_review_notes(version: FakeVersion.new, review_detail: detail, notes: 'notes'), key
+      assert_empty detail.updated_attributes, key
     end
   end
 
@@ -174,7 +209,7 @@ class StoreInfoTest < Minitest::Test
 
   # 審査の情報の代わり。既定は 4 つの連絡先がすべて入っている
   def review_detail(notes:, **contact)
-    OpenStruct.new({ notes: notes, contact_first_name: 'first', contact_last_name: 'last', contact_phone: '+1 555 0100', contact_email: 'review@example.com' }.merge(contact))
+    FakeReviewDetail.new({ notes: notes, contact_first_name: 'first', contact_last_name: 'last', contact_phone: '+1 555 0100', contact_email: 'review@example.com' }.merge(contact))
   end
 
 

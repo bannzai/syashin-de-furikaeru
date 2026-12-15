@@ -40,8 +40,7 @@ module StoreInfo
 
   # app_id のコンテンツの権利の申告を CONTENT_RIGHTS_DECLARATION にそろえる。変えた時 true
   def self.apply_content_rights(client:, app_id:)
-    current = client.get("v1/apps/#{app_id}", { 'fields[apps]' => 'contentRightsDeclaration' }).body.dig('data', 'attributes', 'contentRightsDeclaration')
-    return false if current == CONTENT_RIGHTS_DECLARATION
+    return false if client.get("v1/apps/#{app_id}", { 'fields[apps]' => 'contentRightsDeclaration' }).body.dig('data', 'attributes', 'contentRightsDeclaration') == CONTENT_RIGHTS_DECLARATION
 
     client.patch("v1/apps/#{app_id}", { data: { type: 'apps', id: app_id, attributes: { contentRightsDeclaration: CONTENT_RIGHTS_DECLARATION } } })
     true
@@ -128,15 +127,20 @@ module StoreInfo
     true
   end
 
-  # 審査の担当者へのメモ (notes) を審査の情報にどう書くかを返す。review_detail は今の審査の情報
-  # (notes と 4 つの連絡先 contact_first_name・contact_last_name・contact_phone・contact_email を持つもの。まだ無い時は nil)。
-  # :create (審査の情報を作る)・:unchanged (同じメモが入っている)・:update (書き直す)・
-  # :blocked_by_contact (連絡先が空のため書けない。審査の情報が既にあり連絡先が空の時、App Store Connect は連絡先の 4 項目を必須としてメモの更新を拒む。2026-12-16 に実測) のどれか
-  def self.review_notes_action(review_detail:, notes:)
-    return :create if review_detail.nil?
+  # 審査の担当者へのメモ (notes) を、版 (version) の審査の情報にそろえ、どうしたかを返す。
+  # version は spaceship の AppStoreVersion (create_app_store_review_detail を持つ)。review_detail は今の審査の情報
+  # (spaceship の AppStoreReviewDetail。notes と 4 つの連絡先 contact_first_name・contact_last_name・contact_phone・contact_email と update を持つ。まだ無い時は nil)。
+  # 返すのは :create (審査の情報を作った)・:unchanged (同じメモが入っている)・:update (書き直した)・
+  # :blocked_by_contact (連絡先が空のため書かなかった。審査の情報が既にあり連絡先が空の時、App Store Connect は連絡先の 4 項目を必須としてメモの更新を拒む。2026-12-16 に実測) のどれか
+  def self.apply_review_notes(version:, review_detail:, notes:)
+    if review_detail.nil?
+      version.create_app_store_review_detail(attributes: { notes: notes })
+      return :create
+    end
     return :unchanged if review_detail.notes.to_s.strip == notes
     return :blocked_by_contact if [review_detail.contact_first_name, review_detail.contact_last_name, review_detail.contact_phone, review_detail.contact_email].any? { |value| value.to_s.strip.empty? }
 
+    review_detail.update(attributes: { notes: notes })
     :update
   end
 end
