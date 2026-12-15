@@ -1349,6 +1349,16 @@
         }
       }
     },
+    "Add places & people" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場所と人も入れる"
+          }
+        }
+      }
+    },
     "Include places and people" : {
       "localizations" : {
         "ja" : {

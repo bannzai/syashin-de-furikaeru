@@ -118,6 +118,12 @@ struct RecapPlayerView: View {
                             motionSeconds: recapMotionFinishedSeconds(tuning: tuning),
                             selectedLayout: $selectedShareLayout
                         )
+                        if sharePage.actions.contains(.toggleSharedPlacesAndPeople) {
+                            let toggleFrame = ShareSummaryPage.toggleRowFrame(screenSize: geometry.size)
+                            pageActionButton(action: .toggleSharedPlacesAndPeople, pageIndex: position.pageIndex)
+                                .frame(width: toggleFrame.width, height: toggleFrame.height, alignment: .trailing)
+                                .position(x: toggleFrame.midX, y: toggleFrame.midY)
+                        }
                     }
                     .ignoresSafeArea()
                     .opacity(recapPageActionOpacity(pages: pages, position: position, tuning: tuning))
@@ -160,17 +166,10 @@ struct RecapPlayerView: View {
                     .padding(.top, 8)
                 }
                 if pages.indices.contains(position.pageIndex) {
-                    // 4: 切り替えの行 (押せる高さ 44 ポイント) とボタンを、1 つのまとまりに見せる間。ShareSummaryPage.previewFrame の高さはこの間を残して決めた
-                    VStack(spacing: 4) {
-                        // 切り替えはボタンの上の 1 行に、ボタンは横に並べる
-                        ForEach(pages[position.pageIndex].actions.filter { $0 == .toggleSharedPlacesAndPeople }, id: \.self) { action in
+                    // 10: 2 つのボタンが 1 つに見えず、文字の入る幅を減らしすぎない間の見当。切り替えはここに並べず、形の名前の行の右に置く (ShareSummaryPage.toggleRowFrame)
+                    HStack(spacing: 10) {
+                        ForEach(pages[position.pageIndex].actions.filter { $0 != .toggleSharedPlacesAndPeople }, id: \.self) { action in
                             pageActionButton(action: action, pageIndex: position.pageIndex)
-                        }
-                        // 10: 2 つのボタンが 1 つに見えず、文字の入る幅を減らしすぎない間の見当
-                        HStack(spacing: 10) {
-                            ForEach(pages[position.pageIndex].actions.filter { $0 != .toggleSharedPlacesAndPeople }, id: \.self) { action in
-                                pageActionButton(action: action, pageIndex: position.pageIndex)
-                            }
                         }
                     }
                     .opacity(recapPageActionOpacity(pages: pages, position: position, tuning: tuning))
@@ -330,19 +329,20 @@ struct RecapPlayerView: View {
             case .toggleSharedPlacesAndPeople:
                 // 見た目だけの Toggle (押す操作はほかのボタンと同じく pageGesture が受ける)
                 Toggle(isOn: .constant(includesPlacesAndPeopleInShare)) {
-                    // ja: 行った場所と一緒に写った人も入れる
-                    Text("Include places and people")
+                    // ja: 場所と人も入れる (名前の行の右に収まる短さ。読み上げは accessibilityLabel の長い文)
+                    Text("Add places & people")
                         // 14: ページの名前の行 (12) より大きく、形の名前 (18) より小さい、ボタンの添え書きの大きさ
                         .font(RecapFont.zenKakuGothicNewBlack.font(size: 14))
                         .foregroundStyle(pages[pageIndex].foregroundColor.color)
                 }
                 .tint(RecapColor.ink.color)
                 .fixedSize()
-                // 44: 押せる範囲を Apple の Human Interface Guidelines の最小 (44 ポイント) の高さにする。幅は画面の幅いっぱいにし、行のどこを押しても切り替わる
-                .frame(maxWidth: .infinity)
+                // 44: 押せる範囲を Apple の Human Interface Guidelines の最小 (44 ポイント) の高さにする
                 .frame(height: 44)
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
+                // ja: 行った場所と一緒に写った人も入れる
+                .accessibilityLabel(Text("Include places and people"))
                 .accessibilityAddTraits(.isToggle)
                 .accessibilityIdentifier("recap_share_includes_places_and_people")
             }

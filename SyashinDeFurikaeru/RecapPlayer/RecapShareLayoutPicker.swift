@@ -69,8 +69,8 @@ struct RecapShareLayoutPicker: View {
             // ページの絵が同じ場所に描いた最初の形の札を隠し、細い形の左右から見えないようにする
             .background(page.backgroundColor.color)
             .offset(y: area.minY)
-            // 8: 名前と点を 1 つのまとまりに見せる間隔
-            VStack(spacing: 8) {
+            // 8: 名前と点を 1 つのまとまりに見せる間隔。左に寄せ、右は場所と人を入れるかの切り替え (入れ物が置く。ShareSummaryPage.toggleRowFrame) に空ける
+            VStack(alignment: .leading, spacing: 8) {
                 Text(selectedLayout.name)
                     // 18: ページの名前の行より大きく、見出しより小さい大きさ
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: 18))
@@ -89,7 +89,7 @@ struct RecapShareLayoutPicker: View {
                 .accessibilityHidden(true)
             }
             .foregroundStyle(page.foregroundColor.color)
-            .frame(width: area.width)
+            .frame(width: area.width, alignment: .leading)
             // 12: 形の画像と名前の間
             .offset(x: area.minX, y: area.maxY + 12)
         }

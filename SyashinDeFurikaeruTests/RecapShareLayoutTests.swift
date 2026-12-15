@@ -179,16 +179,15 @@ struct RecapShareLayoutTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()) == ["share.png"])
     }
 
-    /// 最後のページの札の中の共有する画像は、iPhone 17 (402×874 ポイント) で 4:5 の形が画面の幅の 85% 以上を、縦長 9:16 の形も 65% 以上を使う
-    /// (owner の指摘「まだ真ん中が狭い」。4:5 は影と縁と白いふちを残した画面の幅で、9:16 は見出しと名前の行と、切り替えの行とボタンを残した高さで決まる。
-    /// 9:16 は切り替えの行を足す前は 70% 以上だった。切り替えの行 (48 ポイント) の分だけ高さが減り、約 66% になる。issue #133)。
+    /// 最後のページの札の中の共有する画像は、iPhone 17 (402×874 ポイント) で 4:5 の形が画面の幅の 85% 以上を、縦長 9:16 の形も 70% 以上を使う
+    /// (owner の指摘「まだ真ん中が狭い」。4:5 は影と縁と白いふちを残した画面の幅で、9:16 は見出しと名前の行とボタンを残した高さで決まる)。
     /// どの形も、札とずらした影を合わせた塊が形を見せる場所からはみ出さず、画像は比を保ち、札の四方には、黒い縁と白いふちを合わせた太さ (どちらも 0 より太い) が同じだけ付く
     @Test(arguments: RecapShareLayout.allCases)
     func previewImageUsesMostOfScreenWidth(layout: RecapShareLayout) {
         let screenSize = CGSize(width: 402, height: 874)
         let imageSize = recapSharePreviewImageSize(layout: layout, screenSize: screenSize)
         let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
-        #expect(imageSize.width / screenSize.width >= (layout.aspectRatio.height / layout.aspectRatio.width > 1.5 ? 0.65 : 0.85))
+        #expect(imageSize.width / screenSize.width >= (layout.aspectRatio.height / layout.aspectRatio.width > 1.5 ? 0.7 : 0.85))
         #expect(cardSize.width + recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize) <= ShareSummaryPage.previewFrame.width * screenSize.width + 0.001)
         #expect(cardSize.height + recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize) <= ShareSummaryPage.previewFrame.height * screenSize.height + 0.001)
         #expect(abs(imageSize.width / imageSize.height - layout.aspectRatio.width / layout.aspectRatio.height) < 0.001)
@@ -486,6 +485,16 @@ struct YearHighlightSlotTests {
         #expect(yearHighlightSlotIndex(location: CGPoint(x: 200, y: 100), count: 12, size: size) == nil)
         #expect(yearHighlightSlotIndex(location: CGPoint(x: 200, y: 860), count: 12, size: size) == nil)
         #expect(yearHighlightSlotIndex(location: CGPoint(x: first.midX * size.width, y: first.midY * size.height), count: 0, size: size) == nil)
+    }
+
+    /// 場所と人を入れるかの切り替えは、札の下 (札の高さを削らない名前の行) に置き、iPhone 17 (402×874) と 390×844 の端末で共有のボタンに重ならない。
+    /// ボタンの上の端は、画面の下から安全な領域 (34)・下の余白 (16)・ボタンの高さ (52) の分だけ上
+    @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 390, height: 844)])
+    func placesAndPeopleToggleSitsBesideLayoutName(size: CGSize) {
+        let toggle = ShareSummaryPage.toggleRowFrame(screenSize: size)
+        #expect(toggle.minY >= ShareSummaryPage.previewFrame.maxY * size.height)
+        #expect(toggle.height == 44)
+        #expect(toggle.maxY <= size.height - 34 - 16 - 52)
     }
 
     /// numbers の形は、入れない側 (既定) では行った場所の数の札を置かず、12 選の枚数の札を下の段の幅いっぱいに広げる。入れる側では下の段に行った場所の数と 12 選の枚数の札を並べる

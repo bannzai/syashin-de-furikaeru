@@ -463,12 +463,26 @@ nonisolated struct ShareSummaryPage: RecapPage {
     /// 写真ライブラリの識別子ごとの、画面に描く写真。読めなかった写真は入れない (色の四角で描く)
     let photoImages: [String: CGImage]
 
-    /// 形の画像を見せる場所 (画面の幅と高さを 1 とした割合)。見出しの下から、形の名前の行と、入れ物の切り替えの行と共有のボタンの上まで。
+    /// 形の画像を見せる場所 (画面の幅と高さを 1 とした割合)。見出しの下から、形の名前の行と入れ物の共有のボタンの上まで。
     /// x 0.04・幅 0.92: 画面の幅をほぼ使い、札の縁と影が画面の端に付かない余白 (owner の指摘「まだ真ん中が狭い」)。
-    /// y 0.183: 見出しの 1 行 (0.12〜0.18) の下。高さ 0.562: 切り替えの行 (高さ 44 ポイントと共有のボタンとの間 4 ポイント) を足す前の 0.622 から、
-    /// その 48 ポイントより少し多い 0.06 (iPhone 17 で約 52 ポイント、390×844 の端末で約 51 ポイント) を削った高さ。札の下の名前と点の行 (約 45 ポイント) と、点と切り替えの行の間 (足す前の点と共有のボタンの間の約 15・10 ポイントに、削った分の余りを足した約 19・13 ポイント) が残る。
-    /// 縦長 9:16 の形は高さで決まり、高さを削った分だけ札の中の画像が小さくなる
-    static let previewFrame = CGRect(x: 0.04, y: 0.183, width: 0.92, height: 0.562)
+    /// y 0.183: 見出しの 1 行 (0.12〜0.18) の下。高さ 0.622: 札の下の名前と点の行 (約 45 ポイント) と、点と共有のボタンの間 (iPhone 17 で約 15 ポイント、390×844 の端末で約 10 ポイント) を残した高さ。
+    /// 0.64 では点と共有のボタンの間が iPhone 17 で約 6 ポイント、390×844 の端末で約 1 ポイントに詰まった (Fable のレビューと Carbon の見た目の再レビューの指摘)。
+    /// 縦長 9:16 の形は高さで決まり、iPhone 17 で札の中の画像が画面の幅の約 73% になる (見出しと名前の行とボタンを残すと、これより高くできない)。
+    /// 場所と人を入れるかの切り替えは、この高さを削らないよう、名前の行の右に置く (toggleRowFrame)
+    static let previewFrame = CGRect(x: 0.04, y: 0.183, width: 0.92, height: 0.622)
+
+    /// 場所と人を入れるかの切り替えを置く場所 (画面のポイント)。形の名前の行 (previewFrame の下に 12 ポイント空けた、名前と点の約 41 ポイントの行) と同じ行の右寄せ。
+    /// 高さ 44: 押せる範囲を Apple の Human Interface Guidelines の最小にし、名前の行の真ん中 (下に 12 + 約 20.5 ポイント) にそろえる。
+    /// 切り替えの行を名前の行とボタンの間に足すと、縦長の形の札が画面の幅の約 66% に縮み、owner の指摘「まだ真ん中が狭い」の下限 (70%) を割るため (issue #133)
+    static func toggleRowFrame(screenSize: CGSize) -> CGRect {
+        let area = CGRect(
+            x: previewFrame.minX * screenSize.width,
+            y: previewFrame.minY * screenSize.height,
+            width: previewFrame.width * screenSize.width,
+            height: previewFrame.height * screenSize.height
+        )
+        return CGRect(x: area.minX, y: area.maxY + 12 + 20.5 - 22, width: area.width, height: 44)
+    }
 
     /// 最後のページを開いた時に見せる形。spotlight: 主役の 1 枚を大きく見せる 4:5 の形で、開いた時の画面が寂しく見えないため (Carbon の見た目のレビューの指摘「最初の grid が寂しい」)
     static let firstLayout = RecapShareLayout.spotlight
