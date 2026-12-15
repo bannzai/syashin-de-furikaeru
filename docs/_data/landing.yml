@@ -9,8 +9,8 @@ ja:
     - 音楽つきで振り返る
   lead: 今年撮った写真から、撮った枚数・月ごとの移り変わり・行った場所・一緒に写った人・月のハイライト・1 年のいちばんの 12 枚を、数字と写真が大きく動くページで順に見せます。選ばれた 1 枚には、なぜその写真なのかの賞の名前と講評が付きます。
   pages_heading: めくるたびに 1 年がよみがえる
-  share_heading: 画像や動画にして送れる
-  share_text: 9 つの形から選んで 1 年を 1 枚の画像にまとめたり、振り返りを音楽つきの動画にしたりして、友だちや家族に送れます。忘年会で画面を見せるのにも向いています。
+  share_heading: 見せたい時は画像や動画に
+  share_text: 振り返りは自分で見返すためのものです。見せたい時は、9 つの形から選んで 1 年を 1 枚の画像にまとめたり、音楽つきの動画にしたりして送れます。共有する画像と動画には、選ばない限り、行った場所と一緒に写った人が入りません。
   privacy_heading: 写真は Apple の外に出ません
   privacy_items:
     - 写真の中身を端末の外で読むのは、Apple の Private Cloud Compute だけです。送るのは、候補に選んだ写真を縮めた画像 (月ごとに数枚まで) と、1 年をまとめる文を書かせるための、選ばれた写真の賞の名前と講評の文です。開発者のサーバーや Apple 以外の会社には送りません
@@ -66,8 +66,8 @@ en:
     - set to music
   lead: Look back on the photos you took this year with bold pages full of moving numbers and pictures, set to music. See how many photos you took, how the months went, the places you visited, the people you were with, each month's highlights and your top 12 of the year. Every pick comes with an award and a short review saying why it made the cut.
   pages_heading: Relive your year page by page
-  share_heading: Share it as an image or a video
-  share_text: Pick one of 9 looks to sum up your year in a single image, or turn your recap into a video with music, and send it to friends and family. It is made for passing your phone around at a year-end party.
+  share_heading: Share it only when you want to
+  share_text: Your recap is yours to look back on. When you want to show it, pick one of 9 looks to sum up your year in a single image, or turn your recap into a video with music. The image and video you share leave out the places you went and the people you were with, unless you choose to include them.
   privacy_heading: Your photos stay with Apple
   privacy_items:
     - Outside your iPhone, only Apple's Private Cloud Compute looks at what is in your photos. It receives reduced-size images of the candidate photos (a few per month), and the award names and reviews of the chosen photos to write the summary of your year. Nothing goes to the developer or to any company other than Apple

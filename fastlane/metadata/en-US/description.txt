@@ -1,4 +1,4 @@
-Photo Recap turns the photos you took this year into a set of bold animated pages. It picks your highlights and tells you why each one made the cut. Show the screen at your year-end party and share it as an image or a video.
+Photo Recap turns the photos you took this year into a set of bold animated pages. It picks your highlights and tells you why each one made the cut. Look back on your own year at your own pace. If you want to show it to someone, you can also share it as an image or a video.
 
 - What it does
 ・Shows how many photos you took this year and month by month
@@ -8,7 +8,7 @@ Photo Recap turns the photos you took this year into a set of bold animated page
 ・Gives each photo an award name and a short review
 ・Lets you swap photos in your top 12
 ・Plays your recap set to music (you can turn it off in Settings)
-・Lets you share a summary image in one of 9 looks, or your recap as a video
+・When you want to show it, lets you share a summary image in one of 9 looks, or your recap as a video
 ・Saves your recap so it opens instantly next time
 
 - How your photos are handled
@@ -17,6 +17,7 @@ Photo Recap turns the photos you took this year into a set of bold animated page
 ・To show place names, only locations rounded to about 1 km are sent to Apple's map service
 ・Faces of the people you were with are grouped on your iPhone only, and are never given names
 ・There is no developer server. Reviews are stored on your device
+・The image and video you share leave out the places you went and the people you were with, unless you choose to include them
 ・No account and no ads
 
 - Supported devices
