@@ -27,7 +27,7 @@ Xcode のプロジェクトの `MARKETING_VERSION` の版に、次を入れる�
 | 審査の担当者へのメモ (英語) | `fastlane/metadata/review_information/notes.txt` (連絡先のファイルは置かない) |
 
 - 配信する国と地域は、最初の 1 回だけ作る (App Store Connect が 1 つのアプリに 1 度しか作らせないため)。後から変える時は App Store Connect の「価格および配信状況」で変える
-- 審査の情報が既にあり審査の連絡先が空の時は、App Store Connect がメモだけの更新を拒むため、lane はメモを書かずに知らせる。`submit_for_review` で連絡先が入った後に実行し直す
+- 審査の情報が既にあり審査の連絡先が空の時は、App Store Connect がメモだけの更新を拒むため、lane はメモを書かずに知らせる (「審査の連絡先が空のため書けません」)。`submit_for_review` は連絡先を入れてそのまま提出するため、その後に実行し直しても提出した版のメモは古いままになる。この知らせが出た時は、提出の前に App Store Connect の版の「App Review に関する情報」で連絡先を入れ、この lane を実行し直して「審査の担当者へのメモ: 書き直しました」が出てから提出する
 
 ## 2. 審査用のビルドを作る
 
@@ -47,7 +47,7 @@ fastlane submit_for_review version:<MARKETING_VERSION> build_number:<ビルド�
 
 ## 4. 審査に提出する
 
-owner の承認を取ってから実行する。
+owner の承認を取ってから実行する。直前の `fastlane upload_store_info` が「審査の担当者へのメモ: 審査の連絡先が空のため書けません」を出していた時は、メモが古いまま提出されるため、先に 1. の連絡先の手順を済ませる。
 
 ```sh
 fastlane submit_for_review version:<MARKETING_VERSION> build_number:<ビルド番号>

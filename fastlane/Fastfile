@@ -84,7 +84,7 @@ platform :ios do
     when :unchanged
       UI.message('審査の担当者へのメモ: 変更なし')
     when :blocked_by_contact
-      UI.important('審査の担当者へのメモ: 審査の連絡先が空のため書けません。submit_for_review の lane で連絡先が入った後に、この lane を実行し直してください')
+      UI.important('審査の担当者へのメモ: 審査の連絡先が空のため書けません。提出の前に App Store Connect で審査の連絡先を入れ、この lane を実行し直してください (submit_for_review は連絡先を入れてそのまま提出するため、提出の後に実行し直してもメモは変わりません)')
     when :update
       UI.message('審査の担当者へのメモ: 書き直しました')
     end
