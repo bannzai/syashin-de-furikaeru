@@ -1,0 +1,189 @@
+# frozen_string_literal: true
+
+# fastlane/lib/store_info.rb のテスト。App Store Connect には接続せず、client を記録用の偽物に差し替える。
+# 実行: ruby fastlane/test/store_info_test.rb
+
+require 'json'
+require 'minitest/autorun'
+require 'ostruct'
+require 'tmpdir'
+
+# fastlane の無い環境 (CI の ubuntu) でも読めるよう、store_info.rb が rescue する例外だけを用意する
+module Spaceship
+  # spaceship が 2xx 以外の応答で投げる例外の代わり
+  class UnexpectedResponse < StandardError; end
+end
+
+require_relative '../lib/store_info'
+
+# client (tunes_request_client) の代わり。get の応答を path ごとに決め、post と patch を記録する
+class FakeClient
+  # posts: post の [path, body] の一覧。patches: patch の [path, body] の一覧
+  attr_reader :posts, :patches
+
+  # responses: get の path => body (Hash) か、投げる例外 (Exception)
+  def initialize(responses)
+    @responses = responses
+    @posts = []
+    @patches = []
+  end
+
+  # path の応答を返す。responses に無い path は失敗にする
+  def get(path, _params = {})
+    response = @responses.fetch(path) { raise "想定していない GET: #{path}" }
+    raise response if response.is_a?(Exception)
+
+    OpenStruct.new(body: response)
+  end
+
+  # 記録して空の応答を返す
+  def post(path, body)
+    @posts << [path, body]
+    OpenStruct.new(body: {})
+  end
+
+  # 記録して空の応答を返す
+  def patch(path, body)
+    @patches << [path, body]
+    OpenStruct.new(body: {})
+  end
+end
+
+# StoreInfo の各関数のテスト
+class StoreInfoTest < Minitest::Test
+  def test_marketing_version_reads_the_single_version
+    assert_equal '1.0.0', StoreInfo.marketing_version("MARKETING_VERSION = 1.0.0;\nMARKETING_VERSION = 1.0.0;\n")
+  end
+
+  def test_marketing_version_rejects_two_versions
+    assert_raises(ArgumentError) { StoreInfo.marketing_version("MARKETING_VERSION = 1.0.0;\nMARKETING_VERSION = 1.1.0;\n") }
+  end
+
+  def test_marketing_version_rejects_missing_version
+    assert_raises(ArgumentError) { StoreInfo.marketing_version('') }
+  end
+
+  def test_age_rating_patches_only_changed_answers
+    with_age_rating_file('gambling' => false, 'violenceRealistic' => 'NONE') do |path|
+      client = FakeClient.new('v1/appInfos/info/ageRatingDeclaration' => { 'data' => { 'id' => 'rating', 'attributes' => { 'gambling' => false, 'violenceRealistic' => nil } } })
+      assert_equal ['violenceRealistic'], StoreInfo.apply_age_rating(client: client, app_info_id: 'info', age_rating_path: path)
+      assert_equal [['v1/ageRatingDeclarations/rating', { data: { type: 'ageRatingDeclarations', id: 'rating', attributes: { 'violenceRealistic' => 'NONE' } } }]], client.patches
+    end
+  end
+
+  def test_age_rating_does_not_patch_when_answers_match
+    with_age_rating_file('gambling' => false) do |path|
+      client = FakeClient.new('v1/appInfos/info/ageRatingDeclaration' => { 'data' => { 'id' => 'rating', 'attributes' => { 'gambling' => false } } })
+      assert_empty StoreInfo.apply_age_rating(client: client, app_info_id: 'info', age_rating_path: path)
+      assert_empty client.patches
+    end
+  end
+
+  def test_repository_age_rating_answers_every_question_except_optional_three
+    answers = JSON.parse(File.read(File.expand_path('../age_rating.json', __dir__)))
+    # App Store Connect が未回答でも提出を止めない 3 項目 (release-app skill の Phase 4)。答えると誤った申告になるため入れない
+    refute_empty answers
+    assert_empty answers.keys & %w[developerAgeRatingInfoUrl gracRatingClassificationNumber kidsAgeBand]
+    assert(answers.values.none?(&:nil?))
+  end
+
+  def test_content_rights_patches_when_unset
+    client = FakeClient.new('v1/apps/app' => { 'data' => { 'attributes' => { 'contentRightsDeclaration' => nil } } })
+    assert StoreInfo.apply_content_rights(client: client, app_id: 'app')
+    assert_equal [['v1/apps/app', { data: { type: 'apps', id: 'app', attributes: { contentRightsDeclaration: 'USES_THIRD_PARTY_CONTENT' } } }]], client.patches
+  end
+
+  def test_content_rights_does_nothing_when_set
+    client = FakeClient.new('v1/apps/app' => { 'data' => { 'attributes' => { 'contentRightsDeclaration' => 'USES_THIRD_PARTY_CONTENT' } } })
+    refute StoreInfo.apply_content_rights(client: client, app_id: 'app')
+    assert_empty client.patches
+  end
+
+  def test_free_means_single_zero_price
+    assert StoreInfo.free?(['0.0'])
+    refute StoreInfo.free?([])
+    refute StoreInfo.free?(['0.99'])
+    refute StoreInfo.free?(['0.0', '0.99'])
+  end
+
+  def test_free_price_does_nothing_when_already_free
+    client = FakeClient.new('v1/appPriceSchedules/app/manualPrices' => { 'included' => [{ 'attributes' => { 'customerPrice' => '0.0' } }] })
+    refute StoreInfo.apply_free_price(client: client, app_id: 'app', base_territory_id: 'USA')
+    assert_empty client.posts
+  end
+
+  def test_free_price_creates_schedule_when_missing
+    client = FakeClient.new(
+      'v1/appPriceSchedules/app/manualPrices' => Spaceship::UnexpectedResponse.new('404'),
+      'v1/apps/app/appPricePoints' => { 'data' => [{ 'id' => 'paid', 'attributes' => { 'customerPrice' => '0.99' } }, { 'id' => 'free', 'attributes' => { 'customerPrice' => '0.0' } }] }
+    )
+    assert StoreInfo.apply_free_price(client: client, app_id: 'app', base_territory_id: 'USA')
+    path, body = client.posts.fetch(0)
+    assert_equal 'v1/appPriceSchedules', path
+    assert_equal 'USA', body.dig(:data, :relationships, :baseTerritory, :data, :id)
+    assert_equal 'free', body.dig(:included, 0, :relationships, :appPricePoint, :data, :id)
+  end
+
+  def test_free_price_fails_without_free_price_point
+    client = FakeClient.new(
+      'v1/appPriceSchedules/app/manualPrices' => Spaceship::UnexpectedResponse.new('404'),
+      'v1/apps/app/appPricePoints' => { 'data' => [{ 'id' => 'paid', 'attributes' => { 'customerPrice' => '0.99' } }] }
+    )
+    assert_raises(RuntimeError) { StoreInfo.apply_free_price(client: client, app_id: 'app', base_territory_id: 'USA') }
+    assert_empty client.posts
+  end
+
+  def test_availability_does_nothing_when_already_set
+    client = FakeClient.new('v1/apps/app/appAvailabilityV2' => { 'data' => { 'id' => 'app' } })
+    refute StoreInfo.apply_availability(client: client, app_id: 'app')
+    assert_empty client.posts
+  end
+
+  def test_availability_lists_every_territory_and_excludes_china
+    client = FakeClient.new(
+      'v1/apps/app/appAvailabilityV2' => Spaceship::UnexpectedResponse.new('404'),
+      'v1/territories' => { 'data' => [{ 'id' => 'JPN' }, { 'id' => 'CHN' }, { 'id' => 'USA' }] }
+    )
+    assert StoreInfo.apply_availability(client: client, app_id: 'app')
+    path, body = client.posts.fetch(0)
+    assert_equal 'v2/appAvailabilities', path
+    availability = body[:included].to_h { |item| [item.dig(:relationships, :territory, :data, :id), item.dig(:attributes, :available)] }
+    assert_equal({ 'JPN' => true, 'CHN' => false, 'USA' => true }, availability)
+    assert_equal body[:included].map { |item| item[:id] }, body.dig(:data, :relationships, :territoryAvailabilities, :data).map { |item| item[:id] }
+  end
+
+  def test_review_notes_are_created_without_review_detail
+    assert_equal :create, StoreInfo.review_notes_action(review_detail: nil, notes: 'notes')
+  end
+
+  def test_review_notes_are_unchanged_when_same_even_without_contact
+    assert_equal :unchanged, StoreInfo.review_notes_action(review_detail: review_detail(notes: "notes\n", contact_phone: nil), notes: 'notes')
+  end
+
+  def test_review_notes_are_updated_when_different_with_contact
+    assert_equal :update, StoreInfo.review_notes_action(review_detail: review_detail(notes: 'old'), notes: 'notes')
+  end
+
+  def test_review_notes_are_blocked_when_any_contact_is_empty
+    %i[contact_first_name contact_last_name contact_phone contact_email].each do |key|
+      assert_equal :blocked_by_contact, StoreInfo.review_notes_action(review_detail: review_detail(notes: 'old', key => ' '), notes: 'notes'), key
+    end
+  end
+
+  private
+
+  # 審査の情報の代わり。既定は 4 つの連絡先がすべて入っている
+  def review_detail(notes:, **contact)
+    OpenStruct.new({ notes: notes, contact_first_name: 'first', contact_last_name: 'last', contact_phone: '+1 555 0100', contact_email: 'review@example.com' }.merge(contact))
+  end
+
+
+  # answers を書いた年齢制限の回答の JSON のパスを渡して block を実行する
+  def with_age_rating_file(answers)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'age_rating.json')
+      File.write(path, JSON.generate(answers))
+      yield path
+    end
+  end
+end

@@ -1,0 +1,95 @@
+# App Store の審査に出すための lane。手順は documents/app-store-submission.md。
+# 認証は App Store Connect API key の環境変数 (ASC_API_KEY_ID / ASC_API_KEY_ISSUER_ID / ASC_API_KEY_P8_BASE64) だけで行い、
+# 鍵・Apple ID・チームの ID をこのファイルに書かない (public リポジトリのため)。
+
+require 'fileutils'
+require 'tmpdir'
+require_relative 'lib/store_info'
+
+# 審査へ提出する lane `submit_for_review` は、release-app skill (bannzai/castle) の雛形を読み込む。
+# 使い方・引数・前提は雛形のヘッダーコメントが正。雛形の無いマシン (CI 等) では lane が無い状態になる
+release_app_submit_for_review_fastfile = ENV.fetch('RELEASE_APP_SUBMIT_FOR_REVIEW_FASTFILE', File.expand_path('~/.agents/skills/release-app/templates/submit_for_review/Fastfile'))
+import(release_app_submit_for_review_fastfile) if File.exist?(release_app_submit_for_review_fastfile)
+
+default_platform(:ios)
+
+platform :ios do
+  # fastlane/metadata の文と fastlane/screenshots の画像を、Xcode のプロジェクトの MARKETING_VERSION の版に上げ、
+  # カテゴリ・年齢制限の回答 (fastlane/age_rating.json)・コンテンツの権利の申告・価格 (無料)・配信する国と地域をそろえる。
+  # 審査には提出しない。何度実行しても同じ状態になる (スクリーンショットは sync_screenshots で、差分だけを足し・消す)
+  lane :upload_store_info do
+    api_key_values = ENV.values_at('ASC_API_KEY_ID', 'ASC_API_KEY_ISSUER_ID', 'ASC_API_KEY_P8_BASE64').map(&:to_s)
+    UI.user_error!('ASC_API_KEY_ID / ASC_API_KEY_ISSUER_ID / ASC_API_KEY_P8_BASE64 をすべて渡してください') if api_key_values.any?(&:empty?)
+    app_store_connect_api_key(
+      key_id: api_key_values[0],
+      issuer_id: api_key_values[1],
+      key_content: api_key_values[2],
+      is_key_content_base64: true
+    )
+
+    version = StoreInfo.marketing_version(File.read(File.expand_path('../SyashinDeFurikaeru.xcodeproj/project.pbxproj', __dir__)))
+    UI.message("版: #{version}")
+
+    app = Spaceship::ConnectAPI::App.find(CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)) ||
+          UI.user_error!('Appfile の app_identifier のアプリが App Store Connect にありません')
+    client = Spaceship::ConnectAPI.client.tunes_request_client
+
+    changed_age_rating_keys = StoreInfo.apply_age_rating(client: client, app_info_id: app.fetch_edit_app_info.id, age_rating_path: File.expand_path('age_rating.json', __dir__))
+    UI.message("年齢制限の回答: #{changed_age_rating_keys.empty? ? '変更なし' : "#{changed_age_rating_keys.join(', ')} を変えました"}")
+    UI.message("コンテンツの権利の申告: #{StoreInfo.apply_content_rights(client: client, app_id: app.id) ? "#{StoreInfo::CONTENT_RIGHTS_DECLARATION} にしました" : '変更なし'}")
+    # USA: App Store Connect がこのアプリの価格の基準にしている国と地域 (2026-12-16 に appPriceSchedule の baseTerritory を読んだ値)
+    UI.message("価格: #{StoreInfo.apply_free_price(client: client, app_id: app.id, base_territory_id: 'USA') ? '無料にしました' : '無料 (変更なし)'}")
+    UI.message("配信する国と地域: #{StoreInfo.apply_availability(client: client, app_id: app.id) ? "#{StoreInfo::EXCLUDED_TERRITORY_IDS.join(', ')} を除く全部にしました" : '設定済み (変更なし)'}")
+
+    # sync_screenshots は deliver の beta の機能で、この環境変数が無いと使えない (deliver/lib/deliver/sync_screenshots.rb)
+    ENV['FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS'] = 'true'
+    # deliver には審査の情報 (fastlane/metadata/review_information) を除いた写しを渡し、審査の担当者へのメモは下で書く (理由は下のメモのコメント)
+    Dir.mktmpdir do |metadata_path|
+      Dir.children(File.expand_path('metadata', __dir__)).reject { |name| name == 'review_information' }.each do |name|
+        FileUtils.cp_r(File.expand_path("metadata/#{name}", __dir__), metadata_path)
+      end
+      upload_to_app_store(
+        app_version: version,
+        metadata_path: metadata_path,
+        screenshots_path: File.expand_path('screenshots', __dir__),
+        sync_screenshots: true,
+        skip_binary_upload: true,
+        submit_for_review: false,
+        # force: deliver の HTML プレビューの確認 (対話) を出さない。上げる中身はリポジトリの fastlane/metadata と fastlane/screenshots で確かめる
+        force: true,
+        # ストアの文の検査は deliver の precheck ではなく release-app skill の check-store-copy.sh で行う (issue #136 の起票の時に実行済み)
+        run_precheck_before_submit: false,
+        # 写真を見返すアプリのため (documents/DIRECTION.md「決めたこと」2026-12-16)
+        primary_category: 'PHOTO_AND_VIDEO'
+        # phased_release は渡さない。初回の版では段階的リリースの設定が無く、渡すと deliver が No data で落ちる (release-app skill「エラーハンドリング」)
+      )
+    end
+
+    # 審査の担当者へのメモ (fastlane/metadata/review_information/notes.txt) を審査の情報に書く。審査の連絡先はここでは入れない (submit_for_review の lane が
+    # 提出の時に環境変数 RELEASE_APP_REVIEW_* から入れる)。メモを deliver に任せないのは、
+    # 審査の情報が既にあり連絡先が空の時、メモの更新を App Store Connect が連絡先の 4 項目の必須で拒み (「You must provide a value for the attribute 'contactFirstName'」等。2026-12-16 に実測)、
+    # deliver ごと止まるため (StoreInfo.review_notes_action)。その時はメモを書かずに知らせ、ほかの項目の更新は止めない
+    review_notes = File.read(File.expand_path('metadata/review_information/notes.txt', __dir__)).strip
+    version_for_review = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS) || UI.user_error!('編集できる版がありません')
+    review_detail = begin
+      version_for_review.fetch_app_store_review_detail
+    rescue RuntimeError => e
+      # 審査の情報がまだ無い版では spaceship が 'No data' を投げる (release-app skill の雛形の submit_for_review と同じ扱い)
+      raise unless e.message == 'No data'
+
+      nil
+    end
+    case StoreInfo.review_notes_action(review_detail: review_detail, notes: review_notes)
+    when :create
+      version_for_review.create_app_store_review_detail(attributes: { notes: review_notes })
+      UI.message('審査の担当者へのメモ: 書きました')
+    when :unchanged
+      UI.message('審査の担当者へのメモ: 変更なし')
+    when :blocked_by_contact
+      UI.important('審査の担当者へのメモ: 審査の連絡先が空のため書けません。submit_for_review の lane で連絡先が入った後に、この lane を実行し直してください')
+    when :update
+      review_detail.update(attributes: { notes: review_notes })
+      UI.message('審査の担当者へのメモ: 書き直しました')
+    end
+  end
+end
