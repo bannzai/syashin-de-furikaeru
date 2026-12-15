@@ -179,15 +179,16 @@ struct RecapShareLayoutTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()) == ["share.png"])
     }
 
-    /// 最後のページの札の中の共有する画像は、iPhone 17 (402×874 ポイント) で 4:5 の形が画面の幅の 85% 以上を、縦長 9:16 の形も 70% 以上を使う
-    /// (owner の指摘「まだ真ん中が狭い」。4:5 は影と縁と白いふちを残した画面の幅で、9:16 は見出しと名前の行とボタンを残した高さで決まる)。
+    /// 最後のページの札の中の共有する画像は、iPhone 17 (402×874 ポイント) で 4:5 の形が画面の幅の 85% 以上を、縦長 9:16 の形も 65% 以上を使う
+    /// (owner の指摘「まだ真ん中が狭い」。4:5 は影と縁と白いふちを残した画面の幅で、9:16 は見出しと名前の行と、切り替えの行とボタンを残した高さで決まる。
+    /// 9:16 は切り替えの行を足す前は 70% 以上だった。切り替えの行 (48 ポイント) の分だけ高さが減り、約 66% になる。issue #133)。
     /// どの形も、札とずらした影を合わせた塊が形を見せる場所からはみ出さず、画像は比を保ち、札の四方には、黒い縁と白いふちを合わせた太さ (どちらも 0 より太い) が同じだけ付く
     @Test(arguments: RecapShareLayout.allCases)
     func previewImageUsesMostOfScreenWidth(layout: RecapShareLayout) {
         let screenSize = CGSize(width: 402, height: 874)
         let imageSize = recapSharePreviewImageSize(layout: layout, screenSize: screenSize)
         let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
-        #expect(imageSize.width / screenSize.width >= (layout.aspectRatio.height / layout.aspectRatio.width > 1.5 ? 0.7 : 0.85))
+        #expect(imageSize.width / screenSize.width >= (layout.aspectRatio.height / layout.aspectRatio.width > 1.5 ? 0.65 : 0.85))
         #expect(cardSize.width + recapScaled(mockPoints: recapSharePreviewShadowOffset.width, size: screenSize) <= ShareSummaryPage.previewFrame.width * screenSize.width + 0.001)
         #expect(cardSize.height + recapScaled(mockPoints: recapSharePreviewShadowOffset.height, size: screenSize) <= ShareSummaryPage.previewFrame.height * screenSize.height + 0.001)
         #expect(abs(imageSize.width / imageSize.height - layout.aspectRatio.width / layout.aspectRatio.height) < 0.001)
