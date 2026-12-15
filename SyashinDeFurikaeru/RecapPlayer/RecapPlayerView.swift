@@ -53,7 +53,7 @@ struct RecapPlayerView: View {
     /// アプリが前に出ているか。前に出ていない間 (別のアプリ・ホーム画面・コントロールセンター) は時計を止め、見ていないページへ進まないようにする
     @Environment(\.scenePhase) private var scenePhase
 
-    /// year 年の pages を tuning で見せる振り返りを、作った時刻から最初のページで始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼び、選び直しの画面でページに無い写真を loadSwapChoiceImage で読む。曲は musicPlayer で鳴らす。
+    /// year 年の pages を tuning で見せる振り返りを、startDate (既定は作った時刻) に最初のページから見せ始めたものとして始める。閉じるボタンで onClose を、12 選の写真を入れ替えた時に onSelectYearHighlights を呼び、選び直しの画面でページに無い写真を loadSwapChoiceImage で読む。曲は musicPlayer で鳴らす。
     /// initialPauseReasons を渡した時は、その理由で止めた時計で始める。
     /// 時計 (clock) は pages の数と始めた時刻から作る値で、呼び出し側に渡させないため手で書く。
     /// 呼び出し側が pages を作り直して渡しても (入れ替え・1 年のひとことが届いた時)、時計と musicPlayer は最初に作ったものを使い続ける。作り直した pages はページの数を変えない
@@ -65,6 +65,8 @@ struct RecapPlayerView: View {
         musicPlayer: any RecapMusicPlaying = BundledRecapMusicPlayer(),
         // []: アプリの画面は動いている時計で始める。止めた理由を渡すのは、指を置いている間・シートを開いている間の曲をテストで確かめる時だけ (テストからは指を置く・シートを開く操作を起こせないため)
         initialPauseReasons: Set<RecapPlaybackPauseReason> = [],
+        // .now: アプリの画面は開いた時刻に最初のページから始める。前の時刻を渡すのは、途中のページを出した画面を撮るテスト (RecapScreenshotTests) だけ (テストからはページを送る操作を起こせないため)
+        startDate: Date = .now,
         onClose: @escaping () -> Void,
         onSelectYearHighlights: @escaping ([String]) -> Void,
         loadSwapChoiceImage: @escaping @Sendable (String) async -> CGImage?
@@ -75,7 +77,7 @@ struct RecapPlayerView: View {
         self.onClose = onClose
         self.onSelectYearHighlights = onSelectYearHighlights
         self.loadSwapChoiceImage = loadSwapChoiceImage
-        var clock = RecapPlaybackClock(pageCount: pages.count, startDate: .now)
+        var clock = RecapPlaybackClock(pageCount: pages.count, startDate: startDate)
         for reason in initialPauseReasons {
             clock.pause(reason: reason, now: .now)
         }
