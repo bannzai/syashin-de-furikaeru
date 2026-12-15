@@ -69,7 +69,6 @@ platform :ios do
     # 提出の時に環境変数 RELEASE_APP_REVIEW_* から入れる)。メモを deliver に任せないのは、
     # 審査の情報が既にあり連絡先が空の時、メモの更新を App Store Connect が連絡先の 4 項目の必須で拒み (「You must provide a value for the attribute 'contactFirstName'」等。2026-12-16 に実測)、
     # deliver ごと止まるため (StoreInfo.apply_review_notes)。その時はメモを書かずに知らせ、ほかの項目の更新は止めない
-    review_notes = File.read(File.expand_path('metadata/review_information/notes.txt', __dir__)).strip
     version_for_review = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS) || UI.user_error!('編集できる版がありません')
     review_detail = begin
       version_for_review.fetch_app_store_review_detail
@@ -79,7 +78,7 @@ platform :ios do
 
       nil
     end
-    case StoreInfo.apply_review_notes(version: version_for_review, review_detail: review_detail, notes: review_notes)
+    case StoreInfo.apply_review_notes(version: version_for_review, review_detail: review_detail, notes: File.read(File.expand_path('metadata/review_information/notes.txt', __dir__)).strip)
     when :create
       UI.message('審査の担当者へのメモ: 書きました')
     when :unchanged

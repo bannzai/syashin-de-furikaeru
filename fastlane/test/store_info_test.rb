@@ -21,7 +21,7 @@ class FakeClient
   # posts: post の [path, body] の一覧。patches: patch の [path, body] の一覧
   attr_reader :posts, :patches
 
-  # responses: get の path => body (Hash) か、投げる例外 (Exception)
+  # responses: get の path => body (Hash) か、投げる例外 (Exception)。post と patch の記録は空から始める
   def initialize(responses)
     @responses = responses
     @posts = []
@@ -49,12 +49,12 @@ class FakeClient
   end
 end
 
-# StoreInfo の各関数のテスト
 # spaceship の AppStoreVersion の代わり。審査の情報を作った時の attributes を記録する
 class FakeVersion
   # create_app_store_review_detail に渡された attributes (呼ばれた順)
   attr_reader :created_attributes
 
+  # 記録を空にして作る
   def initialize
     @created_attributes = []
   end
@@ -78,6 +78,7 @@ class FakeReviewDetail < OpenStruct
   end
 end
 
+# StoreInfo の各関数のテスト
 class StoreInfoTest < Minitest::Test
   def test_marketing_version_reads_the_single_version
     assert_equal '1.0.0', StoreInfo.marketing_version("MARKETING_VERSION = 1.0.0;\nMARKETING_VERSION = 1.0.0;\n")
