@@ -11,7 +11,7 @@ nonisolated let recapPageContentTouchMinimumOpacity = 0.5
 
 /// 振り返りの入れ物。pages を 1 ページずつ画面いっぱいに出し、上に進み具合の線を出す。
 /// tuning の 1 ページを見せる秒数がたつと次のページへ進み、画面の右側のタップで次へ、左側のタップで前へ進み、長押しの間は止まる。12 選のページでは、写真の枠のタップでその枠を選び直すシートを開く。
-/// ページが求めるボタン (RecapPage.actions) を画面の下に出し、最後のページでは形を選んだまとめの画像か、書き出した振り返りの動画を共有シートに渡す。pages は 1 ページ以上を渡す。
+/// ページが求めるボタン (RecapPage.actions) を画面の下に出し (場所と人を入れるかの切り替えだけは、最後のページの形の名前の行の右に出す)、最後のページでは形を選んだまとめの画像か、書き出した振り返りの動画を共有シートに渡す。pages は 1 ページ以上を渡す。
 /// 設定の「音楽」が入の時は、画面が出ている間に曲を流し続け、アプリが前に出ていない間だけ曲を止める (指・長押し・シートでページの進み方を止めている間も流す)
 struct RecapPlayerView: View {
     /// 振り返りのページの並び
@@ -32,6 +32,9 @@ struct RecapPlayerView: View {
     @State private var isShowingVideoExportFailure = false
     /// 最後のページで選んでいる、まとめの画像の形
     @State private var selectedShareLayout = ShareSummaryPage.firstLayout
+    /// 共有する動画とまとめの画像に、行った場所と一緒に写った人を入れるか (最後のページの切り替え)。
+    /// false: 既定は入れない (owner の決定。issue #133)。選んだ値は保存せず、振り返りを開くたびに入れない側から始める。前に入れると選んだことを忘れたまま、場所と人を共有してしまわないため
+    @State private var includesPlacesAndPeopleInShare = false
     /// 12 選の写真を入れ替えるシートに渡しているページ。シートを開いている間だけ値があり、閉じると nil に戻す
     @State private var swappingYearHighlightsPage: YearHighlightsPage?
     /// 入れ替えるシートを開いた時に選び直す枠 (12 選の中の位置。0 から)。枠のタップで開いた時はその枠、「写真を入れ替える」のボタンで開いた時は nil (先に枠を選ぶ)
@@ -109,11 +112,18 @@ struct RecapPlayerView: View {
                     GeometryReader { geometry in
                         RecapShareLayoutPicker(
                             page: sharePage,
+                            includesPlacesAndPeople: includesPlacesAndPeopleInShare,
                             screenSize: geometry.size,
                             elapsedSeconds: min(position.elapsedSeconds, recapMotionFinishedSeconds(tuning: tuning)),
                             motionSeconds: recapMotionFinishedSeconds(tuning: tuning),
                             selectedLayout: $selectedShareLayout
                         )
+                        if sharePage.actions.contains(.toggleSharedPlacesAndPeople) {
+                            let toggleFrame = ShareSummaryPage.toggleRowFrame(screenSize: geometry.size)
+                            pageActionButton(action: .toggleSharedPlacesAndPeople, pageIndex: position.pageIndex)
+                                .frame(width: toggleFrame.width, height: toggleFrame.height, alignment: .trailing)
+                                .position(x: toggleFrame.midX, y: toggleFrame.midY)
+                        }
                     }
                     .ignoresSafeArea()
                     .opacity(recapPageActionOpacity(pages: pages, position: position, tuning: tuning))
@@ -156,9 +166,9 @@ struct RecapPlayerView: View {
                     .padding(.top, 8)
                 }
                 if pages.indices.contains(position.pageIndex) {
-                    // 10: 2 つのボタンが 1 つに見えず、文字の入る幅を減らしすぎない間の見当
+                    // 10: 2 つのボタンが 1 つに見えず、文字の入る幅を減らしすぎない間の見当。切り替えはここに並べず、形の名前の行の右に置く (ShareSummaryPage.toggleRowFrame)
                     HStack(spacing: 10) {
-                        ForEach(pages[position.pageIndex].actions, id: \.self) { action in
+                        ForEach(pages[position.pageIndex].actions.filter { $0 != .toggleSharedPlacesAndPeople }, id: \.self) { action in
                             pageActionButton(action: action, pageIndex: position.pageIndex)
                         }
                     }
@@ -173,7 +183,7 @@ struct RecapPlayerView: View {
         .overlay {
             if isExportingVideo {
                 RecapVideoExportView(
-                    pages: recapVideoPages(recapPages: pages),
+                    pages: recapVideoPages(recapPages: pages, includesPlacesAndPeople: includesPlacesAndPeopleInShare),
                     tuning: tuning,
                     musicURL: recapVideoMusicURL(isMusicEnabled: isMusicEnabled),
                     onFinish: { finishVideoExport(outcome: $0) }
@@ -244,13 +254,14 @@ struct RecapPlayerView: View {
         }
     }
 
-    /// page の、最後のページで選んでいる形 (selectedShareLayout) のまとめの画像を書き出し、時計を止めて共有シートを開く。共有シートを閉じると共有の理由を外す (sheet の onDismiss)。
+    /// page の、最後のページで選んでいる形 (selectedShareLayout) と、行った場所を入れるかの切り替え (includesPlacesAndPeopleInShare) のまとめの画像を書き出し、時計を止めて共有シートを開く。共有シートを閉じると共有の理由を外す (sheet の onDismiss)。
     /// 押した時に書き出すのは、共有シートに渡す画像を押した時の形に固定するため。書き出せない時は何もしない
     private func shareSummaryImage(page: ShareSummaryPage) {
         guard
             let fileURL = try? writeRecapShareImage(
                 layout: selectedShareLayout,
                 page: page,
+                includesPlacesAndPeople: includesPlacesAndPeopleInShare,
                 tuning: tuning,
                 directory: .temporaryDirectory,
                 fileName: "\(sharedRecapFilePrefix)page-\(selectedShareLayout.rawValue).png"
@@ -260,7 +271,7 @@ struct RecapPlayerView: View {
         sharedFileURL = fileURL
     }
 
-    /// 時計を止めて、振り返りの動画の書き出し (RecapVideoExportView) を始める
+    /// 時計を止めて、振り返りの動画の書き出し (RecapVideoExportView) を始める。動画に入れるページは、書き出しを始めた時の切り替え (includesPlacesAndPeopleInShare) で決まる
     private func startVideoExport() {
         clock.pause(reason: .exportingVideo, now: .now)
         isExportingVideo = true
@@ -315,6 +326,24 @@ struct RecapPlayerView: View {
                     .modifier(RecapCapsuleButtonLabel(style: .filled))
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("recap_share_video")
+            case .toggleSharedPlacesAndPeople:
+                // 見た目だけの Toggle (押す操作はほかのボタンと同じく pageGesture が受ける)
+                Toggle(isOn: .constant(includesPlacesAndPeopleInShare)) {
+                    // ja: 場所と人も入れる (名前の行の右に収まる短さ。読み上げは accessibilityLabel の長い文)
+                    Text("Add places & people")
+                        // 14: ページの名前の行 (12) より大きく、形の名前 (18) より小さい、ボタンの添え書きの大きさ
+                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 14))
+                        .foregroundStyle(pages[pageIndex].foregroundColor.color)
+                }
+                .tint(RecapColor.ink.color)
+                .fixedSize()
+                .frame(height: ShareSummaryPage.toggleRowHeight)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+                // ja: 行った場所と一緒に写った人も入れる
+                .accessibilityLabel(Text("Include places and people"))
+                .accessibilityAddTraits(.isToggle)
+                .accessibilityIdentifier("recap_share_includes_places_and_people")
             }
         }
         .lineLimit(1)
@@ -332,7 +361,7 @@ struct RecapPlayerView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    /// pageIndex のページのボタン action を押した時の操作。12 選のページでは選び直すシートを枠を選ぶ画面から開き、最後のページでは選んでいる形のまとめの画像を共有するか、振り返りの動画の書き出しを始める。
+    /// pageIndex のページのボタン action を押した時の操作。12 選のページでは選び直すシートを枠を選ぶ画面から開き、最後のページでは選んでいる形のまとめの画像を共有するか、振り返りの動画の書き出しを始めるか、共有するものに行った場所と一緒に写った人を入れるかを切り替える。
     /// pageIndex のページが action に合うページでない時は何もしない
     private func performPageAction(action: RecapPageAction, pageIndex: Int) {
         guard pages.indices.contains(pageIndex) else { return }
@@ -345,6 +374,8 @@ struct RecapPlayerView: View {
             shareSummaryImage(page: page)
         case .shareVideo:
             startVideoExport()
+        case .toggleSharedPlacesAndPeople:
+            includesPlacesAndPeopleInShare.toggle()
         }
     }
 

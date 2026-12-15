@@ -1339,12 +1339,32 @@
         }
       }
     },
-    "Pick a look and show it off" : {
+    "Sum up your year your way" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "好きな形で見せびらかす"
+            "value" : "好きな形で 1 年をまとめる"
+          }
+        }
+      }
+    },
+    "Add places & people" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場所と人も入れる"
+          }
+        }
+      }
+    },
+    "Include places and people" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行った場所と一緒に写った人も入れる"
           }
         }
       }

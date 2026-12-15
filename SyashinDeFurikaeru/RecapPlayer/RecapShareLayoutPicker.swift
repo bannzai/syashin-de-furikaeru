@@ -15,6 +15,8 @@ nonisolated func recapShareSwipeAppearance(distance: Double, reducesMotion: Bool
 struct RecapShareLayoutPicker: View {
     /// 画像にする最後のページ
     let page: ShareSummaryPage
+    /// 共有するものに行った場所と一緒に写った人を入れるか (最後のページの切り替え)。形の画像は、共有する画像と同じくこの値で描く
+    let includesPlacesAndPeople: Bool
     /// 画面の大きさ (ページの絵と同じ、安全な領域を含む大きさ)
     let screenSize: CGSize
     /// 最後のページに着いてからの秒数。着いた時の動きが終わった後は motionSeconds のまま変えずに渡す (毎コマ変わる値を渡すと、動きが終わった後も 9 つの形の一覧を描き直し続けるため)
@@ -40,7 +42,7 @@ struct RecapShareLayoutPicker: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(RecapShareLayout.allCases) { layout in
-                        recapSharePreviewCard(layout: layout, page: page, screenSize: screenSize)
+                        recapSharePreviewCard(layout: layout, page: page, includesPlacesAndPeople: includesPlacesAndPeople, screenSize: screenSize)
                             .frame(width: area.width, height: area.height)
                             .frame(width: screenSize.width)
                             .visualEffect { [reducesMotion = reducesMotion, screenWidth = screenSize.width] content, proxy in
@@ -67,8 +69,8 @@ struct RecapShareLayoutPicker: View {
             // ページの絵が同じ場所に描いた最初の形の札を隠し、細い形の左右から見えないようにする
             .background(page.backgroundColor.color)
             .offset(y: area.minY)
-            // 8: 名前と点を 1 つのまとまりに見せる間隔
-            VStack(spacing: 8) {
+            // 8: 名前と点を 1 つのまとまりに見せる間隔。左に寄せ、右は場所と人を入れるかの切り替え (入れ物が置く。ShareSummaryPage.toggleRowFrame) に空ける
+            VStack(alignment: .leading, spacing: 8) {
                 Text(selectedLayout.name)
                     // 18: ページの名前の行より大きく、見出しより小さい大きさ
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: 18))
@@ -87,9 +89,8 @@ struct RecapShareLayoutPicker: View {
                 .accessibilityHidden(true)
             }
             .foregroundStyle(page.foregroundColor.color)
-            .frame(width: area.width)
-            // 12: 形の画像と名前の間
-            .offset(x: area.minX, y: area.maxY + 12)
+            .frame(width: area.width, alignment: .leading)
+            .offset(x: area.minX, y: ShareSummaryPage.layoutNameRowMinY(screenSize: screenSize))
         }
         .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
     }

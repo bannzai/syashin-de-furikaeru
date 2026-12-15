@@ -133,6 +133,28 @@ struct RecapTouchTargetTests {
         #expect(target(300, 100) == .page(.none))
     }
 
+    /// 最後のページの切り替えの行は、その行で触れて離した時に切り替えの操作を返し、行の外 (下の共有のボタン) で離した時はどちらの操作もしない
+    @Test func placesAndPeopleToggleOnLastPage() {
+        let target = { (startY: CGFloat, endY: CGFloat) in
+            recapTouchTarget(
+                page: ShareSummaryPage(year: 2026, photoCount: 0, monthlyCounts: Array(repeating: 0, count: 12), placeCount: 0, highlights: [], photoImages: [:]),
+                startLocation: CGPoint(x: 100, y: startY),
+                location: CGPoint(x: 100, y: endY),
+                size: size,
+                pressedSeconds: 0.1,
+                actionFrames: [
+                    .toggleSharedPlacesAndPeople: CGRect(x: 22, y: 724, width: 358, height: 44),
+                    .shareSummaryImage: CGRect(x: 22, y: 772, width: 174, height: 52),
+                    .shareVideo: CGRect(x: 206, y: 772, width: 174, height: 52),
+                ],
+                contentOpacity: 1
+            )
+        }
+        #expect(target(740, 740) == .pageAction(.toggleSharedPlacesAndPeople))
+        #expect(target(790, 790) == .pageAction(.shareSummaryImage))
+        #expect(target(740, 790) == .page(.none))
+    }
+
     /// ボタンがまだ現れ切っていない時 (ページに着いた直後で濃さが半分より薄い) は、ボタンの位置を触ってもボタンの操作を返さず、ほかの場所と同じにページを送る・戻す
     @Test(arguments: [0, 0.019, 0.49])
     func faintButtonIsIgnored(contentOpacity: Double) {

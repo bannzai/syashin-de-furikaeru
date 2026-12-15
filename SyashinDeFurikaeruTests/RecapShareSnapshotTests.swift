@@ -43,7 +43,7 @@ struct RecapShareSnapshotTests {
         for layout in RecapShareLayout.allCases {
             #expect(
                 FileManager.default.fileExists(
-                    atPath: try writeRecapShareImage(layout: layout, page: page, tuning: .standard, directory: directory, fileName: "recap-share-\(layout.rawValue).png").path()
+                    atPath: try writeRecapShareImage(layout: layout, page: page, includesPlacesAndPeople: true, tuning: .standard, directory: directory, fileName: "recap-share-\(layout.rawValue).png").path()
                 )
             )
         }
@@ -84,7 +84,7 @@ struct RecapShareSnapshotTests {
             }
             .foregroundStyle(page.foregroundColor.color)
             .frame(width: size.width)
-            .offset(y: ShareSummaryPage.previewFrame.maxY * size.height + 12 * scale)
+            .offset(y: ShareSummaryPage.previewFrame.maxY * size.height + ShareSummaryPage.layoutNameRowSpacing * scale)
             shareButtonLook(scale: scale)
                 .frame(width: size.width, height: size.height - 50 * scale, alignment: .bottom)
         }
@@ -96,15 +96,15 @@ struct RecapShareSnapshotTests {
         ZStack(alignment: .top) {
             page.backgroundColor.color
             VStack(spacing: 18 * scale) {
-                Text("Pick a look and show it off")
+                Text("Sum up your year your way")
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: 26 * scale))
                     .foregroundStyle(page.foregroundColor.color)
                     .padding(.top, 100 * scale)
-                recapShareLayoutView(layout: .spotlight, page: page, size: recapShareLayoutFittedSize(layout: .spotlight, areaSize: CGSize(width: 300 * scale, height: 420 * scale)))
+                recapShareLayoutView(layout: .spotlight, page: page, includesPlacesAndPeople: false, size: recapShareLayoutFittedSize(layout: .spotlight, areaSize: CGSize(width: 300 * scale, height: 420 * scale)))
                     .clipShape(RoundedRectangle(cornerRadius: 16 * scale))
                 HStack(spacing: 8 * scale) {
                     ForEach(RecapShareLayout.allCases.prefix(5)) { layout in
-                        recapShareLayoutView(layout: layout, page: page, size: recapShareLayoutFittedSize(layout: layout, areaSize: CGSize(width: 66 * scale, height: 90 * scale)))
+                        recapShareLayoutView(layout: layout, page: page, includesPlacesAndPeople: false, size: recapShareLayoutFittedSize(layout: layout, areaSize: CGSize(width: 66 * scale, height: 90 * scale)))
                             .clipShape(RoundedRectangle(cornerRadius: 6 * scale))
                             .frame(width: 66 * scale, height: 90 * scale)
                             .overlay {
