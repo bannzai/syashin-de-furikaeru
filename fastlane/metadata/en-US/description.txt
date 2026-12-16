@@ -15,7 +15,7 @@ Photo Recap turns the photos you took this year into a set of bold animated page
 ・Only the candidate photos are sent (a few per month)
 ・To show place names, only locations rounded to about 1 km are sent to Apple's map service
 ・There is no developer server. Reviews are stored on your device
-・The image and video you share leave out the places you went, unless you choose to include them
+・Unless you choose to include them, the image and video you share leave out the places page and the number of places (your photos are included as they are)
 ・No account and no ads
 
 - Supported devices
