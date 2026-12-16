@@ -515,7 +515,8 @@ struct YearHighlightSlotTests {
         let image = renderedTestImage(
             content: ZStack(alignment: .topLeading) {
                 Color.white
-                Color.red.frame(width: stubWidth, height: row.height).recapShareToggleRowPlacement(screenSize: size)
+                // 純色の赤 (Color.red は端末の赤 (255, 59, 48) で、緑と青が 0 でないため使わない)
+                Color(red: 1, green: 0, blue: 0).frame(width: stubWidth, height: row.height).recapShareToggleRowPlacement(screenSize: size)
             }
             .frame(width: size.width, height: size.height)
         )
