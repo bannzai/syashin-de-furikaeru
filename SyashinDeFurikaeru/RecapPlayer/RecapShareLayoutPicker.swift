@@ -95,3 +95,36 @@ struct RecapShareLayoutPicker: View {
         .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
     }
 }
+
+/// 最後のページの、共有するものに行った場所を入れるかの切り替えの見た目 (押す操作は入れ物の pageGesture が受ける)。isOn は入れるか、foregroundColor は添え書きの色。
+/// 名前の行の右に収まる幅かをテストで測れるよう、入れ物 (RecapPlayerView) の外に置く
+struct RecapSharePlacesToggle: View {
+    /// 共有するものに行った場所を入れるか
+    let isOn: Bool
+    /// 添え書きの色 (ページの文字の色)
+    let foregroundColor: RecapColor
+
+    /// 見た目だけの Toggle と添え書き
+    var body: some View {
+        Toggle(isOn: .constant(isOn)) {
+            // ja: 場所も入れる (名前の行の右に収まる短さ。読み上げは accessibilityLabel の長い文)
+            Text("Add places")
+                // 14: ページの名前の行 (12) より大きく、形の名前 (18) より小さい、ボタンの添え書きの大きさ
+                .font(RecapFont.zenKakuGothicNewBlack.font(size: 14))
+                .foregroundStyle(foregroundColor.color)
+        }
+        .tint(RecapColor.ink.color)
+        .fixedSize()
+        .frame(height: ShareSummaryPage.toggleRowHeight)
+    }
+}
+
+extension View {
+    /// 最後のページの切り替えを、screenSize の画面の形の名前の行の右 (ShareSummaryPage.toggleRowFrame の右寄せ) に置いた view を返す。
+    /// 親は screenSize の大きさで、左上を画面の左上にそろえて置く前提。形の名前は同じ行の左に寄せるため (RecapShareLayoutPicker)、右に寄せて重ならないようにする
+    func recapShareToggleRowPlacement(screenSize: CGSize) -> some View {
+        let toggleFrame = ShareSummaryPage.toggleRowFrame(screenSize: screenSize)
+        return frame(width: toggleFrame.width, height: toggleFrame.height, alignment: .trailing)
+            .position(x: toggleFrame.midX, y: toggleFrame.midY)
+    }
+}
