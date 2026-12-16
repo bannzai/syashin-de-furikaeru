@@ -86,10 +86,13 @@ struct RecapScreenshotTests {
     }
 
     /// 撮るページの番号ごとに、recapScreenshotStartDate から見せ始めた時計が、撮る時刻にそのページの動きが終わった時点を指すこと
+    // 0・17: 撮るページの最初と最後で、ページの番号の両端。1: 0 ページの次で、1 ページ分ずらす計算が初めて効くページ。10: 撮るページのうち途中のページ (8 月のハイライト)
     @Test(arguments: [0, 1, 10, 17])
     func screenshotStartDateShowsPageAfterMotion(pageIndex: Int) {
         let tuning = RecapTuning.standard
+        // 1_000_000 秒: 実行のたびに時刻で結果を変えないための固定の時刻。17 ページ分 (pageDurationSeconds 5.6 秒で約 95 秒) 引き戻しても十分大きければ値は問わない
         let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        // 18: writesRecapScreenshots が撮る見本の振り返りのページの数 (同テストの pages.count == 18)
         let position = RecapPlaybackClock(pageCount: 18, startDate: recapScreenshotStartDate(pageIndex: pageIndex, now: now, tuning: tuning))
             .position(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
         #expect(position.pageIndex == pageIndex)
