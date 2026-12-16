@@ -5,27 +5,27 @@ import UIKit
 /// 振り返りのページと最初の画面で使う色。値は owner が決めたモック (documents/design/mock-2026-12-06/index.html) の style と同じにする。
 /// ページと画面は色の値を直接書かず、ここの色だけを使う
 nonisolated extension RecapColor {
-    /// 黒。明るいページの文字・ページ 5 と 7 の背景
+    /// 黒。明るいページの文字・ページ 4 と 6 の背景
     static let ink = RecapColor(hex: 0x0B0B0B)
-    /// 白。暗いページの文字・ページ 6 の背景
+    /// 白。暗いページの文字・ページ 5 の背景
     static let white = RecapColor(hex: 0xFFFFFF)
     /// 黄緑。ページ 1 と最初の画面の背景・暗いページの強調
     static let lime = RecapColor(hex: 0xC6F432)
     /// 青。ページ 2 の背景
     static let blue = RecapColor(hex: 0x2B2BF0)
-    /// 桃色。いちばん多い月の数字と棒とタイル・1 年のひとことの札・ページ 7 の進み具合の線
+    /// 桃色。いちばん多い月の数字と棒とタイル・1 年のひとことの札・ページ 6 の進み具合の線
     static let pink = RecapColor(hex: 0xFF3EA5)
-    /// 薄紫。ページ 7 の 2 つ目の札
+    /// 薄紫。ページ 6 の 2 つ目の札
     static let lavender = RecapColor(hex: 0xC4A8FF)
     /// 緑。写真が無い時の四角の色の 1 つ
     static let green = RecapColor(hex: 0x3EE651)
-    /// 橙。ページ 8 の背景
+    /// 橙。ページ 7 の背景
     static let orange = RecapColor(hex: 0xFF6A1F)
     /// 黄。写真が無い時の四角の色の 1 つ
     static let yellow = RecapColor(hex: 0xFFD23E)
     /// 青緑。写真が無い時の四角の色の 1 つ
     static let teal = RecapColor(hex: 0x19C2C2)
-    /// 黒に近い灰色。ページ 7 のまとめのカードの台
+    /// 黒に近い灰色。ページ 6 のまとめのカードの台
     static let card = RecapColor(hex: 0x17171A)
 
     /// 写真を読めなかった時に写真の場所へ出す四角の色。モックが写真の場所に置いた色の順
@@ -232,7 +232,7 @@ struct RecapCapsuleButtonLabel: ViewModifier {
     /// 文字をモックの書体にし、幅いっぱいの角の丸いボタンの形に囲む。押せない時は薄く描く
     func body(content: Content) -> some View {
         content
-            // 16: モックのボタンの文字の大きさ。最初の画面と振り返りのページ 6・8 の両方で、文字の大きさの設定 (Dynamic Type) に合わせて変える (標準のボタンと同じ)
+            // 16: モックのボタンの文字の大きさ。最初の画面と振り返りのページ 5・7 の両方で、文字の大きさの設定 (Dynamic Type) に合わせて変える (標準のボタンと同じ)
             .font(RecapFont.zenKakuGothicNewBlack.font(size: 16, relativeTo: .headline))
             .foregroundStyle((style == .filled ? RecapColor.white : RecapColor.ink).color)
             .frame(maxWidth: .infinity)

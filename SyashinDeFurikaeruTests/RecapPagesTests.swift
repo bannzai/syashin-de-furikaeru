@@ -28,15 +28,12 @@ struct RecapPagesTests {
         )
     }
 
-    /// yearEvaluations・unavailableReason・places (既定は地名が 1 つも得られなかった時の空)・placesMap (既定は陸地の形を読めなかった時の nil)・people (既定は束ねた人がいなかった時の空)・
-    /// keepsPeoplePage (既定は顔を調べ終えてから開いた時の false) でページを作る
+    /// yearEvaluations・unavailableReason・places (既定は地名が 1 つも得られなかった時の空)・placesMap (既定は陸地の形を読めなかった時の nil) でページを作る
     private func pages(
         yearEvaluations: YearEvaluations,
         unavailableReason: RecapUnavailableReason?,
         places: [RecapPlace] = [],
-        placesMap: RecapPlacesMap? = nil,
-        people: [RecapPerson]? = [],
-        keepsPeoplePage: Bool = false
+        placesMap: RecapPlacesMap? = nil
     ) -> [any RecapPage] {
         recapPages(
             year: 2026,
@@ -47,8 +44,6 @@ struct RecapPagesTests {
             photoImages: [:],
             places: places,
             placesMap: placesMap,
-            people: people,
-            keepsPeoplePage: keepsPeoplePage,
             tuning: .standard
         )
     }
@@ -99,49 +94,21 @@ struct RecapPagesTests {
         #expect(result[3] is RecapUnavailablePage)
     }
 
-    /// 一緒に写った人がいる時は、行った場所のページの次に人のページが出て、写真の多い順の人が並ぶ。PCC を使えなかった時も理由のページの前に出す
+    /// 行った場所と評価がある時の並びは、枚数 → 月ごと → 行った場所 → 月ごとのハイライト (評価のある月ごと) → 12 選 → まとめ → 共有で、一緒に写った人のページは無い (issue #141)。
+    /// PCC を使えなかった時は、行った場所の次が理由のページになる
     @Test(arguments: [nil, RecapUnavailableReason.networkFailure])
-    func peoplePageFollowsPlacesPage(unavailableReason: RecapUnavailableReason?) throws {
-        let people = [RecapPerson(photoCount: 5, faceImage: nil), RecapPerson(photoCount: 3, faceImage: nil)]
+    func pageOrderWithPlacesHasNoPeoplePage(unavailableReason: RecapUnavailableReason?) {
         let result = pages(
-            yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]),
+            yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-3-10", score: 90)]),
             unavailableReason: unavailableReason,
-            places: [RecapPlace(month: 1, name: "鎌倉市")],
-            people: people
+            places: [RecapPlace(month: 1, name: "鎌倉市")]
         )
-        #expect(result[2] is PlacesPage)
-        #expect(try #require(result[3] as? PeoplePage).people == people)
-        #expect(unavailableReason == nil ? result[4] is MonthlyHighlightPage : result[4] is RecapUnavailablePage)
-    }
-
-    /// 一緒に写った人がいない時は、人のページを出さない
-    @Test func noPeoplePageWithoutPeople() {
-        #expect(!pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil).contains { $0 is PeoplePage })
-    }
-
-    /// 顔を調べている間の 3 つの点は、どの時刻でも濃い点がちょうど 1 つで、左から順に濃い点が移り、3 つ目の後は 1 つ目に戻る。時刻は 0.4 秒の区切りの真ん中で見る (区切りちょうどは浮動小数点の割り算の誤差でどちらの点にもなり得るため)
-    @Test func findingDotsLightUpOneAtATimeInOrder() {
         #expect(
-            [0.2, 0.6, 1.0, 1.4, 1.8].map { elapsedSeconds in
-                (0..<3).filter { PeoplePage.findingDotOpacity(dotIndex: $0, elapsedSeconds: elapsedSeconds) == 1 }
-            } == [[0], [1], [2], [0], [1]]
+            result.map { String(describing: type(of: $0)) }
+                == (unavailableReason == nil
+                    ? ["PhotoCountPage", "MonthlyPhotoCountPage", "PlacesPage", "MonthlyHighlightPage", "MonthlyHighlightPage", "YearHighlightsPage", "YearSummaryPage", "ShareSummaryPage"]
+                    : ["PhotoCountPage", "MonthlyPhotoCountPage", "PlacesPage", "RecapUnavailablePage"])
         )
-    }
-
-    /// 顔を調べ終える前に開いた振り返り (keepsPeoplePage が true) は、調べている間 (nil)・誰もいなかった (空)・人がいた、のどれでも
-    /// 同じ位置 (行った場所のページの次) に人のページがあり、ページの数が変わらない (開いた後に調べ終えても、再生の時計が数えたページの数とずれないため)
-    @Test func peoplePageKeepsItsPlaceWhileFindingFaces() throws {
-        let yearEvaluations = YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)])
-        let places = [RecapPlace(month: 1, name: "鎌倉市")]
-        let people = [RecapPerson(photoCount: 5, faceImage: nil)]
-        let finding = pages(yearEvaluations: yearEvaluations, unavailableReason: nil, places: places, people: nil, keepsPeoplePage: true)
-        let foundNobody = pages(yearEvaluations: yearEvaluations, unavailableReason: nil, places: places, people: [], keepsPeoplePage: true)
-        let found = pages(yearEvaluations: yearEvaluations, unavailableReason: nil, places: places, people: people, keepsPeoplePage: true)
-        #expect(try #require(finding[3] as? PeoplePage).people == nil)
-        #expect(try #require(foundNobody[3] as? PeoplePage).people == [])
-        #expect(try #require(found[3] as? PeoplePage).people == people)
-        #expect(Set([finding.count, foundNobody.count, found.count]).count == 1)
-        #expect(finding[4] is MonthlyHighlightPage)
     }
 
     /// まとめの画像の場所の数は、行った場所のページと同じく、月が違っても同じ地名を 1 つと数える
@@ -157,12 +124,7 @@ struct RecapPagesTests {
         )
     }
 
-    /// 顔を調べている間 (nil) は、keepsPeoplePage が false でも人のページを出す (探していることを書く)
-    @Test func findingPeoplePageIsShownEvenWithoutKeeping() throws {
-        #expect(try #require(pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil, people: nil).last as? PeoplePage).people == nil)
-    }
-
-    /// 評価があれば、ページ 1・2 の後に、評価のある月ごとのページ 5 (月の順)・ページ 6・ページ 7・ページ 8 が並ぶ。評価の無い月 (2 月) のページは無い
+    /// 評価があれば、ページ 1・2 の後に、評価のある月ごとのページ 4 (月の順)・ページ 5・ページ 6・ページ 7 が並ぶ。評価の無い月 (2 月) のページは無い
     @Test func evaluationsAddHighlightPagesForMonthsWithEvaluations() throws {
         let result = pages(
             yearEvaluations: YearEvaluations(
@@ -183,7 +145,7 @@ struct RecapPagesTests {
         #expect(summary.photoCount == 3)
         #expect(summary.busiestMonth == 1)
         let share = try #require(result[6] as? ShareSummaryPage)
-        #expect(share.actions == [.toggleSharedPlacesAndPeople, .shareSummaryImage, .shareVideo])
+        #expect(share.actions == [.toggleSharedPlaces, .shareSummaryImage, .shareVideo])
         #expect(share.highlights == summary.highlights)
         #expect(share.photoCount == 3)
         #expect(share.monthlyCounts == [2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
@@ -213,7 +175,7 @@ struct RecapPagesTests {
         #expect(try #require(result[2] as? RecapUnavailablePage).reason == .networkFailure)
     }
 
-    /// 評価があっても、PCC を使えなかった理由がある時 (評価の途中で上限に止められた時) は、ページ 5〜8 の代わりに理由のページを 1 つ出す (issue #28 の「やること」6)
+    /// 評価があっても、PCC を使えなかった理由がある時 (評価の途中で上限に止められた時) は、ページ 4〜7 の代わりに理由のページを 1 つ出す (issue #28 の「やること」6)
     @Test func unavailableReasonReplacesHighlightPagesEvenWithEvaluations() throws {
         let result = pages(
             yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50)]),
@@ -228,7 +190,7 @@ struct RecapPagesTests {
         #expect(pages(yearEvaluations: YearEvaluations(year: 2026, evaluations: []), unavailableReason: nil).count == 2)
     }
 
-    /// ページ 7 には、今の 12 選について書いたひとことだけを出す。12 選が変わった後の古いひとことは出さない
+    /// ページ 6 には、今の 12 選について書いたひとことだけを出す。12 選が変わった後の古いひとことは出さない
     @Test func summaryShowsOnlyCurrentYearComment() throws {
         let evaluations = [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-3-10", score: 90)]
         // 今の 12 選 (点数の高い順) と同じ並びのひとこと
@@ -259,7 +221,7 @@ struct RecapPagesTests {
         )
     }
 
-    /// 入れ替えた並びの 12 選がページ 6・7 に出て、ページ 6 は選び直しに使う月ごとの評価済みの写真 (12 選の写真も含み、月ごとのハイライトの枚数で切らない) を持つ
+    /// 入れ替えた並びの 12 選がページ 5・6 に出て、ページ 5 は選び直しに使う月ごとの評価済みの写真 (12 選の写真も含み、月ごとのハイライトの枚数で切らない) を持つ
     @Test func selectionIsUsedAndYearPageHasMonthlyEvaluations() throws {
         var tuning = RecapTuning.standard
         tuning.highlightCount = 1
@@ -278,8 +240,6 @@ struct RecapPagesTests {
                 photoImages: [:],
                 places: [],
                 placesMap: nil,
-                people: [],
-                keepsPeoplePage: false,
                 tuning: tuning
             ).first { $0 is YearHighlightsPage } as? YearHighlightsPage
         )

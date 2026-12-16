@@ -1,9 +1,9 @@
 import CoreGraphics
 import SwiftUI
 
-/// 振り返りの動く要素の id: ページ 5 の月の番号
+/// 振り返りの動く要素の id: ページ 4 の月の番号
 nonisolated let recapHighlightMonthHeroElementID = "highlightMonth"
-/// 振り返りの動く要素の id: ページ 6 の 12 選の枚数の数字
+/// 振り返りの動く要素の id: ページ 5 の 12 選の枚数の数字
 nonisolated let recapYearHighlightCountHeroElementID = "yearHighlightCount"
 
 /// 賞の札の角の丸み (画面の幅を 1 とした割合)。18: モックの賞の札の border-radius
@@ -12,7 +12,7 @@ nonisolated let recapAwardCardCornerRadius = 18 / recapMockScreenWidth
 /// 写真の角の丸み (画面の幅を 1 とした割合)。14: モックの写真の場所の border-radius
 nonisolated let recapPhotoCornerRadius = 14 / recapMockScreenWidth
 
-/// 振り返りのページ 5 の 1 か月分。month 月の月ごとのハイライト (highlights。点数の高い順) の写真と、いちばん点数の高い 1 枚の賞の名前と講評を見せる。
+/// 振り返りのページ 4 の 1 か月分。month 月の月ごとのハイライト (highlights。点数の高い順) の写真と、いちばん点数の高い 1 枚の賞の名前と講評を見せる。
 /// 評価のある月ごとに 1 ページ出す (documents/DIRECTION.md「決めたこと」2026-12-06 の月ごとのハイライトのページの行)。見た目はモックの「05 月ごとのハイライト」
 nonisolated struct MonthlyHighlightPage: RecapPage {
     /// 振り返る年
@@ -157,7 +157,7 @@ nonisolated let recapAwardTextMinimumScale: CGFloat = 0.4
     .frame(width: MonthlyHighlightPage.awardTextArea(size: size).width, alignment: .leading)
 }
 
-/// 振り返りのページ 6。year 年の 1 年のハイライト (12 選。highlights の並びのまま) を正方形の格子に並べる。入れ物がページの下に「写真を入れ替える」のボタンを出し、
+/// 振り返りのページ 5。year 年の 1 年のハイライト (12 選。highlights の並びのまま) を正方形の格子に並べる。入れ物がページの下に「写真を入れ替える」のボタンを出し、
 /// 写真の枠のタップでその枠の写真を選び直すシートを開く。見た目はモックの「06 1 年のハイライト」
 nonisolated struct YearHighlightsPage: RecapPage {
     /// 振り返る年
@@ -277,7 +277,7 @@ nonisolated func yearHighlightSlotIndex(location: CGPoint, count: Int, size: CGS
     }
 }
 
-/// 振り返りのページ 7。year 年の 1 年のハイライト (highlights) を 1 枚に並べ、写真の枚数 (photoCount)・いちばん撮った月 (busiestMonth) と、1 年のひとこと (yearComment) を添える。
+/// 振り返りのページ 6。year 年の 1 年のハイライト (highlights) を 1 枚に並べ、写真の枚数 (photoCount)・いちばん撮った月 (busiestMonth) と、1 年のひとこと (yearComment) を添える。
 /// 見た目はモックの「07 1 年のまとめ」
 nonisolated struct YearSummaryPage: RecapPage {
     /// 振り返る年
@@ -446,7 +446,7 @@ nonisolated struct YearSummaryPage: RecapPage {
     }
 }
 
-/// 振り返りのページ 8。最後のページで、まとめの画像の形 (RecapShareLayout) を選んで共有する。形を横に送って選ぶ一覧、共有するものに行った場所と一緒に写った人を入れるかの切り替え、共有するボタンは、入れ物 (RecapPlayerView) がページの絵の上に重ねる。
+/// 振り返りのページ 7。最後のページで、まとめの画像の形 (RecapShareLayout) を選んで共有する。形を横に送って選ぶ一覧、共有するものに行った場所を入れるかの切り替え、共有するボタンは、入れ物 (RecapPlayerView) がページの絵の上に重ねる。
 /// ページの絵は、見出しと、形を見せる場所 (previewFrame) に置いた最初の形 (firstLayout) の画像。自動では先へ進まない (入れ物の時計が最後のページで止まるため)。
 /// 共有する画像には 1 年のひとことを入れない (owner の指定。https://github.com/bannzai/syashin-de-furikaeru/issues/88 )。見た目は documents/design/2026-12-12-share/ の案 A
 nonisolated struct ShareSummaryPage: RecapPage {
@@ -512,9 +512,9 @@ nonisolated struct ShareSummaryPage: RecapPage {
         "Share"
     }
 
-    /// 共有するものに行った場所と一緒に写った人を入れるかの切り替えと、選んだ形の画像を共有するボタンと、振り返りの動画を共有するボタンを出す
+    /// 共有するものに行った場所を入れるかの切り替えと、選んだ形の画像を共有するボタンと、振り返りの動画を共有するボタンを出す
     var actions: [RecapPageAction] {
-        [.toggleSharedPlacesAndPeople, .shareSummaryImage, .shareVideo]
+        [.toggleSharedPlaces, .shareSummaryImage, .shareVideo]
     }
 
     /// 動く要素は無い (形の画像は入れ物が重ねる一覧で入れ替わるため、ページの間で形を変えて動かす要素を置かない)
@@ -522,7 +522,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
         []
     }
 
-    /// 上の見出しと、形を見せる場所に置いた最初の形 (firstLayout) の札。札は、共有するものに行った場所と一緒に写った人を入れない側 (切り替えの初めの側) で描く
+    /// 上の見出しと、形を見せる場所に置いた最初の形 (firstLayout) の札。札は、共有するものに行った場所を入れない側 (切り替えの初めの側) で描く
     @MainActor func content(size: CGSize, elapsedSeconds: Double, tuning: RecapTuning) -> AnyView {
         AnyView(
             ZStack(alignment: .topLeading) {
@@ -537,7 +537,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
                     // 幅は左右の余白を除いた幅。0.12〜0.18: 上のページの名前の行の下の 1 行。0.11 では名前の行との間が約 3 ポイントに詰まった (Carbon の見た目の再レビューの指摘)
                     .frame(width: size.width * recapPageContentWidth, height: size.height * 0.06, alignment: .leading)
                     .offset(x: size.width * recapPageSideInset, y: size.height * 0.12)
-                recapSharePreviewCard(layout: Self.firstLayout, page: self, includesPlacesAndPeople: false, screenSize: size)
+                recapSharePreviewCard(layout: Self.firstLayout, page: self, includesPlaces: false, screenSize: size)
                     .modifier(RecapShareArrivalMotion(elapsedSeconds: elapsedSeconds, motionSeconds: recapMotionFinishedSeconds(tuning: tuning)))
                     .frame(width: Self.previewFrame.width * size.width, height: Self.previewFrame.height * size.height)
                     .offset(x: Self.previewFrame.minX * size.width, y: Self.previewFrame.minY * size.height)
@@ -587,8 +587,8 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
 /// ページの絵 (ShareSummaryPage) と、入れ物が重ねる形の一覧 (RecapShareLayoutPicker) が同じ見た目で描く。
 /// 黒い縁と、ぼかさない黒い影を付ける。縁と影が無いと、札がページの橙にぽつんと浮いて見えたため (Carbon の見た目のレビューの指摘)。
 /// 縁の内側には四方に同じ太さの白いふちを挟み、形の画像はふちの内側に置く。黒い地の形 (grid・poster・numbers) では、ふちが無いと黒い縁と影が札に溶けるため (Carbon の見た目の再レビューの指摘)。共有する画像には縁・ふち・影を入れない。
-/// 形の画像は、共有する画像と同じく includesPlacesAndPeople で行った場所を入れるかを決めて描く (見せた絵と共有される絵を同じにするため)
-@MainActor func recapSharePreviewCard(layout: RecapShareLayout, page: ShareSummaryPage, includesPlacesAndPeople: Bool, screenSize: CGSize) -> some View {
+/// 形の画像は、共有する画像と同じく includesPlaces で行った場所を入れるかを決めて描く (見せた絵と共有される絵を同じにするため)
+@MainActor func recapSharePreviewCard(layout: RecapShareLayout, page: ShareSummaryPage, includesPlaces: Bool, screenSize: CGSize) -> some View {
     let cornerRadius = recapScaled(mockPoints: recapSharePreviewCornerRadius, size: screenSize)
     let cardSize = recapSharePreviewCardSize(layout: layout, screenSize: screenSize)
     let shadowOffset = CGSize(
@@ -598,7 +598,7 @@ nonisolated func recapSharePreviewCardSize(layout: RecapShareLayout, screenSize:
     return recapShareLayoutView(
         layout: layout,
         page: page,
-        includesPlacesAndPeople: includesPlacesAndPeople,
+        includesPlaces: includesPlaces,
         size: recapSharePreviewImageSize(layout: layout, screenSize: screenSize)
     )
     .clipShape(RoundedRectangle(cornerRadius: max(cornerRadius - recapSharePreviewContentInset(screenSize: screenSize), 0)))
@@ -641,8 +641,8 @@ nonisolated func recapShareLayoutFittedSize(layout: RecapShareLayout, areaSize: 
     return CGSize(width: max(layout.aspectRatio.width * scale, 0), height: max(layout.aspectRatio.height * scale, 0))
 }
 
-/// PCC を使えず、ページ 5〜7 の代わりに出す振り返りのページ。理由 (reason) と、利用者が次にすることを伝える。
-/// モックに無いページのため、モックの色と書体で、ページ 5 (月ごとのハイライト) と同じ黒の背景にする
+/// PCC を使えず、ページ 4〜6 の代わりに出す振り返りのページ。理由 (reason) と、利用者が次にすることを伝える。
+/// モックに無いページのため、モックの色と書体で、ページ 4 (月ごとのハイライト) と同じ黒の背景にする
 nonisolated struct RecapUnavailablePage: RecapPage {
     /// PCC を使えない理由
     let reason: RecapUnavailableReason
@@ -671,7 +671,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
         [
             RecapHeroElement(
                 id: recapPanelHeroElementID,
-                // ページ 5 の賞の札と同じ丸み
+                // ページ 4 の賞の札と同じ丸み
                 kind: .roundedRectangle(cornerRadius: recapAwardCardCornerRadius),
                 frame: Self.panelFrame,
                 color: .lavender
@@ -686,7 +686,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
             ZStack(alignment: .topLeading) {
                 // ja: ハイライトを出せません
                 Text("Highlights aren't available")
-                    // 30: ページ 7 の見出しと同じ大きさ
+                    // 30: ページ 6 の見出しと同じ大きさ
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 30, size: size)))
                     .foregroundStyle(foregroundColor.color)
                     .lineLimit(2)
@@ -697,7 +697,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
                 // 12: 理由の文と次にすることの文を別のまとまりに見せる間隔の見当
                 VStack(alignment: .leading, spacing: recapScaled(mockPoints: 12, size: size)) {
                     Text(texts.reason)
-                        // 20: ページ 5 の賞の名前と同じ大きさ
+                        // 20: ページ 4 の賞の名前と同じ大きさ
                         .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 20, size: size)))
                         .accessibilityIdentifier("recap_unavailable_reason")
                     Text(texts.nextStep)
@@ -706,7 +706,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
                         .accessibilityIdentifier("recap_unavailable_next_step")
                 }
                 .foregroundStyle(RecapColor.ink.color)
-                // 18: ページ 5 の札の左右の余白
+                // 18: ページ 4 の札の左右の余白
                 .padding(recapScaled(mockPoints: 18, size: size))
                 .frame(width: Self.panelFrame.width * size.width, height: Self.panelFrame.height * size.height, alignment: .topLeading)
                 .offset(x: Self.panelFrame.minX * size.width, y: Self.panelFrame.minY * size.height)
@@ -735,7 +735,7 @@ nonisolated struct RecapUnavailablePage: RecapPage {
     .offset(x: unitFrame.minX * size.width, y: unitFrame.minY * size.height)
 }
 
-/// ページ 5 で月ごとのハイライト count 枚の写真を置く場所 (画面の幅と高さを 1 とした割合)。count 個を返す。
+/// ページ 4 で月ごとのハイライト count 枚の写真を置く場所 (画面の幅と高さを 1 とした割合)。count 個を返す。
 /// 5 枚までは、モックのページ 5 の 6 列の格子 (上の段は高さ 1.4、下の段は高さ 1 の割合、間は 8 ポイント) のとおり、
 /// 1 枚目 (いちばん点数の高い写真) を左上に 4 列分、2 枚目を右に 2 列分、3〜5 枚目を下の段に 2 列分ずつ並べる。
 /// 格子の範囲は、月の番号の下 (画面の高さの 26%) から賞の札の上 (81%) まで。値は幅 402・高さ 874 の画面 (iPhone 17) でモックの間隔になるように決めた。

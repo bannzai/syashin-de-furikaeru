@@ -26,10 +26,10 @@ private func recapScreenshotStartDate(pageIndex: Int, now: Date, tuning: RecapTu
 /// 書き出し先は一時フォルダの recap-screenshots/<アプリの画面の言語>。CI (ci-test.yml) が日本語と英語でこのテストを流して artifact に上げる
 @MainActor
 struct RecapScreenshotTests {
-    /// 3,482 枚の見本の振り返りの 7 つのページ (撮った枚数・月ごと・行った場所・一緒に写った人・月のハイライト・殿堂入り・最後の共有のページ) を、
+    /// 3,482 枚の見本の振り返りの 6 つのページ (撮った枚数・月ごと・行った場所・月のハイライト・殿堂入り・最後の共有のページ) を、
     /// 動きが終わった時の振り返りの画面にして、window の大きさの 3 倍のピクセルの不透明な PNG に書き出す。
     /// CI の simulator (iPhone 17、402 × 874 ポイント) では 1206 × 2622 ピクセルで、App Store の「iPhone with Dynamic Island (medium display)」の大きさ。
-    /// 画面が 402 × 874 ポイントでない simulator (make test で選んだほかの機種) では流さない。CI は撮った PNG が言語ごとに 7 枚あることを確かめ、流れなかった時に落ちる
+    /// 画面が 402 × 874 ポイントでない simulator (make test で選んだほかの機種) では流さない。CI は撮った PNG が言語ごとに 6 枚あることを確かめ、流れなかった時に落ちる
     @Test(
         .enabled("App Store の決まりの大きさ (1206 × 2622) で撮れる、画面が 402 × 874 ポイントの simulator だけで撮る") {
             await MainActor.run {
@@ -70,27 +70,27 @@ struct RecapScreenshotTests {
         // unknown: -testLanguage を付けずに流した時も書き出しを止めず、置き直す時に ja・en のフォルダと見分けられる名前にするため
         let directory = FileManager.default.temporaryDirectory.appending(path: "recap-screenshots/\(Bundle.main.preferredLocalizations.first ?? "unknown")")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        // ページの並び (RecapPageSnapshotTests の数え方): 0 撮った枚数・1 月ごと・2 行った場所・3 一緒に写った人・4〜15 月ごとのハイライト・16 12 選・17 まとめ・18 共有
-        #expect(pages.count == 19)
-        // 11: 8 月のハイライト (見本でいちばん写真の多い月)。紹介ページの絵の頃から同じページを撮っている
+        // ページの並び (RecapPageSnapshotTests の数え方): 0 撮った枚数・1 月ごと・2 行った場所・3〜14 月ごとのハイライト・15 12 選・16 まとめ・17 共有
+        #expect(pages.count == 18)
+        // 10: 8 月のハイライト (見本でいちばん写真の多い月)。紹介ページの絵の頃から同じページを撮っている
         var pngDataList: [Data] = []
-        for screen in [("01-photo-count", 0), ("02-monthly", 1), ("03-places", 2), ("04-people", 3), ("05-highlight", 11), ("06-hall-of-fame", 16), ("07-share", 18)] as [(name: String, pageIndex: Int)] {
+        for screen in [("01-photo-count", 0), ("02-monthly", 1), ("03-places", 2), ("04-highlight", 10), ("05-hall-of-fame", 15), ("06-share", 17)] as [(name: String, pageIndex: Int)] {
             let image = try await recapPlayerScreenshot(pages: pages, pageIndex: screen.pageIndex)
             #expect(image.size.width * image.scale == 1206 && image.size.height * image.scale == 2622, "CI の simulator を iPhone 17 から変えた時は、App Store の決まりの大きさに合うかを確かめ直す")
             let pngData = try #require(image.pngData())
             pngDataList.append(pngData)
             try pngData.write(to: directory.appending(path: "\(screen.name).png"), options: .atomic)
         }
-        // 7 枚がどれも別の画面であること。見せ始めた時刻が振り返りの画面に届かないと、7 枚とも最初のページになる
-        #expect(Set(pngDataList).count == 7)
+        // 6 枚がどれも別の画面であること。見せ始めた時刻が振り返りの画面に届かないと、6 枚とも最初のページになる
+        #expect(Set(pngDataList).count == 6)
     }
 
     /// 撮るページの番号ごとに、recapScreenshotStartDate から見せ始めた時計が、撮る時刻にそのページの動きが終わった時点を指すこと
-    @Test(arguments: [0, 1, 11, 18])
+    @Test(arguments: [0, 1, 10, 17])
     func screenshotStartDateShowsPageAfterMotion(pageIndex: Int) {
         let tuning = RecapTuning.standard
         let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
-        let position = RecapPlaybackClock(pageCount: 19, startDate: recapScreenshotStartDate(pageIndex: pageIndex, now: now, tuning: tuning))
+        let position = RecapPlaybackClock(pageCount: 18, startDate: recapScreenshotStartDate(pageIndex: pageIndex, now: now, tuning: tuning))
             .position(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
         #expect(position.pageIndex == pageIndex)
         #expect(abs(position.elapsedSeconds - recapMotionFinishedSeconds(tuning: tuning)) < 0.000_1)

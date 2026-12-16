@@ -64,7 +64,7 @@ struct RecapOpeningMeasurementTests {
     /// PCC を呼ばない時は、PCC を「使える」と判定し、評価と 1 年のひとことに見本を返す。保存先は測るための保存先で、本物の評価の保存先ではない
     @Test(arguments: [true, false])
     func skippingPCCReturnsSampleEvaluations(usesPhotoLibrary: Bool) async throws {
-        let sources = recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true, generation: generation, timingRecorder: RecapTimingRecorder())
+        let sources = recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: true, generation: generation)
         let image = try #require(
             CGContext(
                 data: nil,
@@ -89,47 +89,27 @@ struct RecapOpeningMeasurementTests {
         #expect(await sources.store.directory != YearEvaluationsStore.applicationSupport().directory)
     }
 
-    /// 中身を見た結果と見つけた顔の置き場は、同じ番号では同じものを使い回し、「測った評価を消す」で番号が変わったら新しくする (前の測定で求めた結果を使わず、中身を見る段と顔を調べる段から測り直すため)
+    /// 中身を見た結果の置き場は、同じ番号では同じものを使い回し、「測った評価を消す」で番号が変わったら新しくする (前の測定で求めた結果を使わず、中身を見る段から測り直すため)
     @Test func memoriesAreRenewedWhenGenerationChanges() async throws {
         let memories = recapOpeningMeasurementMemories(generation: generation)
         _ = try await memories.photoContentAnalyses.value(assetLocalIdentifier: "p0", longEdgePixels: 512) { _, _ in
             PhotoContentAnalysis(overallScore: 1, isUtility: false, featurePrint: [1])
         }
-        await memories.faces.prepare(photos: [measuredPhoto], version: currentPhotoFacesVersion)
-        _ = try await memories.faces.faces(assetLocalIdentifier: "p0") { _ in [] }
-        #expect(isSameMemories(memories: recapOpeningMeasurementMemories(generation: generation), otherMemories: memories))
+        #expect(recapOpeningMeasurementMemories(generation: generation).photoContentAnalyses === memories.photoContentAnalyses)
         let renewed = recapOpeningMeasurementMemories(generation: generation + 1)
         #expect(renewed.photoContentAnalyses !== memories.photoContentAnalyses)
-        #expect(renewed.faces !== memories.faces)
         let analysisLoads = Mutex(0)
         _ = try await renewed.photoContentAnalyses.value(assetLocalIdentifier: "p0", longEdgePixels: 512) { _, _ in
             analysisLoads.withLock { $0 += 1 }
             return PhotoContentAnalysis(overallScore: 2, isUtility: false, featurePrint: [2])
         }
         #expect(analysisLoads.withLock { $0 } == 1)
-        let faceLoads = Mutex(0)
-        await renewed.faces.prepare(photos: [measuredPhoto], version: currentPhotoFacesVersion)
-        _ = try await renewed.faces.faces(assetLocalIdentifier: "p0") { _ in
-            faceLoads.withLock { $0 += 1 }
-            return []
-        }
-        #expect(faceLoads.withLock { $0 } == 1)
-    }
-
-    /// 置き場の組に覚えさせる写真 p0
-    private nonisolated var measuredPhoto: LibraryPhoto {
-        LibraryPhoto(localIdentifier: "p0", creationDate: Date(timeIntervalSince1970: 0), isFavorite: false, isScreenshot: false)
-    }
-
-    /// memories と otherMemories が、中身を見た結果と見つけた顔のどちらも同じ置き場を指しているか
-    private nonisolated func isSameMemories(memories: RecapOpeningMeasurementMemories, otherMemories: RecapOpeningMeasurementMemories) -> Bool {
-        memories.photoContentAnalyses === otherMemories.photoContentAnalyses && memories.faces === otherMemories.faces
     }
 
     /// 消す前の番号 (今より古い番号) で頼まれた時は、今の置き場の組を入れ替えず、今の組とも違う組を返す (消す前に始めた処理が、測り直した回の置き場を作り直さないため)
     @Test func olderGenerationDoesNotReplaceCurrentMemories() {
         let current = recapOpeningMeasurementMemories(generation: generation + 1)
-        #expect(recapOpeningMeasurementMemories(generation: generation).faces !== current.faces)
-        #expect(isSameMemories(memories: recapOpeningMeasurementMemories(generation: generation + 1), otherMemories: current))
+        #expect(recapOpeningMeasurementMemories(generation: generation).photoContentAnalyses !== current.photoContentAnalyses)
+        #expect(recapOpeningMeasurementMemories(generation: generation + 1).photoContentAnalyses === current.photoContentAnalyses)
     }
 }

@@ -54,8 +54,8 @@ nonisolated enum RecapPageAction: Hashable, Sendable {
     case shareSummaryImage
     /// 最後のページより前のページが移り変わる動画を共有する
     case shareVideo
-    /// 最後のページで、共有する動画とまとめの画像に、行った場所と一緒に写った人を入れるかを切り替える
-    case toggleSharedPlacesAndPeople
+    /// 最後のページで、共有する動画とまとめの画像に、行った場所を入れるかを切り替える
+    case toggleSharedPlaces
 }
 
 /// 振り返りで使う色 (sRGB の赤・緑・青をそれぞれ 0〜1 で表す)。切り替わりの途中の色を計算するために、SwiftUI の Color ではなく成分で持つ
