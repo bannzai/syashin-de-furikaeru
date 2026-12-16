@@ -93,6 +93,8 @@ struct RecapScreenshotTests {
         let position = RecapPlaybackClock(pageCount: 18, startDate: recapScreenshotStartDate(pageIndex: pageIndex, now: now, tuning: tuning))
             .position(now: now, pageDurationSeconds: tuning.pageDurationSeconds)
         #expect(position.pageIndex == pageIndex)
+        // 0.000_1 秒: Date を引き戻す計算の浮動小数点の誤差 (1_000_000 秒の Double で 1e-10 秒ほど) は通し、
+        // 画面の 1 コマ (120 Hz で約 0.008 秒) より十分小さいため、この差で撮る絵が動きの途中のコマにずれることはない
         #expect(abs(position.elapsedSeconds - recapMotionFinishedSeconds(tuning: tuning)) < 0.000_1)
     }
 
@@ -109,6 +111,7 @@ struct RecapScreenshotTests {
         window.rootViewController = UIHostingController(
             rootView: RecapPlayerView(
                 pages: pages,
+                // 2026: pages を作る sampleRecapPages (RecapPageSnapshotTests) が見本の写真を並べた年。画面の上の「Photo Recap <年>」をページの年と揃える
                 year: 2026,
                 tuning: tuning,
                 musicPlayer: SilentRecapMusicPlayer(),
