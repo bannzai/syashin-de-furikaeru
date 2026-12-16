@@ -13,9 +13,6 @@ nonisolated struct LibraryPhoto: Equatable, Sendable {
     /// 写真に記録された位置。位置情報の無い写真は nil。
     /// 位置を使うのは行った場所のページだけのため、ほかの処理のテストと見本で書かずに済むよう var にして memberwise initializer の既定を nil にしている
     var location: PhotoCoordinate?
-    /// 写真を最後に変えた日時 (PHAsset.modificationDate)。写真ライブラリが持っていない時は nil。
-    /// 保存した顔の結果が今の写真のものかを見分けるためだけに使い、ほかの処理のテストと見本で書かずに済むよう var にして memberwise initializer の既定を nil にしている
-    var modificationDate: Date?
 }
 
 /// 写真 1 枚の中身を端末の中で見た結果 (Vision の写りの点と画像の特徴の数値)。候補を選ぶ時にだけ使い、端末に保存せず端末の外へ送らない

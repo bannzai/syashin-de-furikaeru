@@ -83,7 +83,7 @@ struct RecapTimingTests {
         #expect(recorder.snapshot.waitingPhotoSeconds.isEmpty)
     }
 
-    /// start の前の measure (顔を調べる処理でない段) と markOpened は記録しない
+    /// start の前の measure と markOpened は記録しない
     @Test func ignoresBeforeStart() async {
         let recorder = RecapTimingRecorder()
         await recorder.measure(stage: .places) {}
@@ -116,18 +116,5 @@ struct RecapTimingTests {
         await recorder.measure(stage: .pagePhotos) { recorder.start() }
         await recorder.measure(stage: .places) {}
         #expect(recorder.snapshot.intervals.map(\.stage) == [.places])
-    }
-
-    /// 顔を調べる処理の段は、start の前に始めた処理も、処理の途中で start を呼び直した処理も faceScanIntervals に残し (押す前から顔を調べるため)、snapshot には入れない。
-    /// 起点は記録先を作った時刻で、start を呼んでも消えない
-    @Test func keepsFaceScanStagesAcrossStart() async {
-        let recorder = RecapTimingRecorder()
-        await recorder.measure(stage: .faceImage) {}
-        await recorder.measure(stage: .people) { recorder.start() }
-        await recorder.measure(stage: .faceFeatures) {}
-        recorder.start()
-        #expect(recorder.faceScanIntervals.map(\.stage) == [.faceImage, .people, .faceFeatures])
-        #expect(recorder.faceScanIntervals.allSatisfy { $0.startSeconds >= 0 && $0.endSeconds >= $0.startSeconds })
-        #expect(recorder.snapshot.intervals.isEmpty)
     }
 }

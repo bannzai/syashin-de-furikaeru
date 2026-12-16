@@ -134,7 +134,7 @@ struct RecapTouchTargetTests {
     }
 
     /// 最後のページの切り替えの行は、その行で触れて離した時に切り替えの操作を返し、行の外 (下の共有のボタン) で離した時はどちらの操作もしない
-    @Test func placesAndPeopleToggleOnLastPage() {
+    @Test func placesToggleOnLastPage() {
         let target = { (startY: CGFloat, endY: CGFloat) in
             recapTouchTarget(
                 page: ShareSummaryPage(year: 2026, photoCount: 0, monthlyCounts: Array(repeating: 0, count: 12), placeCount: 0, highlights: [], photoImages: [:]),
@@ -143,14 +143,14 @@ struct RecapTouchTargetTests {
                 size: size,
                 pressedSeconds: 0.1,
                 actionFrames: [
-                    .toggleSharedPlacesAndPeople: CGRect(x: 22, y: 724, width: 358, height: 44),
+                    .toggleSharedPlaces: CGRect(x: 22, y: 724, width: 358, height: 44),
                     .shareSummaryImage: CGRect(x: 22, y: 772, width: 174, height: 52),
                     .shareVideo: CGRect(x: 206, y: 772, width: 174, height: 52),
                 ],
                 contentOpacity: 1
             )
         }
-        #expect(target(740, 740) == .pageAction(.toggleSharedPlacesAndPeople))
+        #expect(target(740, 740) == .pageAction(.toggleSharedPlaces))
         #expect(target(790, 790) == .pageAction(.shareSummaryImage))
         #expect(target(740, 790) == .page(.none))
     }

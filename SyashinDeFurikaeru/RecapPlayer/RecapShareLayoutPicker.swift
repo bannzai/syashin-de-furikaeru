@@ -15,8 +15,8 @@ nonisolated func recapShareSwipeAppearance(distance: Double, reducesMotion: Bool
 struct RecapShareLayoutPicker: View {
     /// 画像にする最後のページ
     let page: ShareSummaryPage
-    /// 共有するものに行った場所と一緒に写った人を入れるか (最後のページの切り替え)。形の画像は、共有する画像と同じくこの値で描く
-    let includesPlacesAndPeople: Bool
+    /// 共有するものに行った場所を入れるか (最後のページの切り替え)。形の画像は、共有する画像と同じくこの値で描く
+    let includesPlaces: Bool
     /// 画面の大きさ (ページの絵と同じ、安全な領域を含む大きさ)
     let screenSize: CGSize
     /// 最後のページに着いてからの秒数。着いた時の動きが終わった後は motionSeconds のまま変えずに渡す (毎コマ変わる値を渡すと、動きが終わった後も 9 つの形の一覧を描き直し続けるため)
@@ -42,7 +42,7 @@ struct RecapShareLayoutPicker: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(RecapShareLayout.allCases) { layout in
-                        recapSharePreviewCard(layout: layout, page: page, includesPlacesAndPeople: includesPlacesAndPeople, screenSize: screenSize)
+                        recapSharePreviewCard(layout: layout, page: page, includesPlaces: includesPlaces, screenSize: screenSize)
                             .frame(width: area.width, height: area.height)
                             .frame(width: screenSize.width)
                             .visualEffect { [reducesMotion = reducesMotion, screenWidth = screenSize.width] content, proxy in

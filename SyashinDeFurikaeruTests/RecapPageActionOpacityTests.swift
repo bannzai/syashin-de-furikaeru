@@ -3,11 +3,11 @@ import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// まとめのページ (ページ 7)
+/// まとめのページ (ページ 6)
 private let summaryPage = YearSummaryPage(year: 2026, photoCount: 1_234, busiestMonth: 8, highlights: [], photoImages: [:], yearComment: nil)
-/// 共有のページ (ページ 8)。「画像を共有」と「動画を共有」のボタンを出す
+/// 共有のページ (ページ 7)。「画像を共有」と「動画を共有」のボタンを出す
 private let sharePage = ShareSummaryPage(year: 2026, photoCount: 1_234, monthlyCounts: Array(repeating: 0, count: 12), placeCount: 0, highlights: [], photoImages: [:])
-/// 12 選のページ (ページ 6)。「写真を入れ替える」のボタンを出す
+/// 12 選のページ (ページ 5)。「写真を入れ替える」のボタンを出す
 private let yearHighlightsPage = YearHighlightsPage(year: 2026, highlights: [], monthlyEvaluations: [], calendar: tokyoCalendar, photoImages: [:])
 
 /// 切り替わりの秒数が 1 秒の調整する値

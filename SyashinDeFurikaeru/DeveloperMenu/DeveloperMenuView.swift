@@ -94,16 +94,6 @@ struct DeveloperMenuView: View {
                 numberField(titleKey: "Map frame maximum span (°)", value: $tuning.placesMapMaximumSpanDegrees, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_places_map_maximum_span_degrees", minimum: 0)
                 // ja: 地図の 1 つの枠の範囲の下限 (度)
                 numberField(titleKey: "Map frame minimum span (°)", value: $tuning.placesMapMinimumSpanDegrees, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_places_map_minimum_span_degrees", minimum: recapMapSmallestSpanDegrees)
-                // ja: 人のページに出す人数
-                numberField(titleKey: "People on the page", value: $tuning.peopleCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_people_count", minimum: 1)
-                // ja: 人として数える最少の枚数
-                numberField(titleKey: "Minimum photos per person", value: $tuning.minimumPersonPhotoCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_minimum_person_photo_count", minimum: 1)
-                // ja: 顔を調べる写真の上限
-                numberField(titleKey: "Photos to scan for faces", value: $tuning.facePhotoLimit, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_face_photo_limit", minimum: 0)
-                // ja: 束ねる顔の最小の大きさ (px)
-                numberField(titleKey: "Minimum face size (px)", value: $tuning.minimumFaceSidePixels, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_minimum_face_side_pixels", minimum: 0)
-                // ja: 同じ人とみなす近さ (-1〜1)
-                numberField(titleKey: "Same face similarity (-1 to 1)", value: $tuning.sameFaceSimilarity, format: .number, keyboardType: .decimalPad, identifier: "debug_tuning_same_face_similarity", minimum: -1)
                 // ja: 書き出す幅 (px)
                 numberField(titleKey: "Export width (px)", value: $tuning.exportPixelWidth, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_export_pixel_width", minimum: 1)
                 // ja: 動画の縦 (px)

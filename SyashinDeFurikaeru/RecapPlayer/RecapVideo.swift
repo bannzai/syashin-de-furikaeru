@@ -86,10 +86,9 @@ private nonisolated let recapVideoAudioChannelCount = 2
 }
 
 /// 振り返りのページの並び recapPages のうち、動画に入れるページ。最後のページ (共有のボタンのページ) を除く。
-/// includesPlacesAndPeople が false の時は、行った場所のページ (地図と地名) と一緒に写った人のページ (顔の切り抜き) も除く (利用者が最後のページで入れると選んだ時だけ入れる。owner の決定。issue #133)。
-/// 顔を調べている途中の人のページも、入れる時は振り返りに出ているとおりに入れる
-nonisolated func recapVideoPages(recapPages: [any RecapPage], includesPlacesAndPeople: Bool) -> [any RecapPage] {
-    recapPages.dropLast().filter { includesPlacesAndPeople || !($0 is PlacesPage || $0 is PeoplePage) }
+/// includesPlaces が false の時は、行った場所のページ (地図と地名) も除く (利用者が最後のページで入れると選んだ時だけ入れる。owner の決定。issue #133)
+nonisolated func recapVideoPages(recapPages: [any RecapPage], includesPlaces: Bool) -> [any RecapPage] {
+    recapPages.dropLast().filter { includesPlaces || !($0 is PlacesPage) }
 }
 
 /// pages が順に移り変わる動画の長さ (秒)。1 ページの長さは、アプリの中で次のページへ進むまでの秒数と同じ

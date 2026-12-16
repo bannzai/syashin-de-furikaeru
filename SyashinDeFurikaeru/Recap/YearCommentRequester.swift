@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// 1 年のひとことを書かせる依頼を、同時に 1 回だけにする入れ物 (issue #28 の「やること」4 のページ 7)。
+/// 1 年のひとことを書かせる依頼を、同時に 1 回だけにする入れ物 (issue #28 の「やること」4 のページ 6)。
 /// 振り返りの画面が 1 つ持ち、振り返りを開いた時と 12 選を入れ替えた時に requestIfNeeded を呼ぶ。書かせている間かどうかを画面に出すため Observable にする
 @Observable
 @MainActor

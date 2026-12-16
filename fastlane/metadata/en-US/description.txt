@@ -3,7 +3,6 @@ Photo Recap turns the photos you took this year into a set of bold animated page
 - What it does
 ・Shows how many photos you took this year and month by month
 ・Retraces the places you took photos, month by month, with a map and place names
-・Lines up the faces of the people who showed up most in your photos
 ・Picks monthly highlights and your top 12 of the year automatically
 ・Gives each photo an award name and a short review
 ・Lets you swap photos in your top 12
@@ -15,9 +14,8 @@ Photo Recap turns the photos you took this year into a set of bold animated page
 ・Outside your iPhone, only Apple's Private Cloud Compute reads your photos
 ・Only the candidate photos are sent (a few per month)
 ・To show place names, only locations rounded to about 1 km are sent to Apple's map service
-・Faces of the people you were with are grouped on your iPhone only, and are never given names
 ・There is no developer server. Reviews are stored on your device
-・The image and video you share leave out the places you went and the people you were with, unless you choose to include them
+・The image and video you share leave out the places you went, unless you choose to include them
 ・No account and no ads
 
 - Supported devices

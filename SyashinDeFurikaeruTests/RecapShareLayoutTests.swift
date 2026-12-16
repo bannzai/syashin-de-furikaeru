@@ -125,7 +125,7 @@ struct RecapShareLayoutTests {
         // 270: 1080 の 4 分の 1。描く画素を減らしてテストの時間を抑え、形の中の位置の計算は同じに通る
         tuning.exportPixelWidth = 270
         for layout in RecapShareLayout.allCases {
-            let image = try #require(renderRecapShareImage(layout: layout, page: sharePage(highlightCount: highlightCount), includesPlacesAndPeople: true, tuning: tuning))
+            let image = try #require(renderRecapShareImage(layout: layout, page: sharePage(highlightCount: highlightCount), includesPlaces: true, tuning: tuning))
             let expected = recapShareImagePixelSize(layout: layout, tuning: tuning)
             #expect((image.width, image.height) == (expected.width, expected.height), "\(layout)")
             let samples = (1...9).flatMap { row in (1...9).map { column in (column * image.width / 10, row * image.height / 10) } }.compactMap { rgbPixel(image: image, x: $0.0, y: $0.1) }
@@ -140,7 +140,7 @@ struct RecapShareLayoutTests {
         var tuning = RecapTuning.standard
         tuning.exportPixelWidth = 540
         // (270, 300): 横 1080 の画像の (540, 600) を 540 の画像に半分にした位置。いちばん上の 1 枚目の束 (中心 (540, 700)) の写真 (中心から上に 286 ピクセルの所から 472 ピクセル) の中
-        let pixel = try #require(rgbPixel(image: renderRecapShareImage(layout: .printPile, page: sharePage(highlightCount: 12), includesPlacesAndPeople: true, tuning: tuning), x: 270, y: 300))
+        let pixel = try #require(rgbPixel(image: renderRecapShareImage(layout: .printPile, page: sharePage(highlightCount: 12), includesPlaces: true, tuning: tuning), x: 270, y: 300))
         // 2: 色の空間の変換で 1 段ずれても同じ緑と見なす幅
         #expect(abs(Int(pixel.red) - 0x3E) <= 2 && abs(Int(pixel.green) - 0xE6) <= 2 && abs(Int(pixel.blue) - 0x51) <= 2)
     }
@@ -150,7 +150,7 @@ struct RecapShareLayoutTests {
         registerRecapFonts()
         var tuning = RecapTuning.standard
         tuning.exportPixelWidth = 270
-        #expect(renderRecapShareImage(layout: .numbers, page: sharePage(highlightCount: 0, monthlyCounts: Array(repeating: 0, count: 12)), includesPlacesAndPeople: true, tuning: tuning) != nil)
+        #expect(renderRecapShareImage(layout: .numbers, page: sharePage(highlightCount: 0, monthlyCounts: Array(repeating: 0, count: 12)), includesPlaces: true, tuning: tuning) != nil)
     }
 
     /// 形の名前に「AI」の言葉が入らない (共有する画像と最後のページに AI の言葉を出さない。issue #88)
@@ -171,9 +171,9 @@ struct RecapShareLayoutTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var tuning = RecapTuning.standard
         tuning.exportPixelWidth = 60
-        _ = try writeRecapShareImage(layout: .grid, page: sharePage(highlightCount: 3), includesPlacesAndPeople: true, tuning: tuning, directory: directory, fileName: "share.png")
+        _ = try writeRecapShareImage(layout: .grid, page: sharePage(highlightCount: 3), includesPlaces: true, tuning: tuning, directory: directory, fileName: "share.png")
         // #require の中に #require を書くとマクロの展開が入れ子になりビルドできないため、画像のファイルを先に開く
-        let source = try #require(CGImageSourceCreateWithURL(writeRecapShareImage(layout: .film, page: sharePage(highlightCount: 3), includesPlacesAndPeople: true, tuning: tuning, directory: directory, fileName: "share.png") as CFURL, nil))
+        let source = try #require(CGImageSourceCreateWithURL(writeRecapShareImage(layout: .film, page: sharePage(highlightCount: 3), includesPlaces: true, tuning: tuning, directory: directory, fileName: "share.png") as CFURL, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect((image.width, image.height) == (60, 107))
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()) == ["share.png"])
@@ -216,7 +216,7 @@ struct RecapShareLayoutTests {
         registerRecapFonts()
         var tuning = RecapTuning.standard
         tuning.exportPixelWidth = 270
-        let image = try #require(renderRecapShareImage(layout: layout, page: sharePage(highlightCount: 12), includesPlacesAndPeople: true, tuning: tuning))
+        let image = try #require(renderRecapShareImage(layout: layout, page: sharePage(highlightCount: 12), includesPlaces: true, tuning: tuning))
         for (x, y) in [(2, 2), (image.width - 3, 2), (2, image.height - 3), (image.width - 3, image.height - 3)] {
             let pixel = try #require(rgbPixel(image: image, x: x, y: y))
             // 橙 (0xFF6A1F) と、赤・緑・青のどれかが 40 以上違う。40: 見て別の色と分かる差の見当
@@ -229,7 +229,7 @@ struct RecapShareLayoutTests {
         registerRecapFonts()
         var tuning = RecapTuning.standard
         tuning.exportPixelWidth = 270
-        let image = try #require(renderRecapShareImage(layout: .film, page: sharePage(highlightCount: 12, photoImage: numberedImage), includesPlacesAndPeople: true, tuning: tuning))
+        let image = try #require(renderRecapShareImage(layout: .film, page: sharePage(highlightCount: 12, photoImage: numberedImage), includesPlaces: true, tuning: tuning))
         var photoIndexes: [Int] = []
         for y in 0..<image.height {
             guard let photoIndex = numberedImageIndex(pixel: rgbPixel(image: image, x: image.width / 2, y: y)), photoIndexes.last != photoIndex else { continue }
@@ -243,7 +243,7 @@ struct RecapShareLayoutTests {
         registerRecapFonts()
         var tuning = RecapTuning.standard
         tuning.exportPixelWidth = 270
-        let image = try #require(renderRecapShareImage(layout: .bigYear, page: sharePage(highlightCount: 12, photoImage: numberedImage), includesPlacesAndPeople: true, tuning: tuning))
+        let image = try #require(renderRecapShareImage(layout: .bigYear, page: sharePage(highlightCount: 12, photoImage: numberedImage), includesPlaces: true, tuning: tuning))
         // 135・157: 横 1080 の画像で、左右の数字の間のまん中 (540) と、上下の段の間のまん中 (630) を 4 分の 1 にした位置
         for (photoIndex, area) in [(0..<135, 0..<157), (135..<270, 0..<157), (0..<135, 158..<310), (135..<270, 158..<310)].enumerated() {
             // 5: 数字の線 (太さ 20 ピクセル以上) を必ず通る間隔
@@ -487,10 +487,10 @@ struct YearHighlightSlotTests {
         #expect(yearHighlightSlotIndex(location: CGPoint(x: first.midX * size.width, y: first.midY * size.height), count: 0, size: size) == nil)
     }
 
-    /// 場所と人を入れるかの切り替えは、札の下の形の名前の行と上の端をそろえ、札に重ならない (iPhone 17 (402×874) と 390×844 の端末)。
+    /// 行った場所を入れるかの切り替えは、札の下の形の名前の行と上の端をそろえ、札に重ならない (iPhone 17 (402×874) と 390×844 の端末)。
     /// 共有のボタンに重ならないことは、simtunnel・余った Mac・この Mac の simulator の画面で確かめた (PR #134)
     @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 390, height: 844)])
-    func placesAndPeopleToggleSitsBesideLayoutName(size: CGSize) {
+    func placesToggleSitsBesideLayoutName(size: CGSize) {
         let toggle = ShareSummaryPage.toggleRowFrame(screenSize: size)
         #expect(toggle.minY == ShareSummaryPage.layoutNameRowMinY(screenSize: size))
         #expect(toggle.minY >= ShareSummaryPage.previewFrame.maxY * size.height)
@@ -499,10 +499,10 @@ struct YearHighlightSlotTests {
 
     /// numbers の形は、入れない側 (既定) では行った場所の数の札を置かず、12 選の枚数の札を下の段の幅いっぱいに広げる。入れる側では下の段に行った場所の数と 12 選の枚数の札を並べる
     @Test func numbersTilesLeaveOutPlaceCountUnlessIncluded() {
-        let excluded = recapShareNumbersTileFrames(includesPlacesAndPeople: false)
+        let excluded = recapShareNumbersTileFrames(includesPlaces: false)
         #expect(excluded.map(\.tile) == [.photoCount, .topMonth, .highlightCount])
         #expect(excluded.last?.frame == CGRect(x: 48, y: 1146, width: 984, height: 208))
-        let included = recapShareNumbersTileFrames(includesPlacesAndPeople: true)
+        let included = recapShareNumbersTileFrames(includesPlaces: true)
         #expect(included.map(\.tile) == [.photoCount, .topMonth, .placeCount, .highlightCount])
         #expect(included.first { $0.tile == .placeCount }?.frame == CGRect(x: 48, y: 1146, width: 484, height: 208))
     }
@@ -513,8 +513,8 @@ struct YearHighlightSlotTests {
         var tuning = RecapTuning.standard
         tuning.exportPixelWidth = 540
         // (230, 665): 横 1080 の画像の (460, 1330) を 540 の画像に半分にした位置。行った場所の数の札 (x 48〜532・y 1146〜1354) の中で、札の名前と値の文字が無く、角の丸み (28) にかからない右下のあたり
-        let pixel = { (includesPlacesAndPeople: Bool) in
-            rgbPixel(image: renderRecapShareImage(layout: .numbers, page: sharePage(highlightCount: 12), includesPlacesAndPeople: includesPlacesAndPeople, tuning: tuning), x: 230, y: 665)
+        let pixel = { (includesPlaces: Bool) in
+            rgbPixel(image: renderRecapShareImage(layout: .numbers, page: sharePage(highlightCount: 12), includesPlaces: includesPlaces, tuning: tuning), x: 230, y: 665)
         }
         // 0xFFD23E: RecapColor.yellow。0x19C2C2: RecapColor.teal。3: 色の空間の変換で数段ずれても同じ色と見なす幅
         let isColor = { (pixel: (red: UInt8, green: UInt8, blue: UInt8)?, hex: Int) in

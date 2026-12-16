@@ -59,16 +59,6 @@
         }
       }
     },
-    "10 people (more than shown)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "10 人 (出せる人数より多い)"
-          }
-        }
-      }
-    },
     "1 city only" : {
       "localizations" : {
         "ja" : {
@@ -99,16 +89,6 @@
         }
       }
     },
-    "6 people (mock)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モックの 6 人"
-          }
-        }
-      }
-    },
     "6 places (mock)" : {
       "localizations" : {
         "ja" : {
@@ -135,46 +115,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "動画を作れませんでした"
-          }
-        }
-      }
-    },
-    "Face features" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔の数値を求める"
-          }
-        }
-      }
-    },
-    "Face image" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔を調べる写真を読む"
-          }
-        }
-      }
-    },
-    "Face landmarks" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔と目鼻を見つける"
-          }
-        }
-      }
-    },
-    "Face scan: %lld / %lld photos, %@ s, %@ s per photo" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔を調べた写真: %1$lld / %2$lld 枚・%3$@ 秒・1 枚あたり %4$@ 秒"
           }
         }
       }
@@ -489,16 +429,6 @@
         }
       }
     },
-    "Check faces slowly" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔をゆっくり調べる"
-          }
-        }
-      }
-    },
     "Check your connection and try again" : {
       "localizations" : {
         "ja" : {
@@ -579,16 +509,6 @@
         }
       }
     },
-    "Couldn't check: %lld photos" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "調べられなかった写真: %lld 枚"
-          }
-        }
-      }
-    },
     "Couldn't connect to '%@'" : {
       "localizations" : {
         "ja" : {
@@ -605,16 +525,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "評価を削除できませんでした"
-          }
-        }
-      }
-    },
-    "Couldn't delete face data" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔の情報を削除できませんでした"
           }
         }
       }
@@ -689,52 +599,12 @@
         }
       }
     },
-    "Delete saved face data" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存した顔の情報を削除"
-          }
-        }
-      }
-    },
-    "Delete saved face data?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存した顔の情報を削除しますか"
-          }
-        }
-      }
-    },
-    "Deleted saved face data" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存した顔の情報を削除しました"
-          }
-        }
-      }
-    },
     "Deletes the awards and comments, your swapped top 12, and the year comment for %@ saved on this iPhone" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "この iPhone に保存した %@ 年の評価 (賞の名前と講評・入れ替えた 12 選・1 年のひとこと) を消します"
-          }
-        }
-      }
-    },
-    "Deletes the face data saved only on this iPhone to find the people in your photos (where faces are in each photo and the numbers used to tell faces apart). Face data is never sent off your iPhone and is not included in iCloud backups" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一緒に写った人を見つけるために、この iPhone の中にだけ保存した顔の情報 (写真ごとの顔の位置と、顔を見分けるための数値) を消します。顔の情報は iPhone の外へ送らず、iCloud のバックアップにも入れていません"
           }
         }
       }
@@ -795,26 +665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "書き出す幅 (px)"
-          }
-        }
-      }
-    },
-    "Face scan stages (seconds since this screen appeared)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔を調べる段 (この画面が出てからの秒数)"
-          }
-        }
-      }
-    },
-    "Faces in your photos will be checked again when you go back or the next time you open the app" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "戻った時か次にアプリを開いた時に、写真の顔をもう一度調べます"
           }
         }
       }
@@ -949,26 +799,6 @@
         }
       }
     },
-    "Minimum face size (px)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "束ねる顔の最小の大きさ (px)"
-          }
-        }
-      }
-    },
-    "Minimum photos per person" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "人として数える最少の枚数"
-          }
-        }
-      }
-    },
     "Month %lld: %@" : {
       "localizations" : {
         "ja" : {
@@ -1089,16 +919,6 @@
         }
       }
     },
-    "No people" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "誰も写っていない"
-          }
-        }
-      }
-    },
     "No photos from this year" : {
       "localizations" : {
         "ja" : {
@@ -1199,36 +1019,6 @@
         }
       }
     },
-    "People" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "人"
-          }
-        }
-      }
-    },
-    "People grouped: %lld (%@ photos)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "束ねた人: %1$lld 人 (写真 %2$@ 枚)"
-          }
-        }
-      }
-    },
-    "People on the page" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "人のページに出す人数"
-          }
-        }
-      }
-    },
     "Photo Recap" : {
       "localizations" : {
         "ja" : {
@@ -1319,16 +1109,6 @@
         }
       }
     },
-    "Photos to scan for faces" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔を調べる写真の上限"
-          }
-        }
-      }
-    },
     "Photos you took in %@" : {
       "localizations" : {
         "ja" : {
@@ -1349,22 +1129,22 @@
         }
       }
     },
-    "Add places & people" : {
+    "Add places" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "場所と人も入れる"
+            "value" : "場所も入れる"
           }
         }
       }
     },
-    "Include places and people" : {
+    "Include places" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "行った場所と一緒に写った人も入れる"
+            "value" : "行った場所も入れる"
           }
         }
       }
@@ -1599,32 +1379,12 @@
         }
       }
     },
-    "Same face similarity (-1 to 1)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同じ人とみなす近さ (-1〜1)"
-          }
-        }
-      }
-    },
     "Same place distance (km)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同じ場所とみなす距離 (km)"
-          }
-        }
-      }
-    },
-    "Sample people" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "見本の一緒に写った人"
           }
         }
       }
@@ -1955,16 +1715,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "待つ間の写真の速さの秒数"
-          }
-        }
-      }
-    },
-    "With these people" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この人たちと"
           }
         }
       }
@@ -2393,36 +2143,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "できた！"
-          }
-        }
-      }
-    },
-    "People in your photos" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一緒に写った人"
-          }
-        }
-      }
-    },
-    "Looking for\nfaces…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔を\n探しています"
-          }
-        }
-      }
-    },
-    "No faces\nfound" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顔が\n見つからなかった"
           }
         }
       }

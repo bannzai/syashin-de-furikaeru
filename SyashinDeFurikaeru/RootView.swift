@@ -35,7 +35,7 @@ struct RootView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
-                        SettingsView(store: RecapSources.live.store, photoFacesStore: RecapSources.live.photoFacesStore, year: year)
+                        SettingsView(store: RecapSources.live.store, year: year)
                     } label: {
                         // ja: 設定
                         Label("Settings", systemImage: "gearshape")

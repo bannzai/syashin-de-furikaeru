@@ -53,7 +53,7 @@ struct RecapGridCellFrameTests {
     }
 }
 
-/// ページ 5 の写真の置き場所 (monthlyHighlightPhotoFrames) のテスト
+/// ページ 4 の写真の置き場所 (monthlyHighlightPhotoFrames) のテスト
 struct MonthlyHighlightPhotoFramesTests {
     /// 5 枚まではモックの置き方で、枚数と同じ数の場所を返す。0 枚の時は空
     @Test func upToFiveUsesMockLayout() {

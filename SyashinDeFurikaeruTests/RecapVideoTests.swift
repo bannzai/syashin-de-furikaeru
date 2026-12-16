@@ -128,17 +128,17 @@ struct RecapVideoTests {
         #expect(progressValues.last == 1)
     }
 
-    /// 見本の振り返りでは、既定 (入れない側) の動画に、最後の共有のページと、行った場所のページと一緒に写った人のページが入らず、残りのページがアプリの中と同じ順で入り、音も入る。
+    /// 見本の振り返りでは、既定 (入れない側) の動画に、最後の共有のページと行った場所のページが入らず、残りのページがアプリの中と同じ順で入り、音も入る。
     /// 動画の長さは、入るページの数 × 1 ページの秒数になる
-    @Test func sampleRecapVideoLeavesOutPlacesAndPeopleByDefault() async throws {
+    @Test func sampleRecapVideoLeavesOutPlacesByDefault() async throws {
         registerRecapFonts()
         let pages = try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 })
-        let videoPages = recapVideoPages(recapPages: pages, includesPlacesAndPeople: false)
+        let videoPages = recapVideoPages(recapPages: pages, includesPlaces: false)
         #expect(pages.last is ShareSummaryPage)
-        #expect(pages.contains { $0 is PlacesPage } && pages.contains { $0 is PeoplePage })
-        #expect(!videoPages.contains { $0 is PlacesPage || $0 is PeoplePage })
-        #expect(videoPages.map { String(localized: $0.pageName) } == pages.dropLast().filter { !($0 is PlacesPage || $0 is PeoplePage) }.map { String(localized: $0.pageName) })
-        // 16: 見本の振り返りの 19 ページから、最後の共有のページ・行った場所・一緒に写った人の 3 ページを除いた数
+        #expect(pages.contains { $0 is PlacesPage })
+        #expect(!videoPages.contains { $0 is PlacesPage })
+        #expect(videoPages.map { String(localized: $0.pageName) } == pages.dropLast().filter { !($0 is PlacesPage) }.map { String(localized: $0.pageName) })
+        // 16: 見本の振り返りの 18 ページから、最後の共有のページと行った場所の 2 ページを除いた数
         #expect(videoPages.count == 16)
         let directory = try makeVideoDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -148,21 +148,14 @@ struct RecapVideoTests {
         #expect(try await audioPeak(asset: asset, startSeconds: 10, durationSeconds: 5) > 0.01)
     }
 
-    /// 最後のページで入れると選んだ時は、最後の共有のページだけを除いた全部のページ (行った場所と一緒に写った人のページを含む) が、アプリの中と同じ順で動画に入る
-    @Test func sampleRecapVideoContainsPlacesAndPeopleWhenIncluded() async throws {
+    /// 最後のページで入れると選んだ時は、最後の共有のページだけを除いた全部のページ (行った場所のページを含む) が、アプリの中と同じ順で動画に入る
+    @Test func sampleRecapVideoContainsPlacesWhenIncluded() async throws {
         registerRecapFonts()
         let pages = try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 })
-        let videoPages = recapVideoPages(recapPages: pages, includesPlacesAndPeople: true)
+        let videoPages = recapVideoPages(recapPages: pages, includesPlaces: true)
         #expect(videoPages.map { String(localized: $0.pageName) } == pages.dropLast().map { String(localized: $0.pageName) })
-        #expect(videoPages.contains { $0 is PlacesPage } && videoPages.contains { $0 is PeoplePage })
-        #expect(videoPages.count == 18)
-    }
-
-    /// 顔を調べている途中の人のページも動画に入れる。調べている間だけ点が動き続けるため、同じ絵のままのページにしない
-    @Test func peoplePageIsIncludedWhileFinding() {
-        #expect(recapVideoPages(recapPages: [PeoplePage(people: nil), colorPages[0]], includesPlacesAndPeople: true).map { $0 is PeoplePage } == [true])
-        #expect(!PeoplePage(people: nil).isStillAfterMotion)
-        #expect(PeoplePage(people: []).isStillAfterMotion)
+        #expect(videoPages.contains { $0 is PlacesPage })
+        #expect(videoPages.count == 17)
     }
 
     /// 動き続けるページは、動きが終わる秒数の後のコマも描き直す
@@ -397,7 +390,7 @@ struct RecapVideoTests {
     /// 同じ絵のままとしているどのページも、動きが終わった時の絵と次のページへ替わる直前の絵が同じ (書き出しは、動きが終わった後のコマを描き直さずに使い回す)
     @Test func pagesStandStillAfterMotionFinishes() async throws {
         registerRecapFonts()
-        let pages = recapVideoPages(recapPages: try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 }), includesPlacesAndPeople: true)
+        let pages = recapVideoPages(recapPages: try await sampleRecapPages(photoCount: 3_482, rewriteEvaluation: { $0 }, yearCommentText: sampleRecapYearComment, placeName: { $0 }), includesPlaces: true)
         #expect(pages.allSatisfy { $0.isStillAfterMotion })
         let tuning = RecapTuning.standard
         for pageIndex in pages.indices {
