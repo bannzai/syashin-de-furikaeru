@@ -3,6 +3,7 @@ import Foundation
 import ImageIO
 import SwiftUI
 import Testing
+import UIKit
 
 @testable import SyashinDeFurikaeru
 
@@ -487,14 +488,85 @@ struct YearHighlightSlotTests {
         #expect(yearHighlightSlotIndex(location: CGPoint(x: first.midX * size.width, y: first.midY * size.height), count: 0, size: size) == nil)
     }
 
-    /// 行った場所を入れるかの切り替えは、札の下の形の名前の行と上の端をそろえ、札に重ならない (iPhone 17 (402×874) と 390×844 の端末)。
+    /// 行った場所を入れるかの切り替えの行は、札の下の形の名前の行と上の端をそろえ、札に重ならず、形の名前の行と同じ左右の端 (札を見せる場所の左右の端) に収まる (iPhone 17 (402×874) と 390×844 の端末)。
+    /// 期待する左右の端は、札を見せる場所の左右の余白 (画面の幅の 4%) から書いた値 (402 × 0.04 = 16.08 と 402 × 0.96 = 385.92、390 × 0.04 = 15.6 と 390 × 0.96 = 374.4)。
     /// 共有のボタンに重ならないことは、simtunnel・余った Mac・この Mac の simulator の画面で確かめた (PR #134)
-    @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 390, height: 844)])
-    func placesToggleSitsBesideLayoutName(size: CGSize) {
+    @Test(arguments: [
+        (CGSize(width: 402, height: 874), CGFloat(16.08), CGFloat(385.92)),
+        (CGSize(width: 390, height: 844), CGFloat(15.6), CGFloat(374.4)),
+    ])
+    func placesToggleSitsBesideLayoutName(size: CGSize, expectedMinX: CGFloat, expectedMaxX: CGFloat) {
         let toggle = ShareSummaryPage.toggleRowFrame(screenSize: size)
         #expect(toggle.minY == ShareSummaryPage.layoutNameRowMinY(screenSize: size))
         #expect(toggle.minY >= ShareSummaryPage.previewFrame.maxY * size.height)
         #expect(toggle.height >= 44)
+        // 0.001: 割合を掛けた小数の誤差を同じ値と見なす幅
+        #expect(abs(toggle.minX - expectedMinX) < 0.001, "\(toggle)")
+        #expect(abs(toggle.maxX - expectedMaxX) < 0.001, "\(toggle)")
+    }
+
+    /// 切り替えを置く場所 (recapShareToggleRowPlacement) は、切り替えを行の右の端に寄せる。形の名前は同じ行の左に寄せるため、左に寄ると名前に重なる。
+    /// 幅 60 の赤い四角を切り替えの代わりに置いて描き、行の右の端の内側が赤く、四角の左の外側と行の左の端と行の右の端の外側が赤くないことを見る
+    @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 390, height: 844)])
+    func placesTogglePlacementAlignsToTrailingEdge(size: CGSize) {
+        // 60: 切り替え (印と添え書き) より細く、行の左の端と見分けられる幅
+        let stubWidth: CGFloat = 60
+        let row = ShareSummaryPage.toggleRowFrame(screenSize: size)
+        let image = renderedTestImage(
+            content: ZStack(alignment: .topLeading) {
+                Color.white
+                // 純色の赤 (Color.red は端末の赤 (255, 59, 48) で、緑と青が 0 でないため使わない)
+                Color(red: 1, green: 0, blue: 0).frame(width: stubWidth, height: row.height).recapShareToggleRowPlacement(screenSize: size)
+            }
+            .frame(width: size.width, height: size.height)
+        )
+        let isRed = { (x: CGFloat) in
+            // 250・5: 色の空間の変換で数段ずれても赤と見なす幅
+            guard let pixel = rgbPixel(image: image, x: Int(x), y: Int(row.midY)) else { return false }
+            return pixel.red >= 250 && pixel.green <= 5 && pixel.blue <= 5
+        }
+        // 3: 四角の縁の画素の滲みを避ける内側・外側の距離
+        #expect(isRed(row.maxX - 3))
+        #expect(isRed(row.maxX - stubWidth + 3))
+        #expect(!isRed(row.maxX - stubWidth - 3))
+        #expect(!isRed(row.minX + 3))
+        #expect(!isRed(row.maxX + 3))
+    }
+
+    /// どの形の名前 (英語と日本語) も、切り替えと並べて名前の行の幅に収まる (狭い方の 390×844 の端末)。
+    /// 名前は行の左、切り替えは行の右に寄せるため (placesTogglePlacementAlignsToTrailingEdge)、2 つの幅の和が行の幅以下なら重ならない
+    @Test(arguments: ["en", "ja"])
+    func placesToggleDoesNotOverlapLayoutName(language: String) {
+        registerRecapFonts()
+        let locale = Locale(identifier: language)
+        let row = ShareSummaryPage.toggleRowFrame(screenSize: CGSize(width: 390, height: 844))
+        // 1000: 切り替えと名前の 1 行が縮まずに入る大きさ
+        let fittingSize = CGSize(width: 1000, height: 1000)
+        let toggleWidth = UIHostingController(rootView: RecapSharePlacesToggle(isOn: true, foregroundColor: .ink).environment(\.locale, locale))
+            .sizeThatFits(in: fittingSize).width
+        // 51: UISwitch の幅。これより狭い時は切り替えを測れていない
+        #expect(toggleWidth > 51, "\(toggleWidth)")
+        for layout in RecapShareLayout.allCases {
+            var name = layout.name
+            name.locale = locale
+            // 18: RecapShareLayoutPicker の形の名前の大きさ
+            let nameWidth = UIHostingController(rootView: Text(verbatim: String(localized: name)).font(RecapFont.zenKakuGothicNewBlack.font(size: 18)).lineLimit(1).fixedSize())
+                .sizeThatFits(in: fittingSize).width
+            #expect(nameWidth > 0, "\(layout)")
+            #expect(nameWidth + toggleWidth <= row.width, "\(layout): \(nameWidth) + \(toggleWidth) > \(row.width)")
+        }
+    }
+
+    /// 切り替えの添え書きは端末の言語で訳される (英語の Add places と日本語の場所も入れるで幅が変わる)。
+    /// placesToggleDoesNotOverlapLayoutName が日本語の添え書きの幅を測れていることの確かめ
+    @Test func placesToggleLabelFollowsLocale() {
+        registerRecapFonts()
+        let widths = ["en", "ja"].map { language in
+            UIHostingController(rootView: RecapSharePlacesToggle(isOn: true, foregroundColor: .ink).environment(\.locale, Locale(identifier: language)))
+                // 1000: 切り替えが縮まずに入る大きさ
+                .sizeThatFits(in: CGSize(width: 1000, height: 1000)).width
+        }
+        #expect(widths[0] != widths[1], "\(widths)")
     }
 
     /// numbers の形は、入れない側 (既定) では行った場所の数の札を置かず、12 選の枚数の札を下の段の幅いっぱいに広げる。入れる側では下の段に行った場所の数と 12 選の枚数の札を並べる

@@ -119,10 +119,8 @@ struct RecapPlayerView: View {
                             selectedLayout: $selectedShareLayout
                         )
                         if sharePage.actions.contains(.toggleSharedPlaces) {
-                            let toggleFrame = ShareSummaryPage.toggleRowFrame(screenSize: geometry.size)
                             pageActionButton(action: .toggleSharedPlaces, pageIndex: position.pageIndex)
-                                .frame(width: toggleFrame.width, height: toggleFrame.height, alignment: .trailing)
-                                .position(x: toggleFrame.midX, y: toggleFrame.midY)
+                                .recapShareToggleRowPlacement(screenSize: geometry.size)
                         }
                     }
                     .ignoresSafeArea()
@@ -327,23 +325,13 @@ struct RecapPlayerView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("recap_share_video")
             case .toggleSharedPlaces:
-                // 見た目だけの Toggle (押す操作はほかのボタンと同じく pageGesture が受ける)
-                Toggle(isOn: .constant(includesPlacesInShare)) {
-                    // ja: 場所も入れる (名前の行の右に収まる短さ。読み上げは accessibilityLabel の長い文)
-                    Text("Add places")
-                        // 14: ページの名前の行 (12) より大きく、形の名前 (18) より小さい、ボタンの添え書きの大きさ
-                        .font(RecapFont.zenKakuGothicNewBlack.font(size: 14))
-                        .foregroundStyle(pages[pageIndex].foregroundColor.color)
-                }
-                .tint(RecapColor.ink.color)
-                .fixedSize()
-                .frame(height: ShareSummaryPage.toggleRowHeight)
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .combine)
-                // ja: 行った場所も入れる
-                .accessibilityLabel(Text("Include places"))
-                .accessibilityAddTraits(.isToggle)
-                .accessibilityIdentifier("recap_share_includes_places")
+                RecapSharePlacesToggle(isOn: includesPlacesInShare, foregroundColor: pages[pageIndex].foregroundColor)
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
+                    // ja: 行った場所も入れる
+                    .accessibilityLabel(Text("Include places"))
+                    .accessibilityAddTraits(.isToggle)
+                    .accessibilityIdentifier("recap_share_includes_places")
             }
         }
         .lineLimit(1)
