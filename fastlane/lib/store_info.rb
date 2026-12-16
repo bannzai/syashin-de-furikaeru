@@ -10,7 +10,7 @@ module StoreInfo
   # 配信しない国と地域 (App Store Connect の territory の ID)。CHN は中国本土で、除く理由は documents/DIRECTION.md「決めたこと」2026-12-16
   EXCLUDED_TERRITORY_IDS = ['CHN'].freeze
 
-  # コンテンツの権利の申告。同梱した書体・曲・顔のモデル・地図の陸地の形 (assets/CREDITS.md) は第三者のもので、
+  # コンテンツの権利の申告。同梱した書体・曲・地図の陸地の形 (assets/CREDITS.md) は第三者のもので、
   # どれも配布元のライセンスで使う権利がある
   CONTENT_RIGHTS_DECLARATION = 'USES_THIRD_PARTY_CONTENT'
 

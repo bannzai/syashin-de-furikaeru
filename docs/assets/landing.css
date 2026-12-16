@@ -233,6 +233,16 @@ a {
   margin: auto auto 0;
 }
 
+/* カードの数が列の数で割り切れない時 (5 枚を 2 列に並べた時の最後の 1 枚) は、最後のカードを 2 列分に広げて行の右に穴を空けない。
+   広げたカードの画面の絵は、1 列分のカードの絵と同じ幅 (2 列分の 88% の半分の見当) にそろえる */
+.page-card:last-child:nth-child(2n + 1) {
+  grid-column: span 2;
+}
+
+.page-card:last-child:nth-child(2n + 1) .phone {
+  width: 44%;
+}
+
 .page-card-lime {
   background: var(--lime);
   color: var(--ink);
@@ -420,6 +430,24 @@ a {
 
   .page-card .phone {
     width: 72%;
+  }
+
+  /* 3 列に並べた時は、最後の行が 2 枚になる時 (5 枚) だけ最後のカードを 2 列分に広げる。2 列の時の広げ方は 3 列では外す */
+  .page-card:last-child:nth-child(2n + 1) {
+    grid-column: auto;
+  }
+
+  .page-card:last-child:nth-child(2n + 1) .phone {
+    width: 72%;
+  }
+
+  .page-card:last-child:nth-child(3n + 2) {
+    grid-column: span 2;
+  }
+
+  /* 36%: 1 列分のカードの絵 (72%) と同じ幅に見える、2 列分の幅の半分の見当 */
+  .page-card:last-child:nth-child(3n + 2) .phone {
+    width: 36%;
   }
 
   .share {

@@ -4,8 +4,7 @@ owner の原則 (`documents/DIRECTION.md`「決めたこと」2026-12-10: 「大
 
 ## ルール
 
-- 写真と、写真から得た情報 (顔の検出の結果と顔の数値・丸めていない座標・PCC が返した評価・写真ライブラリの識別子) を、Apple 以外のサーバー・SDK (計測・クラッシュ収集・広告の SDK、Apple 以外の AI の API、提供者のサーバー) へ送らない。Apple 以外へは何も送らない
-- 写真ごとに顔を調べた結果 (顔の数値と枠) は、端末の中のアプリだけが読める領域に保存してよい。保存先は端末のバックアップから外し (`isExcludedFromBackup`)、設定から消せるようにする (`documents/adr/0005-store-face-results-on-device.md`)
+- 写真と、写真から得た情報 (Vision で見た結果・丸めていない座標・PCC が返した評価・写真ライブラリの識別子) を、Apple 以外のサーバー・SDK (計測・クラッシュ収集・広告の SDK、Apple 以外の AI の API、提供者のサーバー) へ送らない。Apple 以外へは何も送らない
 - 端末の中の処理は使ってよい。Vision・Core ML・アプリに同梱したモデル (`assets/CREDITS.md` に出どころとライセンスを書く) で写真の中身を読んでよい
 - 端末の外へ出してよい先は、Apple が運用する次の 2 つだけにする
   - 写真の中身を端末の外で読ませる先: Apple の Private Cloud Compute (Foundation Models の `PrivateCloudComputeLanguageModel`)
