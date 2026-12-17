@@ -468,13 +468,13 @@ nonisolated struct ShareSummaryPage: RecapPage {
     /// y 0.183: 見出しの 1 行 (0.12〜0.18) の下。高さ 0.622: 札の下の名前と点の行 (約 45 ポイント) と、点と共有のボタンの間 (iPhone 17 で約 15 ポイント、390×844 の端末で約 10 ポイント) を残した高さ。
     /// 0.64 では点と共有のボタンの間が iPhone 17 で約 6 ポイント、390×844 の端末で約 1 ポイントに詰まった (Fable のレビューと Carbon の見た目の再レビューの指摘)。
     /// 縦長 9:16 の形は高さで決まり、iPhone 17 で札の中の画像が画面の幅の約 73% になる (見出しと名前の行とボタンを残すと、これより高くできない)。
-    /// 場所と人を入れるかの切り替えは、この高さを削らないよう、名前の行の右に置く (toggleRowFrame)
+    /// 行った場所を入れるかの切り替えは、この高さを削らないよう、名前の行の右に置く (toggleRowFrame)
     static let previewFrame = CGRect(x: 0.04, y: 0.183, width: 0.92, height: 0.622)
 
     /// 形の画像と、その下の形の名前と点の行の間 (ポイント)。12: 名前が札の影に付いて見えない見当
     static let layoutNameRowSpacing: CGFloat = 12
 
-    /// 場所と人を入れるかの切り替えの押せる範囲の高さ (ポイント)。44: Apple の Human Interface Guidelines の押せる範囲の最小
+    /// 行った場所を入れるかの切り替えの押せる範囲の高さ (ポイント)。44: Apple の Human Interface Guidelines の押せる範囲の最小
     static let toggleRowHeight: CGFloat = 44
 
     /// 形の名前と点の行の上の端 (画面のポイント)。previewFrame の下に layoutNameRowSpacing を空けた所
@@ -482,7 +482,7 @@ nonisolated struct ShareSummaryPage: RecapPage {
         previewFrame.maxY * screenSize.height + layoutNameRowSpacing
     }
 
-    /// 場所と人を入れるかの切り替えを置く場所 (画面のポイント)。形の名前の行と上の端をそろえた、previewFrame と同じ幅の行の右寄せ。
+    /// 行った場所を入れるかの切り替えを置く場所 (画面のポイント)。形の名前の行と上の端をそろえた、previewFrame と同じ幅の行の右寄せ。
     /// 切り替えの行を名前の行とボタンの間に足すと、縦長の形の札が画面の幅の約 66% に縮み、owner の指摘「まだ真ん中が狭い」の下限 (70%) を割るため (issue #133)
     static func toggleRowFrame(screenSize: CGSize) -> CGRect {
         CGRect(

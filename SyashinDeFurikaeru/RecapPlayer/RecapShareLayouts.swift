@@ -21,7 +21,7 @@ nonisolated enum RecapShareLayout: String, CaseIterable, Identifiable, Sendable 
     case poster
     /// 大きさの違う枠を組み合わせたモザイク (縦長 4:5)
     case mosaic
-    /// 枚数・いちばん撮った月・月ごとの推移 (共有するものに場所と人を入れる時は行った場所も) の数字を、12 枚と一緒に並べる説明的な形 (縦長 9:16。1 年のまとめのページに近い形)
+    /// 枚数・いちばん撮った月・月ごとの推移 (共有するものに行った場所を入れる時は行った場所の数も) の数字を、12 枚と一緒に並べる説明的な形 (縦長 9:16。1 年のまとめのページに近い形)
     case numbers
 
     /// 形を見分ける名前 (rawValue)
