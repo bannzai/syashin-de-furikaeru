@@ -98,13 +98,12 @@ struct RecapPagesTests {
     /// PCC を使えなかった時は、行った場所の次が理由のページになる
     @Test(arguments: [nil, RecapUnavailableReason.networkFailure])
     func pageOrderWithPlacesHasNoPeoplePage(unavailableReason: RecapUnavailableReason?) {
-        let result = pages(
-            yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-3-10", score: 90)]),
-            unavailableReason: unavailableReason,
-            places: [RecapPlace(month: 1, name: "鎌倉市")]
-        )
         #expect(
-            result.map { String(describing: type(of: $0)) }
+            pages(
+                yearEvaluations: YearEvaluations(year: 2026, evaluations: [evaluation(identifier: "photo-1-10", score: 50), evaluation(identifier: "photo-3-10", score: 90)]),
+                unavailableReason: unavailableReason,
+                places: [RecapPlace(month: 1, name: "鎌倉市")]
+            ).map { String(describing: type(of: $0)) }
                 == (unavailableReason == nil
                     ? ["PhotoCountPage", "MonthlyPhotoCountPage", "PlacesPage", "MonthlyHighlightPage", "MonthlyHighlightPage", "YearHighlightsPage", "YearSummaryPage", "ShareSummaryPage"]
                     : ["PhotoCountPage", "MonthlyPhotoCountPage", "PlacesPage", "RecapUnavailablePage"])
