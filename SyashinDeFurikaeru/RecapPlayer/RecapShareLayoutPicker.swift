@@ -71,10 +71,7 @@ struct RecapShareLayoutPicker: View {
             .offset(y: area.minY)
             // 8: 名前と点を 1 つのまとまりに見せる間隔。左に寄せ、右は行った場所を入れるかの切り替え (入れ物が置く。ShareSummaryPage.toggleRowFrame) に空ける
             VStack(alignment: .leading, spacing: 8) {
-                Text(selectedLayout.name)
-                    // 18: ページの名前の行より大きく、見出しより小さい大きさ
-                    .font(RecapFont.zenKakuGothicNewBlack.font(size: 18))
-                    .lineLimit(1)
+                RecapShareLayoutName(name: selectedLayout.name)
                     .accessibilityIdentifier("recap_share_layout_name")
                 // 6: 点どうしが別の点に見える間隔
                 HStack(spacing: 6) {
@@ -93,6 +90,21 @@ struct RecapShareLayoutPicker: View {
             .offset(x: area.minX, y: ShareSummaryPage.layoutNameRowMinY(screenSize: screenSize))
         }
         .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
+    }
+}
+
+/// 最後のページで選んでいる形の名前の見た目。name は形の名前 (RecapShareLayout.name)。
+/// 切り替えと並べて名前の行の幅に収まるかをテストで測れるよう、一覧 (RecapShareLayoutPicker) の外に置く
+struct RecapShareLayoutName: View {
+    /// 形の名前
+    let name: LocalizedStringResource
+
+    /// 1 行の形の名前
+    var body: some View {
+        Text(name)
+            // 18: ページの名前の行より大きく、見出しより小さい大きさ
+            .font(RecapFont.zenKakuGothicNewBlack.font(size: 18))
+            .lineLimit(1)
     }
 }
 

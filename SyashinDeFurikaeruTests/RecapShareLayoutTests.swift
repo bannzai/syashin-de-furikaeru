@@ -549,8 +549,7 @@ struct YearHighlightSlotTests {
         for layout in RecapShareLayout.allCases {
             var name = layout.name
             name.locale = locale
-            // 18: RecapShareLayoutPicker の形の名前の大きさ
-            let nameWidth = UIHostingController(rootView: Text(verbatim: String(localized: name)).font(RecapFont.zenKakuGothicNewBlack.font(size: 18)).lineLimit(1).fixedSize())
+            let nameWidth = UIHostingController(rootView: RecapShareLayoutName(name: name).fixedSize().environment(\.locale, locale))
                 .sizeThatFits(in: fittingSize).width
             #expect(nameWidth > 0, "\(layout)")
             #expect(nameWidth + toggleWidth <= row.width, "\(layout): \(nameWidth) + \(toggleWidth) > \(row.width)")
@@ -564,6 +563,20 @@ struct YearHighlightSlotTests {
         let widths = ["en", "ja"].map { language in
             UIHostingController(rootView: RecapSharePlacesToggle(isOn: true, foregroundColor: .ink).environment(\.locale, Locale(identifier: language)))
                 // 1000: 切り替えが縮まずに入る大きさ
+                .sizeThatFits(in: CGSize(width: 1000, height: 1000)).width
+        }
+        #expect(widths[0] != widths[1], "\(widths)")
+    }
+
+    /// 形の名前は端末の言語で訳される (英語の Grid と日本語のグリッドで幅が変わる)。
+    /// placesToggleDoesNotOverlapLayoutName が日本語の形の名前の幅を測れていることの確かめ
+    @Test func layoutNameFollowsLocale() {
+        registerRecapFonts()
+        let widths = ["en", "ja"].map { language in
+            var name = RecapShareLayout.grid.name
+            name.locale = Locale(identifier: language)
+            return UIHostingController(rootView: RecapShareLayoutName(name: name).fixedSize().environment(\.locale, Locale(identifier: language)))
+                // 1000: 名前の 1 行が縮まずに入る大きさ
                 .sizeThatFits(in: CGSize(width: 1000, height: 1000)).width
         }
         #expect(widths[0] != widths[1], "\(widths)")
