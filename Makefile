@@ -48,11 +48,12 @@ ios: build-ios
 	xcrun simctl launch "$$simulator_udid" $(BUNDLE_ID)
 
 # CI (.github/workflows/ci-test.yml) と同じ引数でテストする
+# -testLanguage en -testRegion US: 英語の原文と比べるテスト (RecapUnavailableTextsTests) があり、simulator の言語 (言語が ja-JP の Mac で作った simulator は ja-JP だった。2026-12-19 に実測) に依らず英語で流すため
 test:
 	@set -e; \
 	destination="$(DESTINATION)"; \
 	[ -n "$$destination" ] && [ "$$destination" != "platform=iOS Simulator,id=" ] || { echo "Error: sim-boot で Simulator を解決できません (DESTINATION='<destination>' または SIMULATOR_UDID=<UDID> を指定してください)" >&2; exit 1; }; \
-	xcodebuild test -project $(XCODEPROJ) -scheme $(SCHEME) -derivedDataPath $(DERIVED_DATA) -destination "$$destination" CODE_SIGNING_ALLOWED=NO
+	xcodebuild test -project $(XCODEPROJ) -scheme $(SCHEME) -derivedDataPath $(DERIVED_DATA) -destination "$$destination" -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO
 
 clean:
 	rm -rf $(DERIVED_DATA)

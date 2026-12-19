@@ -35,9 +35,11 @@ jobs:
           xcrun simctl privacy "$udid" grant photos com.bannzai.syashin-de-furikaeru
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
       - name: 単体テストを実行する
+        # -testLanguage en -testRegion US: Makefile の test target と同じ引数にし、英語の原文と比べるテストを runner の言語に依らず英語で流すため
         run: |
           xcodebuild test -project "SyashinDeFurikaeru.xcodeproj" -scheme "SyashinDeFurikaeru" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -testLanguage en -testRegion US \
             CODE_SIGNING_ALLOWED=NO
       - name: App Store のスクリーンショットと紹介ページの絵に使う振り返りの画面を、日本語と英語で撮る
         # RecapScreenshotTests をアプリの画面の言語を変えて流す。App Store のスクリーンショット (fastlane/screenshots/<言語>/) と紹介ページの画面の絵 (docs/assets/screens/<言語>/) の元にする
