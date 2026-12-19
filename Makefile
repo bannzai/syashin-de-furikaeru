@@ -47,7 +47,7 @@ ios: build-ios
 	xcrun simctl install "$$simulator_udid" $(APP); \
 	xcrun simctl launch "$$simulator_udid" $(BUNDLE_ID)
 
-# CI (.github/workflows/ci-test.yml) と同じ引数でテストする。通常は CI に任せ、CI では原因を調べられない時だけ使う
+# CI (.github/workflows/ci-test.yml) と同じ引数でテストする
 # -testLanguage en -testRegion US: 英語の原文と比べるテスト (RecapUnavailableTextsTests) があり、simulator の既定の言語 (simulator を作った Mac の言語) に依らず英語で流すため
 test:
 	@set -e; \
@@ -58,7 +58,7 @@ test:
 clean:
 	rm -rf $(DERIVED_DATA)
 
-# 引数なしの make で ios を実行する (人が手で動作確認するための入口。検査・テストは CI が行う)
+# 引数なしの make で ios を実行する (Simulator に入れて起動し、動作確認するための入口)
 .DEFAULT_GOAL := ios
 
 # build-ios・build-ios-device・test は同じ DerivedData を使うため、-j 指定でも並列に起動させない
