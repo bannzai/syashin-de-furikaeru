@@ -31,7 +31,7 @@
 
 | 確かめること | 入口 | 補足 |
 | --- | --- | --- |
-| ビルドとユニットテスト | `make test` (CI と同じ引数の `xcodebuild test`) と GitHub Actions (`.github/workflows/ci-test.yml`) | GitHub Actions のテストは PR の push では起動しない (macOS の runner を 5 分以上使うため)。GitHub Actions で確かめる時は `gh workflow run ci-test.yml --ref <ブランチ>` で流す。マージの前には自動マージの検査が PR の head で起動して成功を確かめる。runner は `xcode-27` (iOS 27 の SDK と simulator がある GitHub-hosted runner はこれだけ) |
+| ビルドとユニットテスト | `make test` (CI と同じ引数の `xcodebuild test`) と GitHub Actions (`.github/workflows/ci-test.yml`) | `make test` の前に、使う simulator で写真の許可を与える (`xcrun simctl privacy <UDID> grant photos com.bannzai.syashin-de-furikaeru`。CI も同じ操作をしてからテストする。許可が無いと写真の読み出しのテストが失敗する)。GitHub Actions のテストは PR の push では起動しない (macOS の runner を 5 分以上使うため)。GitHub Actions で確かめる時は `gh workflow run ci-test.yml --ref <ブランチ>` で流す。マージの前には自動マージの検査が PR の head で起動して成功を確かめる。runner は `xcode-27` (iOS 27 の SDK と simulator がある GitHub-hosted runner はこれだけ) |
 | Swift の書式 | PR の CI (`.github/workflows/ci-lint.yml`。`swift format lint --strict --recursive .`) | 設定は `.swift-format` |
 | スクリプトのテスト | PR の CI (`.github/workflows/ci-scripts.yml`) | |
 | 画面の表示 (最初の画面・ハイライトの画面・使えない時の画面・設定・開発者メニュー) | iOS Simulator | 入口は下の「動作確認 (UI・挙動)」。ハイライトと評価は、開発者メニューの見本で出す (`.claude/rules/debug-menu-for-verification.md`) |
