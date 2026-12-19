@@ -185,7 +185,7 @@ check "UDID が無い時は xcodebuild を呼ばない" calls_lack "--- xcodebui
 
 run_make test-udid-from-sim-boot FAKE_SIM_UDID=SIM-UDID-1 -- test
 check "sim-boot が UDID を出した時はその simulator でテストする" \
-  calls_have_sequence test -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -derivedDataPath tmp/DerivedData -destination "platform=iOS Simulator,id=SIM-UDID-1" CODE_SIGNING_ALLOWED=NO
+  calls_have_sequence test -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru -derivedDataPath tmp/DerivedData -destination "platform=iOS Simulator,id=SIM-UDID-1" -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO
 check "sim-boot が UDID を出した時は make が成功する" test "$make_code" -eq 0
 
 run_make test-destination-given FAKE_SIM_UDID=SIM-UDID-1 -- test "DESTINATION=platform=iOS Simulator,name=iPhone 17"
