@@ -48,7 +48,7 @@ ios: build-ios
 	xcrun simctl launch "$$simulator_udid" $(BUNDLE_ID)
 
 # CI (.github/workflows/ci-test.yml) と同じ引数でテストする
-# -testLanguage en -testRegion US: 英語の原文と比べるテスト (RecapUnavailableTextsTests) があり、simulator の既定の言語 (simulator を作った Mac の言語) に依らず英語で流すため
+# -testLanguage en -testRegion US: 英語の原文と比べるテスト (RecapUnavailableTextsTests) があり、simulator の言語 (言語が ja-JP の Mac で作った simulator は ja-JP だった。2026-12-19 に実測) に依らず英語で流すため
 test:
 	@set -e; \
 	destination="$(DESTINATION)"; \
