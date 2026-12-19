@@ -132,7 +132,7 @@ owner がモックで決めた見た目 (2026-12-06。https://github.com/bannzai
 | 2026-12-05 | 同じ発言 | 写真の中身を評価する AI は PCC だけにする。端末内のモデルと Apple 以外の外部のサービスには評価させない (2026-12-10 の原則「写真と写真から得た情報を Apple より外に出さない」に置き換えた) | bannzai |
 | 2026-12-05 | 起票元の対話 (https://github.com/bannzai/IdeaMemo/issues/418 本文) | 作る目的はポートフォリオ。2026-12-10 までに App Store の審査へ提出する (「12月10日には申請したい」という発言の agent の読み) | bannzai |
 | 2026-12-05 | 立ち上げ情報 (https://github.com/bannzai/IdeaMemo/issues/418#issuecomment-7437401868 、 https://github.com/bannzai/IdeaMemo/issues/418#issuecomment-7437404439 ) | アプリの名前は「写真で振り返る」、リポジトリ名は syashin-de-furikaeru、公開設定は public、iOS (SwiftUI) | bannzai |
-| 2026-12-05 | 立ち上げの依頼 | ビルド・simulator・ブラウザの動作確認は外部のマシン (public のため simtunnel と GitHub Actions) で行い、開発マシンの負荷を避ける | bannzai |
+| 2026-12-05 | 立ち上げの依頼 | ビルド・simulator・ブラウザの動作確認は外部のマシン (public のため simtunnel と GitHub Actions) で行い、開発マシンの負荷を避ける (2026-12-19 の「実行場所はユーザー設定に従う」に置き換えた) | bannzai |
 | 2026-12-05 | 立ち上げの依頼 | 作りながら調整したい値を洗い出し、開発者がその値を変えられる機能を最初の設計と作業の一覧に入れ、データ構造は値を外から与える前提で決める (上の「作りながら調整する値」) | bannzai |
 | 2026-12-05 | 起票元の issue の「Claude が決めたこと」 | 1 年分の写真をそのまま PCC へ送らず、端末内で日時・お気に入りの印などの情報で候補を絞ってから渡す | agent |
 | 2026-12-05 | 同上 | ハイライトには選んだ理由の講評を付ける。最初の版は 1 台の結果をその場の全員で見る形にする | agent |
@@ -245,6 +245,7 @@ owner がモックで決めた見た目 (2026-12-06。https://github.com/bannzai
 | 2026-12-16 | 同上 | 配信する国と地域は中国本土を除く全部にし、新しく増えた国と地域にも配る。中国本土を除くのは、(1) 中国本土で配るアプリは、AI が文を作る機能 (このアプリの講評) について、中国の当局に届け出た番号を App Store Connect で申告する必要があり (App Store Connect のヘルプ「View China mainland compliance information」 https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information 。2026-12-16 に読んだ要約で、原文の文言は未確認)、提供者にその番号が無いため、(2) 中国本土の App Store は新しいアプリに ICP の届け出の番号を求める (2023-10 の報道 https://www.macrumors.com/2023/10/03/apple-adopts-tighter-china-app-store-rules/ 。Apple の一次情報は未確認) ため。中国本土の iPhone で Apple Intelligence (Private Cloud Compute) を使えるかは確かめていない。後から App Store Connect の「価格および配信状況」で変えられる | agent |
 | 2026-12-16 | 同上 | コンテンツの権利の申告は「第三者のコンテンツを含み、使う権利がある」にする (同梱した書体・曲・顔のモデル・地図の陸地の形は第三者のもので、`assets/CREDITS.md` のライセンスで使う) | agent |
 | 2026-12-16 | 一緒に写った人のページを最初の版から外す (https://github.com/bannzai/syashin-de-furikaeru/issues/141 。owner の返信: 「写っていた人の集計いらないわ。やるとしても一番最後にしようか。それで集計がある程度終わっている前提で表示しよう」、続く質問で「人のページを消す。直してから申請する」を選んだ) | 一緒に写った人のページ (ページ 4) を最初の版から外し、振り返りを 枚数 → 月ごと → 行った場所 → 月ごとのハイライト → 12 選 → まとめ → 共有 の 7 つにする。写真の顔を調べる処理・似た顔を束ねる処理・顔の結果を端末に保存する処理・同梱した顔のモデル (SFace)・設定の「保存した顔の情報を削除」も外し、前の版が端末に保存した顔の情報 (Application Support の `PhotoFaces`) はアプリを開いた時に消す。最後のページの共有の切り替えは行った場所だけにする (既定は入れない)。人のページと顔についての前の行 (2026-12-06〜2026-12-14 の人と顔の行、2026-12-15 の行の人の分、2026-12-16 のコンテンツの権利の行の顔のモデル) をこの行で置き換える | bannzai |
+| 2026-12-19 | 全リポジトリの実行場所の決まりの揃え (https://github.com/bannzai/castle/issues/4575 。owner の指示: 「各リポジトリで、ユーザー設定と違うmacOSのポリシーが書いてある場合は削除。特別な理由がある場合はそのまま」「このリポジトリでもユーザー設定を優先すること」) | 実行場所はユーザー設定に従う。ビルド・テスト・simulator・ブラウザをどのマシンで動かすかは、このリポジトリでは決めない (2026-12-05 の「外部のマシンで行う」を置き換える) | bannzai |
 
 
 ## agent に任せること
