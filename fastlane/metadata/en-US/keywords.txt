@@ -1,1 +1,1 @@
-photo,recap,year,review,highlights,wrapped,memories,camera roll,AI,party,album,best
+review,memories,album,slideshow,video,story,montage,picture,rewind,lookback,annual,monthly,map,AI
