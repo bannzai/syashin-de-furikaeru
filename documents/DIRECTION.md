@@ -1,10 +1,10 @@
 ---
-status: evaluating
-decision_date: 2026-12-12
+status: launched
+decision_date: 2026-12-26
 cycle_days: 7
 veto_wait_hours: 12
 daily_issue_cap: 3
-launched_at:
+launched_at: 2026-12-19
 ---
 
 # 方向性: 写真で振り返る
