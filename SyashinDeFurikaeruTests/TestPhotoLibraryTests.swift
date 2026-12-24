@@ -133,8 +133,8 @@ struct TestPhotoLibraryTests {
         for year in [2011, 2012, 2012] {
             try await addTestPhotos(set: .many, targetCount: 2, year: year, now: .now, calendar: calendar, batchSize: 2, onProgress: { _ in })
         }
-        #expect(testPhotoCount(set: .many, year: 2011, calendar: calendar) == 2)
-        #expect(testPhotoCount(set: .many, year: 2012, calendar: calendar) == 2)
+        #expect(recapYearPhotoIdentifiers(year: 2011, calendar: calendar, limit: 10).count == 2)
+        #expect(recapYearPhotoIdentifiers(year: 2012, calendar: calendar, limit: 10).count == 2)
     }
 
     /// 足す番号の範囲は、アルバムの枚数の続きから目標の枚数までで、組の枚数を超えず、目標に届いていれば空になる
