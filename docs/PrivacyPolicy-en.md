@@ -17,10 +17,10 @@ In this Policy, "User Information" means information that identifies a user, rec
 
 ### Photos in the photo library
 
-When a user starts a recap in the app and grants access to photos, the Service handles the photos taken this year in the photo library on the user's device. Photos may show not only the user but also third parties, such as others who were present.
+When a user starts a recap in the app and grants access to photos, the Service handles the photos in the photo library on the user's device that were taken in the year being recapped (this year, or the previous year during January). Photos may show not only the user but also third parties, such as others who were present.
 
 - Narrowing down candidates (on the device): The app selects candidate photos for evaluation on the device, using each photo's date and time, favorite mark and type (such as whether it is a screenshot), together with a quality score and information about similar photos that the app computes from the photo's content on the device. The information computed from photo content is used only to select candidates. It is not sent off the device and is not stored
-- Evaluation (sent to Apple's Private Cloud Compute): The app sends reduced-size images of the candidate photos, together with text instructing how to write the reviews, to Private Cloud Compute ("PCC") operated by Apple Inc., and receives a score, an award name and a review for each photo (an "Evaluation"). Only the candidate photos are sent (up to a few per month; if there are few photos from this year, all of them may become candidates)
+- Evaluation (sent to Apple's Private Cloud Compute): The app sends reduced-size images of the candidate photos, together with text instructing how to write the reviews, to Private Cloud Compute ("PCC") operated by Apple Inc., and receives a score, an award name and a review for each photo (an "Evaluation"). Only the candidate photos are sent (up to a few per month; if there are few photos from the year being recapped, all of them may become candidates)
 - PCC is the only destination to which the app sends photos to have their content evaluated. **The app does not send photos or Evaluations to the Provider's servers or to AI services offered by any company other than Apple Inc.** The Provider cannot collect or view users' photos or Evaluations (the Service has no servers of its own)
 - Apple Inc. describes how PCC handles data as follows (source: https://security.apple.com/blog/private-cloud-compute/ , checked on December 5, 2026. This describes requests from Apple Intelligence; the Provider has not found a description limited to requests from developers' apps)
   - "personal user data sent to PCC isn't accessible to anyone other than the user — not even to Apple."
@@ -46,7 +46,7 @@ The Service does not require account registration, and the Provider does not col
 
 ## Purposes of use
 
-- To show the user the number of photos taken this year, the number per month, the places visited, and the highlights and Evaluations
+- To show the user the number of photos taken in the year being recapped, the number per month, the places visited, and the highlights and Evaluations
 - To export what is shown on screen as an image or video when the user performs a share action
 - To provide information about the Service and respond to inquiries
 - To respond to acts that violate the Provider's terms, policies and the like concerning the Service
@@ -89,4 +89,4 @@ For opinions, questions, complaints and other inquiries about the handling of Us
 The Provider will change this Policy as needed. However, if a change to this Policy requires the user's consent under laws and regulations, the changed Policy applies only to users who have consented to the change in the manner specified by the Provider. When changing this Policy, the Provider will make the effective date and content of the changed Policy known, or notify users, by showing them in the app or by other appropriate means.
 
 Established: December 6, 2026
-Last revised: December 16, 2026
+Last revised: December 25, 2026

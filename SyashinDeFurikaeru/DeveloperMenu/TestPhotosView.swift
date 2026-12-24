@@ -113,7 +113,7 @@ struct TestPhotosView: View {
             try await addTestPhotos(
                 set: set,
                 targetCount: targetCount,
-                year: recapCalendar.component(.year, from: .now),
+                year: currentRecapYear(),
                 now: .now,
                 calendar: recapCalendar,
                 // 1 回の変更で書く写真のデータと、その間に作る次の回のデータが、メモリに 100 MB ほどで収まる枚数 (1 枚の大きさは TestPhotoSet.photoCount のコメントの実測)。

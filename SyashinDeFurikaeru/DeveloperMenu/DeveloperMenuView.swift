@@ -11,9 +11,18 @@ struct DeveloperMenuView: View {
     /// 「使えない時の表示」で、写真へのアクセスが許可されていないことを知らせるアラートを出しているか
     @State private var isShowingPhotoAccessDenied = false
 
-    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと開くまでの時間を測る画面とテスト用の写真の画面と地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
+    /// 今日を 1 月とみなして、振り返る年を前の年にするか。値は currentRecapYear() が読む
+    // false: 入れるまでは、開発者メニューの無いビルドと同じ年を見せるため
+    @AppStorage(treatsTodayAsJanuaryUserDefaultsKey) private var treatsTodayAsJanuary = false
+
+    /// 今日を 1 月とみなす切り替え・調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと開くまでの時間を測る画面とテスト用の写真の画面と地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
     var body: some View {
         Form {
+            Section {
+                // ja: 今日を 1 月とみなす
+                Toggle("Treat today as January", isOn: $treatsTodayAsJanuary)
+                    .accessibilityIdentifier("debug_treat_today_as_january")
+            }
             Section {
                 // ja: ハイライトの枚数
                 numberField(titleKey: "Highlight count", value: $tuning.highlightCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_highlight_count", minimum: 1)
@@ -195,7 +204,7 @@ struct DeveloperMenuView: View {
                 // 本物の振り返りと同じ画面とページを、理由のページだけで開く
                 RecapPlayerView(
                     pages: [RecapUnavailablePage(reason: presentedUnavailableReason)],
-                    year: recapCalendar.component(.year, from: .now),
+                    year: currentRecapYear(),
                     tuning: tuning,
                     onClose: { self.presentedUnavailableReason = nil },
                     onSelectYearHighlights: { _ in },

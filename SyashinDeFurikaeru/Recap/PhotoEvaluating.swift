@@ -8,7 +8,7 @@ import Synchronization
 /// @Generable で、PCC の出力をこの形に絞る
 @Generable
 nonisolated struct PhotoEvaluationContent: Codable, Equatable, Sendable {
-    /// 今年の 1 枚としての点数 (0〜100)
+    /// 振り返る年の 1 枚としての点数 (0〜100)
     @Guide(description: "How memorable this photo is as one of the year's highlights, from 0 to 100", .range(0...100))
     var score: Int
     /// 賞の名前

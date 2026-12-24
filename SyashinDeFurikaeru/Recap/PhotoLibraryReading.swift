@@ -15,14 +15,14 @@ nonisolated enum PhotoImageLoadingError: Error, Equatable, Sendable {
     case undecodable
 }
 
-/// calendar で数えて now と同じ年に撮った写真 (画像だけ。動画を含めない) の写真ライブラリの識別子を、撮影日時の新しい順に limit 枚まで返す。
+/// calendar で数えて year 年に撮った写真 (画像だけ。動画を含めない) の写真ライブラリの識別子を、撮影日時の新しい順に limit 枚まで返す。
 /// limit が 0 以下の時は空を返す。写真へのアクセスの許可が無い時は写真ライブラリが空を返す
-nonisolated func thisYearPhotoIdentifiers(now: Date, calendar: Calendar, limit: Int) -> [String] {
-    guard limit > 0, let year = calendar.dateInterval(of: .year, for: now) else {
+nonisolated func recapYearPhotoIdentifiers(year: Int, calendar: Calendar, limit: Int) -> [String] {
+    guard limit > 0, let interval = calendar.date(from: DateComponents(year: year)).flatMap({ calendar.dateInterval(of: .year, for: $0) }) else {
         return []
     }
     let options = PHFetchOptions()
-    options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@", year.start as NSDate, year.end as NSDate)
+    options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@", interval.start as NSDate, interval.end as NSDate)
     options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
     options.fetchLimit = limit
     let assets = PHAsset.fetchAssets(with: .image, options: options)

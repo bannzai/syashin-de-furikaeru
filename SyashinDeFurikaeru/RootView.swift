@@ -8,11 +8,14 @@ import SwiftUI
 struct RootView: View {
     /// 開発者メニューで変えて保存した調整する値 (JSON)。値は currentRecapTuning() が読む。ここに置くのは、開発者メニューで値を変えて戻った時に、この画面を描き直させて新しい値を渡すため
     @AppStorage(savedRecapTuningUserDefaultsKey) private var savedRecapTuning: Data?
+    /// 開発者メニューの「今日を 1 月とみなす」。値は currentRecapYear() が読む。ここに置く理由は savedRecapTuning と同じ
+    // false: DeveloperMenuView の同じ値と揃える
+    @AppStorage(treatsTodayAsJanuaryUserDefaultsKey) private var treatsTodayAsJanuary = false
     /// 振り返りを始める画面が、AI が写真を選ぶのを待つ間の画面を出しているか
     @State private var isShowingWaiting = false
 
     /// 振り返る年。振り返りを始める画面と、設定で評価を消す年に同じ値を使う
-    private let year = recapCalendar.component(.year, from: .now)
+    private var year: Int { currentRecapYear() }
 
     /// 年と束・写真の扱いの札・振り返りを始める画面の中身 (RecapHomeScreenLayout) を 1 つのスクロールに置く。
     /// 待つ間は待つ間の画面を画面の高さいっぱいに描き、小さい画面で大きな文字の時に収まらない分はスクロールで「やめる」まで届くようにする
@@ -159,7 +162,7 @@ nonisolated func recapHomeHeroCards(elapsedSeconds: Double, reducesMotion: Bool)
 }
 
 /// 最初の画面が出てから経過の秒数 elapsedSeconds の時に出す年の数字。year - 26 から数え上がり、0.9 秒で year に着く (終わりに近いほどゆっくり)。動きを控える設定 (reducesMotion) の時は初めから year。
-/// 26: 2000 年代から今年まで数え上がって見える幅の見当。0.9: 束が積み終わる (約 1.06 秒) より少し前に数字が止まる見当
+/// 26: 2000 年代から振り返る年まで数え上がって見える幅の見当。0.9: 束が積み終わる (約 1.06 秒) より少し前に数字が止まる見当
 nonisolated func recapHomeLaunchYear(year: Int, elapsedSeconds: Double, reducesMotion: Bool) -> Int {
     guard !reducesMotion else { return year }
     let remaining = 1 - min(max(elapsedSeconds, 0) / 0.9, 1)
@@ -243,7 +246,7 @@ struct RecapHomeHero: View {
                 .lineLimit(1)
                 // 0.3: 小さい画面で文字を大きくした時も 4 桁を 1 行に収める下限の見当
                 .minimumScaleFactor(0.3)
-                // 数え上がる途中の数字は読み上げず、今年の数字だけを読み上げる
+                // 数え上がる途中の数字は読み上げず、振り返る年の数字だけを読み上げる
                 .accessibilityLabel(Text(verbatim: String(year)))
         }
         // 8: ナビゲーションバーと名前の間の見当

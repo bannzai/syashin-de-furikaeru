@@ -63,7 +63,7 @@ import Testing
         await (try #require(session.start())).value
         #expect(session.end == .finished)
         #expect(!session.isRunning)
-        #expect(!session.hasNoPhotosThisYear)
+        #expect(!session.hasNoPhotosInRecapYear)
         #expect(session.candidateCount == currentRecapTuning().candidateCount)
         #expect(session.results.count == session.candidateCount)
         #expect(session.results.allSatisfy { $0.evaluation == samplePhotoEvaluationContent })
@@ -99,22 +99,22 @@ import Testing
         #expect(session.exportFileURL == nil)
     }
 
-    @Test func reportsNoPhotosThisYearWhenLibraryHasNone() async throws {
+    @Test func reportsNoPhotosInRecapYearWhenLibraryHasNone() async throws {
         let session = PCCMeasurementSession(loadCandidatePhotoIdentifiers: { _, _ in [] })
         session.usesSampleEvaluation = true
         await (try #require(session.start())).value
-        #expect(session.hasNoPhotosThisYear)
+        #expect(session.hasNoPhotosInRecapYear)
         #expect(session.end == .finished)
         #expect(session.results.isEmpty)
         #expect(session.exportFileURL != nil)
     }
 
-    @Test func isPhotoLibraryEmptyThisYearOnlyForEmptyLibraryWithPositiveCount() {
-        #expect(isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 50, photoIdentifiers: []))
-        #expect(!isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 50, photoIdentifiers: ["a"]))
-        #expect(!isPhotoLibraryEmptyThisYear(usesSamplePhotos: true, candidateCount: 50, photoIdentifiers: []))
-        #expect(!isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 0, photoIdentifiers: []))
-        #expect(isPhotoLibraryEmptyThisYear(usesSamplePhotos: false, candidateCount: 1, photoIdentifiers: []))
+    @Test func isPhotoLibraryEmptyInRecapYearOnlyForEmptyLibraryWithPositiveCount() {
+        #expect(isPhotoLibraryEmptyInRecapYear(usesSamplePhotos: false, candidateCount: 50, photoIdentifiers: []))
+        #expect(!isPhotoLibraryEmptyInRecapYear(usesSamplePhotos: false, candidateCount: 50, photoIdentifiers: ["a"]))
+        #expect(!isPhotoLibraryEmptyInRecapYear(usesSamplePhotos: true, candidateCount: 50, photoIdentifiers: []))
+        #expect(!isPhotoLibraryEmptyInRecapYear(usesSamplePhotos: false, candidateCount: 0, photoIdentifiers: []))
+        #expect(isPhotoLibraryEmptyInRecapYear(usesSamplePhotos: false, candidateCount: 1, photoIdentifiers: []))
     }
 
     @Test func stopEndsAsCancelledWithoutResults() async throws {
