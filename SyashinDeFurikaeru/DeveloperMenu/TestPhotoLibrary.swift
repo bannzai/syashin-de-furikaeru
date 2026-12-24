@@ -7,7 +7,7 @@ import ImageIO
 import Photos
 import UniformTypeIdentifiers
 
-/// 開発者メニューの「テスト用の写真」で写真ライブラリに足す写真の組。組ごとのアルバムにまとめ、アルバムの中の枚数で何枚足したかを数える
+/// 開発者メニューの「テスト用の写真」で写真ライブラリに足す写真の組。組ごとのアルバムにまとめ、アルバムの中の振り返る年の写真の枚数で何枚足したかを数える
 nonisolated enum TestPhotoSet: String, CaseIterable, Sendable {
     /// 数の多さを見る組。一覧の読み出しと候補を選ぶ処理が、枚数でどう遅くなるかを測る
     case many
@@ -32,7 +32,7 @@ nonisolated enum TestPhotoSet: String, CaseIterable, Sendable {
         }
     }
 
-    /// 足す枚数。
+    /// 1 つの年に足す枚数。
     /// 20,000: owner の iPhone の今年の写真の枚数 (issue #75)。
     /// 1,000: 2 つの組を合わせて issue #75 の上限の 10 GB に収まる枚数。余った Mac の simulator で測った 1 枚の大きさは、原寸の組が 3.46 MB・小さい組が 85 KB (元の JPEG だけ。2026-12-11 に 880 枚と 20,000 枚で測った)。
     /// 写真ライブラリの縮小版とデータベースが 20,880 枚で 2.22 GB 増えた分を足すと、原寸の組を 2,000 枚にした時は合わせて約 11 GB になり上限を超える
@@ -196,9 +196,10 @@ nonisolated func testPhotoAlbum(title: String) -> PHAssetCollection? {
     return PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: options).firstObject
 }
 
-/// set のアルバムにある写真の枚数 (足した枚数)。アルバムが無い時は 0
-nonisolated func testPhotoCount(set: TestPhotoSet) -> Int {
-    testPhotoAlbum(title: set.albumTitle).map { PHAsset.fetchAssets(in: $0, options: nil).count } ?? 0
+/// set のアルバムにある、撮影日時が calendar で数えて year 年の写真の枚数 (その年に足した枚数)。アルバムが無い時は 0
+nonisolated func testPhotoCount(set: TestPhotoSet, year: Int, calendar: Calendar) -> Int {
+    guard let album = testPhotoAlbum(title: set.albumTitle), let options = photoFetchOptions(year: year, calendar: calendar) else { return 0 }
+    return PHAsset.fetchAssets(in: album, options: options).count
 }
 
 /// テスト用の写真を足せなかった理由
@@ -211,9 +212,9 @@ nonisolated enum TestPhotoAddingError: Error {
     case imageNotEncoded
 }
 
-/// set のアルバムの写真が targetCount 枚 (set.photoCount を超えない) になるまで、テスト用の写真を作って写真ライブラリに足す。
-/// 既にアルバムにある枚数の次の番号から足すため、何度実行しても targetCount 枚より増えない (途中で止めて足し直すと続きから足す)。
-/// batchSize 枚ずつ 1 回の変更で足し、足すたびに onProgress へアルバムの枚数を渡す。1 回の変更を書き込む間に、次の batchSize 枚のデータを作る。取り消されたら次の 1 回の前に CancellationError を投げる。
+/// set のアルバムの year 年の写真が targetCount 枚 (set.photoCount を超えない) になるまで、テスト用の写真を作って写真ライブラリに足す。
+/// 既にアルバムにある year 年の写真の枚数の次の番号から足すため、何度実行しても targetCount 枚より増えない (途中で止めて足し直すと続きから足す)。
+/// batchSize 枚ずつ 1 回の変更で足し、足すたびに onProgress へアルバムの year 年の写真の枚数を渡す。1 回の変更を書き込む間に、次の batchSize 枚のデータを作る。取り消されたら次の 1 回の前に CancellationError を投げる。
 /// 写真ライブラリへの書き込みの許可が要る。写真は端末の写真ライブラリにだけ書き、どこにも送らない
 nonisolated func addTestPhotos(
     set: TestPhotoSet,
@@ -235,7 +236,7 @@ nonisolated func addTestPhotos(
         }
     }
     guard let album = testPhotoAlbum(title: set.albumTitle) else { throw TestPhotoAddingError.albumNotCreated }
-    let indexRange = testPhotoIndexRange(albumCount: PHAsset.fetchAssets(in: album, options: nil).count, targetCount: targetCount, photoCount: set.photoCount)
+    let indexRange = testPhotoIndexRange(albumCount: testPhotoCount(set: set, year: year, calendar: calendar), targetCount: targetCount, photoCount: set.photoCount)
     var nextIndex = indexRange.lowerBound
     await onProgress(nextIndex)
     let target = indexRange.upperBound
@@ -271,11 +272,11 @@ nonisolated func addTestPhotos(
                 } as NSArray
             )
         }
-        await onProgress(PHAsset.fetchAssets(in: album, options: nil).count)
+        await onProgress(testPhotoCount(set: set, year: year, calendar: calendar))
     }
 }
 
-/// アルバムに albumCount 枚ある組に、targetCount 枚まで足す時の、足す写真の番号の範囲。組の枚数 photoCount を超えては足さず、アルバムが既に目標に届いていれば空の範囲を返す (何度足しても目標より増えないため)
+/// アルバムに足す年の写真が albumCount 枚ある組に、targetCount 枚まで足す時の、足す写真の番号の範囲。組の枚数 photoCount を超えては足さず、アルバムが既に目標に届いていれば空の範囲を返す (何度足しても目標より増えないため)
 nonisolated func testPhotoIndexRange(albumCount: Int, targetCount: Int, photoCount: Int) -> Range<Int> {
     albumCount..<max(albumCount, min(targetCount, photoCount))
 }

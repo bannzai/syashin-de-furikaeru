@@ -55,6 +55,8 @@ nonisolated let recapPagePhotoLongEdgePixels = 1024
 
 /// 開いている振り返りの元になる値。ページの並びは recapPages でこの値から作る
 struct OpenedRecap {
+    /// 開いた時の振り返る年。開いている間に年の境目 (2 月 1 日) をまたいでも、写真と評価を読んだ年のままページと保存に使う
+    let year: Int
     /// 写真ライブラリにある振り返る年の写真
     let photos: [LibraryPhoto]
     /// 保存してある評価・12 選の並び・1 年のひとこと
@@ -177,7 +179,7 @@ struct RecapHomeView: View {
             if let openedRecap {
                 RecapPlayerView(
                     pages: recapPages(
-                        year: year,
+                        year: openedRecap.year,
                         photos: openedRecap.photos,
                         calendar: recapCalendar,
                         yearEvaluations: openedRecap.yearEvaluations,
@@ -187,7 +189,7 @@ struct RecapHomeView: View {
                         placesMap: openedRecap.placesMap,
                         tuning: tuning
                     ),
-                    year: year,
+                    year: openedRecap.year,
                     tuning: tuning,
                     onClose: { closeRecap() },
                     onSelectYearHighlights: { assetLocalIdentifiers in
@@ -254,7 +256,7 @@ struct RecapHomeView: View {
                 let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
                 return opensRecapWithoutEvaluation(
                     continuesEvaluation: continuesEvaluation,
-                    savedEvaluationCount: await loadOrResetYearEvaluations().evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count
+                    savedEvaluationCount: await loadOrResetYearEvaluations(year: year).evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count
                 )
             }
         ) {
@@ -365,7 +367,7 @@ struct RecapHomeView: View {
         imageMemory: PhotoMemory<CGImage>,
         evaluationFinishedDate: Date? = nil
     ) async {
-        let yearEvaluations = await measured(recorder: timingRecorder, stage: .savedEvaluations) { await loadOrResetYearEvaluations() }
+        let yearEvaluations = await measured(recorder: timingRecorder, stage: .savedEvaluations) { await loadOrResetYearEvaluations(year: year) }
         let photoImages = await loadRecapPhotoImages(
             photos: photos,
             calendar: recapCalendar,
@@ -387,6 +389,7 @@ struct RecapHomeView: View {
         let opening = recapOpeningAfterLoading(isOnScreen: isOnScreen, unavailableReason: unavailableReason)
         guard opening.opens, !places.isCancelled else { return }
         openedRecap = OpenedRecap(
+            year: year,
             photos: photos,
             yearEvaluations: yearEvaluations,
             unavailableReason: unavailableReason,
@@ -406,7 +409,7 @@ struct RecapHomeView: View {
 
     /// 12 選の並びを assetLocalIdentifiers にして保存し、開いている振り返りに反映する。並びが変わって 1 年のひとことが今の 12 選のものでなくなったら書かせ直す
     private func saveYearHighlights(assetLocalIdentifiers: [String]) async {
-        guard (try? await sources.store.save(selectedHighlightAssetLocalIdentifiers: assetLocalIdentifiers, year: year)) == true else { return }
+        guard let year = openedRecap?.year, (try? await sources.store.save(selectedHighlightAssetLocalIdentifiers: assetLocalIdentifiers, year: year)) == true else { return }
         await reloadOpenedRecap()
         await requestYearCommentIfNeeded()
     }
@@ -414,9 +417,9 @@ struct RecapHomeView: View {
     /// 開いている振り返りの評価を保存先から読み直す。足りない写真 (入れ替えで初めて出る写真) があれば読む
     /// 読み直しが重なった時は、最後に始めた読み直しの結果だけを反映する (遅れて終わった古い読み直しが、新しい 12 選を古い 12 選で上書きしないため)
     private func reloadOpenedRecap() async {
-        guard let photos = openedRecap?.photos else { return }
+        guard let year = openedRecap?.year, let photos = openedRecap?.photos else { return }
         await reloadApplier.reload {
-            let yearEvaluations = await loadOrResetYearEvaluations()
+            let yearEvaluations = await loadOrResetYearEvaluations(year: year)
             return (
                 yearEvaluations: yearEvaluations,
                 missingImages: await loadRecapPhotoImages(
@@ -438,7 +441,7 @@ struct RecapHomeView: View {
     /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する (同時に 1 回だけ。YearCommentRequester)。
     /// 今の PCC を使えない理由から書かせに行かないと決まる時 (requestsYearComment) は何もしない
     private func requestYearCommentIfNeeded() async {
-        guard requestsYearComment(currentUnavailableReason: sources.unavailableReason()) else { return }
+        guard let year = openedRecap?.year, requestsYearComment(currentUnavailableReason: sources.unavailableReason()) else { return }
         await yearCommentRequester.requestIfNeeded(
             year: year,
             tuning: tuning,
@@ -466,7 +469,7 @@ struct RecapHomeView: View {
         let refresh = remainingCandidatesRefreshCount
         await measured(recorder: timingRecorder, stage: .remainingCandidates) {
             guard let photos = await loadRecapPhotos(library: sources.library, year: year, calendar: recapCalendar) else { return }
-            let yearEvaluations = await loadOrResetYearEvaluations()
+            let yearEvaluations = await loadOrResetYearEvaluations(year: year)
             let candidateAssetLocalIdentifiers =
                 yearEvaluations.evaluations.isEmpty
                 ? []
@@ -484,7 +487,7 @@ struct RecapHomeView: View {
     }
 
     /// year の保存してある評価を返す。読めないファイルは消して作り直す (loadYearEvaluationsResettingUnreadable)
-    private func loadOrResetYearEvaluations() async -> YearEvaluations {
+    private func loadOrResetYearEvaluations(year: Int) async -> YearEvaluations {
         await loadYearEvaluationsResettingUnreadable(store: sources.store, year: year)
     }
 }

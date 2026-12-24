@@ -17,7 +17,7 @@ In this Policy, "User Information" means information that identifies a user, rec
 
 ### Photos in the photo library
 
-When a user starts a recap in the app and grants access to photos, the Service handles the photos in the photo library on the user's device that were taken in the year being recapped (this year, or the previous year during January). Photos may show not only the user but also third parties, such as others who were present.
+When a user starts a recap in the app and grants access to photos, the Service handles the photos in the photo library on the user's device that were taken in the year being recapped (this year, or the previous year during January; in version 1.0.0 of the app, this year even during January). Photos may show not only the user but also third parties, such as others who were present.
 
 - Narrowing down candidates (on the device): The app selects candidate photos for evaluation on the device, using each photo's date and time, favorite mark and type (such as whether it is a screenshot), together with a quality score and information about similar photos that the app computes from the photo's content on the device. The information computed from photo content is used only to select candidates. It is not sent off the device and is not stored
 - Evaluation (sent to Apple's Private Cloud Compute): The app sends reduced-size images of the candidate photos, together with text instructing how to write the reviews, to Private Cloud Compute ("PCC") operated by Apple Inc., and receives a score, an award name and a review for each photo (an "Evaluation"). Only the candidate photos are sent (up to a few per month; if there are few photos from the year being recapped, all of them may become candidates)
