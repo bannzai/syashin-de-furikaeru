@@ -415,6 +415,7 @@ struct RecapHomeView: View {
     }
 
     /// 開いている振り返りの評価を保存先から読み直す。足りない写真 (入れ替えで初めて出る写真) があれば読む
+    /// 読み直している間に閉じて別の年の振り返りを開いた時は、反映しない (別の年の写真に前の年の評価が付くため)
     /// 読み直しが重なった時は、最後に始めた読み直しの結果だけを反映する (遅れて終わった古い読み直しが、新しい 12 選を古い 12 選で上書きしないため)
     private func reloadOpenedRecap() async {
         guard let year = openedRecap?.year, let photos = openedRecap?.photos else { return }
@@ -433,12 +434,14 @@ struct RecapHomeView: View {
                 )
             )
         } apply: { reloaded in
+            guard openedRecap?.year == year else { return }
             openedRecap?.yearEvaluations = reloaded.yearEvaluations
             openedRecap?.photoImages.merge(reloaded.missingImages) { current, _ in current }
         }
     }
 
     /// 開いている振り返りの 1 年のひとことが今の 12 選のものでなければ、PCC に書かせて保存し、振り返りに反映する (同時に 1 回だけ。YearCommentRequester)。
+    /// 書かせている間に閉じて別の年の振り返りを開いた時は、続けて書かせない (別の年の 12 選のひとことを前の年に保存しないため)。
     /// 今の PCC を使えない理由から書かせに行かないと決まる時 (requestsYearComment) は何もしない
     private func requestYearCommentIfNeeded() async {
         guard let year = openedRecap?.year, requestsYearComment(currentUnavailableReason: sources.unavailableReason()) else { return }
@@ -449,12 +452,12 @@ struct RecapHomeView: View {
             generateYearComment: sources.generateYearComment,
             now: { .now },
             current: {
-                openedRecap.map {
-                    (
-                        highlights: libraryYearHighlights(photos: $0.photos, yearEvaluations: $0.yearEvaluations, highlightCount: tuning.highlightCount),
-                        yearComment: $0.yearEvaluations.yearComment
-                    )
-                }
+                guard let openedRecap, openedRecap.year == year else { return nil }
+                return (
+                    highlights: libraryYearHighlights(
+                        photos: openedRecap.photos, yearEvaluations: openedRecap.yearEvaluations, highlightCount: tuning.highlightCount),
+                    yearComment: openedRecap.yearEvaluations.yearComment
+                )
             },
             onSaved: { await reloadOpenedRecap() }
         )
