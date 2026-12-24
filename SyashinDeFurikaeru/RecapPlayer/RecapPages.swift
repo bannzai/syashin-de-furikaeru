@@ -16,7 +16,7 @@ nonisolated func loadRecapPhotos(library: some PhotoLibrary, year: Int, calendar
 /// yearEvaluations の評価のうち photos (写真ライブラリにある year 年の写真) の評価から作ったページ 4 (評価のある月ごとに 1 ページ)・ページ 5 (12 選)・ページ 6 (まとめ)・ページ 7 (共有) を並べる。
 /// unavailableReason (PCC を使えなかった理由) がある時は、評価があってもページ 4〜7 の代わりに理由を伝えるページを 1 つ出す (issue #28 の「やること」6)。
 /// 評価が 1 枚も無く理由も無い時 (候補にできる写真が無い年) は、ページ 1〜3 だけを返す。ページ 3 は PCC を使わないため、理由がある時も出す。
-/// 1 年のひとことは、今の 12 選について書いたもの (isYearCommentCurrent) の時だけページ 6 に出す。photoImages は写真ライブラリの識別子ごとの、ページに描く写真。
+/// 1 年のひとことは、今の 12 選について書いたもの (isYearCommentCurrent) の時だけページ 6 に出す。賞の名前・講評・ひとことの「今年」は「この 1 年」に読み替えて出す。photoImages は写真ライブラリの識別子ごとの、ページに描く写真。
 /// places は地名を付けた行った場所 (loadRecapPlaces)、placesMap はその場所を塗った地図 (loadRecapPlacesMap。陸地の形を読めない時は nil で、行った場所のページを地図なしで出す)
 nonisolated func recapPages(
     year: Int,
@@ -39,6 +39,7 @@ nonisolated func recapPages(
     if let unavailableReason {
         return pages + [RecapUnavailablePage(reason: unavailableReason)]
     }
+    let yearEvaluations = yearEvaluationsWithoutThisYear(yearEvaluations: yearEvaluations)
     let libraryAssetLocalIdentifiers = Set(photos.map(\.localIdentifier))
     let evaluations = yearEvaluations.evaluations.filter { libraryAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }
     guard !evaluations.isEmpty else { return pages }

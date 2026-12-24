@@ -1,10 +1,11 @@
 import Foundation
+import Photos
 import Testing
 
 @testable import SyashinDeFurikaeru
 
 /// 日本時間の year 年 month 月 day 日 hour 時 minute 分
-private func tokyoDate(year: Int, month: Int, day: Int, hour: Int, minute: Int) -> Date {
+private nonisolated func tokyoDate(year: Int, month: Int, day: Int, hour: Int, minute: Int) -> Date {
     tokyoCalendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
 }
 
@@ -47,33 +48,70 @@ struct RecapYearTests {
     }
 }
 
+/// 保存してある「今日を 1 月とみなす」を読む処理のテスト。アプリと同じ保存先 (UserDefaults.standard) を書き換えるため、1 つずつ実行し、終わったら消す
+@MainActor @Suite(.serialized)
+struct SavedTreatsTodayAsJanuaryTests {
+    /// 保存してある値 (nil は 1 度も変えていない時) に合う年を返す
+    @Test(arguments: [nil, false, true])
+    func currentRecapYearReadsSavedValue(savedValue: Bool?) {
+        UserDefaults.standard.set(savedValue, forKey: treatsTodayAsJanuaryUserDefaultsKey)
+        defer { UserDefaults.standard.removeObject(forKey: treatsTodayAsJanuaryUserDefaultsKey) }
+        #expect(currentRecapYear() == (savedValue == true ? recapCalendar.component(.year, from: .now) - 1 : recapYear(now: .now, calendar: recapCalendar)))
+    }
+
+    /// PCC の実測の候補は、既定の読み出しでも振り返る年の写真から選ぶ (CI がテストの前に写真へのアクセスを許可する)
+    @Test func candidatesComeFromRecapYear() async throws {
+        UserDefaults.standard.set(true, forKey: treatsTodayAsJanuaryUserDefaultsKey)
+        defer { UserDefaults.standard.removeObject(forKey: treatsTodayAsJanuaryUserDefaultsKey) }
+        try #require(PhotoKitLibrary().access() == .authorized)
+        let previousYear = recapCalendar.component(.year, from: .now) - 1
+        try await addPhoto(creationDate: try #require(recapCalendar.date(from: DateComponents(year: previousYear, month: 5, day: 5, hour: 5))), isFavorite: false)
+
+        // 10_000: テストを実行するたびに写真が増えても打ち切られない大きさ
+        let assets = PHAsset.fetchAssets(
+            withLocalIdentifiers: try #require(await candidatePhotoIdentifiers(usesSamplePhotos: false, candidateCount: 10_000, requestAuthorization: { .authorized })),
+            options: nil
+        )
+        #expect(assets.count > 0)
+        #expect((0..<assets.count).allSatisfy { assets.object(at: $0).creationDate.map { recapCalendar.component(.year, from: $0) } == previousYear })
+    }
+}
+
 /// 1 月は前の年の写真を見せるため、画面の文言と PCC に渡す指示文が写真の年を「今年」「this year」と呼ばないことのテスト
 struct RecapYearWordingTests {
-    /// アプリに入った翻訳 (Localizable と InfoPlist) の、全部の英語と日本語の文
+    /// アプリに入った翻訳 (Localizable と InfoPlist) の、全部の英語と日本語の文。
+    /// 英語の多くはキーがそのまま画面の文で、en.lproj には値が入らないため、ja.lproj のキーで見る
     @Test(arguments: ["en", "ja"], ["Localizable", "InfoPlist"])
     func bundledTextsDoNotSayThisYear(language: String, table: String) throws {
         let localizationBundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap { Bundle(path: $0) })
         // 複数形で分かれる文は .stringsdict に入るため、両方を見る (片方しか無い時があるため、読めたファイルだけを見る)
-        let texts = ["strings", "stringsdict"].compactMap { fileExtension in
-            localizationBundle.url(forResource: table, withExtension: fileExtension).flatMap { NSDictionary(contentsOf: $0) }.map { String(describing: $0.allValues.map(allTexts)) }
+        let texts = ["strings", "stringsdict"].flatMap { fileExtension in
+            localizationBundle.url(forResource: table, withExtension: fileExtension).flatMap { NSDictionary(contentsOf: $0) }.map(allTexts) ?? []
         }
         try #require(!texts.isEmpty)
-        for text in texts {
-            #expect(!text.localizedCaseInsensitiveContains("this year"))
-            #expect(!text.contains("今年"))
-        }
+        #expect(texts.filter { $0.localizedCaseInsensitiveContains("this year") || $0.contains("今年") } == [])
     }
 
-    /// value (文か、文を入れ子に持つ辞書) に入っている文を全部返す
+    /// value (文か、文を入れ子に持つ辞書) に入っている文と、辞書のキーを全部返す
     private func allTexts(value: Any) -> [String] {
-        if let dictionary = value as? [String: Any] { return dictionary.values.flatMap(allTexts) }
+        if let dictionary = value as? [String: Any] { return dictionary.flatMap { [$0.key] + allTexts(value: $0.value) } }
         return (value as? String).map { [$0] } ?? []
     }
 
-    /// 指示文は、例と説明で「今年」を使わず、使わないことを PCC に頼む
+    /// PCC が書いた文の「今年」を読み替え、ほかの文は変えない
+    @Test(arguments: [
+        ("今年いちばんの寄り道で賞", "この 1 年でいちばんの寄り道で賞"),
+        ("今年は食べて、今年も寝た。", "この 1 年は食べて、この 1 年も寝た。"),
+        ("寄り道で賞", "寄り道で賞"),
+    ])
+    func replacesThisYear(text: String, expected: String) {
+        #expect(textWithoutThisYear(text: text) == expected)
+    }
+
+    /// 指示文は、使わないことを PCC に頼む文 (渡す一覧に「今年」がある時の断りを含む) のほかでは「今年」を使わない
     @Test(arguments: [RecapTuning.standard.commentInstructions, RecapTuning.standard.yearCommentInstructions])
     func instructionsForbidThisYear(instructions: String) {
         #expect(instructions.contains("「今年」とは書かず"))
-        #expect(!instructions.replacingOccurrences(of: "「今年」とは書かず", with: "").contains("今年"))
+        #expect(!instructions.replacingOccurrences(of: "一覧に「今年」とあっても", with: "").replacingOccurrences(of: "「今年」とは書かず", with: "").contains("今年"))
     }
 }

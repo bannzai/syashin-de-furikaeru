@@ -6,7 +6,7 @@ import UIKit
 @testable import SyashinDeFurikaeru
 
 /// simulator の写真ライブラリに、撮影日時 creationDate・お気に入りの印 isFavorite の 1 ピクセルの画像を足す
-private nonisolated func addPhoto(creationDate: Date, isFavorite: Bool) async throws {
+nonisolated func addPhoto(creationDate: Date, isFavorite: Bool) async throws {
     try await PHPhotoLibrary.shared().performChanges {
         let request = PHAssetChangeRequest.creationRequestForAsset(
             from: UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { context in

@@ -12,8 +12,7 @@ struct DeveloperMenuView: View {
     @State private var isShowingPhotoAccessDenied = false
 
     /// 今日を 1 月とみなして、振り返る年を前の年にするか。値は currentRecapYear() が読む
-    // false: 入れるまでは、開発者メニューの無いビルドと同じ年を見せるため
-    @AppStorage(treatsTodayAsJanuaryUserDefaultsKey) private var treatsTodayAsJanuary = false
+    @AppStorage(treatsTodayAsJanuaryUserDefaultsKey) private var treatsTodayAsJanuary = treatsTodayAsJanuaryDefaultValue
 
     /// 今日を 1 月とみなす切り替え・調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと開くまでの時間を測る画面とテスト用の写真の画面と地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
     var body: some View {

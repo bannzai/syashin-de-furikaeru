@@ -9,8 +9,7 @@ struct RootView: View {
     /// 開発者メニューで変えて保存した調整する値 (JSON)。値は currentRecapTuning() が読む。ここに置くのは、開発者メニューで値を変えて戻った時に、この画面を描き直させて新しい値を渡すため
     @AppStorage(savedRecapTuningUserDefaultsKey) private var savedRecapTuning: Data?
     /// 開発者メニューの「今日を 1 月とみなす」。開発者メニューで変えて戻った時に、この画面を描き直させて新しい年を渡すため、ここで読んで year に使う
-    // false: DeveloperMenuView の同じ値と揃える
-    @AppStorage(treatsTodayAsJanuaryUserDefaultsKey) private var treatsTodayAsJanuary = false
+    @AppStorage(treatsTodayAsJanuaryUserDefaultsKey) private var treatsTodayAsJanuary = treatsTodayAsJanuaryDefaultValue
     /// 振り返りを始める画面が、AI が写真を選ぶのを待つ間の画面を出しているか
     @State private var isShowingWaiting = false
 
