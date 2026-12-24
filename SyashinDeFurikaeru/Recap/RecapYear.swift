@@ -37,8 +37,9 @@ nonisolated func currentRecapYear(now: Date, calendar: Calendar, treatsTodayAsJa
 /// 指示文で「今年」を禁じる前に作った文と、指示に従わなかった文を、年が明けてから見返しても別の年を指さないようにするため
 nonisolated func textWithoutThisYear(text: String) -> String {
     text
+        .replacingOccurrences(of: "今年 ?[一1１] ?年(?!生)", with: "この 1 年", options: .regularExpression)
         .replacingOccurrences(of: "今年(?=初め(?!て))", with: "この 1 年の", options: .regularExpression)
-        .replacingOccurrences(of: "今年(?=いちばん|一番|最|初)", with: "この 1 年で", options: .regularExpression)
+        .replacingOccurrences(of: "今年(?=いちばん|一番|最|初| ?[一1１] ?年生)", with: "この 1 年で", options: .regularExpression)
         .replacingOccurrences(of: "今年(?!度)", with: "この 1 年", options: .regularExpression)
 }
 
