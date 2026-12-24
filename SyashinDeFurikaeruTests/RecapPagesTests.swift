@@ -48,14 +48,14 @@ struct RecapPagesTests {
         )
     }
 
-    /// 「今年」と書いて保存してある賞の名前・講評・1 年のひとことは、「この 1 年」に読み替えてページに渡す (12 月に作った振り返りを 1 月に見返す時のため)
+    /// 「今年」と書いて保存してある賞の名前・講評・1 年のひとことは、振り返る年の数に読み替えてページに渡す (12 月に作った振り返りを 1 月に見返す時のため)
     @Test func savedTextsAreShownWithoutThisYear() throws {
         let saved = PhotoEvaluation(assetLocalIdentifier: "photo-1-10", score: 50, awardTitle: "今年いちばんの寄り道で賞", comment: "今年の 1 枚。", evaluatedAt: .distantPast, capturedAt: photos.first { $0.localIdentifier == "photo-1-10" }!.creationDate)
         let shown = PhotoEvaluation(
             assetLocalIdentifier: saved.assetLocalIdentifier,
             score: saved.score,
-            awardTitle: "この 1 年でいちばんの寄り道で賞",
-            comment: "この 1 年の 1 枚。",
+            awardTitle: "2026 年いちばんの寄り道で賞",
+            comment: "2026 年の 1 枚。",
             evaluatedAt: saved.evaluatedAt,
             capturedAt: saved.capturedAt
         )
@@ -67,7 +67,7 @@ struct RecapPagesTests {
         let yearPage = try #require(result.compactMap { $0 as? YearHighlightsPage }.first)
         #expect(yearPage.highlights == [shown])
         #expect(yearPage.monthlyEvaluations.flatMap { $0 } == [shown])
-        #expect(try #require(result.compactMap { $0 as? YearSummaryPage }.first).yearComment == "この 1 年はよく歩いた。")
+        #expect(try #require(result.compactMap { $0 as? YearSummaryPage }.first).yearComment == "2026 年はよく歩いた。")
     }
 
     /// 地名が得られた時は、ページ 2 の次に行った場所のページが出て、得られた地名だけが並ぶ

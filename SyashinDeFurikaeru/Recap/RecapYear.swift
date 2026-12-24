@@ -33,14 +33,11 @@ nonisolated func currentRecapYear(now: Date, calendar: Calendar, treatsTodayAsJa
     return recapYear(now: yearInterval.start, calendar: calendar)
 }
 
-/// PCC が書いた文 text の「今年」を「この 1 年」に読み替えて返す。続く語とつながらない時は助詞を補う (「今年初の」→「この 1 年で初の」)。「今年度」は別の語のため変えない。
-/// 指示文で「今年」を禁じる前に作った文と、指示に従わなかった文を、年が明けてから見返しても別の年を指さないようにするため
-nonisolated func textWithoutThisYear(text: String) -> String {
-    text
-        .replacingOccurrences(of: "今年 ?[一1１] ?年(?!生)", with: "この 1 年", options: .regularExpression)
-        .replacingOccurrences(of: "今年(?=初め(?!て))", with: "この 1 年の", options: .regularExpression)
-        .replacingOccurrences(of: "今年(?=いちばん|一番|最|初| ?[一1１] ?年生)", with: "この 1 年で", options: .regularExpression)
-        .replacingOccurrences(of: "今年(?!度)", with: "この 1 年", options: .regularExpression)
+/// PCC が書いた文 text の「今年」を、振り返る年 year の数 (「2026 年」) に読み替えて返す。「今年度」は別の語のため変えない。
+/// 指示文で「今年」を禁じる前に作った文と、指示に従わなかった文を、年が明けてから見返しても別の年を指さないようにするため。
+/// 指示文と同じ「この 1 年」にしないのは、「今年初の」「今年3回目の」のように続く語によって助詞を補う必要があり、PCC が書く語を数え切れないため
+nonisolated func textWithoutThisYear(text: String, year: Int) -> String {
+    text.replacingOccurrences(of: "今年(?!度)", with: "\(year) 年", options: .regularExpression)
 }
 
 /// yearEvaluations の賞の名前・講評・1 年のひとことを、画面に出す文 (textWithoutThisYear) にして返す。保存してある評価は書き換えない
@@ -51,15 +48,15 @@ nonisolated func yearEvaluationsWithoutThisYear(yearEvaluations: YearEvaluations
             PhotoEvaluation(
                 assetLocalIdentifier: $0.assetLocalIdentifier,
                 score: $0.score,
-                awardTitle: textWithoutThisYear(text: $0.awardTitle),
-                comment: textWithoutThisYear(text: $0.comment),
+                awardTitle: textWithoutThisYear(text: $0.awardTitle, year: yearEvaluations.year),
+                comment: textWithoutThisYear(text: $0.comment, year: yearEvaluations.year),
                 evaluatedAt: $0.evaluatedAt,
                 capturedAt: $0.capturedAt
             )
         },
         selectedHighlightAssetLocalIdentifiers: yearEvaluations.selectedHighlightAssetLocalIdentifiers,
         yearComment: yearEvaluations.yearComment.map {
-            YearComment(text: textWithoutThisYear(text: $0.text), highlightAssetLocalIdentifiers: $0.highlightAssetLocalIdentifiers, requestedAt: $0.requestedAt)
+            YearComment(text: textWithoutThisYear(text: $0.text, year: yearEvaluations.year), highlightAssetLocalIdentifiers: $0.highlightAssetLocalIdentifiers, requestedAt: $0.requestedAt)
         }
     )
 }
