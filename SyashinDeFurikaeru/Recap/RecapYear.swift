@@ -15,7 +15,7 @@ nonisolated func recapYear(now: Date, calendar: Calendar) -> Int {
 
 /// アプリが今使う、振り返る年を返す。開発者メニューを入れたビルドで「今日を 1 月とみなす」が入っている時は、今日が今の年の 1 月だった時の年
 func currentRecapYear() -> Int {
-    currentRecapYear(treatsTodayAsJanuary: UserDefaults.standard.bool(forKey: treatsTodayAsJanuaryUserDefaultsKey))
+    currentRecapYear(treatsTodayAsJanuary: UserDefaults.standard.object(forKey: treatsTodayAsJanuaryUserDefaultsKey) as? Bool ?? treatsTodayAsJanuaryDefaultValue)
 }
 
 /// 「今日を 1 月とみなす」の値 treatsTodayAsJanuary を呼び出し元が渡す currentRecapYear()。値が変わったら描き直す画面が、@AppStorage で読んだ値を渡して使う
@@ -33,10 +33,13 @@ nonisolated func currentRecapYear(now: Date, calendar: Calendar, treatsTodayAsJa
     return recapYear(now: yearInterval.start, calendar: calendar)
 }
 
-/// PCC が書いた文 text の「今年」を「この 1 年」に読み替えて返す。
+/// PCC が書いた文 text の「今年」を「この 1 年」に読み替えて返す。続く語とつながらない時は助詞を補う (「今年初の」→「この 1 年で初の」)。「今年度」は別の語のため変えない。
 /// 指示文で「今年」を禁じる前に作った文と、指示に従わなかった文を、年が明けてから見返しても別の年を指さないようにするため
 nonisolated func textWithoutThisYear(text: String) -> String {
-    text.replacingOccurrences(of: "今年いちばん", with: "この 1 年でいちばん").replacingOccurrences(of: "今年", with: "この 1 年")
+    text
+        .replacingOccurrences(of: "今年(?=初め(?!て))", with: "この 1 年の", options: .regularExpression)
+        .replacingOccurrences(of: "今年(?=いちばん|一番|最|初)", with: "この 1 年で", options: .regularExpression)
+        .replacingOccurrences(of: "今年(?!度)", with: "この 1 年", options: .regularExpression)
 }
 
 /// yearEvaluations の賞の名前・講評・1 年のひとことを、画面に出す文 (textWithoutThisYear) にして返す。保存してある評価は書き換えない
