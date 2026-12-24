@@ -8,11 +8,8 @@ private func tokyoDate(year: Int, month: Int, day: Int, hour: Int, minute: Int) 
     tokyoCalendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
 }
 
-/// 振り返る年を決める処理 (recapYear(now:calendar:)) と、開発者メニューの「今日を 1 月とみなす」を足した処理 (currentRecapYear(now:calendar:userDefaults:hasDeveloperMenu:)) のテスト
+/// 振り返る年を決める処理 (recapYear(now:calendar:)) と、開発者メニューの「今日を 1 月とみなす」を足した処理 (currentRecapYear(now:calendar:treatsTodayAsJanuary:hasDeveloperMenu:)) のテスト
 struct RecapYearTests {
-    /// テストごとに別の保存先 (ほかのテストとアプリの保存を混ぜないため)
-    private let userDefaults = UserDefaults(suiteName: "RecapYearTests-\(UUID().uuidString)")!
-
     /// 1 月の間は前の年、2 月 1 日 0:00 からはその年になる
     @Test(arguments: [
         (tokyoDate(year: 2026, month: 2, day: 1, hour: 0, minute: 0), 2026),
@@ -23,7 +20,7 @@ struct RecapYearTests {
     ])
     func showsPreviousYearDuringJanuary(now: Date, expected: Int) {
         #expect(recapYear(now: now, calendar: tokyoCalendar) == expected)
-        #expect(currentRecapYear(now: now, calendar: tokyoCalendar, userDefaults: userDefaults, hasDeveloperMenu: true) == expected)
+        #expect(currentRecapYear(now: now, calendar: tokyoCalendar, treatsTodayAsJanuary: false, hasDeveloperMenu: true) == expected)
     }
 
     /// 1 月かどうかは calendar の時間帯で数える (日本の 2 月 1 日 0:00 は、協定世界時ではまだ 1 月 31 日)
@@ -39,15 +36,13 @@ struct RecapYearTests {
         (tokyoDate(year: 2027, month: 1, day: 15, hour: 12, minute: 0), 2026),
     ])
     func treatsTodayAsJanuary(now: Date, expected: Int) {
-        userDefaults.set(true, forKey: treatsTodayAsJanuaryUserDefaultsKey)
-        #expect(currentRecapYear(now: now, calendar: tokyoCalendar, userDefaults: userDefaults, hasDeveloperMenu: true) == expected)
+        #expect(currentRecapYear(now: now, calendar: tokyoCalendar, treatsTodayAsJanuary: true, hasDeveloperMenu: true) == expected)
     }
 
-    /// 開発者メニューの無いビルドでは、保存してある「今日を 1 月とみなす」を見ない
-    @Test func ignoresSavedValueWithoutDeveloperMenu() {
-        userDefaults.set(true, forKey: treatsTodayAsJanuaryUserDefaultsKey)
+    /// 開発者メニューの無いビルドでは、「今日を 1 月とみなす」を見ない
+    @Test func ignoresTreatsTodayAsJanuaryWithoutDeveloperMenu() {
         #expect(
-            currentRecapYear(now: tokyoDate(year: 2026, month: 12, day: 25, hour: 12, minute: 0), calendar: tokyoCalendar, userDefaults: userDefaults, hasDeveloperMenu: false) == 2026
+            currentRecapYear(now: tokyoDate(year: 2026, month: 12, day: 25, hour: 12, minute: 0), calendar: tokyoCalendar, treatsTodayAsJanuary: true, hasDeveloperMenu: false) == 2026
         )
     }
 }

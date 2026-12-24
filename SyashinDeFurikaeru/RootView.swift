@@ -8,14 +8,14 @@ import SwiftUI
 struct RootView: View {
     /// 開発者メニューで変えて保存した調整する値 (JSON)。値は currentRecapTuning() が読む。ここに置くのは、開発者メニューで値を変えて戻った時に、この画面を描き直させて新しい値を渡すため
     @AppStorage(savedRecapTuningUserDefaultsKey) private var savedRecapTuning: Data?
-    /// 開発者メニューの「今日を 1 月とみなす」。値は currentRecapYear() が読む。ここに置く理由は savedRecapTuning と同じ
+    /// 開発者メニューの「今日を 1 月とみなす」。開発者メニューで変えて戻った時に、この画面を描き直させて新しい年を渡すため、ここで読んで year に使う
     // false: DeveloperMenuView の同じ値と揃える
     @AppStorage(treatsTodayAsJanuaryUserDefaultsKey) private var treatsTodayAsJanuary = false
     /// 振り返りを始める画面が、AI が写真を選ぶのを待つ間の画面を出しているか
     @State private var isShowingWaiting = false
 
     /// 振り返る年。振り返りを始める画面と、設定で評価を消す年に同じ値を使う
-    private var year: Int { currentRecapYear() }
+    private var year: Int { currentRecapYear(treatsTodayAsJanuary: treatsTodayAsJanuary) }
 
     /// 年と束・写真の扱いの札・振り返りを始める画面の中身 (RecapHomeScreenLayout) を 1 つのスクロールに置く。
     /// 待つ間は待つ間の画面を画面の高さいっぱいに描き、小さい画面で大きな文字の時に収まらない分はスクロールで「やめる」まで届くようにする

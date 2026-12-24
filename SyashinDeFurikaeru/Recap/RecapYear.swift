@@ -11,13 +11,19 @@ nonisolated func recapYear(now: Date, calendar: Calendar) -> Int {
 
 /// アプリが今使う、振り返る年を返す。開発者メニューを入れたビルドで「今日を 1 月とみなす」が入っている時は、今日が今の年の 1 月だった時の年
 func currentRecapYear() -> Int {
-    currentRecapYear(now: .now, calendar: recapCalendar, userDefaults: .standard, hasDeveloperMenu: hasDeveloperMenu)
+    currentRecapYear(treatsTodayAsJanuary: UserDefaults.standard.bool(forKey: treatsTodayAsJanuaryUserDefaultsKey))
 }
 
-/// 今の日時 now の振り返る年を返す。userDefaults は「今日を 1 月とみなす」を保存してある場所。
-/// hasDeveloperMenu が false の時 (開発者メニューの無いビルド) は、保存してある値を見ない (currentRecapTuning(userDefaults:hasDeveloperMenu:) と同じ理由)
-nonisolated func currentRecapYear(now: Date, calendar: Calendar, userDefaults: UserDefaults, hasDeveloperMenu: Bool) -> Int {
-    guard hasDeveloperMenu, userDefaults.bool(forKey: treatsTodayAsJanuaryUserDefaultsKey), let year = calendar.dateInterval(of: .year, for: now) else {
+/// 「今日を 1 月とみなす」の値 treatsTodayAsJanuary を呼び出し元が渡す currentRecapYear()。値が変わったら描き直す画面が、@AppStorage で読んだ値を渡して使う
+/// (body の中で読まない @AppStorage は、値が変わっても画面を描き直さなかったため。2026-12-25 に simulator で確かめた)
+func currentRecapYear(treatsTodayAsJanuary: Bool) -> Int {
+    currentRecapYear(now: .now, calendar: recapCalendar, treatsTodayAsJanuary: treatsTodayAsJanuary, hasDeveloperMenu: hasDeveloperMenu)
+}
+
+/// 今の日時 now の振り返る年を返す。treatsTodayAsJanuary が true の時は、今日が now の年の 1 月だった時の年。
+/// hasDeveloperMenu が false の時 (開発者メニューの無いビルド) は treatsTodayAsJanuary を見ない (currentRecapTuning(userDefaults:hasDeveloperMenu:) と同じ理由)
+nonisolated func currentRecapYear(now: Date, calendar: Calendar, treatsTodayAsJanuary: Bool, hasDeveloperMenu: Bool) -> Int {
+    guard hasDeveloperMenu, treatsTodayAsJanuary, let year = calendar.dateInterval(of: .year, for: now) else {
         return recapYear(now: now, calendar: calendar)
     }
     return recapYear(now: year.start, calendar: calendar)
