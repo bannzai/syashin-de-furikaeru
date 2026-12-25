@@ -1,7 +1,10 @@
 # 手動管理: アプリの画面と紹介ページの 2 つを比べるため、setup-snapshot-testing skill (bannzai/castle) の SwiftUI と Expo の雛形から手で変えた
 # 画面の画像を基準画像 (snapshot-tests/__Snapshots__/) と比べ、見た目 (文言・色・余白・翻訳・アイコン) の変更を検出する。
-# - pull_request・main への push: 基準画像と比べる。一致しない・基準画像が無い時は、撮り直した画像を artifact snapshot-baselines に上げて失敗する
+# - pull_request (紹介ページだけ)・main への push・workflow_dispatch: 基準画像と比べる。一致しない・基準画像が無い時は、撮り直した画像を artifact snapshot-baselines に上げて失敗する
 # - workflow_dispatch (update=true): 比べずに撮り直し、artifact snapshot-baselines に上げる
+# アプリの画面の job は macOS の runner を 5 分以上使うため、PR の push では動かさない (実測は job の timeout-minutes の隣)。
+# 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる (アプリの画面の描画の入力にならないファイルだけの PR を除く)
+# dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/(adr|evaluation|measurements)/|^\.claude/|^fastlane/|^Makefile$|^scripts/|^snapshot-tests/(__Snapshots__/landing/|[^/]+$)
 # 基準画像は simulator・ブラウザ・OS で描画が変わるため、この workflow で撮ったものだけを使う。更新は setup-snapshot-testing skill の
 # update-baselines.sh (artifact を取得して commit・push する) で行う
 name: snapshot-testing
@@ -15,7 +18,8 @@ on:
       update:
         description: 基準画像と比べずに撮り直して artifact に上げる
         type: boolean
-        default: true
+        # false: auto-merge-pr.sh が引数なしで起動した時に、撮り直しではなく比較をさせるため (update-baselines.sh は update=true を渡す)
+        default: false
 
 permissions:
   contents: read
@@ -31,10 +35,11 @@ env:
 jobs:
   # アプリの主要な画面 (SyashinDeFurikaeruTests/AppScreenSnapshotTests.swift)
   app-screens:
+    if: github.event_name != 'pull_request'
     # iOS 27 の SDK と simulator が入っている GitHub-hosted runner は xcode-27 だけ
     runs-on: xcode-27
-    # 30: ci-test.yml の上限と同じ。同じビルドをして、流すテストは少ない
-    timeout-minutes: 30
+    # 45: 比較だけの run は 19 分 (ビルド 14 分・日本語と英語の比較 4 分。2026-12-25 の run 51798702416)。一致しない時は撮り直しが足され、ビルドの時間も runner で揺れるため長く取る
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +65,8 @@ jobs:
           TEST_RUNNER_SNAPSHOT_TESTING_RECORD: never
           # 基準画像と違った画面の、今回撮った画像の書き出し先
           TEST_RUNNER_SNAPSHOT_ARTIFACTS: ${{ github.workspace }}/snapshot-failures
+        # bash を名指しすると pipefail が付く。付けないと tee の成功で xcodebuild の失敗が消え、一致しないまま成功する
+        shell: bash
         run: |
           result=0
           for language in ja en; do
@@ -159,9 +166,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      # 片方だけが撮り直された時も、もう片方の今の基準画像を合わせて上げる (update-baselines.sh が基準画像のディレクトリを artifact の中身で置き換えるため)。
-      # どちらかが撮れなかった時は、撮れなかった側の基準画像が取り込みで消えるため、上げない
+      # update-baselines.sh が基準画像のディレクトリを artifact の中身で置き換えるため、2 つを合わせて上げる。
+      # PR で飛ばしたアプリの画面は、リポジトリの今の基準画像を入れる。どちらかが撮れなかった時は、その基準画像が取り込みで消えるため上げない
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 撮った側の今の基準画像を退避する
+        # 無くなった画面の古い基準画像を artifact に残さないため
+        env:
+          APP_SCREENS_RESULT: ${{ needs.app-screens.result }}
+        run: |
+          mv "$SNAPSHOT_BASELINE_DIR/landing" previous-landing-baselines 2>/dev/null || true
+          [ "$APP_SCREENS_RESULT" = skipped ] || mv "$SNAPSHOT_BASELINE_DIR/app" previous-app-baselines 2>/dev/null || true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.app-screens.result != 'skipped' }}
         with:
           name: snapshot-part-app
           path: ${{ env.SNAPSHOT_BASELINE_DIR }}/app
@@ -174,7 +192,12 @@ jobs:
           name: snapshot-baselines
           path: ${{ env.SNAPSHOT_BASELINE_DIR }}
           if-no-files-found: error
-      - name: 両方の比較の結果を確かめる
+      - name: 比較の結果を確かめる
+        env:
+          APP_SCREENS_RESULT: ${{ needs.app-screens.result }}
+          LANDING_PAGE_RESULT: ${{ needs.landing-page.result }}
+          # アプリの画面を飛ばしてよいのは PR の push だけ
+          EXPECTED_APP_SCREENS_RESULT: ${{ github.event_name == 'pull_request' && 'skipped' || 'success' }}
         run: |
-          echo "app-screens: ${{ needs.app-screens.result }} / landing-page: ${{ needs.landing-page.result }}"
-          [ "${{ needs.app-screens.result }}" = success ] && [ "${{ needs.landing-page.result }}" = success ]
+          echo "app-screens: $APP_SCREENS_RESULT (期待: $EXPECTED_APP_SCREENS_RESULT) / landing-page: $LANDING_PAGE_RESULT"
+          [ "$APP_SCREENS_RESULT" = "$EXPECTED_APP_SCREENS_RESULT" ] && [ "$LANDING_PAGE_RESULT" = success ]

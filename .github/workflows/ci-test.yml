@@ -4,7 +4,7 @@ name: CI Test (xcode)
 # simulator で単体テストを流す job は macOS の runner を 5 分以上使うため、PR の push では起動しない (job の時間の実測は timeout-minutes の隣)。
 # 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる (ビルドとテストの入力にならないファイルだけの PR を除く。決め方は bannzai/castle の setup-ci skill の references/ci-design.md の 12)。
 # 手で起動する時: gh workflow run ci-test.yml --ref <ブランチ>
-# dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/(adr|evaluation|measurements)/|^\.claude/|^fastlane/|^Makefile$|^scripts/
+# dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/(adr|evaluation|measurements)/|^\.claude/|^fastlane/|^Makefile$|^scripts/|^snapshot-tests/
 on:
   push:
     branches: [main]

@@ -10,14 +10,8 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/__Snapshots__/landing/{arg}{ext}',
   reporter: 'list',
   use: {
-    // 8000: ci-docs.yml が紹介ページを配るのと同じポート
-    baseURL: 'http://127.0.0.1:8000',
+    // 実在しない名前 (.test は予約済み)。landing.spec.ts がこの宛先への読み込みに、ビルドしたページのファイルを返す
+    baseURL: 'http://landing.test',
     browserName: 'chromium',
-  },
-  webServer: {
-    // serve/syashin-de-furikaeru は workflow が置く、Jekyll でビルドしたページ (ページは画像・スタイルを GitHub Pages の配信先のパスで指すため、同じパスで配る)
-    command: 'python3 -m http.server 8000 --bind 127.0.0.1 --directory ../serve',
-    url: 'http://127.0.0.1:8000/syashin-de-furikaeru/index.html',
-    reuseExistingServer: false,
   },
 });
