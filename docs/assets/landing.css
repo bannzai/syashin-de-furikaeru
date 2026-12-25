@@ -479,6 +479,7 @@ a {
   }
 
   /* 札の数が奇数の時は、最後の札を 2 列分に広げて行の右に穴を空けない */
+  .privacy-list li:last-child:nth-child(2n + 1),
   .fact:last-child:nth-child(2n + 1) {
     grid-column: span 2;
   }
