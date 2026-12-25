@@ -1,0 +1,180 @@
+# 手動管理: アプリの画面と紹介ページの 2 つを比べるため、setup-snapshot-testing skill (bannzai/castle) の SwiftUI と Expo の雛形から手で変えた
+# 画面の画像を基準画像 (snapshot-tests/__Snapshots__/) と比べ、見た目 (文言・色・余白・翻訳・アイコン) の変更を検出する。
+# - pull_request・main への push: 基準画像と比べる。一致しない・基準画像が無い時は、撮り直した画像を artifact snapshot-baselines に上げて失敗する
+# - workflow_dispatch (update=true): 比べずに撮り直し、artifact snapshot-baselines に上げる
+# 基準画像は simulator・ブラウザ・OS で描画が変わるため、この workflow で撮ったものだけを使う。更新は setup-snapshot-testing skill の
+# update-baselines.sh (artifact を取得して commit・push する) で行う
+name: snapshot-testing
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      update:
+        description: 基準画像と比べずに撮り直して artifact に上げる
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # update-baselines.sh がこの値を読み、artifact snapshot-baselines の中身で置き換える
+  SNAPSHOT_BASELINE_DIR: snapshot-tests/__Snapshots__
+
+jobs:
+  # アプリの主要な画面 (SyashinDeFurikaeruTests/AppScreenSnapshotTests.swift)
+  app-screens:
+    # iOS 27 の SDK と simulator が入っている GitHub-hosted runner は xcode-27 だけ
+    runs-on: xcode-27
+    # 30: ci-test.yml の上限と同じ。同じビルドをして、流すテストは少ない
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: simulator を用意する
+        # iPhone 17: ci-test.yml と同じ機種。機種・OS を変えたら基準画像を撮り直す
+        run: |
+          udid=$(xcrun simctl create snapshot-testing "iPhone 17")
+          xcrun simctl boot "$udid"
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      - name: テストをビルドする
+        id: build
+        # MARKETING_VERSION・CURRENT_PROJECT_VERSION: 設定の画面がアプリの版を出すため、版を上げるだけの PR で基準画像が変わらないように固定する
+        run: |
+          xcodebuild build-for-testing -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath DerivedData \
+            MARKETING_VERSION=1.0.0 CURRENT_PROJECT_VERSION=1 CODE_SIGNING_ALLOWED=NO
+      - name: 基準画像と比べる
+        id: compare
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.update) }}
+        env:
+          # xcodebuild は TEST_RUNNER_ を外した名前でテストのプロセスに渡す。never: 基準画像が無い時に書き込まずに失敗させる
+          TEST_RUNNER_SNAPSHOT_TESTING_RECORD: never
+          # 基準画像と違った画面の、今回撮った画像の書き出し先
+          TEST_RUNNER_SNAPSHOT_ARTIFACTS: ${{ github.workspace }}/snapshot-failures
+        run: |
+          result=0
+          for language in ja en; do
+            mkdir -p "snapshot-failures/$language"
+            TEST_RUNNER_SNAPSHOT_ARTIFACTS="$TEST_RUNNER_SNAPSHOT_ARTIFACTS/$language" \
+              xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath DerivedData \
+              -only-testing:SyashinDeFurikaeruTests/AppScreenSnapshotTests \
+              -testLanguage "$language" 2>&1 | tee "compare-$language.log" || result=1
+            # テストの名前を変えて 1 件も流れなくなった時に、比べないまま成功させない
+            grep -Eq 'Test run with [1-9][0-9]* test' "compare-$language.log" || { echo "::error::$language の snapshot テストが 1 件も流れていない"; result=1; }
+          done
+          exit "$result"
+      - name: 基準画像を撮り直す
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.compare.outcome != 'success' }}
+        env:
+          TEST_RUNNER_SNAPSHOT_TESTING_RECORD: all
+        # || true: 撮り直しの間、swift-snapshot-testing は撮った画面を全部テストの失敗として報告するため。撮れた枚数は次の行で確かめる
+        run: |
+          mv "$SNAPSHOT_BASELINE_DIR/app" previous-app-baselines 2>/dev/null || true
+          for language in ja en; do
+            xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath DerivedData \
+              -only-testing:SyashinDeFurikaeruTests/AppScreenSnapshotTests \
+              -testLanguage "$language" || true
+            ls "$SNAPSHOT_BASELINE_DIR/app/$language/"*.png
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        with:
+          name: snapshot-part-app
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}/app
+          if-no-files-found: error
+          # 7: PR のレビューの間だけあればよい (ci-test.yml の画像の artifact と同じ)
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: snapshot-failures-app
+          path: snapshot-failures
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # 紹介ページと規約のページ (snapshot-tests/landing.spec.ts)
+  landing-page:
+    runs-on: ubuntu-24.04
+    # ブラウザ・日本語の書体の版で描画が変わるため、版を固定したコンテナで撮る。版は snapshot-tests/package.json の @playwright/test と揃え、変えたら基準画像を撮り直す
+    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+    # 10: ci-docs.yml の上限と同じ。ページのビルドと 12 枚の撮影だけのため
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: GitHub Pages と同じ Jekyll でビルドする
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: ./docs
+          destination: ./serve/syashin-de-furikaeru
+      - name: Playwright を入れる
+        id: install
+        working-directory: snapshot-tests
+        run: npm ci
+      - name: 基準画像と比べる
+        id: compare
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.update) }}
+        working-directory: snapshot-tests
+        # HOME=/root: コンテナの中で HOME が /github/home になると Firefox・Chromium が起動しないことがあるため (出典: https://playwright.dev/docs/ci#via-containers )
+        # --update-snapshots=none: 基準画像が無い時に書き込まずに失敗させる
+        run: HOME=/root npx playwright test --update-snapshots=none
+      - name: 基準画像を撮り直す
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.compare.outcome != 'success' }}
+        working-directory: snapshot-tests
+        # Playwright は開始時に出力先を空にするため、撮り直しの出力は別のディレクトリにして比較の差分画像を残す
+        run: |
+          mv __Snapshots__/landing previous-landing-baselines 2>/dev/null || true
+          HOME=/root npx playwright test --update-snapshots=all --output record-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        with:
+          name: snapshot-part-landing
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}/landing
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: snapshot-failures-landing
+          path: snapshot-tests/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # 2 つの結果をまとめる。check の名前 snapshot-testing と artifact の名前 snapshot-baselines は、自動マージの検査と update-baselines.sh が読む
+  snapshot-testing:
+    needs: [app-screens, landing-page]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # 片方だけが撮り直された時も、もう片方の今の基準画像を合わせて上げる (update-baselines.sh が基準画像のディレクトリを artifact の中身で置き換えるため)。
+      # どちらかが撮れなかった時は、撮れなかった側の基準画像が取り込みで消えるため、上げない
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: snapshot-part-app
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}/app
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: snapshot-part-landing
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}/landing
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: snapshot-baselines
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}
+          if-no-files-found: error
+      - name: 両方の比較の結果を確かめる
+        run: |
+          echo "app-screens: ${{ needs.app-screens.result }} / landing-page: ${{ needs.landing-page.result }}"
+          [ "${{ needs.app-screens.result }}" = success ] && [ "${{ needs.landing-page.result }}" = success ]
