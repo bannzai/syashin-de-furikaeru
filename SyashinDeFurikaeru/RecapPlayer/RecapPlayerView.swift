@@ -198,9 +198,7 @@ struct RecapPlayerView: View {
             // ja: 作り終わるまでこの画面を開いたまま、もう一度試してください。続く時は iPhone の空き容量を確かめてください。
             Text("Keep this screen open until it's done and try again. If it keeps happening, check that your iPhone has free storage.")
         }
-        .recapShareSheet(sharedFileURL: $sharedFileURL) {
-            clock.resume(reason: .sharing, now: .now)
-        }
+        .recapShareSheet(sharedFileURL: $sharedFileURL, clock: $clock)
         .sheet(
             isPresented: Binding(
                 get: { swappingYearHighlightsPage != nil },
@@ -242,7 +240,7 @@ struct RecapPlayerView: View {
         }
     }
 
-    /// page の、最後のページで選んでいる形 (selectedShareLayout) と、行った場所を入れるかの切り替え (includesPlacesInShare) のまとめの画像を書き出し、時計を止めて共有シートを開く。共有シートを閉じると共有の理由を外す (recapShareSheet の onFinish)。
+    /// page の、最後のページで選んでいる形 (selectedShareLayout) と、行った場所を入れるかの切り替え (includesPlacesInShare) のまとめの画像を書き出し、時計を止めて共有シートを開く。共有シートを閉じると共有の理由を外す (recapShareSheet)。
     /// 押した時に書き出すのは、共有シートに渡す画像を押した時の形に固定するため。書き出せない時は何もしない
     private func shareSummaryImage(page: ShareSummaryPage) {
         guard
@@ -430,12 +428,12 @@ func removeSharedRecapFile(sharedFileURL: Binding<URL?>) {
 }
 
 extension View {
-    /// sharedFileURL に値が入ると、そのファイルを渡す共有シートをこの画面の上に開く。共有を終えた時・取りやめた時に、ファイルを消して sharedFileURL を nil に戻し、onFinish を呼ぶ
-    func recapShareSheet(sharedFileURL: Binding<URL?>, onFinish: @escaping () -> Void) -> some View {
+    /// sharedFileURL に値が入ると、そのファイルを渡す共有シートをこの画面の上に開く。共有を終えた時・取りやめた時に、ファイルを消して sharedFileURL を nil に戻し、共有のために止めていた clock (振り返りの時計) を動かす
+    func recapShareSheet(sharedFileURL: Binding<URL?>, clock: Binding<RecapPlaybackClock>) -> some View {
         background {
             RecapShareSheet(fileURL: sharedFileURL.wrappedValue) {
                 removeSharedRecapFile(sharedFileURL: sharedFileURL)
-                onFinish()
+                clock.wrappedValue.resume(reason: .sharing, now: .now)
             }
         }
     }

@@ -10,9 +10,23 @@ private final class ShareSheetTestState {
     /// 振り返りの画面にあたる、全画面の画面を開いているか
     var isRecapPresented = true
     /// 共有シートに渡しているファイル
-    var sharedFileURL: URL?
-    /// 共有を終えたと呼ばれた回数
+    var sharedFileURL: URL? {
+        didSet {
+            if sharedFileURL == nil {
+                finishCount += 1
+            }
+        }
+    }
+    /// 振り返りの時計
+    var clock = RecapPlaybackClock(pageCount: 1, startDate: .now)
+    /// 共有を終えた (sharedFileURL を nil に戻された) 回数
     var finishCount = 0
+
+    /// 本物の振り返りと同じく、共有の理由で時計を止めてから、共有シートにファイルを渡す
+    func share(fileURL: URL) {
+        clock.pause(reason: .sharing, now: .now)
+        sharedFileURL = fileURL
+    }
 }
 
 /// 本物の振り返りと同じ重なり (最初の画面 → 全画面の振り返り → 共有シート) を作る画面
@@ -23,9 +37,7 @@ private struct ShareSheetTestView: View {
     /// 最初の画面の上に、共有シートを開ける全画面の画面を出す
     var body: some View {
         Color.white.fullScreenCover(isPresented: $state.isRecapPresented) {
-            Color.black.recapShareSheet(sharedFileURL: $state.sharedFileURL) {
-                state.finishCount += 1
-            }
+            Color.black.recapShareSheet(sharedFileURL: $state.sharedFileURL, clock: $state.clock)
         }
     }
 }
@@ -53,7 +65,7 @@ struct RecapShareSheetTests {
         defer { window.isHidden = true }
         for finishCount in 1...2 {
             let fileURL = try makeSharedFile()
-            state.sharedFileURL = fileURL
+            state.share(fileURL: fileURL)
             let activityViewController = try await openedActivityViewController(window: window)
             activityViewController.dismiss(animated: true)
             try #require(activityViewController.presentingViewController != nil)
@@ -69,7 +81,7 @@ struct RecapShareSheetTests {
         let window = try await showRecap(state: state)
         defer { window.isHidden = true }
         let fileURL = try makeSharedFile()
-        state.sharedFileURL = fileURL
+        state.share(fileURL: fileURL)
         let activityViewController = try await openedActivityViewController(window: window)
         await withCheckedContinuation { continuation in
             activityViewController.dismiss(animated: true) { continuation.resume() }
@@ -84,11 +96,12 @@ struct RecapShareSheetTests {
         let window = try await showRecap(state: state)
         defer { window.isHidden = true }
         let fileURL = try makeSharedFile()
-        state.sharedFileURL = fileURL
+        state.share(fileURL: fileURL)
         let activityViewController = try await openedActivityViewController(window: window)
         activityViewController.completionWithItemsHandler?(.airDrop, false, nil, nil)
         #expect(state.finishCount == 0)
         #expect(state.sharedFileURL == fileURL)
+        #expect(state.clock.isPaused)
         #expect(FileManager.default.fileExists(atPath: fileURL.path()))
         activityViewController.dismiss(animated: true)
         activityViewController.completionWithItemsHandler?(nil, false, nil, nil)
@@ -107,7 +120,7 @@ struct RecapShareSheetTests {
         let window = try await showRecap(state: state)
         defer { window.isHidden = true }
         let fileURL = try makeSharedFile()
-        state.sharedFileURL = fileURL
+        state.share(fileURL: fileURL)
         let activityViewController = try await openedActivityViewController(window: window)
         // 閉じる時に UIKit が自分で知らせると、テストからの知らせで終えたのかを見分けられないため、閉じる間は外しておく
         let completionHandler = try #require(activityViewController.completionWithItemsHandler)
@@ -133,6 +146,25 @@ struct RecapShareSheetTests {
             activityViewController.dismiss(animated: true)
         }
         try await expectOnlyShareSheetClosed(window: window, state: state, fileURL: fileURL, finishCount: 1)
+    }
+
+    /// コピーのように閉じ終わってから終わりを知らせる共有先では、閉じてから知らせが届くまでの間に画面が更新されても、同じファイルの共有シートを開き直さない
+    @Test func sheetDoesNotReopenBeforeFinishIsNotified() async throws {
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        defer { window.isHidden = true }
+        let presenter = RecapShareSheetPresenter()
+        window.rootViewController = presenter
+        window.makeKeyAndVisible()
+        presenter.fileURL = try makeSharedFile()
+        presenter.openShareSheetIfNeeded()
+        try await waitUntil { presenter.presentedViewController?.isBeingPresented == false }
+        let activityViewController = try #require(presenter.presentedViewController as? UIActivityViewController)
+        activityViewController.completionWithItemsHandler = nil
+        await withCheckedContinuation { continuation in
+            activityViewController.dismiss(animated: true) { continuation.resume() }
+        }
+        presenter.openShareSheetIfNeeded()
+        #expect(presenter.presentedViewController == nil)
     }
 
     /// state の画面を window に出し、全画面の振り返りが開き終わるまで待って window を返す
@@ -161,7 +193,7 @@ struct RecapShareSheetTests {
         viewController as? UIActivityViewController ?? viewController.children.lazy.compactMap { activityViewController(viewController: $0) }.first
     }
 
-    /// 共有シートだけが閉じて振り返りが残り、fileURL が消え、共有を終えたと呼ばれた回数が finishCount であることを確かめる
+    /// 共有シートだけが閉じて振り返りが残り、fileURL が消え、時計が動き、共有を終えた回数が finishCount であることを確かめる
     private func expectOnlyShareSheetClosed(window: UIWindow, state: ShareSheetTestState, fileURL: URL, finishCount: Int) async throws {
         try await waitUntil {
             state.sharedFileURL == nil && window.rootViewController?.presentedViewController?.presentedViewController == nil
@@ -173,6 +205,7 @@ struct RecapShareSheetTests {
             try await Task.sleep(for: .milliseconds(50))
         }
         #expect(state.finishCount == finishCount)
+        #expect(!state.clock.isPaused)
         #expect(!FileManager.default.fileExists(atPath: fileURL.path()))
     }
 
