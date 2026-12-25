@@ -2,7 +2,7 @@ import FoundationModels
 import Photos
 import SwiftUI
 
-/// 開発者メニューの「PCC の実測」の画面。今年の写真を PCC に渡し、進み具合・集計・PCC の状態を出し、記録を JSON で書き出す
+/// 開発者メニューの「PCC の実測」の画面。振り返る年の写真を PCC に渡し、進み具合・集計・PCC の状態を出し、記録を JSON で書き出す
 struct PCCMeasurementView: View {
     /// 実測の状態
     @State private var session = PCCMeasurementSession()
@@ -94,9 +94,9 @@ struct PCCMeasurementView: View {
                 // ja: 終わり方
                 LabeledContent("Result") {
                     switch end {
-                    case .finished where session.hasNoPhotosThisYear:
-                        // ja: 今年の写真がありません
-                        Text("No photos from this year")
+                    case .finished where session.hasNoPhotosInRecapYear:
+                        // ja: 振り返る年の写真がありません
+                        Text("No photos from the recap year")
                     case .finished:
                         // ja: すべて渡し終えた
                         Text("Finished")
@@ -178,7 +178,7 @@ struct PCCMeasurementView: View {
     var usesSampleEvaluation = false
     /// 実測の途中か
     private(set) var isRunning = false
-    /// PCC に渡す候補の枚数 (今年の写真が「PCC に渡す候補の枚数」より少ない時はその枚数)
+    /// PCC に渡す候補の枚数 (振り返る年の写真が「PCC に渡す候補の枚数」より少ない時はその枚数)
     private(set) var candidateCount = 0
     /// 写真 1 枚ごとの結果。届いた順
     private(set) var results: [PCCMeasurementPhotoResult] = []
@@ -186,8 +186,8 @@ struct PCCMeasurementView: View {
     private(set) var end: PCCMeasurementEnd?
     /// 写真へのアクセスが許可されなかったか
     private(set) var isPhotoAccessDenied = false
-    /// 写真ライブラリから候補を取った時に、今年撮った写真が 1 枚も無かったか (見本の写真を使った時と、候補の枚数が 0 以下の時は false)
-    private(set) var hasNoPhotosThisYear = false
+    /// 写真ライブラリから候補を取った時に、振り返る年に撮った写真が 1 枚も無かったか (見本の写真を使った時と、候補の枚数が 0 以下の時は false)
+    private(set) var hasNoPhotosInRecapYear = false
     /// PCC が使えるか。見本の評価で実測した時と、まだ実測していない時は nil
     private(set) var pccAvailability: PrivateCloudComputeLanguageModel.Availability?
     /// PCC の残りの枠。見本の評価で実測した時と、まだ実測していない時は nil
@@ -230,7 +230,7 @@ struct PCCMeasurementView: View {
         results = []
         end = nil
         isPhotoAccessDenied = false
-        hasNoPhotosThisYear = false
+        hasNoPhotosInRecapYear = false
         pccAvailability = nil
         pccQuotaUsage = nil
         exportFileURL = nil
@@ -245,7 +245,7 @@ struct PCCMeasurementView: View {
                 return
             }
             candidateCount = photoIdentifiers.count
-            hasNoPhotosThisYear = isPhotoLibraryEmptyThisYear(
+            hasNoPhotosInRecapYear = isPhotoLibraryEmptyInRecapYear(
                 usesSamplePhotos: usesSamplePhotos,
                 candidateCount: tuning.candidateCount,
                 photoIdentifiers: photoIdentifiers
@@ -304,29 +304,29 @@ struct PCCMeasurementView: View {
     }
 }
 
-/// 写真ライブラリから候補を取った時に、今年撮った写真が 1 枚も無かったかを返す。
+/// 写真ライブラリから候補を取った時に、振り返る年に撮った写真が 1 枚も無かったかを返す。
 /// 見本の写真を使った時 (usesSamplePhotos) と、候補の枚数 (candidateCount) が 0 以下で 1 枚も取っていない時は false
-nonisolated func isPhotoLibraryEmptyThisYear(usesSamplePhotos: Bool, candidateCount: Int, photoIdentifiers: [String]) -> Bool {
+nonisolated func isPhotoLibraryEmptyInRecapYear(usesSamplePhotos: Bool, candidateCount: Int, photoIdentifiers: [String]) -> Bool {
     !usesSamplePhotos && candidateCount > 0 && photoIdentifiers.isEmpty
 }
 
 /// PCC に渡す候補の写真の識別子を返す。usesSamplePhotos の時は見本の識別子を candidateCount 個、
-/// そうでない時は写真へのアクセスの許可を求め、今年撮った写真の識別子を新しい順に candidateCount 枚まで返す。許可されなかった時は nil。
+/// そうでない時は写真へのアクセスの許可を求め、振り返る年に撮った写真の識別子を新しい順に candidateCount 枚まで返す。許可されなかった時は nil。
 /// requestAuthorization は許可を求めて許可の状態を返す処理 (本物は PHPhotoLibrary.requestAuthorization(for: .readWrite))、
-/// loadThisYearPhotoIdentifiers は枚数の上限から今年の写真の識別子を返す処理 (本物は thisYearPhotoIdentifiers(now:calendar:limit:))。
+/// loadRecapYearPhotoIdentifiers は枚数の上限から振り返る年の写真の識別子を返す処理 (本物は recapYearPhotoIdentifiers(year:calendar:limit:))。
 /// テストで許可の状態と写真ライブラリの代わりを渡すため、引数にしている
 func candidatePhotoIdentifiers(
     usesSamplePhotos: Bool,
     candidateCount: Int,
     requestAuthorization: () async -> PHAuthorizationStatus = { await PHPhotoLibrary.requestAuthorization(for: .readWrite) },
-    loadThisYearPhotoIdentifiers: (Int) -> [String] = { thisYearPhotoIdentifiers(now: Date(), calendar: .current, limit: $0) }
+    loadRecapYearPhotoIdentifiers: (Int) -> [String] = { recapYearPhotoIdentifiers(year: currentRecapYear(), calendar: recapCalendar, limit: $0) }
 ) async -> [String]? {
     guard !usesSamplePhotos else {
         return samplePhotoIdentifiers(count: candidateCount)
     }
     switch await requestAuthorization() {
     case .authorized, .limited:
-        return loadThisYearPhotoIdentifiers(candidateCount)
+        return loadRecapYearPhotoIdentifiers(candidateCount)
     default:
         return nil
     }

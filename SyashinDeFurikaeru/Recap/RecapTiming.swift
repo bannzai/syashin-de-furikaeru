@@ -5,7 +5,7 @@ import Synchronization
 nonisolated enum RecapStage: String, CaseIterable, Sendable {
     /// 写真へのアクセスの許可を求める (許可済みの時はダイアログを出さずに返る)
     case photoAccess
-    /// 今年の写真の一覧を写真ライブラリから読み出す
+    /// 振り返る年の写真の一覧を写真ライブラリから読み出す
     case photoList
     /// 候補を選ぶ (写真の中身を見る段を除く)
     case candidateSelection

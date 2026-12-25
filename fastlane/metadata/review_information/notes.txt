@@ -1,11 +1,11 @@
 Thank you for reviewing Photo Recap.
 
 What the app does
-- The app makes a recap from the photos in the device's photo library that were taken this year. Please use a device whose photo library has photos taken this year. Tap "Start recap" on the first screen and allow photo access.
-- The recap pages are: the number of photos this year, photos per month, places you went (shown when place names are found), the highlights of each month, your top 12 of the year, a summary of the year, and a page to share the recap.
+- The app makes a recap from the photos in the device's photo library that were taken in the year being recapped: the current year from February to December, and the previous year during January. The first screen shows that year. Please use a device whose photo library has photos taken in that year. Tap "Start recap" on the first screen and allow photo access.
+- The recap pages are: the number of photos in that year, photos per month, places you went (shown when place names are found), the highlights of each month, your top 12 of the year, a summary of the year, and a page to share the recap.
 
-When the device has no photos from this year
-- The recap still opens. The first page shows 0 photos, and the photos-per-month page says "No photos in 2026" (the current year). No highlight pages are shown, because there are no photos to choose from.
+When the device has no photos from the year being recapped
+- The recap still opens. The first page shows 0 photos, and the photos-per-month page says "No photos in 2026" (the year being recapped). No highlight pages are shown, because there are no photos to choose from.
 
 When Private Cloud Compute is not available
 - The highlights of each month, the top 12 and the summary are written by Apple Intelligence using Apple's Private Cloud Compute (the Foundation Models framework). They need an iPhone that supports Apple Intelligence, with Apple Intelligence turned on, and a network connection.

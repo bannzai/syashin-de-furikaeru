@@ -4,11 +4,11 @@ import Foundation
 nonisolated struct PhotoEvaluation: Codable, Equatable, Sendable {
     /// 写真ライブラリがその写真に付けている識別子 (PHAsset.localIdentifier)。写真そのものは保存しない
     let assetLocalIdentifier: String
-    /// 今年の 1 枚としての点数 (0〜100)。ハイライトを選ぶ順序にだけ使い、画面には出さない
+    /// 振り返る年の 1 枚としての点数 (0〜100)。ハイライトを選ぶ順序にだけ使い、画面には出さない
     let score: Int
-    /// 賞の名前 (例: 今年いちばんの寄り道で賞)
+    /// 賞の名前 (例: この 1 年でいちばんの寄り道で賞)
     let awardTitle: String
-    /// 講評 (なぜ今年の 1 枚か)
+    /// 講評 (なぜ振り返る年の 1 枚か)
     let comment: String
     /// 評価が返った時刻
     let evaluatedAt: Date

@@ -8,7 +8,7 @@ struct RecapOpeningMeasurementView: View {
     /// 振り返りに使う調整する値 (開発者メニューで編集中の値)
     let tuning: RecapTuning
     /// 本物の写真ライブラリを使うか (false は見本)。この画面を離れて戻っても同じ選択で開くよう UserDefaults に置く。
-    /// 既定は false (simulator には今年の写真が無く、見本なら写真の許可を求めずにどの端末でも同じ写真で測れるため)
+    /// 既定は false (simulator には振り返る年の写真が無く、見本なら写真の許可を求めずにどの端末でも同じ写真で測れるため)
     @AppStorage("debug_recap_opening_measurement_uses_photo_library") private var usesPhotoLibrary = false
     /// PCC を呼ばずに見本の評価をすぐ返すか。既定は true (PCC の利用の上限を使わずに、PCC 以外の段を測るため)
     @AppStorage("debug_recap_opening_measurement_skips_pcc") private var skipsPCC = true
@@ -60,7 +60,7 @@ struct RecapOpeningMeasurementView: View {
             }
             RecapHomeView(
                 sources: recapOpeningMeasurementSources(usesPhotoLibrary: usesPhotoLibrary, skipsPCC: skipsPCC, generation: generation),
-                year: recapCalendar.component(.year, from: .now),
+                year: currentRecapYear(),
                 tuning: tuning,
                 timingRecorder: recorder,
                 isShowingWaiting: $isShowingWaiting

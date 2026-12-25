@@ -3,6 +3,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Photos
 import Testing
 
 @testable import SyashinDeFurikaeru
@@ -124,6 +125,20 @@ struct TestPhotoLibraryTests {
         let image = try #require(CGImageSourceCreateImageAtIndex(imageSource, 0, nil))
         #expect(image.width == 512)
         #expect(image.height == 384)
+    }
+
+    /// 年ごとに枚数を数えて足す。別の年の写真が先にアルバムにあっても、求めた年の写真を目標の枚数まで足し、もう一度足しても増えない
+    /// (2011 年・2012 年: ほかのテストが読む年と重ならない年。写真は simulator の写真ライブラリに残るが、足し直しても増えない)
+    @Test func addsPhotosForEachYear() async throws {
+        try #require(PhotoKitLibrary().access() == .authorized)
+        for year in [2011, 2012, 2012] {
+            try await addTestPhotos(set: .many, targetCount: 2, year: year, now: .now, calendar: calendar, batchSize: 2, onProgress: { _ in })
+        }
+        // 写真ライブラリ全体を数えると、simulator に初めから入っている見本の写真が混ざりうるため、アルバムの写真だけを見る
+        let assets = PHAsset.fetchAssets(in: try #require(testPhotoAlbum(title: TestPhotoSet.many.albumTitle)), options: nil)
+        let years = assets.objects(at: IndexSet(integersIn: 0..<assets.count)).compactMap(\.creationDate).map { calendar.component(.year, from: $0) }
+        #expect(years.filter { $0 == 2011 }.count == 2)
+        #expect(years.filter { $0 == 2012 }.count == 2)
     }
 
     /// 足す番号の範囲は、アルバムの枚数の続きから目標の枚数までで、組の枚数を超えず、目標に届いていれば空になる
