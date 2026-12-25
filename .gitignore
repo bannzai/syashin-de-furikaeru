@@ -32,3 +32,8 @@ fastlane/README.md
 !fastlane/metadata/review_information/
 fastlane/metadata/review_information/*
 !fastlane/metadata/review_information/notes.txt
+
+# snapshot-tests/ (紹介ページの snapshot テスト) の依存と出力
+snapshot-tests/node_modules/
+snapshot-tests/test-results/
+snapshot-tests/record-results/
