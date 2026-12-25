@@ -46,7 +46,7 @@ import UniformTypeIdentifiers
 }
 
 /// 最初の画面の、スクロールとナビゲーションを除いた並び (ImageRenderer は ScrollView と NavigationStack の中身を描かないため)。上の余白 topInset は状態の表示とナビゲーションバーの高さ
-private struct HomeScreenSnapshot: View {
+struct HomeScreenSnapshot: View {
     /// 状態の表示とナビゲーションバーの高さ (ポイント)
     let topInset: CGFloat
     /// 「残りも選んでから見る」と補足を出すか
