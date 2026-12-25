@@ -358,19 +358,19 @@ struct RecapVideoTests {
         #expect(!FileManager.default.fileExists(atPath: fileURL.path()))
     }
 
-    /// 共有シートを閉じると、共有に渡したファイルが消え、共有シートが閉じたままになる
+    /// 共有を終えると、共有に渡したファイルが消え、共有シートに渡しているファイルが無くなる。ファイルが既に無い時も同じ
     @Test func closingShareSheetRemovesSharedFile() throws {
         let directory = try makeVideoDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let fileURL = directory.appending(path: "video.mp4")
         try Data("video".utf8).write(to: fileURL)
         var sharedFileURL: URL? = fileURL
-        let isPresented = recapShareSheetIsPresented(sharedFileURL: Binding(get: { sharedFileURL }, set: { sharedFileURL = $0 }))
-        #expect(isPresented.wrappedValue)
-        isPresented.wrappedValue = false
-        #expect(!isPresented.wrappedValue)
+        removeSharedRecapFile(sharedFileURL: Binding(get: { sharedFileURL }, set: { sharedFileURL = $0 }))
         #expect(sharedFileURL == nil)
         #expect(!FileManager.default.fileExists(atPath: fileURL.path()))
+        sharedFileURL = fileURL
+        removeSharedRecapFile(sharedFileURL: Binding(get: { sharedFileURL }, set: { sharedFileURL = $0 }))
+        #expect(sharedFileURL == nil)
     }
 
     /// 入れるページが無い時はエラーを投げ、ファイルを作らない
