@@ -198,19 +198,7 @@ struct RecapPlayerView: View {
             // ja: 作り終わるまでこの画面を開いたまま、もう一度試してください。続く時は iPhone の空き容量を確かめてください。
             Text("Keep this screen open until it's done and try again. If it keeps happening, check that your iPhone has free storage.")
         }
-        .sheet(
-            isPresented: recapShareSheetIsPresented(sharedFileURL: $sharedFileURL),
-            onDismiss: {
-                clock.resume(reason: .sharing, now: .now)
-            }
-        ) {
-            if let sharedFileURL {
-                RecapShareSheet(fileURL: sharedFileURL) {
-                    recapShareSheetIsPresented(sharedFileURL: $sharedFileURL).wrappedValue = false
-                }
-                .presentationDetents([.medium, .large])
-            }
-        }
+        .recapShareSheet(sharedFileURL: $sharedFileURL, clock: $clock)
         .sheet(
             isPresented: Binding(
                 get: { swappingYearHighlightsPage != nil },
@@ -252,7 +240,7 @@ struct RecapPlayerView: View {
         }
     }
 
-    /// page の、最後のページで選んでいる形 (selectedShareLayout) と、行った場所を入れるかの切り替え (includesPlacesInShare) のまとめの画像を書き出し、時計を止めて共有シートを開く。共有シートを閉じると共有の理由を外す (sheet の onDismiss)。
+    /// page の、最後のページで選んでいる形 (selectedShareLayout) と、行った場所を入れるかの切り替え (includesPlacesInShare) のまとめの画像を書き出し、時計を止めて共有シートを開く。共有シートを閉じると共有の理由を外す (recapShareSheet)。
     /// 押した時に書き出すのは、共有シートに渡す画像を押した時の形に固定するため。書き出せない時は何もしない
     private func shareSummaryImage(page: ShareSummaryPage) {
         guard
@@ -430,40 +418,80 @@ struct RecapPlayerView: View {
     }
 }
 
-/// 共有シートを開いているか。sharedFileURL (共有シートに渡しているファイル) がある間だけ true。
-/// false を入れると、ファイルを消して sharedFileURL を nil に戻す。共有しても取りやめても消す (共有に渡したファイルは共有シートを閉じたら消す決まり。.claude/rules/keep-photo-data-within-apple.md)。ファイルが既に無い時も nil に戻す
-func recapShareSheetIsPresented(sharedFileURL: Binding<URL?>) -> Binding<Bool> {
-    Binding(
-        get: { sharedFileURL.wrappedValue != nil },
-        set: { isPresented in
-            guard !isPresented else { return }
-            if let fileURL = sharedFileURL.wrappedValue {
-                try? FileManager.default.removeItem(at: fileURL)
-            }
-            sharedFileURL.wrappedValue = nil
-        }
-    )
+/// 共有に渡したファイルを消し、sharedFileURL (共有シートに渡しているファイル) を nil に戻す。ファイルが既に無い時も nil に戻す。
+/// 共有しても取りやめても呼ぶ (共有に渡したファイルは共有シートを閉じたら消す決まり。.claude/rules/keep-photo-data-within-apple.md)
+func removeSharedRecapFile(sharedFileURL: Binding<URL?>) {
+    if let fileURL = sharedFileURL.wrappedValue {
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+    sharedFileURL.wrappedValue = nil
 }
 
-/// fileURL のファイルを渡す共有シート (UIActivityViewController)。共有を終えた時・取り消した時に onFinish を呼ぶ。
-/// ShareLink を使わないのは、ShareLink は共有シートを開いている間の状態を返さず、開いている間だけ時計を止められないため
+extension View {
+    /// sharedFileURL に値が入ると、そのファイルを渡す共有シートをこの画面の上に開く。共有を終えた時・取りやめた時に、ファイルを消して sharedFileURL を nil に戻し、共有のために止めていた clock (振り返りの時計) を動かす
+    func recapShareSheet(sharedFileURL: Binding<URL?>, clock: Binding<RecapPlaybackClock>) -> some View {
+        background {
+            RecapShareSheet(fileURL: sharedFileURL.wrappedValue) {
+                removeSharedRecapFile(sharedFileURL: sharedFileURL)
+                clock.wrappedValue.resume(reason: .sharing, now: .now)
+            }
+        }
+    }
+}
+
+/// fileURL に値がある間、そのファイルを渡す共有シート (UIActivityViewController) を開く、何も描かない部品。共有を終えた時・取り消した時に onFinish を呼び、呼び出し側が fileURL を nil に戻す。
+/// ShareLink を使わないのは、ShareLink は共有シートを開いている間の状態を返さず、開いている間だけ時計を止められないため。
+/// SwiftUI の sheet に入れずに UIKit で開くのは、UIActivityViewController は「画像を保存」「ビデオを保存」の後に自分で閉じ、sheet も閉じる操作をすると、下の振り返りの画面まで閉じるため (issue #176)
 struct RecapShareSheet: UIViewControllerRepresentable {
-    /// 共有するファイル
-    let fileURL: URL
-    /// 共有を終えた時・取り消した時に呼ぶ。呼び出し側が共有シートを閉じる
+    /// 共有するファイル。共有シートを開かない時は nil
+    let fileURL: URL?
+    /// 共有を終えた時・取り消した時に呼ぶ
     let onFinish: () -> Void
 
-    /// fileURL を渡した共有の画面を作る
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let activityViewController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
-        activityViewController.completionWithItemsHandler = { _, _, _, _ in
-            onFinish()
-        }
-        return activityViewController
+    /// 共有シートを開く元にする、何も描かない画面を作る
+    func makeUIViewController(context: Context) -> RecapShareSheetPresenter {
+        RecapShareSheetPresenter()
     }
 
-    /// 共有の画面は作った後に変えるものが無い
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+    /// fileURL を渡す。共有シートは自分で閉じるため、ここでは閉じない
+    func updateUIViewController(_ uiViewController: RecapShareSheetPresenter, context: Context) {
+        uiViewController.onFinish = onFinish
+        uiViewController.fileURL = fileURL
+        uiViewController.openShareSheetIfNeeded()
+    }
+}
+
+/// 共有シートを上に開く、何も描かない画面。fileURL に値が入ってから nil に戻るまでに、共有シートを開くのも onFinish を呼ぶのも 1 回だけにする
+final class RecapShareSheetPresenter: UIViewController {
+    /// 共有するファイル。共有シートを開かない時は nil。共有のたびに nil を挟むため、前と同じ場所のファイルでももう一度開ける
+    var fileURL: URL? {
+        didSet {
+            if fileURL == nil {
+                openedFileURL = nil
+            }
+        }
+    }
+    /// 共有を終えた時・取り消した時に呼ぶ
+    var onFinish: () -> Void = {}
+    /// 共有シートを開いたファイル。fileURL の共有シートをまだ開いていない時は nil
+    private var openedFileURL: URL?
+
+    /// fileURL の共有シートをまだ開いていなければ開く
+    func openShareSheetIfNeeded() {
+        guard let fileURL, fileURL != openedFileURL else { return }
+        openedFileURL = fileURL
+        let activityViewController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+        activityViewController.completionWithItemsHandler = { [onFinish, weak activityViewController] activityType, completed, _, _ in
+            // 選んだ共有先の画面 (「ファイルに保存」等) だけを取り消した時は、共有シートが開いたまま残り、続けて別の共有先を選べるため、まだ終わりにしない
+            if activityType != nil, !completed, let activityViewController, activityViewController.presentingViewController != nil, !activityViewController.isBeingDismissed {
+                return
+            }
+            // UIKit は、終わりを知らせた後に共有シートが閉じる時にも、もう一度知らせることがある
+            activityViewController?.completionWithItemsHandler = nil
+            onFinish()
+        }
+        present(activityViewController, animated: true)
+    }
 }
 
 /// 振り返りの画面から指を離した時に、ページをどうするか
