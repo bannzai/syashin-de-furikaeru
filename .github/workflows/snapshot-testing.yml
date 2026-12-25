@@ -76,26 +76,28 @@ jobs:
               -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath DerivedData \
               -only-testing:SyashinDeFurikaeruTests/AppScreenSnapshotTests \
               -testLanguage "$language" 2>&1 | tee "compare-$language.log" || result=1
-            # テストの名前を変えて 1 件も流れなくなった時に、比べないまま成功させない
-            grep -Eq 'Test run with [1-9][0-9]* test' "compare-$language.log" || { echo "::error::$language の snapshot テストが 1 件も流れていない"; result=1; }
+            bash scripts/snapshot-testing-checks.sh tests-ran "compare-$language.log" || result=1
           done
           exit "$result"
       - name: 基準画像を撮り直す
+        id: record
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.compare.outcome != 'success' }}
         env:
           TEST_RUNNER_SNAPSHOT_TESTING_RECORD: all
-        # || true: 撮り直しの間、swift-snapshot-testing は撮った画面を全部テストの失敗として報告するため。撮れた枚数は次の行で確かめる
+        # || true: 撮り直しの間、swift-snapshot-testing は撮った画面を全部テストの失敗として報告するため。撮れなかった画面が無いかは次の行で確かめる
+        shell: bash
         run: |
           mv "$SNAPSHOT_BASELINE_DIR/app" previous-app-baselines 2>/dev/null || true
           for language in ja en; do
             xcodebuild test-without-building -project SyashinDeFurikaeru.xcodeproj -scheme SyashinDeFurikaeru \
               -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath DerivedData \
               -only-testing:SyashinDeFurikaeruTests/AppScreenSnapshotTests \
-              -testLanguage "$language" || true
-            ls "$SNAPSHOT_BASELINE_DIR/app/$language/"*.png
+              -testLanguage "$language" 2>&1 | tee "record-$language.log" || true
+            bash scripts/snapshot-testing-checks.sh recorded-all "record-$language.log"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        # 撮り直しが途中で失敗した時は、撮れなかった画面の基準画像が取り込みで消えるため上げない
+        if: ${{ !cancelled() && (steps.compare.outcome == 'success' || steps.record.outcome == 'success') }}
         with:
           name: snapshot-part-app
           path: ${{ env.SNAPSHOT_BASELINE_DIR }}/app
@@ -138,6 +140,7 @@ jobs:
         # --update-snapshots=none: 基準画像が無い時に書き込まずに失敗させる
         run: HOME=/root npx playwright test --update-snapshots=none
       - name: 基準画像を撮り直す
+        id: record
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.compare.outcome != 'success' }}
         working-directory: snapshot-tests
         # Playwright は開始時に出力先を空にするため、撮り直しの出力は別のディレクトリにして比較の差分画像を残す
@@ -145,7 +148,8 @@ jobs:
           mv __Snapshots__/landing previous-landing-baselines 2>/dev/null || true
           HOME=/root npx playwright test --update-snapshots=all --output record-results
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        # 撮り直しが途中で失敗した時は、撮れなかったページの基準画像が取り込みで消えるため上げない
+        if: ${{ !cancelled() && (steps.compare.outcome == 'success' || steps.record.outcome == 'success') }}
         with:
           name: snapshot-part-landing
           path: ${{ env.SNAPSHOT_BASELINE_DIR }}/landing
@@ -172,12 +176,9 @@ jobs:
         with:
           persist-credentials: false
       - name: 撮った側の今の基準画像を退避する
-        # 無くなった画面の古い基準画像を artifact に残さないため
         env:
           APP_SCREENS_RESULT: ${{ needs.app-screens.result }}
-        run: |
-          mv "$SNAPSHOT_BASELINE_DIR/landing" previous-landing-baselines 2>/dev/null || true
-          [ "$APP_SCREENS_RESULT" = skipped ] || mv "$SNAPSHOT_BASELINE_DIR/app" previous-app-baselines 2>/dev/null || true
+        run: bash scripts/snapshot-testing-checks.sh set-aside-recorded "$SNAPSHOT_BASELINE_DIR" "$APP_SCREENS_RESULT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: ${{ needs.app-screens.result != 'skipped' }}
         with:
@@ -196,8 +197,4 @@ jobs:
         env:
           APP_SCREENS_RESULT: ${{ needs.app-screens.result }}
           LANDING_PAGE_RESULT: ${{ needs.landing-page.result }}
-          # アプリの画面を飛ばしてよいのは PR の push だけ
-          EXPECTED_APP_SCREENS_RESULT: ${{ github.event_name == 'pull_request' && 'skipped' || 'success' }}
-        run: |
-          echo "app-screens: $APP_SCREENS_RESULT (期待: $EXPECTED_APP_SCREENS_RESULT) / landing-page: $LANDING_PAGE_RESULT"
-          [ "$APP_SCREENS_RESULT" = "$EXPECTED_APP_SCREENS_RESULT" ] && [ "$LANDING_PAGE_RESULT" = success ]
+        run: bash scripts/snapshot-testing-checks.sh result "$GITHUB_EVENT_NAME" "$APP_SCREENS_RESULT" "$LANDING_PAGE_RESULT"

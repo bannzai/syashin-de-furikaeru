@@ -71,10 +71,7 @@ struct RecapHomeSnapshotTests {
     @Test(arguments: [0.0, 0.5, 1.0])
     func writesWaitingScreen(progress: Double) throws {
         registerRecapFonts()
-        let photos = samplePhotoURLs().compactMap { url -> CGImage? in
-            guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-            return CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
-        }
+        let photos = samplePhotoImages()
         // 0.3 と 2.5: 流れる途中の 2 つの時点。1: 動きを控えた時に写真が入れ替わる前。3 と 2.5: 待ち始めて 3 秒、読み終えてから 2.5 秒 (「できた！」が弾み終えた後)
         for (name, elapsedSeconds, finishedElapsedSeconds, images, reducesMotion) in [
             ("colors-motion", 0.3, nil, [CGImage](), false),
@@ -270,5 +267,13 @@ struct RecapHomeSnapshotTests {
             }
         }
         print("HOME_HEIGHTS \(heights.joined(separator: " "))")
+    }
+}
+
+/// アプリに同梱した見本の写真を、ファイル名の順に読み込んで返す
+func samplePhotoImages() -> [CGImage] {
+    samplePhotoURLs().compactMap { url in
+        guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
     }
 }

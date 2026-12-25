@@ -1,5 +1,4 @@
 import CoreGraphics
-import ImageIO
 import SnapshotTesting
 import SwiftUI
 import Testing
@@ -51,9 +50,7 @@ struct AppScreenSnapshotTests {
     /// AI が写真を選ぶのを待つ間の画面が、評価の途中と読み終えた後で基準画像と一致する
     @Test func waitingScreenMatchesBaseline() throws {
         registerRecapFonts()
-        let photos = samplePhotoURLs().compactMap { url in
-            CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
-        }
+        let photos = samplePhotoImages()
         // 2.5: 写真が流れる途中の時点。3 と 2.5: 待ち始めて 3 秒、読み終えて「できた！」が弾み終えた後 (RecapHomeSnapshotTests と同じ時点)
         for (screenName, elapsedSeconds, finishedElapsedSeconds, progress) in [
             ("waiting", 2.5, nil, 0.5),
@@ -111,7 +108,8 @@ struct AppScreenSnapshotTests {
         try expectMatchesBaseline(
             image: try await windowScreenshot(
                 content: NavigationStack {
-                    // 保存先は評価を消す操作でだけ使い、描くだけでは読み書きしない
+                    // 保存先は評価を消す操作でだけ使い、描くだけでは読み書きしない。
+                    // 2026: 撮る年で基準画像が変わらないように固定し、振り返りの画面 (recapPlayerScreenshot) の年と揃える
                     SettingsView(store: .applicationSupport(), year: 2026)
                 },
                 scale: 1
