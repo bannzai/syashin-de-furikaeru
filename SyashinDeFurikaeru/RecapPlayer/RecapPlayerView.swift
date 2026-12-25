@@ -463,13 +463,19 @@ struct RecapShareSheet: UIViewControllerRepresentable {
     }
 }
 
-/// 共有シートを上に開く、何も描かない画面。1 つの fileURL につき、共有シートを開くのも onFinish を呼ぶのも 1 回だけにする
+/// 共有シートを上に開く、何も描かない画面。fileURL に値が入ってから nil に戻るまでに、共有シートを開くのも onFinish を呼ぶのも 1 回だけにする
 final class RecapShareSheetPresenter: UIViewController {
-    /// 共有するファイル。共有シートを開かない時は nil
-    var fileURL: URL?
+    /// 共有するファイル。共有シートを開かない時は nil。共有のたびに nil を挟むため、前と同じ場所のファイルでももう一度開ける
+    var fileURL: URL? {
+        didSet {
+            if fileURL == nil {
+                openedFileURL = nil
+            }
+        }
+    }
     /// 共有を終えた時・取り消した時に呼ぶ
     var onFinish: () -> Void = {}
-    /// 最後に共有シートを開いたファイル。まだ開いていない時は nil
+    /// 共有シートを開いたファイル。fileURL の共有シートをまだ開いていない時は nil
     private var openedFileURL: URL?
 
     /// 画面に出る前に fileURL を渡されていた時は、出た時に開く

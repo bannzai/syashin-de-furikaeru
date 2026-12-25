@@ -36,7 +36,7 @@ private struct ShareSheetTestView: View {
 @MainActor
 @Suite(.serialized)
 struct RecapShareSheetTests {
-    /// 「画像を保存」「ビデオを保存」のように、共有シートが自分で閉じている途中に終わりを知らせた時、振り返りが残り、ファイルが消える。続けて 2 回目も開ける
+    /// 「画像を保存」「ビデオを保存」のように、共有シートが自分で閉じている途中に終わりを知らせた時、振り返りが残り、ファイルが消える。続けて同じ場所のファイルで 2 回目も開ける
     @Test func recapStaysWhenSheetFinishesWhileDismissingItself() async throws {
         let state = ShareSheetTestState()
         let window = try await showRecap(state: state)
@@ -126,9 +126,9 @@ struct RecapShareSheetTests {
         #expect(!FileManager.default.fileExists(atPath: fileURL.path()))
     }
 
-    /// 共有に渡す見本の画像のファイルを一時フォルダに作り、その場所を返す
+    /// 共有に渡す見本の画像のファイルを一時フォルダに作り、その場所を返す。本物の共有と同じく、毎回同じ場所に作る
     private func makeSharedFile() throws -> URL {
-        let fileURL = FileManager.default.temporaryDirectory.appending(path: "share-sheet-test-\(UUID().uuidString).png")
+        let fileURL = FileManager.default.temporaryDirectory.appending(path: "share-sheet-test.png")
         try #require(UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10)).image { $0.fill(CGRect(x: 0, y: 0, width: 10, height: 10)) }.pngData()).write(to: fileURL)
         return fileURL
     }
