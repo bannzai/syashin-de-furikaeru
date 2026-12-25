@@ -478,15 +478,9 @@ final class RecapShareSheetPresenter: UIViewController {
     /// 共有シートを開いたファイル。fileURL の共有シートをまだ開いていない時は nil
     private var openedFileURL: URL?
 
-    /// 画面に出る前に fileURL を渡されていた時は、出た時に開く
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        openShareSheetIfNeeded()
-    }
-
-    /// 画面に出ていて、fileURL の共有シートをまだ開いていなければ開く
+    /// fileURL の共有シートをまだ開いていなければ開く
     func openShareSheetIfNeeded() {
-        guard let fileURL, fileURL != openedFileURL, viewIfLoaded?.window != nil else { return }
+        guard let fileURL, fileURL != openedFileURL else { return }
         openedFileURL = fileURL
         let activityViewController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
         activityViewController.completionWithItemsHandler = { [onFinish, weak activityViewController] activityType, completed, _, _ in

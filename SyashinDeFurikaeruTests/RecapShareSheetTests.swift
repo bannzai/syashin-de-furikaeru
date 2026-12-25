@@ -30,6 +30,16 @@ private struct ShareSheetTestView: View {
     }
 }
 
+/// 終わりを知らせる時の、共有シートの閉じ具合
+enum ShareSheetClosingState {
+    /// 開いたまま、閉じ始めていない
+    case open
+    /// 閉じている途中
+    case dismissing
+    /// 閉じ終わった
+    case dismissed
+}
+
 /// 振り返りの上に開く共有シートを閉じた時に、振り返りが残ることのテスト。
 /// 共有シートの中の項目はアプリの外のプロセスが描いていてテストから押せないため、項目を選んだ時に共有シートが行うこと (自分を閉じる・completionWithItemsHandler を呼ぶ) をテストから行う。
 /// 行う順番は iOS 27.0 の simulator で記録したものに合わせる。保存は閉じている途中に、コピーと×は閉じ終わってから終わりを知らせる
@@ -82,6 +92,46 @@ struct RecapShareSheetTests {
         #expect(FileManager.default.fileExists(atPath: fileURL.path()))
         activityViewController.dismiss(animated: true)
         activityViewController.completionWithItemsHandler?(nil, false, nil, nil)
+        try await expectOnlyShareSheetClosed(window: window, state: state, fileURL: fileURL, finishCount: 1)
+    }
+
+    /// 共有シートが残ったまま共有先だけを取り消した時 (fileRemainsWhileSheetStaysOpenAfterActivityCancelled) と条件が 1 つだけ違う時は、知らせを受けたその場で共有を終える。続けてもう一度知らせても、終えるのは 1 回だけ
+    @Test(arguments: [
+        (UIActivity.ActivityType?.none, false, ShareSheetClosingState.open),
+        (.airDrop, true, .open),
+        (.airDrop, false, .dismissing),
+        (.airDrop, false, .dismissed),
+    ])
+    func finishesOnceUnlessOnlyActivityCancelled(activityType: UIActivity.ActivityType?, completed: Bool, closingState: ShareSheetClosingState) async throws {
+        let state = ShareSheetTestState()
+        let window = try await showRecap(state: state)
+        defer { window.isHidden = true }
+        let fileURL = try makeSharedFile()
+        state.sharedFileURL = fileURL
+        let activityViewController = try await openedActivityViewController(window: window)
+        // 閉じる時に UIKit が自分で知らせると、テストからの知らせで終えたのかを見分けられないため、閉じる間は外しておく
+        let completionHandler = try #require(activityViewController.completionWithItemsHandler)
+        activityViewController.completionWithItemsHandler = nil
+        switch closingState {
+        case .open:
+            break
+        case .dismissing:
+            activityViewController.dismiss(animated: true)
+            try #require(activityViewController.isBeingDismissed)
+        case .dismissed:
+            await withCheckedContinuation { continuation in
+                activityViewController.dismiss(animated: true) { continuation.resume() }
+            }
+            try #require(activityViewController.presentingViewController == nil)
+        }
+        activityViewController.completionWithItemsHandler = completionHandler
+        activityViewController.completionWithItemsHandler?(activityType, completed, nil, nil)
+        #expect(state.finishCount == 1)
+        activityViewController.completionWithItemsHandler?(activityType, completed, nil, nil)
+        #expect(state.finishCount == 1)
+        if closingState == .open {
+            activityViewController.dismiss(animated: true)
+        }
         try await expectOnlyShareSheetClosed(window: window, state: state, fileURL: fileURL, finishCount: 1)
     }
 
