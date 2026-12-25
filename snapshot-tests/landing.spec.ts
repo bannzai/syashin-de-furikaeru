@@ -10,11 +10,15 @@ for (const [viewportName, viewport] of [
   test.describe(viewportName, () => {
     test.use({ viewport });
     for (const pageName of ['index', 'en', 'Terms-ja', 'Terms-en', 'PrivacyPolicy-ja', 'PrivacyPolicy-en']) {
-      test(`${pageName} の見た目が基準画像と一致する`, async ({ page }) => {
+      test(`${pageName} の見た目が基準画像と一致する`, async ({ page, baseURL }) => {
         // ../serve: workflow が置く、Jekyll でビルドしたページ (ページは画像・スタイルを GitHub Pages の配信先のパスで指すため、同じパスで返す)。無いファイルを読むとテストが失敗する
-        await page.route('**/*', (route) =>
-          route.fulfill({ path: path.join(__dirname, '../serve', decodeURIComponent(new URL(route.request().url()).pathname)) }),
-        );
+        await page.route('**/*', (route) => {
+          const url = new URL(route.request().url());
+          if (url.origin !== baseURL) {
+            throw new Error(`ページが、配信先ではない宛先を読んでいる: ${url}`);
+          }
+          return route.fulfill({ path: path.join(__dirname, '../serve', decodeURIComponent(url.pathname)) });
+        });
         await page.goto(`/syashin-de-furikaeru/${pageName}.html`);
         // 画面の外の画像は loading="lazy" で読み込まれないため、すぐ読み込む指定に変えて、全部の画像と書体を読み終えてから撮る
         await page.evaluate(async () => {

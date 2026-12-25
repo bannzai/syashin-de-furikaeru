@@ -6,7 +6,7 @@ import UIKit
 
 @testable import SyashinDeFurikaeru
 
-/// 主要な画面を見本のデータで描き、基準画像 (snapshot-tests/__Snapshots__/app/<アプリの画面の言語>/<画面の名前>.png) と比べるテスト。
+/// 主要な画面を見本のデータで描き、基準画像 (snapshot-tests/__Snapshots__/app/<アプリの画面の言語>/app.<画面の名前>.png) と比べるテスト。
 /// 基準画像は CI (.github/workflows/snapshot-testing.yml) の simulator で撮ったものだけを使う (機種・OS で描画が変わるため)。同じ workflow が日本語と英語で流す。
 /// 描画の違う手元の simulator で落ちないよう、make test と ci-test.yml はこのテストを飛ばす
 @MainActor
@@ -78,7 +78,7 @@ struct AppScreenSnapshotTests {
     @Test func recapPlayerMatchesBaseline() async throws {
         registerRecapFonts()
         let pages = try await localizedSampleRecapPages()
-        // ページの並び: 0 撮った枚数・1 月ごと・2 行った場所・3〜14 月ごとのハイライト・15 12 選・16 まとめ・17 共有
+        // ページの並びは RecapScreenshotTests.swift のコメントにある
         #expect(pages.count == 18)
         // 10: 8 月のハイライト (RecapScreenshotTests が撮るのと同じページ)
         for (screenName, pageIndex) in [("photo-count", 0), ("monthly", 1), ("places", 2), ("highlight", 10), ("hall-of-fame", 15), ("summary", 16), ("share", 17)] {

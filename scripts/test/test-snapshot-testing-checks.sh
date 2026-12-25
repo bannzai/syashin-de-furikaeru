@@ -72,14 +72,15 @@ expect_files "アプリも比べた時は両方を退避する" "./app/ja/home.p
 mkdir -p "$work/empty"
 expect 0 "基準画像がまだ無い" set-aside-recorded "$work/empty" success
 
-expect 0 "PR の push で、アプリを飛ばして紹介ページが成功" result pull_request skipped success
-expect 1 "PR の push で、紹介ページだけ失敗" result pull_request skipped failure
-expect 0 "手動起動で両方成功" result workflow_dispatch success success
-expect 1 "手動起動でアプリを飛ばした" result workflow_dispatch skipped success
-expect 1 "手動起動でアプリだけ失敗" result workflow_dispatch failure success
-expect 1 "手動起動で紹介ページだけ失敗" result workflow_dispatch success failure
-expect 1 "main への push でアプリを飛ばした" result push skipped success
-expect 1 "両方失敗" result workflow_dispatch failure failure
+expect 0 "PR の push で、アプリを飛ばして紹介ページが成功" result pull_request false skipped success
+expect 1 "PR の push で、紹介ページだけ失敗" result pull_request false skipped failure
+expect 0 "手動起動で両方成功" result workflow_dispatch false success success
+expect 1 "手動起動でアプリを飛ばした" result workflow_dispatch false skipped success
+expect 1 "手動起動でアプリだけ失敗" result workflow_dispatch false failure success
+expect 1 "手動起動で紹介ページだけ失敗" result workflow_dispatch false success failure
+expect 1 "main への push でアプリを飛ばした" result push false skipped success
+expect 1 "両方失敗" result workflow_dispatch false failure failure
+expect 1 "撮り直しだけの手動起動で両方成功" result workflow_dispatch true success success
 expect 2 "引数が足りない" result push
 expect 2 "知らない判定の名前" unknown
 

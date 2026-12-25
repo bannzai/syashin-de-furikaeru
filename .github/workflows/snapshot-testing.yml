@@ -1,7 +1,7 @@
 # 手動管理: アプリの画面と紹介ページの 2 つを比べるため、setup-snapshot-testing skill (bannzai/castle) の SwiftUI と Expo の雛形から手で変えた
 # 画面の画像を基準画像 (snapshot-tests/__Snapshots__/) と比べ、見た目 (文言・色・余白・翻訳・アイコン) の変更を検出する。
 # - pull_request (紹介ページだけ)・main への push・workflow_dispatch: 基準画像と比べる。一致しない・基準画像が無い時は、撮り直した画像を artifact snapshot-baselines に上げて失敗する
-# - workflow_dispatch (update=true): 比べずに撮り直し、artifact snapshot-baselines に上げる
+# - workflow_dispatch (update=true): 比べずに撮り直し、artifact snapshot-baselines に上げて失敗で終わる (auto-merge-pr.sh が、比べていない run を比較の成功として数えないため。update-baselines.sh は run の成否を見ずに artifact を取り込む)
 # アプリの画面の job は macOS の runner を 5 分以上使うため、PR の push では動かさない (実測は job の timeout-minutes の隣)。
 # 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる (アプリの画面の描画の入力にならないファイルだけの PR を除く)
 # dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/(adr|evaluation|measurements)/|^\.claude/|^fastlane/|^Makefile$|^scripts/test/|^snapshot-tests/(__Snapshots__/landing/|[^/]+$)
@@ -25,7 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # 撮り直しは別の group: 撮り直しの起動が、同じブランチの実行中の比較を取り消さないため
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ inputs.update && '-update' || '' }}
   cancel-in-progress: true
 
 env:
@@ -197,4 +198,5 @@ jobs:
         env:
           APP_SCREENS_RESULT: ${{ needs.app-screens.result }}
           LANDING_PAGE_RESULT: ${{ needs.landing-page.result }}
-        run: bash scripts/snapshot-testing-checks.sh result "$GITHUB_EVENT_NAME" "$APP_SCREENS_RESULT" "$LANDING_PAGE_RESULT"
+          UPDATE: ${{ inputs.update == true }}
+        run: bash scripts/snapshot-testing-checks.sh result "$GITHUB_EVENT_NAME" "$UPDATE" "$APP_SCREENS_RESULT" "$LANDING_PAGE_RESULT"
