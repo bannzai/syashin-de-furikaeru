@@ -451,22 +451,48 @@ struct RecapShareSheet: UIViewControllerRepresentable {
     let onFinish: () -> Void
 
     /// 共有シートを開く元にする、何も描かない画面を作る
-    func makeUIViewController(context: Context) -> UIViewController {
-        UIViewController()
+    func makeUIViewController(context: Context) -> RecapShareSheetPresenter {
+        RecapShareSheetPresenter()
     }
 
-    /// fileURL に値があり、まだ共有シートを開いていなければ開く。共有シートは自分で閉じるため、ここでは閉じない
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
-        guard let fileURL, uiViewController.presentedViewController == nil else { return }
+    /// fileURL を渡す。共有シートは自分で閉じるため、ここでは閉じない
+    func updateUIViewController(_ uiViewController: RecapShareSheetPresenter, context: Context) {
+        uiViewController.onFinish = onFinish
+        uiViewController.fileURL = fileURL
+        uiViewController.openShareSheetIfNeeded()
+    }
+}
+
+/// 共有シートを上に開く、何も描かない画面。1 つの fileURL につき、共有シートを開くのも onFinish を呼ぶのも 1 回だけにする
+final class RecapShareSheetPresenter: UIViewController {
+    /// 共有するファイル。共有シートを開かない時は nil
+    var fileURL: URL?
+    /// 共有を終えた時・取り消した時に呼ぶ
+    var onFinish: () -> Void = {}
+    /// 最後に共有シートを開いたファイル。まだ開いていない時は nil
+    private var openedFileURL: URL?
+
+    /// 画面に出る前に fileURL を渡されていた時は、出た時に開く
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        openShareSheetIfNeeded()
+    }
+
+    /// 画面に出ていて、fileURL の共有シートをまだ開いていなければ開く
+    func openShareSheetIfNeeded() {
+        guard let fileURL, fileURL != openedFileURL, viewIfLoaded?.window != nil else { return }
+        openedFileURL = fileURL
         let activityViewController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
-        activityViewController.completionWithItemsHandler = { [weak activityViewController] activityType, completed, _, _ in
+        activityViewController.completionWithItemsHandler = { [onFinish, weak activityViewController] activityType, completed, _, _ in
             // 選んだ共有先の画面 (「ファイルに保存」等) だけを取り消した時は、共有シートが開いたまま残り、続けて別の共有先を選べるため、まだ終わりにしない
             if activityType != nil, !completed, let activityViewController, activityViewController.presentingViewController != nil, !activityViewController.isBeingDismissed {
                 return
             }
+            // UIKit は、終わりを知らせた後に共有シートが閉じる時にも、もう一度知らせることがある
+            activityViewController?.completionWithItemsHandler = nil
             onFinish()
         }
-        uiViewController.present(activityViewController, animated: true)
+        present(activityViewController, animated: true)
     }
 }
 

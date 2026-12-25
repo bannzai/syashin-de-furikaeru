@@ -131,12 +131,12 @@ struct RecapShareSheetTests {
         return fileURL
     }
 
-    /// condition が true になるまで 50 ミリ秒ごとに確かめて待つ。10 秒たっても true にならなければ失敗にして投げる
+    /// condition が true になるまで 50 ミリ秒ごとに確かめて待つ。60 秒たっても true にならなければ失敗にして投げる
     private func waitUntil(condition: () -> Bool) async throws {
-        // 10 秒: 共有シートは別のプロセスを起動して出るため、画面の出し入れだけを待つ RecapMusicTests の 5 秒より長くした見当
-        let deadline = Date.now.addingTimeInterval(10)
+        // 60 秒: GitHub Actions でほかのテストと並んで動くと、最初の共有シートが開き終わるまでに 10 秒を超えた回があったため、それより十分に長くした見当
+        let deadline = Date.now.addingTimeInterval(60)
         while !condition() {
-            try #require(Date.now < deadline, "10 秒待っても条件が成り立たなかった")
+            try #require(Date.now < deadline, "60 秒待っても条件が成り立たなかった")
             try await Task.sleep(for: .milliseconds(50))
         }
     }
