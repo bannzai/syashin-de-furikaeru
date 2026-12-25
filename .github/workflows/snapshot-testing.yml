@@ -4,7 +4,7 @@
 # - workflow_dispatch (update=true): 比べずに撮り直し、artifact snapshot-baselines に上げる
 # アプリの画面の job は macOS の runner を 5 分以上使うため、PR の push では動かさない (実測は job の timeout-minutes の隣)。
 # 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる (アプリの画面の描画の入力にならないファイルだけの PR を除く)
-# dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/(adr|evaluation|measurements)/|^\.claude/|^fastlane/|^Makefile$|^scripts/|^snapshot-tests/(__Snapshots__/landing/|[^/]+$)
+# dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/(adr|evaluation|measurements)/|^\.claude/|^fastlane/|^Makefile$|^scripts/test/|^snapshot-tests/(__Snapshots__/landing/|[^/]+$)
 # 基準画像は simulator・ブラウザ・OS で描画が変わるため、この workflow で撮ったものだけを使う。更新は setup-snapshot-testing skill の
 # update-baselines.sh (artifact を取得して commit・push する) で行う
 name: snapshot-testing
