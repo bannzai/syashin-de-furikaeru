@@ -34,7 +34,7 @@ platform :ios do
           UI.user_error!('Appfile の app_identifier のアプリが App Store Connect にありません')
     client = Spaceship::ConnectAPI.client.tunes_request_client
 
-    changed_age_rating_keys = StoreInfo.apply_age_rating(client: client, app_info_id: app.fetch_edit_app_info.id, age_rating_path: File.expand_path('age_rating.json', __dir__))
+    changed_age_rating_keys = StoreInfo.apply_age_rating(client: client, app_info_id: StoreInfo.ensure_edit_app_info(app: app, version: version, platform: Spaceship::ConnectAPI::Platform::IOS).id, age_rating_path: File.expand_path('age_rating.json', __dir__))
     UI.message("年齢制限の回答: #{changed_age_rating_keys.empty? ? '変更なし' : "#{changed_age_rating_keys.join(', ')} を変えました"}")
     UI.message("コンテンツの権利の申告: #{StoreInfo.apply_content_rights(client: client, app_id: app.id) ? "#{StoreInfo::CONTENT_RIGHTS_DECLARATION} にしました" : '変更なし'}")
     # USA: App Store Connect がこのアプリの価格の基準にしている国と地域 (2026-12-16 に appPriceSchedule の baseTerritory を読んだ値)
