@@ -164,7 +164,11 @@ struct RecapShareSheetTests {
             activityViewController.dismiss(animated: true) { continuation.resume() }
         }
         presenter.openShareSheetIfNeeded()
-        #expect(presenter.presentedViewController == nil)
+        // 共有シートは、開く操作の直後にはまだ出ていないことがあるため、2 秒 (50 ミリ秒を 40 回) の間ずっと出ないことを見る
+        for _ in 0..<40 {
+            try #require(presenter.presentedViewController == nil)
+            try await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// state の画面を window に出し、全画面の振り返りが開き終わるまで待って window を返す
