@@ -30,7 +30,11 @@ for (const [viewportName, viewport] of [
           );
           await document.fonts.ready;
         });
-        await expect(page).toHaveScreenshot(`${pageName}-${viewportName}.png`, { animations: 'disabled', fullPage: true });
+        const baselineName = `${pageName}-${viewportName}.png`;
+        await expect(page).toHaveScreenshot(baselineName, { animations: 'disabled', fullPage: true });
+        // 上の比較の既定の許容幅 (threshold 0.2) は、背景 (#0b0b0b) と札 (#17171a) のような近い色の変化を何画素でも見逃すため、許容幅を狭めてもう一度比べる。
+        // 0.03: この 2 色の差は約 0.05。4000: 同じページを撮り直した時に、縮小した画像の輪郭の揺れで 0.03 を超えた画素は最大 2118 (run 51815769471 の en-iphone.png)
+        await expect(page).toHaveScreenshot(baselineName, { animations: 'disabled', fullPage: true, threshold: 0.03, maxDiffPixels: 4000 });
       });
     }
   });

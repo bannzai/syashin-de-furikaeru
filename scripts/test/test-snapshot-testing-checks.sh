@@ -25,11 +25,11 @@ expect() {
   fi
 }
 
-# 引数: テストの説明・期待するファイルの一覧 (空白区切り)・一覧を取るディレクトリ
+# 引数: テストの説明・期待するファイルの一覧 (空白区切り。1 つも無いことを期待する時は空)・一覧を取るディレクトリ
 expect_files() {
   local actual
   actual="$(cd "$3" && find . -type f | sort | tr '\n' ' ')"
-  if [ "$actual" = "$2 " ]; then
+  if [ "${actual% }" = "$2" ]; then
     echo "PASS: $1"
     pass=$((pass + 1))
   else
@@ -69,6 +69,7 @@ for app_result in skipped success; do
 done
 expect_files "PR の push ではアプリの基準画像を残す" "./app/ja/home.png" "$work/skipped"
 expect_files "アプリも比べた時は両方を退避する" "./app/ja/home.png ./landing/index.png" "$work/success.previous"
+expect_files "アプリも比べた時は元の場所に 1 枚も残さない" "" "$work/success"
 mkdir -p "$work/empty"
 expect 0 "基準画像がまだ無い" set-aside-recorded "$work/empty" success
 
