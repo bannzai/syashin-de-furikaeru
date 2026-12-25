@@ -1,7 +1,8 @@
-Photo Recap turns the photos you took this year into a set of bold animated pages. It picks your highlights and tells you why each one made the cut. Look back on your own year at your own pace. If you want to show it to someone, you can also share it as an image or a video.
+Photo Recap turns a year of your photos into a set of bold animated pages. It picks your highlights and tells you why each one made the cut. Look back on your own year at your own pace. If you want to show it to someone, you can also share it as an image or a video.
 
 - What it does
-・Shows how many photos you took this year and month by month
+・Looks back on this year's photos. During January, it looks back on the previous year's photos
+・Shows how many photos you took over the year and month by month
 ・Retraces the places you took photos, month by month, with a map and place names
 ・Picks monthly highlights and your top 12 of the year automatically
 ・Gives each photo an award name and a short review
