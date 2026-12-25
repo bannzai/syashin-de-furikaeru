@@ -22,6 +22,20 @@ module StoreInfo
     versions.first
   end
 
+  # app (spaceship の App) に編集できる版が無ければ version の版を作り、編集できるアプリ情報 (年齢制限の回答などを持つ AppInfo) を返す。
+  # 前の版が公開済みで次の版をまだ作っていないアプリには、編集できるアプリ情報も無い (2026-12-26 に 1.0.0 の公開後の 1.0.1 で実測)。
+  # 版を作った直後はアプリ情報がまだ読めないことがあるため (deliver の fetch_edit_app_info も再試行する)、読めるまで wait_seconds の間隔で max_attempts 回まで読み、読めなければ RuntimeError
+  # max_attempts 10・wait_seconds 6: 合わせて約 1 分待つ。必要な時間の実測は無い
+  def self.ensure_edit_app_info(app:, version:, platform:, max_attempts: 10, wait_seconds: 6)
+    app.ensure_version!(version, platform: platform)
+    max_attempts.times do |attempt|
+      sleep(wait_seconds) if attempt.positive?
+      app_info = app.fetch_edit_app_info
+      return app_info if app_info
+    end
+    raise "版 #{version} を用意しましたが、編集できるアプリ情報を App Store Connect から読めません"
+  end
+
   # 年齢制限の回答 (age_rating_path の JSON。キーは App Store Connect API の ageRatingDeclarations の属性名) のうち、
   # 今の回答 (current の attributes) と違う項目だけを返す
   def self.age_rating_changes(age_rating_path:, current:)

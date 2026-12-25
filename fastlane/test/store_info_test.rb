@@ -65,6 +65,29 @@ class FakeVersion
   end
 end
 
+# spaceship の App の代わり。呼ばれた順を記録し、fetch_edit_app_info は渡した値を順に返す (尽きたら nil)
+class FakeApp
+  # calls: 呼ばれた操作の一覧 (ensure_version! は引数つき)
+  attr_reader :calls
+
+  # app_infos: fetch_edit_app_info が順に返す値
+  def initialize(app_infos)
+    @app_infos = app_infos
+    @calls = []
+  end
+
+  # 版を用意したことを記録する
+  def ensure_version!(version, platform:)
+    @calls << [:ensure_version!, version, platform]
+  end
+
+  # 次のアプリ情報を返す
+  def fetch_edit_app_info
+    @calls << :fetch_edit_app_info
+    @app_infos.shift
+  end
+end
+
 # spaceship の AppStoreReviewDetail の代わり。メモと連絡先を持ち、書き直した時の attributes を記録する
 class FakeReviewDetail < OpenStruct
   # update に渡された attributes (呼ばれた順)
@@ -222,6 +245,20 @@ class StoreInfoTest < Minitest::Test
       assert_equal :blocked_by_contact, StoreInfo.apply_review_notes(version: FakeVersion.new, review_detail: detail, notes: 'notes'), key
       assert_empty detail.updated_attributes, key
     end
+  end
+
+  # 公開済みの版しか無いアプリでは、版を作った後に、読めるようになったアプリ情報を返す
+  def test_edit_app_info_ensures_version_before_reading_and_retries
+    app = FakeApp.new([nil, 'app-info'])
+    assert_equal 'app-info', StoreInfo.ensure_edit_app_info(app: app, version: '1.0.1', platform: 'IOS', max_attempts: 2, wait_seconds: 0)
+    assert_equal [[:ensure_version!, '1.0.1', 'IOS'], :fetch_edit_app_info, :fetch_edit_app_info], app.calls
+  end
+
+  # 上限の回数まで読めない時は、続きの処理に nil を渡さずに止める
+  def test_edit_app_info_fails_when_never_readable
+    app = FakeApp.new([])
+    assert_raises(RuntimeError) { StoreInfo.ensure_edit_app_info(app: app, version: '1.0.1', platform: 'IOS', max_attempts: 3, wait_seconds: 0) }
+    assert_equal 3, app.calls.count(:fetch_edit_app_info)
   end
 
   private
