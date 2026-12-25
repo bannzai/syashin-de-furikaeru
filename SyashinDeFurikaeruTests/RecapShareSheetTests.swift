@@ -31,12 +31,13 @@ private struct ShareSheetTestView: View {
 }
 
 /// 振り返りの上に開く共有シートを閉じた時に、振り返りが残ることのテスト。
-/// 共有シートの中の項目はアプリの外のプロセスが描いていてテストから押せないため、項目を選んだ時に共有シートが行うこと (自分を閉じる・completionWithItemsHandler を呼ぶ) をテストから行う
+/// 共有シートの中の項目はアプリの外のプロセスが描いていてテストから押せないため、項目を選んだ時に共有シートが行うこと (自分を閉じる・completionWithItemsHandler を呼ぶ) をテストから行う。
+/// 行う順番は iOS 27.0 の simulator で記録したものに合わせる。保存は閉じている途中に、コピーと×は閉じ終わってから終わりを知らせる
 @MainActor
 @Suite(.serialized)
 struct RecapShareSheetTests {
-    /// 「画像を保存」「ビデオを保存」のように、共有シートが自分で閉じてから終わりを知らせた時、振り返りが残り、ファイルが消える。続けて 2 回目も開ける
-    @Test func recapStaysAfterSheetDismissesItselfThenFinishes() async throws {
+    /// 「画像を保存」「ビデオを保存」のように、共有シートが自分で閉じている途中に終わりを知らせた時、振り返りが残り、ファイルが消える。続けて 2 回目も開ける
+    @Test func recapStaysWhenSheetFinishesWhileDismissingItself() async throws {
         let state = ShareSheetTestState()
         let window = try await showRecap(state: state)
         defer { window.isHidden = true }
@@ -44,25 +45,26 @@ struct RecapShareSheetTests {
             let fileURL = try makeSharedFile()
             state.sharedFileURL = fileURL
             let activityViewController = try await openedActivityViewController(window: window)
-            await withCheckedContinuation { continuation in
-                activityViewController.dismiss(animated: true) { continuation.resume() }
-            }
+            activityViewController.dismiss(animated: true)
+            try #require(activityViewController.presentingViewController != nil)
             activityViewController.completionWithItemsHandler?(.saveToCameraRoll, true, nil, nil)
             try await expectOnlyShareSheetClosed(window: window, state: state, fileURL: fileURL, finishCount: finishCount)
         }
     }
 
-    /// 終わりを知らせてから共有シートが自分で閉じた時 (completed が false なら×で閉じた時) も、振り返りが残り、ファイルが消える
+    /// コピーした時・×で閉じた時 (completed が false) のように、共有シートが閉じ終わってから終わりを知らせた時も、振り返りが残り、ファイルが消える
     @Test(arguments: [(UIActivity.ActivityType?.some(.copyToPasteboard), true), (nil, false)])
-    func recapStaysAfterSheetFinishesThenDismissesItself(activityType: UIActivity.ActivityType?, completed: Bool) async throws {
+    func recapStaysWhenSheetFinishesAfterDismissingItself(activityType: UIActivity.ActivityType?, completed: Bool) async throws {
         let state = ShareSheetTestState()
         let window = try await showRecap(state: state)
         defer { window.isHidden = true }
         let fileURL = try makeSharedFile()
         state.sharedFileURL = fileURL
         let activityViewController = try await openedActivityViewController(window: window)
+        await withCheckedContinuation { continuation in
+            activityViewController.dismiss(animated: true) { continuation.resume() }
+        }
         activityViewController.completionWithItemsHandler?(activityType, completed, nil, nil)
-        activityViewController.dismiss(animated: true)
         try await expectOnlyShareSheetClosed(window: window, state: state, fileURL: fileURL, finishCount: 1)
     }
 
