@@ -61,8 +61,8 @@ private func smallVideoTuning(pageDurationSeconds: Double, framesPerSecond: Int)
     tuning.exportPixelHeight = 160
     tuning.pageDurationSeconds = pageDurationSeconds
     tuning.videoFramesPerSecond = framesPerSecond
-    // 120: GitHub Actions でテストを始めて最初の約 5 分は、OS の圧縮が 54.6 秒進まず、その後に書き終わった実行があった (#167 の計測)。その約 2 倍で、テストの時間切れ (5 分) より短い
-    tuning.videoStallLimitSeconds = 120
+    // 240: GitHub Actions でテストを始めて最初の約 5 分は、OS の圧縮が 117.1 秒進まず、その後に書き終わった実行があった (#167 の計測)。その約 2 倍で、テストの時間切れ (5 分) より短い
+    tuning.videoStallLimitSeconds = 240
     return tuning
 }
 
