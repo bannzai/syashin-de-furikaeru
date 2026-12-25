@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 開発者メニュー。調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りと、振り返りが開くまでの時間を測る画面と、テスト用の写真を足す・消す画面と、地名の取得の実測の画面と、使えない時の表示を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
+/// 開発者メニュー。アプリ全体の振り返る年を変える「今日を 1 月とみなす」の切り替えと、調整する値 (RecapTuning) を変えて端末に保存し、PCC の実測の画面と、見本の写真で作った振り返りと、振り返りが開くまでの時間を測る画面と、テスト用の写真を足す・消す画面と、地名の取得の実測の画面と、使えない時の表示を開く。hasDeveloperMenu が true のビルドでだけ、最初の画面から開ける
 struct DeveloperMenuView: View {
     /// 編集中の調整する値。変えるたびに端末に保存する (既定と同じ値になった時は保存した値を消す)
     @State private var tuning = currentRecapTuning()
@@ -11,9 +11,17 @@ struct DeveloperMenuView: View {
     /// 「使えない時の表示」で、写真へのアクセスが許可されていないことを知らせるアラートを出しているか
     @State private var isShowingPhotoAccessDenied = false
 
-    /// 調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと開くまでの時間を測る画面とテスト用の写真の画面と地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
+    /// 今日を 1 月とみなして、振り返る年を前の年にするか。値は currentRecapYear() が読む
+    @AppStorage(treatsTodayAsJanuaryUserDefaultsKey) private var treatsTodayAsJanuary = treatsTodayAsJanuaryDefaultValue
+
+    /// 今日を 1 月とみなす切り替え・調整する値の全部の入力欄・既定に戻すボタン・PCC の実測の画面と見本の振り返りと開くまでの時間を測る画面とテスト用の写真の画面と地名の取得の実測の画面への入口と、使えない時の表示 (理由のページ・写真の許可のアラート) を開く入口を並べる
     var body: some View {
         Form {
+            Section {
+                // ja: 今日を 1 月とみなす
+                Toggle("Treat today as January", isOn: $treatsTodayAsJanuary)
+                    .accessibilityIdentifier("debug_treat_today_as_january")
+            }
             Section {
                 // ja: ハイライトの枚数
                 numberField(titleKey: "Highlight count", value: $tuning.highlightCount, format: .number, keyboardType: .numberPad, identifier: "debug_tuning_highlight_count", minimum: 1)
@@ -195,7 +203,7 @@ struct DeveloperMenuView: View {
                 // 本物の振り返りと同じ画面とページを、理由のページだけで開く
                 RecapPlayerView(
                     pages: [RecapUnavailablePage(reason: presentedUnavailableReason)],
-                    year: recapCalendar.component(.year, from: .now),
+                    year: currentRecapYear(),
                     tuning: tuning,
                     onClose: { self.presentedUnavailableReason = nil },
                     onSelectYearHighlights: { _ in },

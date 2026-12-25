@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor @Observable final class TestPhotosProgress {
     /// アプリに 1 つだけの進み具合
     static let shared = TestPhotosProgress()
-    /// 組ごとのアルバムの枚数。画面に出た時と、足す・消すたびに読み直す
+    /// 組ごとの、アルバムにある振り返る年の写真の枚数。画面に出た時と、足す・消すたびに読み直す
     var counts: [TestPhotoSet: Int] = [:]
     /// 端末の空き (バイト)。読み直すたびに書く
     var availableBytes: Int64?
@@ -38,15 +38,15 @@ import SwiftUI
         }
     }
 
-    /// 組ごとのアルバムの枚数と端末の空きを読み直す
+    /// 組ごとの、アルバムにある振り返る年の写真の枚数と、端末の空きを読み直す
     func reload() {
-        counts = Dictionary(uniqueKeysWithValues: TestPhotoSet.allCases.map { ($0, testPhotoCount(set: $0)) })
+        counts = Dictionary(uniqueKeysWithValues: TestPhotoSet.allCases.map { ($0, testPhotoCount(set: $0, year: currentRecapYear(), calendar: recapCalendar)) })
         availableBytes = availableDiskBytes()
     }
 }
 
-/// 開発者メニューの「テスト用の写真」の画面。組 (TestPhotoSet) ごとに、200 枚まで・全部を足すボタンとアルバムの枚数を、全部の組に共通で、テスト用の写真を消すボタンと端末の空きを出す。
-/// 足す処理と消す処理はどちらも何度押しても壊れない (足すのはアルバムの枚数の続きから目標の枚数まで、消すのはテスト用のアルバムの写真だけ。進めている処理がある間は、画面を開き直しても新しく始めない)
+/// 開発者メニューの「テスト用の写真」の画面。組 (TestPhotoSet) ごとに、200 枚まで・全部を足すボタンとアルバムにある振り返る年の写真の枚数を、全部の組に共通で、テスト用の写真を消すボタンと端末の空きを出す。
+/// 足す処理と消す処理はどちらも何度押しても壊れない (足すのはアルバムにある振り返る年の写真の枚数の続きから目標の枚数まで、消すのはテスト用のアルバムの写真だけ。進めている処理がある間は、画面を開き直しても新しく始めない)
 struct TestPhotosView: View {
     /// 足す・消す処理の進み具合
     @State private var progress = TestPhotosProgress.shared
@@ -106,14 +106,14 @@ struct TestPhotosView: View {
         .onAppear { progress.reload() }
     }
 
-    /// set のアルバムの写真が targetCount 枚になるまで足す。写真ライブラリへの書き込みの許可を求めてから足す
+    /// set のアルバムの振り返る年の写真が targetCount 枚になるまで足す。写真ライブラリへの書き込みの許可を求めてから足す
     private func add(set: TestPhotoSet, targetCount: Int) {
         progress.run(isCancellable: true) {
             _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
             try await addTestPhotos(
                 set: set,
                 targetCount: targetCount,
-                year: recapCalendar.component(.year, from: .now),
+                year: currentRecapYear(),
                 now: .now,
                 calendar: recapCalendar,
                 // 1 回の変更で書く写真のデータと、その間に作る次の回のデータが、メモリに 100 MB ほどで収まる枚数 (1 枚の大きさは TestPhotoSet.photoCount のコメントの実測)。

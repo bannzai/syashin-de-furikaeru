@@ -1,0 +1,8 @@
+{
+  "name": "snapshot-tests",
+  "private": true,
+  "description": "紹介ページと規約のページを基準画像と比べる snapshot テスト (.github/workflows/snapshot-testing.yml が流す)",
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

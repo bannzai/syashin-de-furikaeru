@@ -3,7 +3,7 @@ import SwiftUI
 /// モックの地名の文字の大きさ (モックのポイント)。52: モックの「03 行った場所」の地名の font-size
 nonisolated private let placeNameMockPoints: CGFloat = 52
 
-/// 振り返りのページ 3。今年行った場所 (places) を月の順に地名で縦に並べ、いくつの場所で撮ったかの数を数え上げる。見た目はモックの「03 行った場所」。
+/// 振り返りのページ 3。振り返る年に行った場所 (places) を月の順に地名で縦に並べ、いくつの場所で撮ったかの数を数え上げる。見た目はモックの「03 行った場所」。
 /// 地図 (map) がある時は、見出しの下に撮った場所を塗った地図を出し、地名の行はその下に並べる (issue #93)。
 /// モックの下の行「いちばん遠くは」は出さない (どこから遠いかの基準になる自宅の場所を、アプリは持たないため)
 nonisolated struct PlacesPage: RecapPage {
@@ -160,10 +160,10 @@ nonisolated struct PlacesPage: RecapPage {
         let mapFrame = Self.mapFrame(size: size)
         return AnyView(
             ZStack(alignment: .topLeading) {
-                // ja: 今年は %lld の街で
+                // ja: この 1 年は %lld の街で
                 //
                 // シャッターを切った
-                Text("You shot in \(countedUpPlaceCount) places this year")
+                Text("You shot in \(countedUpPlaceCount) places over the year")
                     // 26: モックの見出しの大きさ
                     .font(RecapFont.zenKakuGothicNewBlack.font(size: recapScaled(mockPoints: 26, size: size)))
                     .lineLimit(2)

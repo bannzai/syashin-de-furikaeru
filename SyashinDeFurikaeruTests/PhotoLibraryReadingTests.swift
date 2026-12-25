@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 @testable import SyashinDeFurikaeru
 
 /// 写真の画像を PCC に渡す大きさに縮める処理 (downsampledImage(imageData:longEdgePixels:)・decodedPhotoImage(imageData:longEdgePixels:))、
-/// 写真のデータと縮めた画像の取得の結果を分ける処理 (photoImageDataResult(imageData:info:)・photoThumbnailResult(image:info:)) と、今年の写真の識別子を取る処理のテスト
+/// 写真のデータと縮めた画像の取得の結果を分ける処理 (photoImageDataResult(imageData:info:)・photoThumbnailResult(image:info:)) と、振り返る年の写真の識別子を取る処理のテスト
 struct PhotoLibraryReadingTests {
     /// width × height の PNG のデータ
     private func pngData(width: Int, height: Int) throws -> Data {
@@ -124,7 +124,7 @@ struct PhotoLibraryReadingTests {
     }
 
     @Test func returnsNoIdentifiersForNonPositiveLimit() {
-        #expect(thisYearPhotoIdentifiers(now: Date(), calendar: Calendar(identifier: .gregorian), limit: 0).isEmpty)
+        #expect(recapYearPhotoIdentifiers(year: 2026, calendar: Calendar(identifier: .gregorian), limit: 0).isEmpty)
     }
 
     @Test func sampleImageHasRequestedLongEdge() throws {

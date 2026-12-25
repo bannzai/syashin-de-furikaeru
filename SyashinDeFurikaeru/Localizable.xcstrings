@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Treat today as January" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日を 1 月とみなす"
+          }
+        }
+      }
+    },
     "%lld photos" : {
       "localizations" : {
         "ja" : {
@@ -769,12 +779,12 @@
         }
       }
     },
-    "Looking for this year's best shots" : {
+    "Looking for the best shots of the year" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今年のベストショットを探しています"
+            "value" : "1 年のベストショットを探しています"
           }
         }
       }
@@ -919,12 +929,12 @@
         }
       }
     },
-    "No photos from this year" : {
+    "No photos from the recap year" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今年の写真がありません"
+            "value" : "振り返る年の写真がありません"
           }
         }
       }
@@ -1729,12 +1739,12 @@
         }
       }
     },
-    "You shot in %lld places this year" : {
+    "You shot in %lld places over the year" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今年は %lld の街で\nシャッターを切った"
+            "value" : "この 1 年は %lld の街で\nシャッターを切った"
           }
         },
         "en" : {
@@ -1743,13 +1753,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "You shot in %lld place this year"
+                  "value" : "You shot in %lld place over the year"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "You shot in %lld places this year"
+                  "value" : "You shot in %lld places over the year"
                 }
               }
             }

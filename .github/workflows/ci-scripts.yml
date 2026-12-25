@@ -27,6 +27,8 @@ jobs:
         run: bash scripts/test/test-human-verification-check.sh
       - name: 地図の陸地の形を同梱する形に変換する処理のテスト
         run: bash scripts/test/test-convert-natural-earth-land.sh
+      - name: 画面の画像の比較の合否の判定のテスト
+        run: bash scripts/test/test-snapshot-testing-checks.sh
       - name: 紹介ページが読み込む URL の検査のテスト
         run: bash scripts/test/test-check-landing-page-loaded-urls.sh
       - name: App Store Connect の項目をそろえる処理 (fastlane/lib/store_info.rb) のテスト

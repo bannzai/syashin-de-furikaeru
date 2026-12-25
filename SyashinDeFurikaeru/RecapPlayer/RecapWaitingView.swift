@@ -187,8 +187,8 @@ nonisolated func recapEaseOutBack(progress: Double) -> Double {
 
 /// 待つ間の画面に順に出す文。今何をしているかを伝える
 nonisolated let recapWaitingMessages: [LocalizedStringResource] = [
-    // ja: 今年のベストショットを探しています
-    "Looking for this year's best shots",
+    // ja: 1 年のベストショットを探しています
+    "Looking for the best shots of the year",
     // ja: 1 月から 12 月までめくっています
     "Flipping through January to December",
     // ja: 遠慮のない講評を練っています

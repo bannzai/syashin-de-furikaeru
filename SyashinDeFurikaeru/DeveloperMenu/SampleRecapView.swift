@@ -86,7 +86,7 @@ struct SampleRecapView: View {
             RecapHomeView(
                 sources: sampleRecapSources(
                     photoCount: photoCount, placeSet: placeSet, unavailableReason: unavailableReason, generation: generation, rejectsSaving: rejectsSaving),
-                year: recapCalendar.component(.year, from: .now),
+                year: currentRecapYear(),
                 tuning: tuning,
                 isShowingWaiting: $isShowingWaiting
             )

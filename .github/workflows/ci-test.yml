@@ -4,7 +4,7 @@ name: CI Test (xcode)
 # simulator で単体テストを流す job は macOS の runner を 5 分以上使うため、PR の push では起動しない (job の時間の実測は timeout-minutes の隣)。
 # 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる (ビルドとテストの入力にならないファイルだけの PR を除く。決め方は bannzai/castle の setup-ci skill の references/ci-design.md の 12)。
 # 手で起動する時: gh workflow run ci-test.yml --ref <ブランチ>
-# dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/(adr|evaluation|measurements)/|^\.claude/|^fastlane/|^Makefile$|^scripts/
+# dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/(adr|evaluation|measurements)/|^\.claude/|^fastlane/|^Makefile$|^scripts/|^snapshot-tests/
 on:
   push:
     branches: [main]
@@ -35,11 +35,13 @@ jobs:
           xcrun simctl privacy "$udid" grant photos com.bannzai.syashin-de-furikaeru
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
       - name: 単体テストを実行する
-        # -testLanguage en -testRegion US: Makefile の test target と同じ引数にし、英語の原文と比べるテストを runner の言語に依らず英語で流すため
+        # -testLanguage en -testRegion US: Makefile の test target と同じ引数にし、英語の原文と比べるテストを runner の言語に依らず英語で流すため。
+        # -skip-testing:SyashinDeFurikaeruTests/AppScreenSnapshotTests: 画面の基準画像との比較は snapshot-testing.yml が日本語と英語で行うため
         run: |
           xcodebuild test -project "SyashinDeFurikaeru.xcodeproj" -scheme "SyashinDeFurikaeru" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -testLanguage en -testRegion US \
+            -skip-testing:SyashinDeFurikaeruTests/AppScreenSnapshotTests \
             CODE_SIGNING_ALLOWED=NO
       - name: App Store のスクリーンショットと紹介ページの絵に使う振り返りの画面を、日本語と英語で撮る
         # RecapScreenshotTests をアプリの画面の言語を変えて流す。App Store のスクリーンショット (fastlane/screenshots/<言語>/) と紹介ページの画面の絵 (docs/assets/screens/<言語>/) の元にする

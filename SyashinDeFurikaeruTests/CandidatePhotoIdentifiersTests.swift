@@ -3,18 +3,18 @@ import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// PCC の実測で候補の写真の識別子を返す処理 (candidatePhotoIdentifiers(usesSamplePhotos:candidateCount:requestAuthorization:loadThisYearPhotoIdentifiers:)) のテスト
+/// PCC の実測で候補の写真の識別子を返す処理 (candidatePhotoIdentifiers(usesSamplePhotos:candidateCount:requestAuthorization:loadRecapYearPhotoIdentifiers:)) のテスト
 @MainActor struct CandidatePhotoIdentifiersTests {
-    /// 写真へのアクセスが許可された時 (全部・一部) は、候補の枚数を上限にして今年の写真の識別子を返す
+    /// 写真へのアクセスが許可された時 (全部・一部) は、候補の枚数を上限にして振り返る年の写真の識別子を返す
     @Test(arguments: [PHAuthorizationStatus.authorized, .limited])
-    func returnsThisYearPhotosWhenAuthorized(status: PHAuthorizationStatus) async {
+    func returnsRecapYearPhotosWhenAuthorized(status: PHAuthorizationStatus) async {
         var requestedLimits: [Int] = []
         #expect(
             await candidatePhotoIdentifiers(
                 usesSamplePhotos: false,
                 candidateCount: 3,
                 requestAuthorization: { status },
-                loadThisYearPhotoIdentifiers: { limit in
+                loadRecapYearPhotoIdentifiers: { limit in
                     requestedLimits.append(limit)
                     return ["new", "old"]
                 }
@@ -33,7 +33,7 @@ import Testing
                 usesSamplePhotos: false,
                 candidateCount: 3,
                 requestAuthorization: { status },
-                loadThisYearPhotoIdentifiers: { _ in
+                loadRecapYearPhotoIdentifiers: { _ in
                     loadCount += 1
                     return ["new"]
                 }
@@ -55,7 +55,7 @@ import Testing
                     authorizationCount += 1
                     return .authorized
                 },
-                loadThisYearPhotoIdentifiers: { _ in
+                loadRecapYearPhotoIdentifiers: { _ in
                     loadCount += 1
                     return ["new"]
                 }

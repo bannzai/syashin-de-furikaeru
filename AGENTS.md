@@ -32,6 +32,7 @@
 | 確かめること | 入口 | 補足 |
 | --- | --- | --- |
 | ビルドとユニットテスト | `make test` (CI と同じ引数の `xcodebuild test`) と GitHub Actions (`.github/workflows/ci-test.yml`) | `make test` の前に、使う simulator で写真の許可を与える (`xcrun simctl privacy <UDID> grant photos com.bannzai.syashin-de-furikaeru`。CI も同じ操作をしてからテストする。許可が無いと写真の読み出しのテストが失敗する)。GitHub Actions のテストは PR の push では起動しない (macOS の runner を 5 分以上使うため)。GitHub Actions で確かめる時は `gh workflow run ci-test.yml --ref <ブランチ>` で流す。マージの前には自動マージの検査が PR の head で起動して成功を確かめる。runner は `xcode-27` (iOS 27 の SDK と simulator がある GitHub-hosted runner はこれだけ) |
+| 画面の見た目 (アプリの主要な画面と、紹介ページ・規約のページ) | GitHub Actions (`.github/workflows/snapshot-testing.yml`。撮った画像を `snapshot-tests/__Snapshots__/` の基準画像と比べる) | 紹介ページ・規約のページは PR の push ごとに比べる。アプリの画面は macOS の runner を 5 分以上使うため、PR の push では比べず、マージの前に自動マージの検査が PR の head で起動して成功を確かめる (先に確かめる時は `gh workflow run snapshot-testing.yml --ref <ブランチ>`)。見た目を意図して変えた PR では、artifact `snapshot-baselines` の画像を見て意図どおりと確かめてから `bash ~/.claude/skills/setup-snapshot-testing/scripts/update-baselines.sh` で取り込む。手元で撮った画像は基準にしない。画面を足した時は `SyashinDeFurikaeruTests/AppScreenSnapshotTests.swift`、ページを足した時は `snapshot-tests/landing.spec.ts` に足す |
 | Swift の書式 | PR の CI (`.github/workflows/ci-lint.yml`。`swift format lint --strict --recursive .`) | 設定は `.swift-format` |
 | スクリプトのテスト | PR の CI (`.github/workflows/ci-scripts.yml`) | |
 | 画面の表示 (最初の画面・ハイライトの画面・使えない時の画面・設定・開発者メニュー) | iOS Simulator | 入口は下の「動作確認 (UI・挙動)」。ハイライトと評価は、開発者メニューの見本で出す (`.claude/rules/debug-menu-for-verification.md`) |

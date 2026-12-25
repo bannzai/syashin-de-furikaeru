@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A1F4C7B2D93E4058B6E71C20 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = A1F4C7B2D93E4058B6E71C22 /* SnapshotTesting */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		2889B940AFE73327314E756A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -41,6 +45,17 @@
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A1F4C7B2D93E4058B6E71C21 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1F4C7B2D93E4058B6E71C20 /* SnapshotTesting in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		5A19EB28FF719C0B2D953B90 = {
@@ -90,6 +105,7 @@
 			buildConfigurationList = EBB1108131B92E007D737E25 /* Build configuration list for PBXNativeTarget "SyashinDeFurikaeruTests" */;
 			buildPhases = (
 				7A8C8BC8209B5682052C3272 /* Sources */,
+				A1F4C7B2D93E4058B6E71C21 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -101,6 +117,7 @@
 			);
 			name = SyashinDeFurikaeruTests;
 			packageProductDependencies = (
+				A1F4C7B2D93E4058B6E71C22 /* SnapshotTesting */,
 			);
 			productName = SyashinDeFurikaeruTests;
 			productReference = 60D66A4E636F6B7495D6C2CD /* SyashinDeFurikaeruTests.xctest */;
@@ -126,6 +143,9 @@
 			);
 			mainGroup = 5A19EB28FF719C0B2D953B90;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A1F4C7B2D93E4058B6E71C23 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
+			);
 			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
@@ -251,7 +271,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_KEY_CFBundleDisplayName = "Photo Recap";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one. To show the places you went, photo locations rounded to about 1 km are sent to Apple's map service.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick the highlights of your year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one. To show the places you went, photo locations rounded to about 1 km are sent to Apple's map service.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -274,7 +294,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_KEY_CFBundleDisplayName = "Photo Recap";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick highlights from this year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one. To show the places you went, photo locations rounded to about 1 km are sent to Apple's map service.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo Recap reads your photos to pick the highlights of your year. The candidate photos are sent to Apple's Private Cloud Compute to write a review of each one. To show the places you went, photo locations rounded to about 1 km are sent to Apple's map service.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -413,6 +433,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A1F4C7B2D93E4058B6E71C23 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-snapshot-testing";
+			requirement = {
+				kind = exactVersion;
+				version = 1.19.7;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1F4C7B2D93E4058B6E71C22 /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F4C7B2D93E4058B6E71C23 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 8E823ADE74D853469EDB42ED /* Project object */;
 }
