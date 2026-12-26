@@ -33,11 +33,14 @@ nonisolated func currentRecapYear(now: Date, calendar: Calendar, treatsTodayAsJa
     return recapYear(now: yearInterval.start, calendar: calendar)
 }
 
-/// PCC が書いた文 text の「今年」を、振り返る年 year の数 (「2026 年」) に読み替えて返す。「今年度」は別の語のため変えない。
+/// PCC が書いた文 text の「今年」を、振り返る年 year の数 (「2026 年」) に読み替えて返す。
 /// 指示文で「今年」を禁じる前に作った文と、指示に従わなかった文を、年が明けてから見返しても別の年を指さないようにするため。
 /// 指示文と同じ「この 1 年」にしないのは、「今年初の」「今年3回目の」のように続く語によって助詞を補う必要があり、PCC が書く語を数え切れないため
+/// 「今年度」と、「今」の直後に「年越し」「年賀状」等が続く「今年越しそばを食べています」のような文は、「今年」という語ではないため変えない。
+/// 変えないのは、続く字から「今年」ではないと分かる並びだけで、ほかはすべて読み替える。
+/// 「今年越し終えた」と「年越しライブ」、「今年中」と園の「年中さん」のように、字の並びで見分けられない語を変えない側に入れると、「今年」の文が読み替わらずに残るため
 nonisolated func textWithoutThisYear(text: String, year: Int) -> String {
-    text.replacingOccurrences(of: "今年(?!度)", with: "\(year) 年", options: .regularExpression)
+    text.replacingOccurrences(of: "今年(?!度|越し(?:そば|蕎麦|うどん|[のをもでへ]|は(?![じし])|に(?!く)|が(?!た)|と(?!いた|く)|や(?!す)|だ(?![しす])|から|まで|[\\s\\p{P}]|$)|賀(?:状|はがき|ハガキ|葉書))", with: "\(year) 年", options: .regularExpression)
 }
 
 /// yearEvaluations の賞の名前・講評・1 年のひとことを、画面に出す文 (textWithoutThisYear) にして返す。保存してある評価は書き換えない
