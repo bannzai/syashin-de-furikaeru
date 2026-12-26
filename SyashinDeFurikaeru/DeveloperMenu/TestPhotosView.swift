@@ -43,15 +43,21 @@ import SwiftUI
         countsByYear[year]?[set]
     }
 
+    /// 画面に出す、set のアルバムにある今の振り返る年の写真の枚数
+    func currentRecapYearCount(set: TestPhotoSet) -> Int {
+        // 0: まだ数えていない時 (画面を開いた時の読み直しの前) に出す枚数。すぐに数えた枚数に置き換わるため、数える前の表示を分けない
+        count(set: set, year: currentRecapYear()) ?? 0
+    }
+
     /// set のアルバムにある year 年の写真の枚数を count にする。ほかの年の枚数は変えない
     func updateCount(count: Int, set: TestPhotoSet, year: Int) {
         countsByYear[year, default: [:]][set] = count
     }
 
-    /// set のアルバムに year 年の写真を足す処理 addPhotos を進める。addPhotos が渡された関数で知らせる枚数は、途中で振り返る年が変わっても year 年の枚数にする。進めている処理がある時は何もしない
-    func add(set: TestPhotoSet, year: Int, addPhotos: @escaping @Sendable (_ onProgress: @escaping @Sendable (Int) async -> Void) async throws -> Void) {
+    /// set のアルバムに year 年の写真を足す処理 addPhotos を進める。addPhotos には足す年 (year) と、枚数を知らせる関数を渡す。知らせた枚数は、途中で振り返る年が変わっても year 年の枚数にする。進めている処理がある時は何もしない
+    func add(set: TestPhotoSet, year: Int, addPhotos: @escaping @Sendable (_ year: Int, _ onProgress: @escaping @Sendable (Int) async -> Void) async throws -> Void) {
         run(isCancellable: true) {
-            try await addPhotos { count in await self.updateCount(count: count, set: set, year: year) }
+            try await addPhotos(year) { count in await self.updateCount(count: count, set: set, year: year) }
         }
     }
 
@@ -74,9 +80,8 @@ struct TestPhotosView: View {
         Form {
             ForEach(TestPhotoSet.allCases, id: \.self) { set in
                 Section {
-                    // 0: まだ数えていない時 (画面を開いた時の読み直しの前) に出す枚数。すぐに数えた枚数に置き換わるため、数える前の表示を分けない
                     // ja: アルバムの写真: %1$lld / %2$lld 枚
-                    Text("Photos in album: \(progress.count(set: set, year: currentRecapYear()) ?? 0) / \(set.photoCount)")
+                    Text("Photos in album: \(progress.currentRecapYearCount(set: set)) / \(set.photoCount)")
                         .monospacedDigit()
                         .accessibilityIdentifier("debug_test_photos_count_\(set.rawValue)")
                     // 200: issue #75 の手順で、全部を足す前に写真ライブラリの増え方を測る枚数 (測るのに足り、検証のマシンのディスクを大きく使わない枚数)
@@ -127,8 +132,7 @@ struct TestPhotosView: View {
 
     /// set のアルバムの、ボタンを押した時の振り返る年の写真が targetCount 枚になるまで足す。写真ライブラリへの書き込みの許可を求めてから足す
     private func add(set: TestPhotoSet, targetCount: Int) {
-        let year = currentRecapYear()
-        progress.add(set: set, year: year) { onProgress in
+        progress.add(set: set, year: currentRecapYear()) { year, onProgress in
             _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
             try await addTestPhotos(
                 set: set,

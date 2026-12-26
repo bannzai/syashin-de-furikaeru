@@ -169,24 +169,34 @@ struct TestPhotoLibraryTests {
         #expect(await started.count == 2)
     }
 
-    /// 足す処理が、今の振り返る年と違う年の枚数を知らせても (足し始めた後に振り返る年が変わった時)、今の振り返る年の枚数は変わらず、知らせた枚数は足している年の枚数になる
+    /// 足す処理が、今の振り返る年と違う年の枚数を知らせても (足し始めた後に振り返る年が変わった時)、画面に出す今の振り返る年の枚数は変わらず、知らせた枚数は足している年の枚数になる。写真を足す年も、足し始めた年のまま変わらない
     @MainActor @Test func addReportsCountForYearBeingAdded() async {
         let progress = TestPhotosProgress()
         let year = currentRecapYear()
         progress.updateCount(count: 30, set: .many, year: year)
-        let (reported, report) = AsyncStream.makeStream(of: Void.self)
+        let (reported, report) = AsyncStream.makeStream(of: Int.self)
         let (gate, release) = AsyncStream.makeStream(of: Void.self)
-        progress.add(set: .many, year: year - 1) { onProgress in
+        progress.add(set: .many, year: year - 1) { addedYear, onProgress in
             await onProgress(400)
-            report.yield()
+            report.yield(addedYear)
             for await _ in gate { break }
         }
         // 終わると読み直して別の年の枚数を捨てるため、足している間に確かめる
-        for await _ in reported { break }
-        #expect(progress.count(set: .many, year: year) == 30)
+        #expect(await reported.first { _ in true } == year - 1)
+        #expect(progress.currentRecapYearCount(set: .many) == 30)
         #expect(progress.count(set: .many, year: year - 1) == 400)
         release.yield()
         await progress.runningTask?.value
+    }
+
+    /// 画面に出す枚数は、別の年の枚数だけがある時 (今の振り返る年をまだ数えていない時) は 0 で、今の振り返る年の枚数が届くとその枚数になる
+    @MainActor @Test func currentRecapYearCountIgnoresOtherYears() {
+        let progress = TestPhotosProgress()
+        let year = currentRecapYear()
+        progress.updateCount(count: 400, set: .many, year: year - 1)
+        #expect(progress.currentRecapYearCount(set: .many) == 0)
+        progress.updateCount(count: 30, set: .many, year: year)
+        #expect(progress.currentRecapYearCount(set: .many) == 30)
     }
 
     /// 別の年の枚数を書いても、ほかの年の枚数は変わらない
