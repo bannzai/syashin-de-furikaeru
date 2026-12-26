@@ -169,6 +169,72 @@ struct TestPhotoLibraryTests {
         #expect(await started.count == 2)
     }
 
+    /// 足す処理が、今の振り返る年と違う年の枚数を知らせても (足し始めた後に振り返る年が変わった時)、画面に出す今の振り返る年の枚数は変わらず、知らせた枚数は足している年の枚数になる。写真を足す年も、足し始めた年のまま変わらない
+    @MainActor @Test func addReportsCountForYearBeingAdded() async {
+        let progress = TestPhotosProgress()
+        let year = currentRecapYear()
+        progress.updateCount(count: 30, set: .many, year: year)
+        let (reported, report) = AsyncStream.makeStream(of: Int.self)
+        let (gate, release) = AsyncStream.makeStream(of: Void.self)
+        progress.add(set: .many, year: year - 1) { addedYear, onProgress in
+            await onProgress(400)
+            report.yield(addedYear)
+            for await _ in gate { break }
+        }
+        // 終わると読み直して別の年の枚数を捨てるため、足している間に確かめる
+        for await addedYear in reported {
+            #expect(addedYear == year - 1)
+            break
+        }
+        #expect(progress.currentRecapYearCount(set: .many) == 30)
+        #expect(progress.count(set: .many, year: year - 1) == 400)
+        release.yield()
+        await progress.runningTask?.value
+    }
+
+    /// 画面に出す枚数は、別の年の枚数だけがある時 (今の振り返る年をまだ数えていない時) は 0 で、今の振り返る年の枚数が届くとその枚数になる
+    @MainActor @Test func currentRecapYearCountIgnoresOtherYears() {
+        let progress = TestPhotosProgress()
+        let year = currentRecapYear()
+        progress.updateCount(count: 400, set: .many, year: year - 1)
+        #expect(progress.currentRecapYearCount(set: .many) == 0)
+        progress.updateCount(count: 30, set: .many, year: year)
+        #expect(progress.currentRecapYearCount(set: .many) == 30)
+    }
+
+    /// 別の年の枚数を書いても、ほかの年の枚数は変わらない
+    @MainActor @Test func updateCountDoesNotChangeOtherYears() {
+        let progress = TestPhotosProgress()
+        progress.updateCount(count: 30, set: .many, year: 2026)
+        progress.updateCount(count: 400, set: .many, year: 2025)
+        #expect(progress.count(set: .many, year: 2026) == 30)
+        #expect(progress.count(set: .many, year: 2025) == 400)
+    }
+
+    /// 同じ年の枚数が続けて届いた時は最後の枚数になり、ほかの組の枚数は変わらない。まだ数えていない年と組は nil
+    @MainActor @Test func updateCountKeepsLatestCountForEachSet() {
+        let progress = TestPhotosProgress()
+        #expect(progress.count(set: .many, year: 2025) == nil)
+        progress.updateCount(count: 0, set: .many, year: 2025)
+        #expect(progress.count(set: .many, year: 2025) == 0)
+        progress.updateCount(count: 25, set: .fullResolution, year: 2025)
+        progress.updateCount(count: 800, set: .many, year: 2025)
+        #expect(progress.count(set: .many, year: 2025) == 800)
+        #expect(progress.count(set: .fullResolution, year: 2025) == 25)
+    }
+
+    /// 読み直すと、振り返る年の枚数が全部の組に入り、ほかの年の枚数は残らない (消す処理の後に、消した写真の枚数を出さない)
+    @MainActor @Test func reloadKeepsOnlyCurrentRecapYear() {
+        let progress = TestPhotosProgress()
+        let year = currentRecapYear()
+        // -1: 数えた枚数ではあり得ない値。読み直した値に置き換わったことを見分ける
+        for set in TestPhotoSet.allCases { progress.updateCount(count: -1, set: set, year: year) }
+        progress.updateCount(count: 400, set: .many, year: year - 1)
+        progress.reload()
+        #expect(TestPhotoSet.allCases.allSatisfy { (progress.count(set: $0, year: year) ?? -1) >= 0 })
+        #expect(progress.count(set: .many, year: year - 1) == nil)
+    }
+
     /// 処理がエラーを投げた時は、エラーの説明を出して次の処理を始められる状態に戻り、次の処理を始めた時にエラーの説明を消す
     @MainActor @Test func runShowsErrorAndAllowsNextOperation() async {
         /// 処理が投げるエラー
