@@ -40,7 +40,7 @@ nonisolated func currentRecapYear(now: Date, calendar: Calendar, treatsTodayAsJa
 /// 変えないのは、続く字から「今年」ではないと分かる並びだけで、ほかはすべて読み替える。
 /// 「今年越し終えた」と「年越しライブ」、「今年中」と園の「年中さん」のように、字の並びで見分けられない語を変えない側に入れると、「今年」の文が読み替わらずに残るため
 nonisolated func textWithoutThisYear(text: String, year: Int) -> String {
-    text.replacingOccurrences(of: "今年(?!度|越し(?:そば|蕎麦|うどん|[のをにがもでとへ、。！？」]|まで|$)|賀(?:状|はがき|ハガキ|葉書))", with: "\(year) 年", options: .regularExpression)
+    text.replacingOccurrences(of: "今年(?!度|越し(?:そば|蕎麦|うどん|[のをもでへ]|は(?![じし])|に(?!く)|が(?!た)|と(?!いた|く)|や(?!す)|だ(?![しす])|から|まで|[\\s\\p{P}]|$)|賀(?:状|はがき|ハガキ|葉書))", with: "\(year) 年", options: .regularExpression)
 }
 
 /// yearEvaluations の賞の名前・講評・1 年のひとことを、画面に出す文 (textWithoutThisYear) にして返す。保存してある評価は書き換えない
