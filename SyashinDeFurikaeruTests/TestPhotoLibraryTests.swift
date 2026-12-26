@@ -8,7 +8,9 @@ import Testing
 
 @testable import SyashinDeFurikaeru
 
-/// テスト用の写真の作り方 (testPhotoPlan) と画像のデータ (testPhotoJPEGData) のテスト
+/// テスト用の写真の作り方 (testPhotoPlan) と画像のデータ (testPhotoJPEGData)、足す処理の進み具合 (TestPhotosProgress) のテスト。
+/// 複数のテストが同じアルバムに写真を足すため、同時に流して同じ名前のアルバムを 2 つ作らないように 1 件ずつ流す
+@Suite(.serialized)
 struct TestPhotoLibraryTests {
     /// テストで使う暦 (日本の時刻で数える)
     private let calendar: Calendar = {
@@ -127,6 +129,14 @@ struct TestPhotoLibraryTests {
         #expect(image.height == 384)
     }
 
+    /// set のアルバムにある全部の写真の、撮った年を calendar で数えたもの。calendar には写真を足した時の暦を渡す (年の初めと終わりの写真は、時間帯が違うと別の年になる)。
+    /// 年で絞る処理 (testPhotoCount) を使わずに数え、その処理が壊れた時に見分ける。
+    /// 写真ライブラリ全体を数えると、simulator に初めから入っている見本の写真が混ざりうるため、アルバムの写真だけを見る
+    private func albumPhotoYears(set: TestPhotoSet, calendar: Calendar) throws -> [Int] {
+        let assets = PHAsset.fetchAssets(in: try #require(testPhotoAlbum(title: set.albumTitle)), options: nil)
+        return assets.objects(at: IndexSet(integersIn: 0..<assets.count)).compactMap(\.creationDate).map { calendar.component(.year, from: $0) }
+    }
+
     /// 年ごとに枚数を数えて足す。別の年の写真が先にアルバムにあっても、求めた年の写真を目標の枚数まで足し、もう一度足しても増えない
     /// (2011 年・2012 年: ほかのテストが読む年と重ならない年。写真は simulator の写真ライブラリに残るが、足し直しても増えない)
     @Test func addsPhotosForEachYear() async throws {
@@ -134,9 +144,7 @@ struct TestPhotoLibraryTests {
         for year in [2011, 2012, 2012] {
             try await addTestPhotos(set: .many, targetCount: 2, year: year, now: .now, calendar: calendar, batchSize: 2, onProgress: { _ in })
         }
-        // 写真ライブラリ全体を数えると、simulator に初めから入っている見本の写真が混ざりうるため、アルバムの写真だけを見る
-        let assets = PHAsset.fetchAssets(in: try #require(testPhotoAlbum(title: TestPhotoSet.many.albumTitle)), options: nil)
-        let years = assets.objects(at: IndexSet(integersIn: 0..<assets.count)).compactMap(\.creationDate).map { calendar.component(.year, from: $0) }
+        let years = try albumPhotoYears(set: .many, calendar: calendar)
         #expect(years.filter { $0 == 2011 }.count == 2)
         #expect(years.filter { $0 == 2012 }.count == 2)
     }
@@ -169,14 +177,44 @@ struct TestPhotoLibraryTests {
         #expect(await started.count == 2)
     }
 
+    /// 足すボタンの処理は、渡した年の写真だけを目標の枚数まで写真ライブラリに足す
+    /// (2018 年: ほかのテストが写真を足す年とも、その前後の年とも重ならない年。同じアルバムを日本の時刻で数えるテストがあり、端末の時間帯で足した年の初めの写真は、日本の時刻では前の年になることがあるため。写真は simulator の写真ライブラリに残るが、足し直しても増えない)
+    @MainActor @Test func addAddsPhotosOfGivenYearToLibrary() async throws {
+        try #require(PhotoKitLibrary().access() == .authorized)
+        let progress = TestPhotosProgress()
+        progress.add(set: .many, targetCount: 2, year: 2018)
+        await progress.runningTask?.value
+        #expect(progress.errorDescription == nil)
+        #expect(try albumPhotoYears(set: .many, calendar: recapCalendar).filter { $0 == 2018 }.count == 2)
+    }
+
+    /// 年を渡さずに足した時 (画面のボタン) は、今の振り返る年の写真を、押したボタンの組と目標の枚数で足す
+    @MainActor @Test func addUsesCurrentRecapYearByDefault() async throws {
+        try #require(PhotoKitLibrary().access() == .authorized)
+        let progress = TestPhotosProgress()
+        let year = currentRecapYear()
+        let (requested, report) = AsyncStream.makeStream(of: (set: TestPhotoSet, targetCount: Int, year: Int).self)
+        progress.add(set: .fullResolution, targetCount: 200) { set, targetCount, addedYear, _, _, _, _ in
+            report.yield((set, targetCount, addedYear))
+        }
+        await progress.runningTask?.value
+        report.finish()
+        var requests: [(set: TestPhotoSet, targetCount: Int, year: Int)] = []
+        for await request in requested { requests.append(request) }
+        #expect(requests.map(\.set) == [.fullResolution])
+        #expect(requests.map(\.targetCount) == [200])
+        #expect(requests.map(\.year) == [year])
+    }
+
     /// 足す処理が、今の振り返る年と違う年の枚数を知らせても (足し始めた後に振り返る年が変わった時)、画面に出す今の振り返る年の枚数は変わらず、知らせた枚数は足している年の枚数になる。写真を足す年も、足し始めた年のまま変わらない
-    @MainActor @Test func addReportsCountForYearBeingAdded() async {
+    @MainActor @Test func addReportsCountForYearBeingAdded() async throws {
+        try #require(PhotoKitLibrary().access() == .authorized)
         let progress = TestPhotosProgress()
         let year = currentRecapYear()
         progress.updateCount(count: 30, set: .many, year: year)
         let (reported, report) = AsyncStream.makeStream(of: Int.self)
         let (gate, release) = AsyncStream.makeStream(of: Void.self)
-        progress.add(set: .many, year: year - 1) { addedYear, onProgress in
+        progress.add(set: .many, targetCount: 400, year: year - 1) { _, _, addedYear, _, _, _, onProgress in
             await onProgress(400)
             report.yield(addedYear)
             for await _ in gate { break }
@@ -233,6 +271,22 @@ struct TestPhotoLibraryTests {
         progress.reload()
         #expect(TestPhotoSet.allCases.allSatisfy { (progress.count(set: $0, year: year) ?? -1) >= 0 })
         #expect(progress.count(set: .many, year: year - 1) == nil)
+    }
+
+    /// 読み直すと、組ごとの枚数が、アルバムに足したその年の写真の枚数と一致する。前の年と次の年の枚数は混ざらない
+    /// (2014 年〜2016 年: ほかのテストが写真を足さない年。年と組で枚数を変え、別の年か別の組を数えた時に見分ける)
+    @MainActor @Test func reloadCountsPhotosOfGivenYearForEachSet() async throws {
+        try #require(PhotoKitLibrary().access() == .authorized)
+        for (set, year, count) in [(TestPhotoSet.many, 2014, 1), (.many, 2015, 3), (.many, 2016, 2), (.fullResolution, 2015, 1)] {
+            try await addTestPhotos(set: set, targetCount: count, year: year, now: .now, calendar: recapCalendar, batchSize: count, onProgress: { _ in })
+        }
+        // 足した枚数が決めたとおりであることを、読み直す処理とは別の数え方で先に確かめる
+        #expect(try albumPhotoYears(set: .many, calendar: recapCalendar).filter { $0 == 2015 }.count == 3)
+        #expect(try albumPhotoYears(set: .fullResolution, calendar: recapCalendar).filter { $0 == 2015 }.count == 1)
+        let progress = TestPhotosProgress()
+        progress.reload(year: 2015)
+        #expect(progress.count(set: .many, year: 2015) == 3)
+        #expect(progress.count(set: .fullResolution, year: 2015) == 1)
     }
 
     /// 処理がエラーを投げた時は、エラーの説明を出して次の処理を始められる状態に戻り、次の処理を始めた時にエラーの説明を消す
