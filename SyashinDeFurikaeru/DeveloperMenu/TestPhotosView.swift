@@ -8,8 +8,8 @@ import SwiftUI
 @MainActor @Observable final class TestPhotosProgress {
     /// アプリに 1 つだけの進み具合
     static let shared = TestPhotosProgress()
-    /// 組ごとの、アルバムにある振り返る年の写真の枚数。画面に出た時と、足す・消すたびに読み直す
-    var counts: [TestPhotoSet: Int] = [:]
+    /// 年ごと・組ごとの、アルバムにあるその年の写真の枚数。足す処理の途中で振り返る年が変わっても別の年の枚数と混ざらないように、年ごとに分けて持つ
+    private var countsByYear: [Int: [TestPhotoSet: Int]] = [:]
     /// 端末の空き (バイト)。読み直すたびに書く
     var availableBytes: Int64?
     /// 進めている足す処理・消す処理。進めている間はほかのボタンを押せなくし、「やめる」で取り消す
@@ -38,9 +38,20 @@ import SwiftUI
         }
     }
 
-    /// 組ごとの、アルバムにある振り返る年の写真の枚数と、端末の空きを読み直す
+    /// set のアルバムにある year 年の写真の枚数。まだ数えていない時は nil
+    func count(set: TestPhotoSet, year: Int) -> Int? {
+        countsByYear[year]?[set]
+    }
+
+    /// set のアルバムにある year 年の写真の枚数を count にする。ほかの年の枚数は変えない
+    func updateCount(_ count: Int, set: TestPhotoSet, year: Int) {
+        countsByYear[year, default: [:]][set] = count
+    }
+
+    /// 組ごとの、アルバムにある振り返る年の写真の枚数と、端末の空きを読み直す。ほかの年の枚数は、消す処理の後に古い値が残らないように捨てる
     func reload() {
-        counts = Dictionary(uniqueKeysWithValues: TestPhotoSet.allCases.map { ($0, testPhotoCount(set: $0, year: currentRecapYear(), calendar: recapCalendar)) })
+        let year = currentRecapYear()
+        countsByYear = [year: Dictionary(uniqueKeysWithValues: TestPhotoSet.allCases.map { ($0, testPhotoCount(set: $0, year: year, calendar: recapCalendar)) })]
         availableBytes = availableDiskBytes()
     }
 }
@@ -57,7 +68,7 @@ struct TestPhotosView: View {
             ForEach(TestPhotoSet.allCases, id: \.self) { set in
                 Section {
                     // ja: アルバムの写真: %1$lld / %2$lld 枚
-                    Text("Photos in album: \(progress.counts[set] ?? 0) / \(set.photoCount)")
+                    Text("Photos in album: \(progress.count(set: set, year: currentRecapYear()) ?? 0) / \(set.photoCount)")
                         .monospacedDigit()
                         .accessibilityIdentifier("debug_test_photos_count_\(set.rawValue)")
                     // 200: issue #75 の手順で、全部を足す前に写真ライブラリの増え方を測る枚数 (測るのに足り、検証のマシンのディスクを大きく使わない枚数)
@@ -110,16 +121,17 @@ struct TestPhotosView: View {
     private func add(set: TestPhotoSet, targetCount: Int) {
         progress.run(isCancellable: true) {
             _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+            let year = await currentRecapYear()
             try await addTestPhotos(
                 set: set,
                 targetCount: targetCount,
-                year: currentRecapYear(),
+                year: year,
                 now: .now,
                 calendar: recapCalendar,
                 // 1 回の変更で書く写真のデータと、その間に作る次の回のデータが、メモリに 100 MB ほどで収まる枚数 (1 枚の大きさは TestPhotoSet.photoCount のコメントの実測)。
                 // 小さい組は 400 枚で約 34 MB (変更の回数を減らす)、原寸の組は 25 枚で約 87 MB
                 batchSize: set == .many ? 400 : 25,
-                onProgress: { count in await MainActor.run { TestPhotosProgress.shared.counts[set] = count } }
+                onProgress: { count in await MainActor.run { TestPhotosProgress.shared.updateCount(count, set: set, year: year) } }
             )
         }
     }

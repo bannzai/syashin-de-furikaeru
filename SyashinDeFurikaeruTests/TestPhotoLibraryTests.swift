@@ -169,6 +169,39 @@ struct TestPhotoLibraryTests {
         #expect(await started.count == 2)
     }
 
+    /// 足す処理の途中で振り返る年が変わった後に、足し始めた年の枚数が届いても、今の振り返る年の枚数は変わらず、届いた枚数は足し始めた年の枚数になる
+    @MainActor @Test func updateCountDoesNotChangeOtherYears() {
+        let progress = TestPhotosProgress()
+        progress.updateCount(30, set: .many, year: 2026)
+        progress.updateCount(400, set: .many, year: 2025)
+        #expect(progress.count(set: .many, year: 2026) == 30)
+        #expect(progress.count(set: .many, year: 2025) == 400)
+    }
+
+    /// 同じ年の枚数が続けて届いた時は最後の枚数になり、ほかの組の枚数は変わらない。まだ数えていない年と組は nil
+    @MainActor @Test func updateCountKeepsLatestCountForEachSet() {
+        let progress = TestPhotosProgress()
+        #expect(progress.count(set: .many, year: 2025) == nil)
+        progress.updateCount(0, set: .many, year: 2025)
+        #expect(progress.count(set: .many, year: 2025) == 0)
+        progress.updateCount(25, set: .fullResolution, year: 2025)
+        progress.updateCount(800, set: .many, year: 2025)
+        #expect(progress.count(set: .many, year: 2025) == 800)
+        #expect(progress.count(set: .fullResolution, year: 2025) == 25)
+    }
+
+    /// 読み直すと、振り返る年の枚数が全部の組に入り、ほかの年の枚数は残らない (消す処理の後に、消した写真の枚数を出さない)
+    @MainActor @Test func reloadKeepsOnlyCurrentRecapYear() {
+        let progress = TestPhotosProgress()
+        let year = currentRecapYear()
+        // -1: 数えた枚数ではあり得ない値。読み直した値に置き換わったことを見分ける
+        for set in TestPhotoSet.allCases { progress.updateCount(-1, set: set, year: year) }
+        progress.updateCount(400, set: .many, year: year - 1)
+        progress.reload()
+        #expect(TestPhotoSet.allCases.allSatisfy { (progress.count(set: $0, year: year) ?? -1) >= 0 })
+        #expect(progress.count(set: .many, year: year - 1) == nil)
+    }
+
     /// 処理がエラーを投げた時は、エラーの説明を出して次の処理を始められる状態に戻り、次の処理を始めた時にエラーの説明を消す
     @MainActor @Test func runShowsErrorAndAllowsNextOperation() async {
         /// 処理が投げるエラー
