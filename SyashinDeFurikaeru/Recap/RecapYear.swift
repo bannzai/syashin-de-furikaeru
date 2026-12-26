@@ -40,7 +40,7 @@ nonisolated func currentRecapYear(now: Date, calendar: Calendar, treatsTodayAsJa
 /// 「今年越してきた街」「今年中さんざん歩いた」のように、同じ字の並びでも続きから「今年」と読める文は読み替える。
 /// 年輪・年季・年金等は、「今年輪になって」「今年季節外れの」「今年金メダル」のように「今年」の文と字の並びで見分けられないため、「今年」として読み替える
 nonisolated func textWithoutThisYear(text: String, year: Int) -> String {
-    text.replacingOccurrences(of: "今年(?!度|越し(?!て|た|ま[しす]|ちゃ[っいう]|ながら|そう[だでな])|賀(?:状|はがき|ハガキ|葉書)|[長中少](?:さん(?:[のにはがもとをでやだ、。]|たち|クラス|$)|組(?!み)))", with: "\(year) 年", options: .regularExpression)
+    text.replacingOccurrences(of: "今年(?!度|越し(?!て|た|ま[しすせ]|ちゃ(?!ん)|ながら|そう(?!め))|賀(?:状|はがき|ハガキ|葉書)|[長中少](?:さん(?!ぽ|ざん|ま(?!で))|組(?![みんむめ]|ま(?!で)|もう)))", with: "\(year) 年", options: .regularExpression)
 }
 
 /// yearEvaluations の賞の名前・講評・1 年のひとことを、画面に出す文 (textWithoutThisYear) にして返す。保存してある評価は書き換えない
