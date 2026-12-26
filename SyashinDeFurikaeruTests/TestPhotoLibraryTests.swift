@@ -178,14 +178,14 @@ struct TestPhotoLibraryTests {
     }
 
     /// 足すボタンの処理は、渡した年の写真だけを目標の枚数まで写真ライブラリに足す
-    /// (2013 年: ほかのテストが写真を足さない年。写真は simulator の写真ライブラリに残るが、足し直しても増えない)
+    /// (2018 年: ほかのテストが写真を足す年とも、その前後の年とも重ならない年。同じアルバムを日本の時刻で数えるテストがあり、端末の時間帯で足した年の初めの写真は、日本の時刻では前の年になることがあるため。写真は simulator の写真ライブラリに残るが、足し直しても増えない)
     @MainActor @Test func addAddsPhotosOfGivenYearToLibrary() async throws {
         try #require(PhotoKitLibrary().access() == .authorized)
         let progress = TestPhotosProgress()
-        progress.add(set: .many, targetCount: 2, year: 2013)
+        progress.add(set: .many, targetCount: 2, year: 2018)
         await progress.runningTask?.value
         #expect(progress.errorDescription == nil)
-        #expect(try albumPhotoYears(set: .many, calendar: recapCalendar).filter { $0 == 2013 }.count == 2)
+        #expect(try albumPhotoYears(set: .many, calendar: recapCalendar).filter { $0 == 2018 }.count == 2)
     }
 
     /// 年を渡さずに足した時 (画面のボタン) は、今の振り返る年の写真を、押したボタンの組と目標の枚数で足す
