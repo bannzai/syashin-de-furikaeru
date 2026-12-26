@@ -129,9 +129,10 @@ struct TestPhotoLibraryTests {
         #expect(image.height == 384)
     }
 
-    /// set のアルバムにある全部の写真の、撮った年。年で絞る処理 (testPhotoCount) を使わずに数え、その処理が壊れた時に見分ける。
+    /// set のアルバムにある全部の写真の、撮った年を calendar で数えたもの。calendar には写真を足した時の暦を渡す (年の初めと終わりの写真は、時間帯が違うと別の年になる)。
+    /// 年で絞る処理 (testPhotoCount) を使わずに数え、その処理が壊れた時に見分ける。
     /// 写真ライブラリ全体を数えると、simulator に初めから入っている見本の写真が混ざりうるため、アルバムの写真だけを見る
-    private func albumPhotoYears(set: TestPhotoSet) throws -> [Int] {
+    private func albumPhotoYears(set: TestPhotoSet, calendar: Calendar) throws -> [Int] {
         let assets = PHAsset.fetchAssets(in: try #require(testPhotoAlbum(title: set.albumTitle)), options: nil)
         return assets.objects(at: IndexSet(integersIn: 0..<assets.count)).compactMap(\.creationDate).map { calendar.component(.year, from: $0) }
     }
@@ -143,7 +144,7 @@ struct TestPhotoLibraryTests {
         for year in [2011, 2012, 2012] {
             try await addTestPhotos(set: .many, targetCount: 2, year: year, now: .now, calendar: calendar, batchSize: 2, onProgress: { _ in })
         }
-        let years = try albumPhotoYears(set: .many)
+        let years = try albumPhotoYears(set: .many, calendar: calendar)
         #expect(years.filter { $0 == 2011 }.count == 2)
         #expect(years.filter { $0 == 2012 }.count == 2)
     }
@@ -184,7 +185,7 @@ struct TestPhotoLibraryTests {
         progress.add(set: .many, targetCount: 2, year: 2013)
         await progress.runningTask?.value
         #expect(progress.errorDescription == nil)
-        #expect(try albumPhotoYears(set: .many).filter { $0 == 2013 }.count == 2)
+        #expect(try albumPhotoYears(set: .many, calendar: recapCalendar).filter { $0 == 2013 }.count == 2)
     }
 
     /// 年を渡さずに足した時 (画面のボタン) は、今の振り返る年の写真を、押したボタンの組と目標の枚数で足す
@@ -192,15 +193,17 @@ struct TestPhotoLibraryTests {
         try #require(PhotoKitLibrary().access() == .authorized)
         let progress = TestPhotosProgress()
         let year = currentRecapYear()
-        let (requested, report) = AsyncStream.makeStream(of: [Int].self)
+        let (requested, report) = AsyncStream.makeStream(of: (set: TestPhotoSet, targetCount: Int, year: Int).self)
         progress.add(set: .fullResolution, targetCount: 200) { set, targetCount, addedYear, _, _, _, _ in
-            report.yield([set.pixelWidth, targetCount, addedYear])
+            report.yield((set, targetCount, addedYear))
         }
         await progress.runningTask?.value
         report.finish()
-        var requests: [[Int]] = []
+        var requests: [(set: TestPhotoSet, targetCount: Int, year: Int)] = []
         for await request in requested { requests.append(request) }
-        #expect(requests == [[4032, 200, year]])
+        #expect(requests.map(\.set) == [.fullResolution])
+        #expect(requests.map(\.targetCount) == [200])
+        #expect(requests.map(\.year) == [year])
     }
 
     /// 足す処理が、今の振り返る年と違う年の枚数を知らせても (足し始めた後に振り返る年が変わった時)、画面に出す今の振り返る年の枚数は変わらず、知らせた枚数は足している年の枚数になる。写真を足す年も、足し始めた年のまま変わらない
@@ -278,8 +281,8 @@ struct TestPhotoLibraryTests {
             try await addTestPhotos(set: set, targetCount: count, year: year, now: .now, calendar: recapCalendar, batchSize: count, onProgress: { _ in })
         }
         // 足した枚数が決めたとおりであることを、読み直す処理とは別の数え方で先に確かめる
-        #expect(try albumPhotoYears(set: .many).filter { $0 == 2015 }.count == 3)
-        #expect(try albumPhotoYears(set: .fullResolution).filter { $0 == 2015 }.count == 1)
+        #expect(try albumPhotoYears(set: .many, calendar: recapCalendar).filter { $0 == 2015 }.count == 3)
+        #expect(try albumPhotoYears(set: .fullResolution, calendar: recapCalendar).filter { $0 == 2015 }.count == 1)
         let progress = TestPhotosProgress()
         progress.reload(year: 2015)
         #expect(progress.count(set: .many, year: 2015) == 3)

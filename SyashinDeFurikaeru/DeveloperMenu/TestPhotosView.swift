@@ -61,7 +61,7 @@ import SwiftUI
         targetCount: Int,
         // 足し始めた時の振り返る年: 利用者がボタンを押した時に見ている年の写真を足すため
         year: Int = currentRecapYear(),
-        // 写真ライブラリに足す本物の処理: アプリではいつもこれを使い、テストだけが、足している途中の枚数を確かめるために差し替える
+        // 写真ライブラリに足す本物の処理: アプリではいつもこれを使い、テストだけが、渡る値と、足している途中の枚数を確かめるために差し替える
         addPhotos:
             @escaping @Sendable (
                 _ set: TestPhotoSet, _ targetCount: Int, _ year: Int, _ now: Date, _ calendar: Calendar, _ batchSize: Int, _ onProgress: @escaping @Sendable (Int) async -> Void
