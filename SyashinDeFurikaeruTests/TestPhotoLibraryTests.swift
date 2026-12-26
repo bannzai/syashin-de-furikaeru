@@ -169,11 +169,31 @@ struct TestPhotoLibraryTests {
         #expect(await started.count == 2)
     }
 
-    /// 足す処理の途中で振り返る年が変わった後に、足し始めた年の枚数が届いても、今の振り返る年の枚数は変わらず、届いた枚数は足し始めた年の枚数になる
+    /// 足す処理が、今の振り返る年と違う年の枚数を知らせても (足し始めた後に振り返る年が変わった時)、今の振り返る年の枚数は変わらず、知らせた枚数は足している年の枚数になる
+    @MainActor @Test func addReportsCountForYearBeingAdded() async {
+        let progress = TestPhotosProgress()
+        let year = currentRecapYear()
+        progress.updateCount(count: 30, set: .many, year: year)
+        let (reported, report) = AsyncStream.makeStream(of: Void.self)
+        let (gate, release) = AsyncStream.makeStream(of: Void.self)
+        progress.add(set: .many, year: year - 1) { onProgress in
+            await onProgress(400)
+            report.yield()
+            for await _ in gate { break }
+        }
+        // 終わると読み直して別の年の枚数を捨てるため、足している間に確かめる
+        for await _ in reported { break }
+        #expect(progress.count(set: .many, year: year) == 30)
+        #expect(progress.count(set: .many, year: year - 1) == 400)
+        release.yield()
+        await progress.runningTask?.value
+    }
+
+    /// 別の年の枚数を書いても、ほかの年の枚数は変わらない
     @MainActor @Test func updateCountDoesNotChangeOtherYears() {
         let progress = TestPhotosProgress()
-        progress.updateCount(30, set: .many, year: 2026)
-        progress.updateCount(400, set: .many, year: 2025)
+        progress.updateCount(count: 30, set: .many, year: 2026)
+        progress.updateCount(count: 400, set: .many, year: 2025)
         #expect(progress.count(set: .many, year: 2026) == 30)
         #expect(progress.count(set: .many, year: 2025) == 400)
     }
@@ -182,10 +202,10 @@ struct TestPhotoLibraryTests {
     @MainActor @Test func updateCountKeepsLatestCountForEachSet() {
         let progress = TestPhotosProgress()
         #expect(progress.count(set: .many, year: 2025) == nil)
-        progress.updateCount(0, set: .many, year: 2025)
+        progress.updateCount(count: 0, set: .many, year: 2025)
         #expect(progress.count(set: .many, year: 2025) == 0)
-        progress.updateCount(25, set: .fullResolution, year: 2025)
-        progress.updateCount(800, set: .many, year: 2025)
+        progress.updateCount(count: 25, set: .fullResolution, year: 2025)
+        progress.updateCount(count: 800, set: .many, year: 2025)
         #expect(progress.count(set: .many, year: 2025) == 800)
         #expect(progress.count(set: .fullResolution, year: 2025) == 25)
     }
@@ -195,8 +215,8 @@ struct TestPhotoLibraryTests {
         let progress = TestPhotosProgress()
         let year = currentRecapYear()
         // -1: 数えた枚数ではあり得ない値。読み直した値に置き換わったことを見分ける
-        for set in TestPhotoSet.allCases { progress.updateCount(-1, set: set, year: year) }
-        progress.updateCount(400, set: .many, year: year - 1)
+        for set in TestPhotoSet.allCases { progress.updateCount(count: -1, set: set, year: year) }
+        progress.updateCount(count: 400, set: .many, year: year - 1)
         progress.reload()
         #expect(TestPhotoSet.allCases.allSatisfy { (progress.count(set: $0, year: year) ?? -1) >= 0 })
         #expect(progress.count(set: .many, year: year - 1) == nil)

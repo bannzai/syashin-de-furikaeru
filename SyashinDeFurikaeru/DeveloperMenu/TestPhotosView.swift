@@ -44,8 +44,15 @@ import SwiftUI
     }
 
     /// set のアルバムにある year 年の写真の枚数を count にする。ほかの年の枚数は変えない
-    func updateCount(_ count: Int, set: TestPhotoSet, year: Int) {
+    func updateCount(count: Int, set: TestPhotoSet, year: Int) {
         countsByYear[year, default: [:]][set] = count
+    }
+
+    /// set のアルバムに year 年の写真を足す処理 addPhotos を進める。addPhotos が渡された関数で知らせる枚数は、途中で振り返る年が変わっても year 年の枚数にする。進めている処理がある時は何もしない
+    func add(set: TestPhotoSet, year: Int, addPhotos: @escaping @Sendable (_ onProgress: @escaping @Sendable (Int) async -> Void) async throws -> Void) {
+        run(isCancellable: true) {
+            try await addPhotos { count in await self.updateCount(count: count, set: set, year: year) }
+        }
     }
 
     /// 組ごとの、アルバムにある振り返る年の写真の枚数と、端末の空きを読み直す。ほかの年の枚数は、消す処理の後に古い値が残らないように捨てる
@@ -67,6 +74,7 @@ struct TestPhotosView: View {
         Form {
             ForEach(TestPhotoSet.allCases, id: \.self) { set in
                 Section {
+                    // 0: まだ数えていない時 (画面を開いた時の読み直しの前) に出す枚数。すぐに数えた枚数に置き換わるため、数える前の表示を分けない
                     // ja: アルバムの写真: %1$lld / %2$lld 枚
                     Text("Photos in album: \(progress.count(set: set, year: currentRecapYear()) ?? 0) / \(set.photoCount)")
                         .monospacedDigit()
@@ -117,11 +125,11 @@ struct TestPhotosView: View {
         .onAppear { progress.reload() }
     }
 
-    /// set のアルバムの振り返る年の写真が targetCount 枚になるまで足す。写真ライブラリへの書き込みの許可を求めてから足す
+    /// set のアルバムの、ボタンを押した時の振り返る年の写真が targetCount 枚になるまで足す。写真ライブラリへの書き込みの許可を求めてから足す
     private func add(set: TestPhotoSet, targetCount: Int) {
-        progress.run(isCancellable: true) {
+        let year = currentRecapYear()
+        progress.add(set: set, year: year) { onProgress in
             _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-            let year = await currentRecapYear()
             try await addTestPhotos(
                 set: set,
                 targetCount: targetCount,
@@ -131,7 +139,7 @@ struct TestPhotosView: View {
                 // 1 回の変更で書く写真のデータと、その間に作る次の回のデータが、メモリに 100 MB ほどで収まる枚数 (1 枚の大きさは TestPhotoSet.photoCount のコメントの実測)。
                 // 小さい組は 400 枚で約 34 MB (変更の回数を減らす)、原寸の組は 25 枚で約 87 MB
                 batchSize: set == .many ? 400 : 25,
-                onProgress: { count in await MainActor.run { TestPhotosProgress.shared.updateCount(count, set: set, year: year) } }
+                onProgress: onProgress
             )
         }
     }
