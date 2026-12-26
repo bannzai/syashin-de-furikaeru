@@ -182,7 +182,10 @@ struct TestPhotoLibraryTests {
             for await _ in gate { break }
         }
         // 終わると読み直して別の年の枚数を捨てるため、足している間に確かめる
-        #expect(await reported.first { _ in true } == year - 1)
+        for await addedYear in reported {
+            #expect(addedYear == year - 1)
+            break
+        }
         #expect(progress.currentRecapYearCount(set: .many) == 30)
         #expect(progress.count(set: .many, year: year - 1) == 400)
         release.yield()
