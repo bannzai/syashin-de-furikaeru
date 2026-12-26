@@ -198,7 +198,9 @@ struct TestPhotoLibraryTests {
         }
         await progress.runningTask?.value
         report.finish()
-        #expect(await requested.reduce(into: []) { $0.append($1) } == [[4032, 200, year]])
+        var requests: [[Int]] = []
+        for await request in requested { requests.append(request) }
+        #expect(requests == [[4032, 200, year]])
     }
 
     /// 足す処理が、今の振り返る年と違う年の枚数を知らせても (足し始めた後に振り返る年が変わった時)、画面に出す今の振り返る年の枚数は変わらず、知らせた枚数は足している年の枚数になる。写真を足す年も、足し始めた年のまま変わらない
