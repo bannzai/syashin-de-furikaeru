@@ -411,7 +411,7 @@ struct RecapHomeView: View {
 
     /// 12 選の並びを assetLocalIdentifiers にして保存し、開いている振り返りに反映する。並びが変わって 1 年のひとことが今の 12 選のものでなくなったら書かせ直す
     private func saveYearHighlights(assetLocalIdentifiers: [String]) async {
-        guard let year = openedRecap?.year, (try? await sources.store.save(selectedHighlightAssetLocalIdentifiers: assetLocalIdentifiers, year: year)) == true else { return }
+        guard let openedRecapYear = openedRecap?.year, (try? await sources.store.save(selectedHighlightAssetLocalIdentifiers: assetLocalIdentifiers, year: openedRecapYear)) == true else { return }
         await reloadOpenedRecap()
         await requestYearCommentIfNeeded()
     }
@@ -420,13 +420,13 @@ struct RecapHomeView: View {
     /// 読み直している間に閉じて開き直した時は、反映しない (開き直した時に読んだ新しい評価を古い評価で上書きしないためと、別の年の写真に前の年の評価を付けないため)
     /// 読み直しが重なった時は、最後に始めた読み直しの結果だけを反映する (遅れて終わった古い読み直しが、新しい 12 選を古い 12 選で上書きしないため)
     private func reloadOpenedRecap() async {
-        guard let id = openedRecap?.id, let year = openedRecap?.year, let photos = openedRecap?.photos else { return }
+        guard let openedRecapID = openedRecap?.id, let openedRecapYear = openedRecap?.year, let openedRecapPhotos = openedRecap?.photos else { return }
         await reloadApplier.reload {
-            let yearEvaluations = await loadOrResetYearEvaluations(year: year)
+            let yearEvaluations = await loadOrResetYearEvaluations(year: openedRecapYear)
             return (
                 yearEvaluations: yearEvaluations,
                 missingImages: await loadRecapPhotoImages(
-                    photos: photos,
+                    photos: openedRecapPhotos,
                     calendar: recapCalendar,
                     yearEvaluations: yearEvaluations,
                     unavailableReason: openedRecap?.unavailableReason,
@@ -436,7 +436,7 @@ struct RecapHomeView: View {
                 )
             )
         } apply: { reloaded in
-            guard openedRecap?.id == id else { return }
+            guard openedRecap?.id == openedRecapID else { return }
             openedRecap?.yearEvaluations = reloaded.yearEvaluations
             openedRecap?.photoImages.merge(reloaded.missingImages) { current, _ in current }
         }
@@ -446,15 +446,15 @@ struct RecapHomeView: View {
     /// 書かせている間に閉じて別の年の振り返りを開いた時は、続けて書かせず (別の年の 12 選のひとことを前の年に保存しないため)、終わってから開いている年のひとことを頼み直す (その年を開いた時の依頼は、前の年を書かせている間で何もしていないため)。
     /// 今の PCC を使えない理由から書かせに行かないと決まる時 (requestsYearComment) は何もしない
     private func requestYearCommentIfNeeded() async {
-        guard let year = openedRecap?.year, requestsYearComment(currentUnavailableReason: sources.unavailableReason()) else { return }
+        guard let openedRecapYear = openedRecap?.year, requestsYearComment(currentUnavailableReason: sources.unavailableReason()) else { return }
         await yearCommentRequester.requestIfNeeded(
-            year: year,
+            year: openedRecapYear,
             tuning: tuning,
             store: sources.store,
             generateYearComment: sources.generateYearComment,
             now: { .now },
             current: {
-                guard let openedRecap, openedRecap.year == year else { return nil }
+                guard let openedRecap, openedRecap.year == openedRecapYear else { return nil }
                 return (
                     highlights: libraryYearHighlights(
                         photos: openedRecap.photos, yearEvaluations: openedRecap.yearEvaluations, highlightCount: tuning.highlightCount),
@@ -463,7 +463,7 @@ struct RecapHomeView: View {
             },
             onSaved: { await reloadOpenedRecap() }
         )
-        if let openedRecap, openedRecap.year != year, openedRecap.unavailableReason == nil {
+        if let openedRecap, openedRecap.year != openedRecapYear, openedRecap.unavailableReason == nil {
             await requestYearCommentIfNeeded()
         }
     }
