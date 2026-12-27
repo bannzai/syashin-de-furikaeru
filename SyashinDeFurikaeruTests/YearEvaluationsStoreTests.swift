@@ -87,6 +87,17 @@ struct YearEvaluationsStoreTests {
         #expect(try Data(contentsOf: directory.appending(path: "2026.json")) == Data("{ not json".utf8))
     }
 
+    /// 読めないファイルがある年に断られた写真を足すとエラーを投げ、ファイルの中身を書き換えない
+    @Test func addingRefusedPhotoDoesNotOverwriteBrokenFile() async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("{ not json".utf8).write(to: directory.appending(path: "2026.json"))
+
+        await #expect(throws: DecodingError.self) {
+            try await YearEvaluationsStore(directory: directory).add(refusedAssetLocalIdentifier: "refused", year: 2026)
+        }
+        #expect(try Data(contentsOf: directory.appending(path: "2026.json")) == Data("{ not json".utf8))
+    }
+
     /// ファイルの中の年が読み出しを頼んだ年と違う時は、別の年の評価を返さずエラーを投げる
     @Test func loadThrowsWhenFileHoldsAnotherYear() async throws {
         let store = YearEvaluationsStore(directory: directory)

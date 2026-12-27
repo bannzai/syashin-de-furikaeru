@@ -61,7 +61,9 @@ nonisolated func evaluatePhoto(
     }
 }
 
-/// evaluatePhoto(image:tuning:generate:) の中で投げられたエラーを、評価が得られなかった理由に分ける
+/// evaluatePhoto(image:tuning:generate:) の中で投げられたエラーを、評価が得られなかった理由に分ける。
+/// 断られたことは LanguageModelError の guardrailViolation と refusal で届く。PhotoEvaluationContent のように型を決めて出力させる時、断りの文の代わりにこの 2 つが投げられるため
+/// (出典: https://developer.apple.com/documentation/foundationmodels/improving-the-safety-of-generative-model-output 。端末の中のモデルを例にした説明で、PCC が断った時の実測はしていない)
 nonisolated func photoEvaluationFailure(error: any Error) -> PhotoEvaluationFailure {
     switch error {
     case is PhotoEvaluationTimeoutError:

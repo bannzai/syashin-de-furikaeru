@@ -369,6 +369,20 @@ struct RecapEvaluationTests {
         #expect(await secondRecorder.progress.map(\.evaluatedCount) == [4])
     }
 
+    /// 候補ではない写真の評価と断られた記録が保存してあっても、進み具合には候補の分だけを数え、候補の枚数を超えない
+    @Test func progressIgnoresSavedPhotosThatAreNotCandidates() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(
+            evaluation: PhotoEvaluation(assetLocalIdentifier: "not-candidate-1", score: 50, awardTitle: "賞", comment: "講評", evaluatedAt: now, capturedAt: now),
+            year: 2026
+        )
+        try await store.add(refusedAssetLocalIdentifier: "not-candidate-2", year: 2026)
+
+        let recorder = RecapEvaluationRecorder()
+        _ = try await evaluate(store: store, recorder: recorder)
+        #expect(await recorder.progress.map(\.evaluatedCount) == [0, 1, 2, 3, 4])
+    }
+
     /// 断られた記録を保存できない時も、評価を保存できない時と同じく、残りの候補を PCC に渡さずに止めて保存のエラーを投げる
     @Test func stopsAndThrowsWhenSavingRefusalFails() async throws {
         let recorder = RecapEvaluationRecorder()

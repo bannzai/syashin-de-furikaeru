@@ -70,6 +70,14 @@ struct RecapPagesTests {
         #expect(try #require(result.compactMap { $0 as? YearSummaryPage }.first).yearComment == "2026 年はよく歩いた。")
     }
 
+    /// 「今年」を読み替えた後も、断られた写真の記録は元のまま残る
+    @Test func readingWithoutThisYearKeepsRefusedPhotos() {
+        #expect(
+            yearEvaluationsWithoutThisYear(yearEvaluations: YearEvaluations(year: 2026, evaluations: [], refusedAssetLocalIdentifiers: ["refused-1", "refused-2"]))
+                .refusedAssetLocalIdentifiers == ["refused-1", "refused-2"]
+        )
+    }
+
     /// 地名が得られた時は、ページ 2 の次に行った場所のページが出て、得られた地名だけが並ぶ
     @Test func placesPageFollowsMonthlyCountPage() throws {
         let places = [RecapPlace(month: 1, name: "鎌倉市"), RecapPlace(month: 3, name: "金沢市")]
