@@ -251,10 +251,10 @@ struct PCCMeasurementTests {
         #expect(await collector.results.first?.errorDescription?.contains("3164") == true)
     }
 
-    @Test func recordsTimedOutNetworkFailureAndOtherErrorKinds() async {
+    @Test func recordsTimedOutNetworkFailureRefusedAndOtherErrorKinds() async {
         /// PCC が出力を作れなかった場合を作るエラー
         struct GenerationFailed: Error {}
-        let photoIdentifiers = ["a", "b", "c"]
+        let photoIdentifiers = ["a", "b", "c", "d", "e"]
         var tuning = tuning(concurrentRequestCount: 1)
         tuning.requestTimeoutSeconds = 1
         let collector = ResultCollector()
@@ -270,6 +270,10 @@ struct PCCMeasurementTests {
                         return samplePhotoEvaluationContent
                     case 2:
                         throw PrivateCloudComputeLanguageModel.Error.networkFailure(.init(debugDescription: "offline"))
+                    case 3:
+                        throw LanguageModelError.guardrailViolation(.init(debugDescription: "guardrail"))
+                    case 4:
+                        throw LanguageModelError.refusal(.init(explanation: "refused", debugDescription: "refusal"))
                     default:
                         throw GenerationFailed()
                     }
@@ -279,8 +283,8 @@ struct PCCMeasurementTests {
                 == .finished
         )
         let results = await collector.results
-        #expect(results.map(\.errorKind) == [.timedOut, .networkFailure, .other])
-        #expect(results.map(\.errorDescription) == [nil, "offline", "GenerationFailed()"])
+        #expect(results.map(\.errorKind) == [.timedOut, .networkFailure, .guardrailViolation, .refusal, .other])
+        #expect(results.map(\.errorDescription) == [nil, "offline", "guardrail", "refusal", "GenerationFailed()"])
         #expect(results.allSatisfy { $0.evaluation == nil && $0.quotaResetDate == nil })
     }
 
@@ -424,11 +428,27 @@ struct PCCMeasurementTests {
                     ),
                     PCCMeasurementPhotoResult(order: 5, responseSeconds: 1.5, errorKind: .other, errorDescription: "OTHER-DESCRIPTION-MARK", quotaResetDate: nil, evaluation: nil),
                     PCCMeasurementPhotoResult(order: 6, responseSeconds: 1.5, errorKind: .quotaLimitReached, errorDescription: nil, quotaResetDate: Date(timeIntervalSince1970: 1_800_000_000), evaluation: nil),
+                    PCCMeasurementPhotoResult(
+                        order: 7,
+                        responseSeconds: 1.5,
+                        errorKind: .guardrailViolation,
+                        errorDescription: "GUARDRAIL-DESCRIPTION-MARK",
+                        quotaResetDate: nil,
+                        evaluation: nil
+                    ),
+                    PCCMeasurementPhotoResult(
+                        order: 8,
+                        responseSeconds: 1.5,
+                        errorKind: .refusal,
+                        errorDescription: "REFUSAL-DESCRIPTION-MARK",
+                        quotaResetDate: nil,
+                        evaluation: nil
+                    ),
                 ]
             )
         )
         let json = try #require(String(data: exportedJSONData, encoding: .utf8))
-        for mark in ["AWARD-MARK", "COMMENT-MARK", "NETWORK-DESCRIPTION-MARK", "SERVICE-DESCRIPTION-MARK", "OTHER-DESCRIPTION-MARK"] {
+        for mark in ["AWARD-MARK", "COMMENT-MARK", "NETWORK-DESCRIPTION-MARK", "SERVICE-DESCRIPTION-MARK", "OTHER-DESCRIPTION-MARK", "GUARDRAIL-DESCRIPTION-MARK", "REFUSAL-DESCRIPTION-MARK"] {
             #expect(!json.contains(mark), "\(mark) が JSON に入っている")
         }
         let exportedJSONObject = try #require(try JSONSerialization.jsonObject(with: exportedJSONData) as? [String: Any])
@@ -444,10 +464,12 @@ struct PCCMeasurementTests {
                 ["order", "responseSeconds", "errorKind"],
                 ["order", "responseSeconds", "errorKind"],
                 ["order", "responseSeconds", "errorKind", "quotaResetDate"],
+                ["order", "responseSeconds", "errorKind"],
+                ["order", "responseSeconds", "errorKind"],
             ]
         )
-        #expect(results.map { $0["order"] as? Int } == [1, 2, 3, 4, 5, 6])
-        #expect(results.map { $0["errorKind"] as? String } == [nil, "imageLoadFailed", "networkFailure", "serviceUnavailable", "other", "quotaLimitReached"])
+        #expect(results.map { $0["order"] as? Int } == [1, 2, 3, 4, 5, 6, 7, 8])
+        #expect(results.map { $0["errorKind"] as? String } == [nil, "imageLoadFailed", "networkFailure", "serviceUnavailable", "other", "quotaLimitReached", "guardrailViolation", "refusal"])
         #expect(results[0]["responseSeconds"] as? Double == 2.5)
         #expect(results[1]["errorDescription"] as? String == "LOAD-DESCRIPTION-MARK")
         #expect(results[5]["quotaResetDate"] as? String == "2027-01-15T08:00:00Z")

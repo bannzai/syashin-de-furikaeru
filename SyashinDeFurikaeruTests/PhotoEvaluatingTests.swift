@@ -77,6 +77,24 @@ struct PhotoEvaluatingTests {
         )
     }
 
+    /// PCC が評価を断った時の 2 種類は、ほかの理由と分けて返す
+    @Test func returnsGuardrailViolationAndRefusalWithDescriptions() {
+        #expect(
+            photoEvaluationFailure(error: LanguageModelError.guardrailViolation(.init(debugDescription: "guardrail"))) == .guardrailViolation(description: "guardrail")
+        )
+        #expect(
+            photoEvaluationFailure(error: LanguageModelError.refusal(.init(explanation: "refused", debugDescription: "refusal"))) == .refusal(description: "refusal")
+        )
+    }
+
+    /// 同じ LanguageModelError でも、断られたのではないもの (時間切れ・呼び過ぎ) は、ほかの理由のままにする
+    @Test(arguments: [
+        LanguageModelError.timeout(.init(debugDescription: "timeout")),
+        LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: "rate")),
+    ]) func returnsOtherForLanguageModelErrorsThatAreNotRefusals(error: LanguageModelError) {
+        #expect(photoEvaluationFailure(error: error) == .other(description: String(describing: error)))
+    }
+
     @Test func returnsCancelledWhenCallerCancels() async {
         let task = Task {
             await evaluatePhoto(image: image, tuning: tuning(requestTimeoutSeconds: 30)) { _, _ in

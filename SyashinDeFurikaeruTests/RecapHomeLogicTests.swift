@@ -35,6 +35,23 @@ struct RecapHomeDecisionTests {
         #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: [])))
     }
 
+    /// 評価の無い候補が断られた写真だけの時は「残りも選んでから見る」を出さず、断られてもいない候補が残る時は出す
+    @Test func refusedCandidatesAreNotRemaining() {
+        let candidates = homePhotos.map(\.localIdentifier)
+        #expect(
+            !hasRemainingRecapCandidates(
+                candidateAssetLocalIdentifiers: candidates,
+                yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)], refusedAssetLocalIdentifiers: Array(candidates.dropFirst()))
+            )
+        )
+        #expect(
+            hasRemainingRecapCandidates(
+                candidateAssetLocalIdentifiers: candidates,
+                yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)], refusedAssetLocalIdentifiers: [candidates[1]])
+            )
+        )
+    }
+
     /// 「振り返りを見る」は評価が保存してあれば評価せずに開き、「残りも選んでから見る」と評価が 0 枚の年は評価してから開く
     @Test func opensWithoutEvaluationOnlyWhenStartingWithSavedEvaluations() {
         #expect(opensRecapWithoutEvaluation(continuesEvaluation: false, savedEvaluationCount: 1))
@@ -340,7 +357,7 @@ struct SampleRecapYearCommentTests {
     /// PCC を使えない理由を選んだ見本では、ひとことを頼むとその理由を持ったエラーで失敗する
     @Test func failsWithSelectedUnavailableReason() async {
         do {
-            _ = try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: .networkFailure, generation: 0, rejectsSaving: false).generateYearComment("", "")
+            _ = try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: .networkFailure, generation: 0, rejectsSaving: false, refusesFirstPhoto: false).generateYearComment("", "")
             Issue.record("理由を選んだ見本のひとことの依頼が失敗しなかった")
         } catch {
             #expect((error as? SampleRecapUnavailableError)?.reason == .networkFailure)
@@ -350,7 +367,7 @@ struct SampleRecapYearCommentTests {
     /// 理由を選んでいない見本では、見本のひとことを返す
     @Test func returnsSampleYearCommentWithoutUnavailableReason() async throws {
         #expect(
-            try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: nil, generation: 0, rejectsSaving: false).generateYearComment("", "")
+            try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: nil, generation: 0, rejectsSaving: false, refusesFirstPhoto: false).generateYearComment("", "")
                 == sampleRecapYearComment)
     }
 }

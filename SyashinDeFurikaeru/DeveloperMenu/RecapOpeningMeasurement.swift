@@ -62,7 +62,7 @@ nonisolated func recapOpeningMeasurementSources(usesPhotoLibrary: Bool, skipsPCC
     let base =
         usesPhotoLibrary
         ? RecapSources.live
-        : sampleRecapSources(photoCount: sampleRecapDefaultPhotoCount, placeSet: .mock, unavailableReason: nil, generation: generation, rejectsSaving: false)
+        : sampleRecapSources(photoCount: sampleRecapDefaultPhotoCount, placeSet: .mock, unavailableReason: nil, generation: generation, rejectsSaving: false, refusesFirstPhoto: false)
     let counter = SampleEvaluationCounter()
     return RecapSources(
         library: base.library,

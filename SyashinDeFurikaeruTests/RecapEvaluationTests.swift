@@ -355,6 +355,40 @@ struct RecapEvaluationTests {
         #expect(await secondRecorder.generateCount == 0)
     }
 
+    /// 断られた写真も評価を終えた枚数に数え、進み具合が候補の枚数まで進む。続きから始めた時も、断られた写真を含む枚数から始まる
+    @Test func progressCountsRefusedPhotos() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let recorder = RecapEvaluationRecorder()
+        _ = try await evaluate(store: store, recorder: recorder) { image, _ in
+            if image.width == 20 {
+                throw LanguageModelError.refusal(.init(explanation: "refused", debugDescription: "refusal"))
+            }
+            return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+        }
+        #expect(await recorder.progress.map(\.evaluatedCount) == [0, 1, 2, 3, 4])
+
+        let secondRecorder = RecapEvaluationRecorder()
+        _ = try await evaluate(store: store, recorder: secondRecorder)
+        #expect(await secondRecorder.progress.map(\.evaluatedCount) == [4])
+    }
+
+    /// 断られた記録を保存できない時も、評価を保存できない時と同じく、残りの候補を PCC に渡さずに止めて保存のエラーを投げる
+    @Test func stopsAndThrowsWhenSavingRefusalFails() async throws {
+        let recorder = RecapEvaluationRecorder()
+        // 評価を始める前から保存先のディレクトリを書き込めなくする (読み出しはできる)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path(percentEncoded: false))
+
+        await #expect(throws: RecapEvaluationSaveError.self) {
+            try await evaluate(store: YearEvaluationsStore(directory: directory), recorder: recorder) { _, _ in
+                await recorder.recordGenerate()
+                throw LanguageModelError.refusal(.init(explanation: "refused", debugDescription: "refusal"))
+            }
+        }
+        #expect(await recorder.generateCount == 1)
+        #expect(await recorder.yearCommentPrompts.isEmpty)
+    }
+
     /// 断られたのではない失敗 (通信できない・受け付けられない・時間切れや呼び過ぎを表す LanguageModelError・そのほか) の写真は残りの候補に数え、もう一度評価を始めた時に PCC に渡す
     @Test(
         arguments: [

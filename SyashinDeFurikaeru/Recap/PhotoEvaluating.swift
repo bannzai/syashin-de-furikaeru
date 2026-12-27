@@ -31,6 +31,10 @@ nonisolated enum PhotoEvaluationFailure: Error, Equatable, Sendable {
     case serviceUnavailable(description: String)
     /// 評価を待っている間に、呼び出した側がやめた。評価を始める前にやめていた時も含む (その時は generate を呼ばない)
     case cancelled
+    /// 写真か評価の文が、モデルの安全のための制限に当たった。説明は PCC が返したもの
+    case guardrailViolation(description: String)
+    /// モデルが評価を断った。説明は PCC が返したもの
+    case refusal(description: String)
     /// ほかの理由 (PCC が出力を作れなかった等)。説明は投げられたエラーのもの
     case other(description: String)
 }
@@ -75,6 +79,10 @@ nonisolated func photoEvaluationFailure(error: any Error) -> PhotoEvaluationFail
         @unknown default:
             return .other(description: String(describing: error))
         }
+    case LanguageModelError.guardrailViolation(let guardrailViolation):
+        return .guardrailViolation(description: guardrailViolation.debugDescription)
+    case LanguageModelError.refusal(let refusal):
+        return .refusal(description: refusal.debugDescription)
     default:
         return .other(description: String(describing: error))
     }

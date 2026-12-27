@@ -91,7 +91,7 @@ struct RecapHomeView: View {
     @Binding var isShowingWaiting: Bool
     /// 写真の許可を求めているか、写真を読み出しているか、評価が終わってページを作っているか
     @State private var isLoadingRecap = false
-    /// 評価の進み具合 (評価を保存した枚数, 候補の枚数)。評価を始めてから振り返りを開くまで (評価が終わって写真を読む間を含む) の間だけ値があり、それ以外は nil
+    /// 評価の進み具合 (評価を終えた枚数 (PCC が評価を断った写真を含む), 候補の枚数)。評価を始めてから振り返りを開くまで (評価が終わって写真を読む間を含む) の間だけ値があり、それ以外は nil
     @State private var evaluationProgress: (evaluatedCount: Int, candidateCount: Int)?
     /// 進めている評価。「やめる」で取り消す
     @State private var evaluationTask: Task<RecapEvaluationResult, any Error>?
