@@ -1,6 +1,6 @@
 ---
 status: launched
-decision_date: 2026-12-27
+decision_date: 2027-01-03
 cycle_days: 7
 veto_wait_hours: 12
 daily_issue_cap: 3
@@ -21,7 +21,7 @@ iPhone で 1 年分の写真を撮りためた人は、年末に自分の 1 年�
 | --- | --- | --- | --- | --- |
 | 審査提出の期日 | App Store Connect のバージョンの状態 (`bash ~/.agents/skills/ios-deploy-actions/scripts/asc-api.sh GET "/v1/apps/<App ID>/appStoreVersions"` の `appStoreState`) | 2026-12-10 までに審査へ提出済み | 2026-12-20 までに配布 (App Store か TestFlight) できていない | 審査が間に合わなければ今年は TestFlight で忘年会に使い、公開は翌年の 12 月に回す |
 | PCC を 1 日に呼べた回数 (写真の評価と 1 年のひとこと) と、1 回あたりの応答時間 | 開発者メニューの「PCC の実測」の記録を実機で書き出したもの ([measurements/](measurements/) に置く) | 61 回以上 (月ごとに 5 枚 × 12 か月の評価と、1 年のひとことの 1 回)、1 枚 10 秒以内 | 13 回未満 (月ごとに 1 枚も評価できない) | 13〜60 回なら、月ごとに渡す枚数を減らす (3 枚なら 37 回)。61 回以上でも 1 枚 10 秒を超えるなら、渡す画像の長辺を下げて測り直し、それでも超える時は事前に結果を作っておく導線を前に出す |
-| 公開から 7 日間の初回ダウンロード数 | App Store Connect API の Sales Reports (`GET /v1/salesReports`。`frequency=DAILY`・`reportType=SALES`・`reportSubType=SUMMARY`・`version=1_0`) の 2026-12-19〜2026-12-25 の 7 日分から、`Apple Identifier` が 6843627604 で `Product Type Identifier` が 1・1F・1T の行の `Units` を足す。鍵とベンダー番号は環境変数 `ASC_API_KEY_*_SALES_AND_REPORT`・`ASC_VENDOR_NUMBER`、認証のしかたは appstore-sales-report skill (`~/.agents/skills/appstore-sales-report/scripts/fetch-sales-reports.sh`。月次だけを取るスクリプト) と同じ。2026-12-25 の分がまだ出ていない (404) 時は、出てから読んで判定する | 30 以上 | 5 未満が 2 回連続 | ダウンロードはあるが場で使われなければ、最初の画面から振り返りが始まるまでの手順を減らす |
+| 7 日間の初回ダウンロード数 | App Store Connect API の Sales Reports (`GET /v1/salesReports`。`frequency=DAILY`・`reportType=SALES`・`reportSubType=SUMMARY`・`version=1_0`) の、判定日の 8 日前から 2 日前までの 7 日分 (判定日 2026-12-27 なら公開日の 2026-12-19 から 2026-12-25 まで) から、`Apple Identifier` が 6843627604 で `Product Type Identifier` が 1・1F・1T の行の `Units` を足す。鍵とベンダー番号は環境変数 `ASC_API_KEY_*_SALES_AND_REPORT`・`ASC_VENDOR_NUMBER`、認証のしかたは appstore-sales-report skill (`~/.agents/skills/appstore-sales-report/scripts/fetch-sales-reports.sh`。月次だけを取るスクリプト) と同じ。最後の日の分がまだ出ていない (404) 時は、出てから読んで判定する | >= 30 | < 5 x2 | ダウンロードはあるが場で使われなければ、最初の画面から振り返りが始まるまでの手順を減らす |
 | 忘年会での実使用 | owner が場で使った記録 (日付と反応のメモを [measurements/](measurements/) に置く) | 2026-12-31 までに 1 回以上 | 2026-12-31 までに 0 回 | 場で待ち時間が長いと分かれば、事前に結果を作っておく導線を前に出す |
 
 ## 必要な機能
@@ -249,6 +249,9 @@ owner がモックで決めた見た目 (2026-12-06。https://github.com/bannzai
 | 2026-12-23 | 公開後の毎日の分析 (https://github.com/bannzai/syashin-de-furikaeru/issues/160 ) | 公開から 7 日間の初回ダウンロード数は、App Store Connect の日次の売上の報告から数える (読み方は「判定基準」の行)。種別は Apple の一覧 (https://developer.apple.com/help/app-store-connect/reference/reporting/product-type-identifiers ) の「Free or paid app」のうち iPhone で起きる 1・1F・1T を数え、再ダウンロード (3・3F) と更新 (7・7F) は数えない。7 日目 (2026-12-25) の全地域の分は日本時間 2026-12-26 22:00 より後に出るため、判定日 (`decision_date`) を 2026-12-26 から 2026-12-27 に 1 日遅らせる。根拠: まだ出ていない日を読んだ時に API が返した文「Daily reports for the Americas are available by 5 am Pacific Time; Japan, Australia, and New Zealand by 5 am Japan Standard Time; and 5 am Central European Time for all other territories.」(2026-12-23 に実測) | agent |
 | 2026-12-25 | 1 月に前の年を見せる時の文言 (https://github.com/bannzai/syashin-de-furikaeru/issues/164 ) | 画面の文言は月で出し分けず、1 年を通して「今年」「this year」を使わない言い方にする。行った場所の見出しは「この 1 年は N の街でシャッターを切った」、待つ間の文は「1 年のベストショットを探しています」にする (2026-12-08 の行の「今年は」だけを置き換える)。講評と 1 年のひとことの指示文も、PCC に「今年」と書かせず「この 1 年」と書かせる (12 月に作った講評を 1 月に見返すため)。保存してある講評・賞の名前・ひとことの「今年」は、保存したものを書き換えず、画面に出す時に振り返る年の数 (「2026 年」) に読み替える | agent |
 | 2026-12-25 | ストアの説明文と紹介ページの年の書き方 (https://github.com/bannzai/syashin-de-furikaeru/issues/169 ) | 紹介の文は「今年」を使わず「1 年」と書き、どの年を振り返るか (今年。1 月の間は前の年) は 1 か所だけに書く。App Store は説明文の「できること」の先頭、紹介ページは「振り返る年」の札に置く。紹介ページは main に入るとすぐ公開されるため、1 月の間も今年を振り返るバージョン 1.0.0 の動きも札に書く | agent |
+| 2026-12-28 | 判定日 2026-12-27 の判定 (7 日目の報告が 2026-12-28 に読めたため、1 日遅れで判定した。値の記録: [loop/metrics-2026-12-27.json](loop/metrics-2026-12-27.json)) | 継続。仮説は変えず、次の判定日は 2027-01-03。根拠: 審査提出の期日は達成。7 日間の初回ダウンロード数は継続のしきい値の半分で、打ち切り条件の「5 未満」は上回った。転換の条件 (ダウンロードはあるが場で使われない) は、場で使った記録が無く判定できない。検索のキーワードを増やし、1 月に前の年を見せるバージョン 1.0.1 は公開から 1 日で、効果をまだ測れていない。忘年会での実使用は期限 (2026-12-31) の前のため、次の判定日に判定する | agent |
+| 2026-12-28 | 同上 (PCC の実測) | owner が 2026-12-16 に実機で行った実測の画面の値を、この指標の値として使う (JSON の記録は無く、読めるのは画面の集計だけ)。60 枚を渡して 50 枚が通り、応答時間は中央値 2.17 秒・最大 2.92 秒。時間は合格の線の中で、通った回数は合格の線に届かず打ち切り条件にも当たらない。13〜60 回の時の「月ごとに渡す枚数を減らす」は行わない。利用の上限に達すると実測は途中で止まるが、60 枚を最後まで渡し終えていて、画面に出た最後の失敗も上限ではなく「その他」のため、枚数を減らしても失敗は減らないと見る (残りの 9 枚の失敗の種類は画面に無く未確認) | agent |
+| 2026-12-28 | 同上 (判定基準の読み方) | 初回ダウンロード数の行は、2 回目からの判定でも同じ長さの期間を読めるよう、期間を「判定日の 8 日前から 2 日前までの 7 日分」と決め、名前から「公開から」を外す。しきい値の数は変えず、判定スクリプトが読める書き方 (`>= 30`・`< 5 x2`) に直す。PCC の行のしきい値は bannzai が決めたため書き直さない (書くなら `>= 61`・`< 13`)。期日の 2 行は数値の比較で書けないため、agent が読んで判定する | agent |
 | 2026-12-28 | PCC が評価を断った写真を残りに数えない (https://github.com/bannzai/syashin-de-furikaeru/issues/190) | 待つ間の画面の進み具合は、PCC が評価を断った写真も「評価を終えた」に数える。断られた写真は送り直さないため、数えないと、続きから始めた時に進み具合が候補の枚数まで届かない。断られた写真があることは利用者に見せない (利用者にできる操作が無いため)。断られた記録は「保存した評価を削除」で評価と一緒に消え、次の評価では断られた写真もまた PCC に渡す | agent |
 
 
