@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import FoundationModels
 import ImageIO
 import Synchronization
 
@@ -15,13 +16,15 @@ nonisolated let sampleRecapYearComment = "寄り道と夜更かしで出来た 1
 /// unavailableReason を渡すと、PCC をその理由で使えないものとして扱う (使えるかの判定がその理由を返し、1 年のひとことを頼むと失敗する)。
 /// 写真には placeSet の位置を付け、地名は Apple の地図のサービスの代わりに placeSet の見本の地名を返す (通信しない)。
 /// rejectsSaving が true の時は、評価を書き込めない保存先 (sampleRecapUnwritableStore()) を使う (評価を保存できなかった時の流れを確かめるため)。
+/// refusesFirstPhoto が true の時は、返した RecapSources で最初に評価を頼まれた 1 枚を、PCC が評価を断った時と同じエラーで失敗させる (断られた写真を残りに数えないことを確かめるため)。
 /// 写真の中身は、Vision で見る代わりに見本の写真の番号から決めた結果 (sampleRecapPhotoContentAnalysis) を返す
 nonisolated func sampleRecapSources(
     photoCount: Int,
     placeSet: SampleRecapPlaceSet,
     unavailableReason: RecapUnavailableReason?,
     generation: Int,
-    rejectsSaving: Bool
+    rejectsSaving: Bool,
+    refusesFirstPhoto: Bool
 ) -> RecapSources {
     let counter = SampleEvaluationCounter()
     return RecapSources(
@@ -40,7 +43,11 @@ nonisolated func sampleRecapSources(
         },
         generate: { _, _ in
             try await Task.sleep(for: .seconds(sampleRecapEvaluationSeconds))
-            return sampleRecapEvaluationContent(order: counter.next())
+            let order = counter.next()
+            if refusesFirstPhoto, order == 0 {
+                throw LanguageModelError.refusal(.init(explanation: "sample", debugDescription: "sample"))
+            }
+            return sampleRecapEvaluationContent(order: order)
         },
         generateYearComment: { _, _ in
             try await Task.sleep(for: .seconds(sampleRecapEvaluationSeconds))
@@ -94,9 +101,9 @@ nonisolated func sampleRecapEvaluationContent(order: Int) -> PhotoEvaluationCont
     )
 }
 
-/// 見本の評価を返した回数。評価は別々のタスクから呼ばれるため Mutex で守る
+/// 見本の評価を頼まれた回数 (断った回を含む)。評価は別々のタスクから呼ばれるため Mutex で守る
 nonisolated final class SampleEvaluationCounter: Sendable {
-    /// 返した回数
+    /// 頼まれた回数
     private let count = Mutex(0)
 
     /// 今の回数を返し、1 増やす

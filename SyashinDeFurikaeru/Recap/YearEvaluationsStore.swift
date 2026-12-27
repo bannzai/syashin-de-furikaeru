@@ -53,7 +53,20 @@ actor YearEvaluationsStore {
         return yearEvaluations
     }
 
-    /// year の、利用者が入れ替えた 12 選の並びを assetLocalIdentifiers にして保存する。ほかの値 (評価・1 年のひとこと) は読み直したファイルのまま残す。
+    /// year の、PCC が評価を断った写真に assetLocalIdentifier を足して保存し、保存した一覧を返す。既に入っている時は増やさない。
+    /// ほかの値 (評価・12 選の並び・1 年のひとこと) は読み直したファイルのまま残す。その年のファイルが無い時は、評価が 0 件のファイルを作る
+    /// (候補が全部断られた年も、送り直さないため)。既存のファイルが読めない時は上書きせずにエラーを投げる
+    @discardableResult
+    func add(refusedAssetLocalIdentifier assetLocalIdentifier: String, year: Int) throws -> YearEvaluations {
+        var yearEvaluations = try load(year: year)
+        if yearEvaluations.refusedAssetLocalIdentifiers?.contains(assetLocalIdentifier) != true {
+            yearEvaluations.refusedAssetLocalIdentifiers = (yearEvaluations.refusedAssetLocalIdentifiers ?? []) + [assetLocalIdentifier]
+        }
+        try save(yearEvaluations: yearEvaluations)
+        return yearEvaluations
+    }
+
+    /// year の、利用者が入れ替えた 12 選の並びを assetLocalIdentifiers にして保存する。ほかの値 (評価・断られた写真・1 年のひとこと) は読み直したファイルのまま残す。
     /// その年のファイルが無い時は保存せずに false を返す (並びだけのファイルを作らない)。既存のファイルが読めない時は上書きせずにエラーを投げる
     @discardableResult
     func save(selectedHighlightAssetLocalIdentifiers assetLocalIdentifiers: [String], year: Int) throws -> Bool {

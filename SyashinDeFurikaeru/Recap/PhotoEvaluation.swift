@@ -22,12 +22,21 @@ nonisolated struct YearEvaluations: Codable, Equatable, Sendable {
     let year: Int
     /// その年の候補のうち、PCC から評価が返ったもの。評価に失敗した写真は入れない
     var evaluations: [PhotoEvaluation]
+    /// その年の候補のうち、PCC が評価を断った (安全のための制限に当たったか、モデルが断った) 写真の、写真ライブラリの識別子。断られた順。
+    /// 残りの候補に数えず、PCC に送り直さない (同じ写真と同じ指示をもう一度送っても断られるという仮説による。同じ写真を送り直した実測はしていない)。
+    /// 断られた写真が無い時と、このプロパティを足す前の版が保存したファイルでは nil
+    var refusedAssetLocalIdentifiers: [String]?
     /// 利用者が入れ替えた 1 年のハイライト (12 選) の、写真ライブラリの識別子の並び。
     /// 入れ替えた時に画面に出ていた並びをそのまま持つ (写真ライブラリから消えていた写真は入れない)。
     /// 入れ替えていない時は nil。出す時は、この並びを先頭にして、枚数に足りない分を評価の点数が高い順に足す。枚数を変えても値は消さない
     var selectedHighlightAssetLocalIdentifiers: [String]?
     /// PCC が書いた 1 年のひとこと。まだ書かせていない時は nil
     var yearComment: YearComment?
+}
+
+/// yearEvaluations の写真のうち、PCC の答えが出ていてもう評価を頼まない写真 (評価が返った写真と、評価を断られた写真) の、写真ライブラリの識別子
+nonisolated func answeredAssetLocalIdentifiers(yearEvaluations: YearEvaluations) -> Set<String> {
+    Set(yearEvaluations.evaluations.map(\.assetLocalIdentifier)).union(yearEvaluations.refusedAssetLocalIdentifiers ?? [])
 }
 
 /// PCC が 12 選の賞の名前と講評から書いた 1 年のひとこと。どの 12 選について書いたかを一緒に持つ

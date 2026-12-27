@@ -15,7 +15,7 @@ struct SyashinDeFurikaeruApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            // 単体テストはアプリの中で動き、アプリは最初の画面も出す (Xcode のテストのホストの仕組み)。最初の画面は写真ライブラリを読み、評価していない候補が残るかを決めるために写真の中身を見るため、
+            // 単体テストはアプリの中で動き、アプリは最初の画面も出す (Xcode のテストのホストの仕組み)。最初の画面は写真ライブラリを読み、評価も断られた記録も無い候補が残るかを決めるために写真の中身を見るため、
             // 写真ライブラリを使うテスト (PhotoKitLibraryTests) と写真の読み出しと Vision を取り合わないよう、テストの時は出さない。
             // XCTestConfigurationFilePath: Xcode がテストを動かすプロセスに渡す環境変数
             if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {

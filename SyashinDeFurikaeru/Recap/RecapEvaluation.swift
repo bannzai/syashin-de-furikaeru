@@ -41,13 +41,14 @@ nonisolated func privateCloudComputeUnavailableReason() -> RecapUnavailableReaso
     }
 }
 
-/// candidateAssetLocalIdentifiers (photos から loadRecapCandidates で選んだ候補) のうち、store に year 年の評価がまだ無い候補だけを、tuning の値で PCC に 1 枚ずつ評価させ、
-/// 評価が返るたびに store に保存する (撮った日時は写真の creationDate、評価が返った時刻は now())。候補のうち評価を保存してある枚数と候補の枚数を、始める時と評価を保存するたびに onProgress に渡す。
+/// candidateAssetLocalIdentifiers (photos から loadRecapCandidates で選んだ候補) のうち、store の year 年に評価も断られた記録もまだ無い候補だけを、tuning の値で PCC に 1 枚ずつ評価させ、
+/// 評価が返るたびに store に保存する (撮った日時は写真の creationDate、評価が返った時刻は now())。
+/// PCC が評価を断った写真は、断られたことを store に保存し、次から PCC に渡さない。候補のうち答えが出ている (評価か断られた記録を保存してある) 枚数と候補の枚数を、始める時と保存するたびに onProgress に渡す。
 /// 評価を写真ごとに呼ぶ処理は measurePCC と同じ (同時に呼ぶ数・上限で止める・やめた時に進行中の結果を捨てる)。
 /// 候補を渡し終えた時 (end が finished) は、続けて requestYearComment で 1 年のひとことを書かせて保存する (今のひとことが今の 12 選のものなら書かせない。PCC を使えなかった回も書かせない)。
 /// loadImage・generate・generateYearComment は、本物は loadPhotoImage・generatePhotoEvaluationWithPrivateCloudCompute・generateYearCommentWithPrivateCloudCompute、
 /// テストと開発者メニューの見本では決まった値を返す処理を渡す。保存してある評価を読めない時はエラーを投げ、評価を始めない。
-/// 返った評価を保存できなかった時は、残りの候補の写真を読まず PCC にも渡さずに止め、ひとことを書かせずに RecapEvaluationSaveError を投げる
+/// 返った評価か断られた記録を保存できなかった時は、残りの候補の写真を読まず PCC にも渡さずに止め、ひとことを書かせずに RecapEvaluationSaveError を投げる
 /// (保存できないまま PCC の利用の上限を使わないため。それまでに保存できた評価は残る)
 nonisolated func evaluateRecap(
     photos: [LibraryPhoto],
@@ -63,8 +64,8 @@ nonisolated func evaluateRecap(
     onProgress: @escaping @Sendable (_ evaluatedCount: Int, _ candidateCount: Int) async -> Void
 ) async throws -> RecapEvaluationResult {
     let photosByIdentifier = Dictionary(photos.map { ($0.localIdentifier, $0) }) { first, _ in first }
-    let evaluatedIdentifiers = Set(try await store.load(year: year).evaluations.map(\.assetLocalIdentifier))
-    let remaining = candidateAssetLocalIdentifiers.filter { !evaluatedIdentifiers.contains($0) }.compactMap { photosByIdentifier[$0] }
+    let answeredIdentifiers = answeredAssetLocalIdentifiers(yearEvaluations: try await store.load(year: year))
+    let remaining = candidateAssetLocalIdentifiers.filter { !answeredIdentifiers.contains($0) }.compactMap { photosByIdentifier[$0] }
     await onProgress(candidateAssetLocalIdentifiers.count - remaining.count, candidateAssetLocalIdentifiers.count)
     let lastFailure = LastFailureBox()
     let saveFailure = SaveFailureBox()
@@ -84,16 +85,13 @@ nonisolated func evaluateRecap(
             }
         },
         onResult: { result in
-            guard let content = result.evaluation else {
-                lastFailure.record(errorKind: result.errorKind)
-                return
-            }
-            lastFailure.recordSaved()
             // order は photoIdentifiers の中での 1 からの順番
             let photo = remaining[result.order - 1]
             do {
-                try await onProgress(
-                    store.add(
+                let saved: YearEvaluations
+                if let content = result.evaluation {
+                    lastFailure.recordSaved()
+                    saved = try await store.add(
                         evaluation: PhotoEvaluation(
                             assetLocalIdentifier: photo.localIdentifier,
                             score: content.score,
@@ -104,7 +102,14 @@ nonisolated func evaluateRecap(
                         ),
                         year: year
                     )
-                    .evaluations.filter { candidateAssetLocalIdentifiers.contains($0.assetLocalIdentifier) }.count,
+                } else if result.errorKind == .guardrailViolation || result.errorKind == .refusal {
+                    saved = try await store.add(refusedAssetLocalIdentifier: photo.localIdentifier, year: year)
+                } else {
+                    lastFailure.record(errorKind: result.errorKind)
+                    return
+                }
+                await onProgress(
+                    answeredAssetLocalIdentifiers(yearEvaluations: saved).intersection(candidateAssetLocalIdentifiers).count,
                     candidateAssetLocalIdentifiers.count
                 )
             } catch {
@@ -152,19 +157,19 @@ private nonisolated final class LastFailureBox: Sendable {
             state.withLock { $0 = .networkFailure }
         case .serviceUnavailable:
             state.withLock { $0 = .serviceUnavailable }
-        case .imageLoadFailed, .quotaLimitReached, .timedOut, .other, nil:
+        case .imageLoadFailed, .quotaLimitReached, .timedOut, .guardrailViolation, .refusal, .other, nil:
             break
         }
     }
 }
 
-/// 振り返りを作る流れ (evaluateRecap) で、PCC が返した評価を保存できずに止めたことを表すエラー
+/// 振り返りを作る流れ (evaluateRecap) で、PCC が返した評価か断られた記録を保存できずに止めたことを表すエラー
 nonisolated struct RecapEvaluationSaveError: Error {
     /// 保存先 (YearEvaluationsStore) が投げたエラー
     let underlying: any Error
 }
 
-/// 振り返りを作る流れで、評価を保存できなかった最初のエラーを持つ。measurePCC の onResult と、loadImage・generate を呼ぶ子のタスクが別のスレッドから読むため、Mutex で守る
+/// 振り返りを作る流れで、評価か断られた記録を保存できなかった最初のエラーを持つ。measurePCC の onResult と、loadImage・generate を呼ぶ子のタスクが別のスレッドから読むため、Mutex で守る
 nonisolated final class SaveFailureBox: Sendable {
     /// 最初に保存できなかった時のエラー。保存できている間は nil
     private let state = Mutex<(any Error)?>(nil)
@@ -247,10 +252,9 @@ nonisolated func libraryYearHighlights(photos: [LibraryPhoto], yearEvaluations: 
     )
 }
 
-/// 「残りも選んでから見る」を出すか。評価が 1 枚以上あり (一度は評価を始めた)、候補 (candidateAssetLocalIdentifiers) のうち yearEvaluations に評価が無いものが残っている時に true
+/// 「残りも選んでから見る」を出すか。評価が 1 枚以上あり (一度は評価を始めた)、候補 (candidateAssetLocalIdentifiers) のうち yearEvaluations に評価も断られた記録も無いものが残っている時に true
 nonisolated func hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: [String], yearEvaluations: YearEvaluations) -> Bool {
-    let evaluatedIdentifiers = Set(yearEvaluations.evaluations.map(\.assetLocalIdentifier))
-    return !yearEvaluations.evaluations.isEmpty && candidateAssetLocalIdentifiers.contains { !evaluatedIdentifiers.contains($0) }
+    !yearEvaluations.evaluations.isEmpty && !answeredAssetLocalIdentifiers(yearEvaluations: yearEvaluations).isSuperset(of: candidateAssetLocalIdentifiers)
 }
 
 /// 「振り返りを見る」(continuesEvaluation が false) で、保存してある評価 (savedEvaluationCount 枚) があれば評価せずに開くかを返す。

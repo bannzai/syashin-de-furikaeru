@@ -13,6 +13,10 @@ nonisolated enum PCCMeasurementErrorKind: String, Codable, Sendable {
     case networkFailure
     /// PCC が受け付けなかった
     case serviceUnavailable
+    /// 写真か評価の文が、モデルの安全のための制限に当たった
+    case guardrailViolation
+    /// モデルが評価を断った
+    case refusal
     /// ほかの理由
     case other
 }
@@ -223,6 +227,10 @@ nonisolated func measurePhoto(
         return PCCMeasurementPhotoResult(order: order, responseSeconds: responseSeconds, errorKind: .networkFailure, errorDescription: description, quotaResetDate: nil, evaluation: nil)
     case .failure(.serviceUnavailable(let description)):
         return PCCMeasurementPhotoResult(order: order, responseSeconds: responseSeconds, errorKind: .serviceUnavailable, errorDescription: description, quotaResetDate: nil, evaluation: nil)
+    case .failure(.guardrailViolation(let description)):
+        return PCCMeasurementPhotoResult(order: order, responseSeconds: responseSeconds, errorKind: .guardrailViolation, errorDescription: description, quotaResetDate: nil, evaluation: nil)
+    case .failure(.refusal(let description)):
+        return PCCMeasurementPhotoResult(order: order, responseSeconds: responseSeconds, errorKind: .refusal, errorDescription: description, quotaResetDate: nil, evaluation: nil)
     case .failure(.other(let description)):
         return PCCMeasurementPhotoResult(order: order, responseSeconds: responseSeconds, errorKind: .other, errorDescription: description, quotaResetDate: nil, evaluation: nil)
     }

@@ -27,12 +27,29 @@ private func homeEvaluation(index: Int, score: Int) -> PhotoEvaluation {
 
 /// 最初の画面の判定 (hasRemainingRecapCandidates・opensRecapWithoutEvaluation・libraryYearHighlights) のテスト
 struct RecapHomeDecisionTests {
-    /// 評価が 1 枚以上あり、評価していない候補が残る時だけ「残りも選んでから見る」を出す
+    /// 評価が 1 枚以上あり、評価も断られた記録も無い候補が残る時だけ「残りも選んでから見る」を出す
     @Test func remainingCandidatesNeedSomeEvaluationsAndSomeUnevaluated() {
         let candidates = homePhotos.map(\.localIdentifier)
         #expect(hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)])))
         #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: (0..<3).map { homeEvaluation(index: $0, score: 50) })))
         #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: candidates, yearEvaluations: YearEvaluations(year: 2026, evaluations: [])))
+    }
+
+    /// 評価の無い候補が断られた写真だけの時は「残りも選んでから見る」を出さず、断られてもいない候補が残る時は出す
+    @Test func refusedCandidatesAreNotRemaining() {
+        let candidates = homePhotos.map(\.localIdentifier)
+        #expect(
+            !hasRemainingRecapCandidates(
+                candidateAssetLocalIdentifiers: candidates,
+                yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)], refusedAssetLocalIdentifiers: Array(candidates.dropFirst()))
+            )
+        )
+        #expect(
+            hasRemainingRecapCandidates(
+                candidateAssetLocalIdentifiers: candidates,
+                yearEvaluations: YearEvaluations(year: 2026, evaluations: [homeEvaluation(index: 0, score: 50)], refusedAssetLocalIdentifiers: [candidates[1]])
+            )
+        )
     }
 
     /// 「振り返りを見る」は評価が保存してあれば評価せずに開き、「残りも選んでから見る」と評価が 0 枚の年は評価してから開く
@@ -340,7 +357,7 @@ struct SampleRecapYearCommentTests {
     /// PCC を使えない理由を選んだ見本では、ひとことを頼むとその理由を持ったエラーで失敗する
     @Test func failsWithSelectedUnavailableReason() async {
         do {
-            _ = try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: .networkFailure, generation: 0, rejectsSaving: false).generateYearComment("", "")
+            _ = try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: .networkFailure, generation: 0, rejectsSaving: false, refusesFirstPhoto: false).generateYearComment("", "")
             Issue.record("理由を選んだ見本のひとことの依頼が失敗しなかった")
         } catch {
             #expect((error as? SampleRecapUnavailableError)?.reason == .networkFailure)
@@ -350,8 +367,32 @@ struct SampleRecapYearCommentTests {
     /// 理由を選んでいない見本では、見本のひとことを返す
     @Test func returnsSampleYearCommentWithoutUnavailableReason() async throws {
         #expect(
-            try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: nil, generation: 0, rejectsSaving: false).generateYearComment("", "")
+            try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: nil, generation: 0, rejectsSaving: false, refusesFirstPhoto: false).generateYearComment("", "")
                 == sampleRecapYearComment)
+    }
+}
+
+/// 開発者メニューの見本 (sampleRecapSources) の評価のテスト
+struct SampleRecapEvaluationTests {
+    /// 「最初の 1 枚の評価を断らせる」を入れた見本では、最初に頼んだ 1 枚だけが断られ、2 枚目からは評価が返る
+    @Test func refusesOnlyFirstPhoto() async throws {
+        let sources = sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: nil, generation: 0, rejectsSaving: false, refusesFirstPhoto: true)
+        let image = try sampleImage(sampleIdentifier: "photo-1", longEdgePixels: 10)
+        do {
+            _ = try await sources.generate(image, "")
+            Issue.record("最初の 1 枚の評価が断られなかった")
+        } catch {
+            #expect(photoEvaluationFailure(error: error) == .refusal(description: "sample"))
+        }
+        #expect(try await sources.generate(image, "") == sampleRecapEvaluationContent(order: 1))
+    }
+
+    /// 入れていない見本では、最初の 1 枚から評価が返る
+    @Test func returnsEvaluationForFirstPhotoWithoutRefusing() async throws {
+        #expect(
+            try await sampleRecapSources(photoCount: 3, placeSet: .mock, unavailableReason: nil, generation: 0, rejectsSaving: false, refusesFirstPhoto: false)
+                .generate(sampleImage(sampleIdentifier: "photo-1", longEdgePixels: 10), "") == sampleRecapEvaluationContent(order: 0)
+        )
     }
 }
 

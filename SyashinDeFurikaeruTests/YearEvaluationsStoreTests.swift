@@ -87,6 +87,17 @@ struct YearEvaluationsStoreTests {
         #expect(try Data(contentsOf: directory.appending(path: "2026.json")) == Data("{ not json".utf8))
     }
 
+    /// 読めないファイルがある年に断られた写真を足すとエラーを投げ、ファイルの中身を書き換えない
+    @Test func addingRefusedPhotoDoesNotOverwriteBrokenFile() async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("{ not json".utf8).write(to: directory.appending(path: "2026.json"))
+
+        await #expect(throws: DecodingError.self) {
+            try await YearEvaluationsStore(directory: directory).add(refusedAssetLocalIdentifier: "refused", year: 2026)
+        }
+        #expect(try Data(contentsOf: directory.appending(path: "2026.json")) == Data("{ not json".utf8))
+    }
+
     /// ファイルの中の年が読み出しを頼んだ年と違う時は、別の年の評価を返さずエラーを投げる
     @Test func loadThrowsWhenFileHoldsAnotherYear() async throws {
         let store = YearEvaluationsStore(directory: directory)
@@ -281,6 +292,67 @@ struct YearEvaluationsStoreTests {
             try await YearEvaluationsStore(directory: directory).save(selectedHighlightAssetLocalIdentifiers: ["first"], year: 2026)
         }
         #expect(try Data(contentsOf: directory.appending(path: "2026.json")) == Data("{ not json".utf8))
+    }
+
+    /// 断られた写真を足すと、断られた順に 1 回ずつ残り、保存してある評価・入れ替えた 12 選・1 年のひとことは変わらない。同じ写真をもう一度足しても増えない
+    @Test func addingRefusedPhotoKeepsOtherValuesAndDoesNotDuplicate() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let yearComment = YearComment(text: "ひとこと", highlightAssetLocalIdentifiers: ["first"], requestedAt: Date(timeIntervalSince1970: 1_767_225_700))
+        try await store.add(evaluation: evaluation(identifier: "first", score: 80), year: 2026)
+        try await store.save(selectedHighlightAssetLocalIdentifiers: ["first"], year: 2026)
+        try await store.save(yearComment: yearComment, year: 2026)
+
+        try await store.add(refusedAssetLocalIdentifier: "refused-1", year: 2026)
+        try await store.add(refusedAssetLocalIdentifier: "refused-2", year: 2026)
+        try await store.add(refusedAssetLocalIdentifier: "refused-1", year: 2026)
+
+        #expect(
+            try await YearEvaluationsStore(directory: directory).load(year: 2026)
+                == YearEvaluations(
+                    year: 2026,
+                    evaluations: [evaluation(identifier: "first", score: 80)],
+                    refusedAssetLocalIdentifiers: ["refused-1", "refused-2"],
+                    selectedHighlightAssetLocalIdentifiers: ["first"],
+                    yearComment: yearComment
+                )
+        )
+    }
+
+    /// 評価がまだ無い年に断られた写真を足すと、評価が 0 件のまま断られた記録が残り、その後に足した評価とひとことの保存でも消えない
+    @Test func refusedPhotoIsSavedWithoutEvaluationsAndSurvivesLaterSaves() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        #expect(
+            try await store.add(refusedAssetLocalIdentifier: "refused", year: 2026)
+                == YearEvaluations(year: 2026, evaluations: [], refusedAssetLocalIdentifiers: ["refused"])
+        )
+
+        try await store.add(evaluation: evaluation(identifier: "first", score: 80), year: 2026)
+        try await store.save(yearComment: YearComment(text: "ひとこと", highlightAssetLocalIdentifiers: ["first"], requestedAt: .distantPast), year: 2026)
+        #expect(try await store.load(year: 2026).refusedAssetLocalIdentifiers == ["refused"])
+    }
+
+    /// 設定の「保存した評価を削除」の後は、断られた記録も読み出せない
+    @Test func settingsDeletionRemovesRefusedPhotos() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(refusedAssetLocalIdentifier: "refused", year: 2026)
+
+        #expect(await deleteSavedEvaluationsReturningError(store: store, year: 2026) == nil)
+        #expect(try await store.load(year: 2026).refusedAssetLocalIdentifiers == nil)
+    }
+
+    /// 断られた写真を足す前の版が保存したファイル (そのキーが無い) から、評価と入れ替えた 12 選と 1 年のひとことを失わずに読み出せる
+    @Test func loadReadsFileSavedBeforeRefusedPhotos() async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(
+            #"{"year":2026,"evaluations":[{"assetLocalIdentifier":"first","score":80,"awardTitle":"賞","comment":"講評","evaluatedAt":0,"capturedAt":0}],"selectedHighlightAssetLocalIdentifiers":["first"],"yearComment":{"text":"ひとこと","highlightAssetLocalIdentifiers":["first"],"requestedAt":0}}"#
+                .utf8
+        ).write(to: directory.appending(path: "2026.json"))
+
+        let loaded = try await YearEvaluationsStore(directory: directory).load(year: 2026)
+        #expect(loaded.evaluations.map(\.assetLocalIdentifier) == ["first"])
+        #expect(loaded.selectedHighlightAssetLocalIdentifiers == ["first"])
+        #expect(loaded.yearComment?.text == "ひとこと")
+        #expect(loaded.refusedAssetLocalIdentifiers == nil)
     }
 
     /// 撮った日時を足す前の形 (capturedAt の無い評価) で保存したファイルは、読み出すとエラーを投げる (呼び出し側が消して作り直す)

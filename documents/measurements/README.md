@@ -25,7 +25,7 @@ PCC の実測 (実機で候補を PCC に渡し、通った回数・1 枚あた�
 | `results[]` | 写真 1 枚ごとの結果。`order` の小さい順 |
 | `results[].order` | 候補の中での順番 (1 から。撮影日時の新しい順) |
 | `results[].responseSeconds` | PCC の呼び出しにかかった秒数 (画像の読み出しを含めない)。画像を読めず PCC を呼ばなかった時は無い |
-| `results[].errorKind` | 評価が得られなかった理由の種類 (`imageLoadFailed`・`quotaLimitReached`・`timedOut`・`networkFailure`・`serviceUnavailable`・`other`)。評価が得られた時は無い |
+| `results[].errorKind` | 評価が得られなかった理由の種類 (`imageLoadFailed`・`quotaLimitReached`・`timedOut`・`networkFailure`・`serviceUnavailable`・`guardrailViolation` (安全のための制限に当たった)・`refusal` (モデルが断った)・`other`)。評価が得られた時は無い |
 | `results[].errorDescription` | 画像を読めなかった時 (`imageLoadFailed`) の説明 (写真ライブラリが返したエラーの domain と code)。PCC の失敗の説明は、写真の内容に触れる文が入らないことを確かめられないため書き出さない (画面の「最後のエラー」には出る) |
 | `results[].quotaResetDate` | 上限に達した時の、上限が解ける時刻 |
 

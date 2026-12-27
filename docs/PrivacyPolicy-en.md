@@ -29,7 +29,7 @@ When a user starts a recap in the app and grants access to photos, the Service h
 - After the evaluation, the app sends the award names and review texts of the highest-rated photos (not the photos themselves) to PCC, and receives a short text summing up the year
 - The number of photos and the number of photos per month are counted on the device. They are not sent off the device
 - Face information that earlier versions of the app stored on the device (where each face is in each photo, and numbers used to tell faces apart) is deleted from the device when this version of the app is opened
-- The app does not copy and store photos. It stores only the Evaluations, the text summing up the year, the order of photos the user chose, and the photo library identifiers that point to those photos, in an area on the device that only the app can read
+- The app does not copy and store photos. It stores only the Evaluations, the text summing up the year, the order of photos the user chose, a record of the photos that PCC declined to evaluate, and the photo library identifiers that point to those photos, in an area on the device that only the app can read
 - Sharing: Only when the user performs a share action does the app export what is shown on screen (including photos) as an image or video and pass it to the device's share screen. The user chooses whom to share with and which app to use. The app itself never sends the exported file off the device. The exported image or video is deleted from the device when the share screen is closed (if the app quits while the share screen is open or while a video is being exported, it is deleted the next time the app starts)
 
 ### Location information in photos
@@ -54,7 +54,7 @@ The Service does not require account registration, and the Provider does not col
 
 ## Retention and deletion
 
-- Evaluations are stored on the device until the user deletes them or chooses to start over. The user can delete Evaluations from the app's settings at any time. Evaluations are also deleted when the app is deleted from the device
+- Evaluations are stored on the device until the user deletes them or chooses to start over. The user can delete Evaluations from the app's settings at any time. Evaluations are also deleted when the app is deleted from the device. The record of the photos that PCC declined to evaluate is stored together with the Evaluations and is deleted together with them
 - How long the images and text sent to PCC are kept is as described by Apple Inc. above. The Provider does not keep them
 - The Provider does not keep the rounded coordinates sent to Apple Inc.'s map service. As stated above, the Provider has not been able to confirm how long Apple Inc. keeps them
 - Contact details and content received in inquiries are deleted after the inquiry has been handled, once the period needed to keep a record of the response has passed
@@ -89,4 +89,4 @@ For opinions, questions, complaints and other inquiries about the handling of Us
 The Provider will change this Policy as needed. However, if a change to this Policy requires the user's consent under laws and regulations, the changed Policy applies only to users who have consented to the change in the manner specified by the Provider. When changing this Policy, the Provider will make the effective date and content of the changed Policy known, or notify users, by showing them in the app or by other appropriate means.
 
 Established: December 6, 2026
-Last revised: December 25, 2026
+Last revised: December 28, 2026

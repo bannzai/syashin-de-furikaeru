@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 開発者メニューの「見本で振り返りを開く」の画面。最初の画面と同じ RecapHomeView を、見本の写真・見本の評価・見本の保存先 (sampleRecapSources) で出す。
-/// 見本の写真の枚数を変えられる (大きな数字が 1 行に収まるかを確かめるため)。評価の保存に失敗させられる (保存できなかった時のアラートを確かめるため)。見本の写真に付ける位置の組を選べる (行った場所のページの行の数を変えて確かめるため)。PCC を使えない理由を選ぶと、PCC をその理由で使えないものとして流れを通す。「見本の評価を消す」で、評価の前の状態に戻せる
+/// 見本の写真の枚数を変えられる (大きな数字が 1 行に収まるかを確かめるため)。評価の保存に失敗させられる (保存できなかった時のアラートを確かめるため)。最初の 1 枚の評価を断らせられる (断られた写真だけが残る時に「残りも選んでから見る」が出ないことを確かめるため)。見本の写真に付ける位置の組を選べる (行った場所のページの行の数を変えて確かめるため)。PCC を使えない理由を選ぶと、PCC をその理由で使えないものとして流れを通す。「見本の評価を消す」で、評価の前の状態に戻せる
 struct SampleRecapView: View {
     /// 振り返りに使う調整する値 (開発者メニューで編集中の値)
     let tuning: RecapTuning
@@ -17,10 +17,12 @@ struct SampleRecapView: View {
     @AppStorage("debug_sample_recap_place_set") private var placeSet = SampleRecapPlaceSet.mock
     /// 見本の評価を書き込めない保存先に保存させるか。画面を離れると元に戻す (戻し忘れて見本の評価が保存されないままにならないよう、画面の状態に置く)
     @State private var rejectsSaving = false
+    /// 見本の評価で、最初に頼んだ 1 枚を断らせるか。画面を離れると元に戻す (理由は rejectsSaving と同じ)
+    @State private var refusesFirstPhoto = false
     /// 振り返りを始める画面が、AI が写真を選ぶのを待つ間の画面を出しているか。出している間は見本の選択を隠し、最初の画面と同じく待つ間の画面に画面を空ける
     @State private var isShowingWaiting = false
 
-    /// 見本の写真の枚数の選択 (変えると見本の評価を消す)・見本の行った場所の選択・PCC を使えない理由の選択・評価の保存に失敗させる切り替え・見本の評価を消すボタンと、振り返りを始める画面。待つ間は振り返りを始める画面だけを出す
+    /// 見本の写真の枚数の選択 (変えると見本の評価を消す)・見本の行った場所の選択・PCC を使えない理由の選択・評価の保存に失敗させる切り替え・最初の 1 枚を断らせる切り替え・見本の評価を消すボタンと、振り返りを始める画面。待つ間は振り返りを始める画面だけを出す
     var body: some View {
         // RecapHomeView は Form の行に入れない。評価の後に行の高さが変わるのと振り返りの全画面の表示が重なると、表示されないことが simtunnel で 1 回あったため (原因は未確認)
         VStack {
@@ -73,6 +75,9 @@ struct SampleRecapView: View {
                         // ja: 評価の保存に失敗させる
                         Toggle("Fail to save evaluations", isOn: $rejectsSaving)
                             .accessibilityIdentifier("debug_sample_recap_rejects_saving")
+                        // ja: 最初の 1 枚の評価を断らせる
+                        Toggle("Refuse the first photo", isOn: $refusesFirstPhoto)
+                            .accessibilityIdentifier("debug_sample_recap_refuses_first_photo")
                         // ja: 見本の評価を消す
                         Button("Delete sample evaluations", role: .destructive) {
                             generation = resetSampleRecapStores(generation: generation)
@@ -80,12 +85,13 @@ struct SampleRecapView: View {
                         .accessibilityIdentifier("debug_delete_sample_evaluations")
                     }
                 }
-                // 420: 枚数・場所・理由の選択・保存に失敗させる切り替え・消すボタンの 5 行が収まる高さの見当
-                .frame(maxHeight: 420)
+                // 470: 枚数・場所・理由の選択・保存に失敗させる切り替え・断らせる切り替え・消すボタンの 6 行が収まる高さの見当
+                .frame(maxHeight: 470)
             }
             RecapHomeView(
                 sources: sampleRecapSources(
-                    photoCount: photoCount, placeSet: placeSet, unavailableReason: unavailableReason, generation: generation, rejectsSaving: rejectsSaving),
+                    photoCount: photoCount, placeSet: placeSet, unavailableReason: unavailableReason, generation: generation, rejectsSaving: rejectsSaving,
+                    refusesFirstPhoto: refusesFirstPhoto),
                 year: currentRecapYear(),
                 tuning: tuning,
                 isShowingWaiting: $isShowingWaiting

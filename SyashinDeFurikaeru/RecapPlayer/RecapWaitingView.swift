@@ -84,7 +84,7 @@ nonisolated func recapWaitingImages<Image>(image: Image, images: [Image]) -> [Im
     Array((images + [image]).suffix(recapWaitingImageLimit))
 }
 
-/// 評価した枚数 evaluatedCount と候補の枚数 candidateCount から、待つ間の画面に描く進み具合 (0〜1)。候補の枚数がまだ決まっていない (0 以下) 時は 0
+/// 評価を終えた枚数 (PCC が評価を断った写真を含む) evaluatedCount と候補の枚数 candidateCount から、待つ間の画面に描く進み具合 (0〜1)。候補の枚数がまだ決まっていない (0 以下) 時は 0
 nonisolated func recapWaitingProgress(evaluatedCount: Int, candidateCount: Int) -> Double {
     guard candidateCount > 0 else { return 0 }
     return min(max(Double(evaluatedCount) / Double(candidateCount), 0), 1)

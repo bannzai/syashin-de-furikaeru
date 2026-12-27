@@ -57,6 +57,7 @@ nonisolated func yearEvaluationsWithoutThisYear(yearEvaluations: YearEvaluations
                 capturedAt: $0.capturedAt
             )
         },
+        refusedAssetLocalIdentifiers: yearEvaluations.refusedAssetLocalIdentifiers,
         selectedHighlightAssetLocalIdentifiers: yearEvaluations.selectedHighlightAssetLocalIdentifiers,
         yearComment: yearEvaluations.yearComment.map {
             YearComment(text: textWithoutThisYear(text: $0.text, year: yearEvaluations.year), highlightAssetLocalIdentifiers: $0.highlightAssetLocalIdentifiers, requestedAt: $0.requestedAt)

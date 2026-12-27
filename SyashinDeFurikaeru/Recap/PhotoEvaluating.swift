@@ -31,6 +31,10 @@ nonisolated enum PhotoEvaluationFailure: Error, Equatable, Sendable {
     case serviceUnavailable(description: String)
     /// 評価を待っている間に、呼び出した側がやめた。評価を始める前にやめていた時も含む (その時は generate を呼ばない)
     case cancelled
+    /// 写真か評価の文が、モデルの安全のための制限に当たった。説明は PCC が返したもの
+    case guardrailViolation(description: String)
+    /// モデルが評価を断った。説明は PCC が返したもの
+    case refusal(description: String)
     /// ほかの理由 (PCC が出力を作れなかった等)。説明は投げられたエラーのもの
     case other(description: String)
 }
@@ -57,7 +61,9 @@ nonisolated func evaluatePhoto(
     }
 }
 
-/// evaluatePhoto(image:tuning:generate:) の中で投げられたエラーを、評価が得られなかった理由に分ける
+/// evaluatePhoto(image:tuning:generate:) の中で投げられたエラーを、評価が得られなかった理由に分ける。
+/// 断られたことは LanguageModelError の guardrailViolation と refusal で届く。PhotoEvaluationContent のように型を決めて出力させる時、断りの文の代わりにこの 2 つが投げられるため
+/// (出典: https://developer.apple.com/documentation/foundationmodels/improving-the-safety-of-generative-model-output 。端末の中のモデルを例にした説明で、PCC が断った時の実測はしていない)
 nonisolated func photoEvaluationFailure(error: any Error) -> PhotoEvaluationFailure {
     switch error {
     case is PhotoEvaluationTimeoutError:
@@ -75,6 +81,10 @@ nonisolated func photoEvaluationFailure(error: any Error) -> PhotoEvaluationFail
         @unknown default:
             return .other(description: String(describing: error))
         }
+    case LanguageModelError.guardrailViolation(let guardrailViolation):
+        return .guardrailViolation(description: guardrailViolation.debugDescription)
+    case LanguageModelError.refusal(let refusal):
+        return .refusal(description: refusal.debugDescription)
     default:
         return .other(description: String(describing: error))
     }

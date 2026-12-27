@@ -326,6 +326,107 @@ struct RecapEvaluationTests {
         #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-2", "photo-3", "photo-4"])
     }
 
+    /// PCC が評価を断った (安全のための制限に当たった・モデルが断った) 写真のほかを評価し終えたら、残りの候補が無いことになり、もう一度評価を始めても断られた写真を読まず PCC にも渡さない
+    @Test(arguments: [
+        LanguageModelError.guardrailViolation(.init(debugDescription: "guardrail")),
+        LanguageModelError.refusal(.init(explanation: "refused", debugDescription: "refusal")),
+    ]) func refusedPhotoIsNotRemainingAndIsNotSentAgain(error: LanguageModelError) async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        #expect(
+            try await evaluate(store: store, recorder: RecapEvaluationRecorder()) { image, _ in
+                if image.width == 20 {
+                    throw error
+                }
+                return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+            } == RecapEvaluationResult(end: .finished, unavailableReason: nil)
+        )
+        #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-1", "photo-3", "photo-4"])
+        #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: photos.map(\.localIdentifier), yearEvaluations: try await store.load(year: 2026)))
+
+        let secondRecorder = RecapEvaluationRecorder()
+        _ = try await evaluate(store: store, recorder: secondRecorder) { image, _ in
+            await secondRecorder.recordGenerate()
+            return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+        }
+        #expect(await secondRecorder.loadedIdentifiers.isEmpty)
+        #expect(await secondRecorder.generateCount == 0)
+    }
+
+    /// 断られた写真も評価を終えた枚数に数え、進み具合が候補の枚数まで進む。続きから始めた時も、断られた写真を含む枚数から始まる
+    @Test func progressCountsRefusedPhotos() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        let recorder = RecapEvaluationRecorder()
+        _ = try await evaluate(store: store, recorder: recorder) { image, _ in
+            if image.width == 20 {
+                throw LanguageModelError.refusal(.init(explanation: "refused", debugDescription: "refusal"))
+            }
+            return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+        }
+        #expect(await recorder.progress.map(\.evaluatedCount) == [0, 1, 2, 3, 4])
+
+        let secondRecorder = RecapEvaluationRecorder()
+        _ = try await evaluate(store: store, recorder: secondRecorder)
+        #expect(await secondRecorder.progress.map(\.evaluatedCount) == [4])
+    }
+
+    /// 候補ではない写真の評価と断られた記録が保存してあっても、進み具合には候補の分だけを数え、候補の枚数を超えない
+    @Test func progressIgnoresSavedPhotosThatAreNotCandidates() async throws {
+        let store = YearEvaluationsStore(directory: directory)
+        try await store.add(
+            evaluation: PhotoEvaluation(assetLocalIdentifier: "not-candidate-1", score: 50, awardTitle: "賞", comment: "講評", evaluatedAt: now, capturedAt: now),
+            year: 2026
+        )
+        try await store.add(refusedAssetLocalIdentifier: "not-candidate-2", year: 2026)
+
+        let recorder = RecapEvaluationRecorder()
+        _ = try await evaluate(store: store, recorder: recorder)
+        #expect(await recorder.progress.map(\.evaluatedCount) == [0, 1, 2, 3, 4])
+    }
+
+    /// 断られた記録を保存できない時も、評価を保存できない時と同じく、残りの候補を PCC に渡さずに止めて保存のエラーを投げる
+    @Test func stopsAndThrowsWhenSavingRefusalFails() async throws {
+        let recorder = RecapEvaluationRecorder()
+        // 評価を始める前から保存先のディレクトリを書き込めなくする (読み出しはできる)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path(percentEncoded: false))
+
+        await #expect(throws: RecapEvaluationSaveError.self) {
+            try await evaluate(store: YearEvaluationsStore(directory: directory), recorder: recorder) { _, _ in
+                await recorder.recordGenerate()
+                throw LanguageModelError.refusal(.init(explanation: "refused", debugDescription: "refusal"))
+            }
+        }
+        #expect(await recorder.generateCount == 1)
+        #expect(await recorder.yearCommentPrompts.isEmpty)
+    }
+
+    /// 断られたのではない失敗 (通信できない・受け付けられない・時間切れや呼び過ぎを表す LanguageModelError・そのほか) の写真は残りの候補に数え、もう一度評価を始めた時に PCC に渡す
+    @Test(
+        arguments: [
+            PrivateCloudComputeLanguageModel.Error.networkFailure(.init(debugDescription: "offline")),
+            PrivateCloudComputeLanguageModel.Error.serviceUnavailable(.init(debugDescription: "busy")),
+            PhotoEvaluationTimeoutError(),
+            LanguageModelError.timeout(.init(debugDescription: "timeout")),
+            LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: "rate")),
+            URLError(.unknown),
+        ] as [any Error]) func otherFailuresStayRemainingAndAreSentAgain(error: any Error) async throws
+    {
+        let store = YearEvaluationsStore(directory: directory)
+        _ = try await evaluate(store: store, recorder: RecapEvaluationRecorder()) { image, _ in
+            if image.width == 20 {
+                throw error
+            }
+            return PhotoEvaluationContent(score: image.width, awardTitle: "賞", comment: "講評")
+        }
+
+        #expect(hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: photos.map(\.localIdentifier), yearEvaluations: try await store.load(year: 2026)))
+
+        let secondRecorder = RecapEvaluationRecorder()
+        _ = try await evaluate(store: store, recorder: secondRecorder)
+        #expect(await secondRecorder.loadedIdentifiers == ["photo-2"])
+        #expect(!hasRemainingRecapCandidates(candidateAssetLocalIdentifiers: photos.map(\.localIdentifier), yearEvaluations: try await store.load(year: 2026)))
+    }
+
     /// 保存してある評価が読めない時は、評価を始めずにエラーを投げる
     @Test func throwsWithoutEvaluatingWhenSavedFileIsBroken() async throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
