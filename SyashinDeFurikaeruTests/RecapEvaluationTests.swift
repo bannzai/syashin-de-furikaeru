@@ -326,14 +326,11 @@ struct RecapEvaluationTests {
         #expect(try await store.load(year: 2026).evaluations.map(\.assetLocalIdentifier) == ["photo-2", "photo-3", "photo-4"])
     }
 
-    /// PCC が評価を断る時に投げるエラーの 2 種類 (安全のための制限に当たった・モデルが断った)
-    static let refusalErrors: [LanguageModelError] = [
-        .guardrailViolation(.init(debugDescription: "guardrail")),
-        .refusal(.init(explanation: "refused", debugDescription: "refusal")),
-    ]
-
-    /// PCC が評価を断った写真のほかを評価し終えたら、残りの候補が無いことになり、もう一度評価を始めても断られた写真を読まず PCC にも渡さない
-    @Test(arguments: RecapEvaluationTests.refusalErrors) func refusedPhotoIsNotRemainingAndIsNotSentAgain(error: LanguageModelError) async throws {
+    /// PCC が評価を断った (安全のための制限に当たった・モデルが断った) 写真のほかを評価し終えたら、残りの候補が無いことになり、もう一度評価を始めても断られた写真を読まず PCC にも渡さない
+    @Test(arguments: [
+        LanguageModelError.guardrailViolation(.init(debugDescription: "guardrail")),
+        LanguageModelError.refusal(.init(explanation: "refused", debugDescription: "refusal")),
+    ]) func refusedPhotoIsNotRemainingAndIsNotSentAgain(error: LanguageModelError) async throws {
         let store = YearEvaluationsStore(directory: directory)
         #expect(
             try await evaluate(store: store, recorder: RecapEvaluationRecorder()) { image, _ in
