@@ -83,9 +83,7 @@ struct RecapShareSheetTests {
         let fileURL = try makeSharedFile()
         state.share(fileURL: fileURL)
         let activityViewController = try await openedActivityViewController(window: window)
-        await withCheckedContinuation { continuation in
-            activityViewController.dismiss(animated: true) { continuation.resume() }
-        }
+        await dismissCompletely(activityViewController: activityViewController)
         activityViewController.completionWithItemsHandler?(activityType, completed, nil, nil)
         try await expectOnlyShareSheetClosed(window: window, state: state, fileURL: fileURL, finishCount: 1)
     }
@@ -132,9 +130,7 @@ struct RecapShareSheetTests {
             activityViewController.dismiss(animated: true)
             try #require(activityViewController.isBeingDismissed)
         case .dismissed:
-            await withCheckedContinuation { continuation in
-                activityViewController.dismiss(animated: true) { continuation.resume() }
-            }
+            await dismissCompletely(activityViewController: activityViewController)
             try #require(activityViewController.presentingViewController == nil)
         }
         activityViewController.completionWithItemsHandler = completionHandler
@@ -150,7 +146,7 @@ struct RecapShareSheetTests {
 
     /// コピーのように閉じ終わってから終わりを知らせる共有先では、閉じてから知らせが届くまでの間に画面が更新されても、同じファイルの共有シートを開き直さない
     @Test func sheetDoesNotReopenBeforeFinishIsNotified() async throws {
-        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        let window = try makeWindow()
         defer { window.isHidden = true }
         let presenter = RecapShareSheetPresenter()
         window.rootViewController = presenter
@@ -160,20 +156,29 @@ struct RecapShareSheetTests {
         try await waitUntil { presenter.presentedViewController?.isBeingPresented == false }
         let activityViewController = try #require(presenter.presentedViewController as? UIActivityViewController)
         activityViewController.completionWithItemsHandler = nil
+        await dismissCompletely(activityViewController: activityViewController)
+        presenter.openShareSheetIfNeeded()
+        // 共有シートは、開く操作の直後にはまだ出ていないことがあるため、1 回だけでなく続けて見る
+        try await checkRepeatedly {
+            try #require(presenter.presentedViewController == nil)
+        }
+    }
+
+    /// アプリの画面の上に重ねる、まだ表示していない window を作って返す
+    private func makeWindow() throws -> UIWindow {
+        UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+    }
+
+    /// 共有シートを閉じ、閉じ終わってから戻る
+    private func dismissCompletely(activityViewController: UIActivityViewController) async {
         await withCheckedContinuation { continuation in
             activityViewController.dismiss(animated: true) { continuation.resume() }
-        }
-        presenter.openShareSheetIfNeeded()
-        // 共有シートは、開く操作の直後にはまだ出ていないことがあるため、2 秒 (50 ミリ秒を 40 回) の間ずっと出ないことを見る
-        for _ in 0..<40 {
-            try #require(presenter.presentedViewController == nil)
-            try await Task.sleep(for: .milliseconds(50))
         }
     }
 
     /// state の画面を window に出し、全画面の振り返りが開き終わるまで待って window を返す
     private func showRecap(state: ShareSheetTestState) async throws -> UIWindow {
-        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        let window = try makeWindow()
         window.rootViewController = UIHostingController(rootView: ShareSheetTestView(state: state))
         window.makeKeyAndVisible()
         try await waitUntil {
@@ -202,11 +207,10 @@ struct RecapShareSheetTests {
         try await waitUntil {
             state.sharedFileURL == nil && window.rootViewController?.presentedViewController?.presentedViewController == nil
         }
-        // 振り返りまで閉じる時は、共有シートが閉じた後に閉じ始める。閉じる動きは 1 秒かからない見当のため、2 秒 (50 ミリ秒を 40 回) の間ずっと残っていることを見る
-        for _ in 0..<40 {
+        // 振り返りまで閉じる時は、共有シートが閉じた後に閉じ始めるため、1 回だけでなく続けて見る
+        try await checkRepeatedly {
             try #require(state.isRecapPresented)
             try #require(window.rootViewController?.presentedViewController?.isBeingDismissed == false)
-            try await Task.sleep(for: .milliseconds(50))
         }
         #expect(state.finishCount == finishCount)
         #expect(!state.clock.isPaused)
@@ -220,13 +224,25 @@ struct RecapShareSheetTests {
         return fileURL
     }
 
-    /// condition が true になるまで 50 ミリ秒ごとに確かめて待つ。60 秒たっても true にならなければ失敗にして投げる
+    /// 画面の状態を見る間隔。共有シートや振り返りが開く・閉じる動き (1 秒かからない見当) の途中を何度も見られる短さにする
+    private static let checkInterval = Duration.milliseconds(50)
+
+    /// condition が true になるまで待つ。上限の時間を過ぎても true にならなければ失敗にして投げる
     private func waitUntil(condition: () -> Bool) async throws {
-        // 60 秒: GitHub Actions でほかのテストと並んで動くと、最初の共有シートが開き終わるまでに 10 秒を超えた回があったため、それより十分に長くした見当
+        // GitHub Actions でほかのテストと並んで動くと、最初の共有シートが開き終わるまでに 10 秒を超えた回があったため、それより十分に長くした見当
         let deadline = Date.now.addingTimeInterval(60)
         while !condition() {
-            try #require(Date.now < deadline, "60 秒待っても条件が成り立たなかった")
-            try await Task.sleep(for: .milliseconds(50))
+            try #require(Date.now < deadline, "上限の時間まで待っても条件が成り立たなかった")
+            try await Task.sleep(for: Self.checkInterval)
+        }
+    }
+
+    /// 画面が後から変わらないことを確かめるために、check を一定の間くり返し呼ぶ。check が投げた時は、その場でやめて同じものを投げる
+    private func checkRepeatedly(check: () throws -> Void) async throws {
+        // 開く・閉じる動きは 1 秒かからない見当のため、動きが始まって終わるまでより長く見る回数にする
+        for _ in 0..<40 {
+            try check()
+            try await Task.sleep(for: Self.checkInterval)
         }
     }
 }
