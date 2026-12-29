@@ -1,1 +1,3 @@
-・During January, you can now look back on your recap of the previous year
+・Fixed an issue where your recap closed after you saved an image or video
+・Fixed an issue where some Japanese comments on your photos read incorrectly
+・Fixed an issue where the "Pick from the rest first" button could stay on screen
